@@ -62,6 +62,22 @@ type Config struct {
 	Driver provider.Driver
 	Store  *store.Store
 	Now    func() time.Time
+
+	// Context, when set, adds to each turn: System is appended to the system
+	// prompt, Messages go right before the user input, and Usage (for
+	// example a channel summary refresh) is charged to this moon. An error
+	// is shown as a warning; what was returned is still used.
+	Context func(ctx context.Context, moon string) (TurnContext, error)
+	// AfterTurn, when set, gets each completed reply (for example to post
+	// to channels). An error is shown as a warning.
+	AfterTurn func(moon, reply string) error
+}
+
+// TurnContext is extra context for one turn (see Config.Context).
+type TurnContext struct {
+	System   string
+	Messages []provider.Message
+	Usage    provider.Usage
 }
 
 // ErrBusy means a turn is already running.
@@ -82,6 +98,9 @@ type Moon struct {
 	summary string
 	turns   []provider.Message // since the last summary
 	usage   provider.Usage
+
+	extra     func(ctx context.Context, moon string) (TurnContext, error)
+	afterTurn func(moon, reply string) error
 }
 
 // New creates a moon and restores its context from the store.
@@ -89,6 +108,7 @@ func New(cfg Config) (*Moon, error) {
 	m := &Moon{
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
 		events: make(chan Event, 256), state: Idle,
+		extra: cfg.Context, afterTurn: cfg.AfterTurn,
 	}
 	if m.now == nil {
 		m.now = time.Now
@@ -251,9 +271,14 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 		m.compact(ctx, system)
 	}
 
+	tc := m.turnContext(ctx)
 	m.mu.Lock()
-	req := provider.Request{Model: m.spec.Model, System: system, Messages: m.messages(input)}
+	req := provider.Request{Model: m.spec.Model, System: system + tc.System, Messages: m.messages(input)}
 	m.mu.Unlock()
+	if len(tc.Messages) > 0 {
+		last := req.Messages[len(req.Messages)-1]
+		req.Messages = append(append(req.Messages[:len(req.Messages)-1], tc.Messages...), last)
+	}
 	reply, usage, err := m.stream(ctx, req, true)
 	// Write everything first, then report: once a moon says it is idle or in
 	// error, nothing of this turn is still being written.
@@ -274,6 +299,11 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 		m.mu.Unlock()
 		m.record(store.RoleAssistant, reply, usage)
 		final = Event{Kind: EventTurnDone, Text: reply, Usage: usage}
+		if m.afterTurn != nil {
+			if err := m.afterTurn(m.spec.Name, reply); err != nil {
+				m.emit(Event{Kind: EventWarning, Text: err.Error()})
+			}
+		}
 	}
 	m.saveState()
 	m.mu.Lock()
@@ -281,6 +311,24 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	m.mu.Unlock()
 	m.emit(final)
 	m.setState(next)
+}
+
+// turnContext asks Config.Context for this turn's extra context and charges
+// its usage to the moon.
+func (m *Moon) turnContext(ctx context.Context) TurnContext {
+	if m.extra == nil {
+		return TurnContext{}
+	}
+	tc, err := m.extra(ctx, m.spec.Name)
+	if err != nil {
+		m.emit(Event{Kind: EventWarning, Text: err.Error()})
+	}
+	m.mu.Lock()
+	m.usage.In += tc.Usage.In
+	m.usage.Out += tc.Usage.Out
+	m.usage.CostUSD += tc.Usage.CostUSD
+	m.mu.Unlock()
+	return tc
 }
 
 // stream runs one provider call. With live set, deltas are emitted.
