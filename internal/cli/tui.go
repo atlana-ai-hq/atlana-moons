@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
+	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -68,6 +69,38 @@ func (a *App) runTUI() (code int) {
 	for _, d := range a.drivers() {
 		drivers[d.Provider()+"/"+string(driverMode(d))] = d
 	}
+	// Channels: membership from the moon files; the summary refresh runs on
+	// the reading moon's driver (with defaults.summary_model when set).
+	var specs []moonspec.Moon
+	busDir := a.Env.DataDir
+	for _, l := range res.Moons {
+		if _, ok := drivers[l.Moon.Provider]; l.Valid && ok {
+			specs = append(specs, l.Moon)
+			if l.Source == moonspec.SourceProject {
+				busDir = a.stateDir(l)
+			}
+		}
+	}
+	summaryModel := res.Settings.Defaults.SummaryModel
+	channels, err := bus.New(bus.Config{
+		Store: store.New(busDir), Channels: res.Settings.Channels, Moons: specs,
+		Summarize: bus.DriverSummarizer(func(name string) (provider.Driver, string, bool) {
+			for _, s := range specs {
+				if s.Name == name {
+					model := summaryModel
+					if model == "" {
+						model = s.Model
+					}
+					return drivers[s.Provider], model, true
+				}
+			}
+			return nil, "", false
+		}),
+	})
+	if err != nil {
+		a.errorf(err.Error())
+		return ExitError
+	}
 	var moons []tui.Moon
 	for _, l := range res.Moons {
 		if !l.Valid {
@@ -79,7 +112,10 @@ func (a *App) runTUI() (code int) {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue
 		}
-		m, err := moon.New(moon.Config{Spec: l.Moon, Driver: d, Store: store.New(a.stateDir(l))})
+		m, err := moon.New(moon.Config{
+			Spec: l.Moon, Driver: d, Store: store.New(a.stateDir(l)),
+			Context: channels.Context, AfterTurn: channels.AfterTurn,
+		})
 		if err != nil {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: %v", l.Moon.Name, err))
 			continue
@@ -89,7 +125,7 @@ func (a *App) runTUI() (code int) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	model := tui.New(moons, tui.WithContext(ctx))
+	model := tui.New(moons, tui.WithContext(ctx), tui.WithChannels(channels))
 	defer func() {
 		// A panic outside Bubble Tea's own handler: Bubble Tea has already
 		// restored the terminal by the time Run returns or unwinds.

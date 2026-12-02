@@ -1,0 +1,20 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││#frontend · UI work                                 │
+│○ moon-a-ui             ││members: moon-a-ui                                  │
+│  claude                ││                                                    │
+│○ moon-b-dev            ││moon-a-ui · goal                                    │
+│  claude                ││ship the dark theme                                 │
+│                        ││                                                    │
+│Channels                ││moon-a-ui · summary                                 │
+│#frontend               ││header overlap fixed                                │
+│#ops                    ││                                                    │
+│                        ││                                                    │
+│ctrl+n/p switch         ││                                                    │
+│ctrl+c quit             ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ #frontend · members: 1                                                         
