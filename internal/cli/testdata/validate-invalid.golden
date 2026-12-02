@@ -1,0 +1,4 @@
+$CWD/bad/moons/x/moon.yaml:provider: value must be one of 'claude', 'grok', 'opencode'
+$CWD/bad/moons/x/moon.yaml:skills.0: skill "skills/none" not found
+$CWD/bad/moons/x/moon.yaml:scripts.0.run: path "../../../evil.sh" is outside the moon folder
+3 error(s)

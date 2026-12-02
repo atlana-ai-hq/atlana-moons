@@ -12,6 +12,8 @@ Instructions for coding agents (and people) who edit this repository.
 - `internal/cli/`: the commands (standard library `flag`, no framework).
 - `internal/i18n/`: message translation. English is the source text and the catalog key; `pt_br_*.go` holds the Brazilian Portuguese catalog.
 - `internal/config/`: the global settings file (never secrets).
+- `internal/moonspec/`: loads and validates `moon.yaml` and `moons.yaml` (schemas in `schema/`, embedded); project roots override global ones by name. `skill.go` is a small port of Atlana's SKILL.md checks: keep them in step.
+- `examples/`: example moons; they must pass `moons validate examples`.
 - `internal/provider/`: the `Driver` contract; one subpackage per driver (`claudecli/`, …).
 
 ## Commands
@@ -20,6 +22,7 @@ Instructions for coding agents (and people) who edit this repository.
 gofmt -l .            # must print nothing
 go vet ./...
 go test -race ./...
+go run ./cmd/moons validate examples
 go test ./internal/cli -update   # rewrite golden files after an intended output change
 ```
 
@@ -29,6 +32,7 @@ go test ./internal/cli -update   # rewrite golden files after an intended output
 - API keys live only in the OS keychain: never in files, argv or logs.
 - Everything that comes from the system goes through `cli.Env` (config dir, `LookPath`, command runner). Tests must not touch the real HOME: use `t.TempDir()` and fake runners.
 - Code, comments, tests and docs are in English. User-facing messages go through `internal/i18n` with a pt-BR entry (`TestCatalogCoversCode` checks it).
-- New dependencies only with a reason in the PR.
+- Changed the moon format? Update the schema, the loader, the tests and the tech spec's data model together.
+- New dependencies only with a reason in the PR. Today there are three, the same as Atlana: `yaml.v3`, `jsonschema/v6` and `x/text`.
 - Commit messages follow Conventional Commits.
 - The repo is private until the maintainers decide otherwise.

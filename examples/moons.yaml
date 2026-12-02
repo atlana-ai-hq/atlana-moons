@@ -1,0 +1,8 @@
+apiVersion: moons/v1
+channels:
+  - name: "#frontend"
+    purpose: UI work for the app
+defaults:
+  group:
+    max_turns: 12
+    max_tokens: 200000

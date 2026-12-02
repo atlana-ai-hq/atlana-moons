@@ -1,0 +1,20 @@
+apiVersion: moons/v1
+name: moon-a-ui
+provider: claude
+context:
+  max_tokens: 60000
+  compact_at: 0.8
+goals:
+  purpose: Owns the UI quality of the app.
+  tasks:
+    - Review UI changes
+    - Propose fixes for layout and accessibility problems
+skills:
+  - skills/ui-review
+scripts:
+  - name: lint-ui
+    run: scripts/lint-ui.sh
+    when: before asking the model about lint errors
+    timeout_s: 60
+channels:
+  - "#frontend"

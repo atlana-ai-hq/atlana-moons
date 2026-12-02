@@ -1,0 +1,3 @@
+NAME    SOURCE                      PROVIDER  STATUS
+moon-a  project (overrides global)  claude    valid
+moon-g  global                      claude    valid

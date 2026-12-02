@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "moons.schema.json",
+  "title": "moons.yaml (moons/v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {"const": "moons/v1"},
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^#[a-z0-9][a-z0-9-]*$"},
+          "purpose": {"type": "string"}
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary_model": {"type": "string"},
+        "group": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_turns": {"type": "integer", "minimum": 1, "maximum": 200},
+            "max_tokens": {"type": "integer", "minimum": 1000}
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+apiVersion: moons/v1
+name: moon-b-dev
+provider: claude
+context:
+  max_tokens: 120000
+goals:
+  purpose: Implements changes that the team agrees on.
+  tasks:
+    - Turn decisions into small, tested changes
+tools:
+  mcp:
+    - server: atlana
+      command: atlana
+      args: [mcp]
+      allow: [validate, status]
+channels:
+  - "#frontend"
+budget:
+  max_tokens_per_session: 300000

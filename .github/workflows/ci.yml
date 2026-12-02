@@ -41,3 +41,5 @@ jobs:
           go-version-file: go.mod
       - name: go test
         run: go test -race -cover ./...
+      - name: moons validate examples
+        run: go run ./cmd/moons validate examples
