@@ -87,12 +87,44 @@ func (d *Driver) Check(ctx context.Context) (provider.Status, error) {
 //   - `--no-memory`, `--no-subagents`, `--disable-web-search`: keep a moon to
 //     what its moon.yaml allows (confirmed in --help). Tools arrive in US-5.
 //   - `--system-prompt-file`, `-m`: confirmed in --help.
+//
+// builtinTools are grok 1.0.97's built-in tools (from its init message).
+var builtinTools = []string{
+	"run_terminal_command", "read_file", "search_replace", "list_dir", "grep",
+	"kill_command_or_subagent", "todo_write", "get_command_or_subagent_output",
+	"scheduler_create", "scheduler_delete", "scheduler_list", "monitor",
+	"search_tool", "use_tool", "workflow", "enter_plan_mode", "exit_plan_mode",
+	"ask_user_question", "send_feedback", "image_gen", "image_edit",
+	"image_to_video", "reference_to_video", "write",
+}
+
+// envelope is one line of grok's streaming-messages-json output: Messages
+// API events wrapped as stream_event, plus system, assistant and result
+// lines (the same shape as claude's stream-json).
+type envelope struct {
+	Type    string          `json:"type"`
+	Event   json.RawMessage `json:"event"`
+	IsError bool            `json:"is_error"`
+	Result  string          `json:"result"`
+	Cost    float64         `json:"total_cost_usd"`
+	Usage   *struct {
+		Input  int `json:"input_tokens"`
+		Cached int `json:"cache_read_input_tokens"`
+		Output int `json:"output_tokens"`
+	} `json:"usage"`
+}
+
 func streamArgs(req provider.Request, promptFile, systemFile string) []string {
 	args := []string{
 		"--prompt-file", promptFile,
 		"--output-format", "streaming-messages-json",
 		"--include-partial-messages",
 		"--no-memory", "--no-subagents", "--disable-web-search",
+		// Moons are chat-only on grok: `--tools ""` is ignored (checked with
+		// grok 1.0.97), so every built-in tool is removed by name, and
+		// dontAsk refuses any tool a newer grok adds that isn't listed here.
+		"--disallowed-tools", strings.Join(builtinTools, ","),
+		"--permission-mode", "dontAsk",
 	}
 	if systemFile != "" {
 		args = append(args, "--system-prompt-file", systemFile)
@@ -177,6 +209,7 @@ func parse(r io.Reader, send func(provider.Event)) bool {
 	var dec anthropicwire.Decoder
 	sawText, failed, whole := false, false, false
 	var wholeUsage provider.Usage
+	cost := 0.0
 	wrapped := func(e provider.Event) {
 		switch e.Kind {
 		case provider.EventTextDelta:
@@ -190,6 +223,29 @@ func parse(r io.Reader, send func(provider.Event)) bool {
 		raw := strings.TrimSpace(sc.Text())
 		if raw == "" {
 			continue
+		}
+		var env envelope
+		if json.Unmarshal([]byte(raw), &env) == nil {
+			switch env.Type {
+			case "stream_event":
+				raw = string(env.Event)
+			case "system", "assistant", "user":
+				continue // init, and whole messages the deltas already carried
+			case "result":
+				if env.IsError {
+					wrapped(cliproc.ErrEvent(provider.CodeUnavailable, i18n.Sprintf("grok failed: %.200s", env.Result)))
+				} else if !sawText && env.Result != "" {
+					wrapped(provider.Event{Kind: provider.EventTextDelta, Text: env.Result})
+				}
+				cost = env.Cost
+				// The result line ends the reply even when no stream events
+				// came (grok without --include-partial-messages).
+				if env.Usage != nil && !dec.Stopped {
+					whole = true
+					wholeUsage = provider.Usage{In: env.Usage.Input, Cached: env.Usage.Cached, Out: env.Usage.Output}
+				}
+				continue
+			}
 		}
 		var m message
 		if json.Unmarshal([]byte(raw), &m) == nil && m.Type == "message" {
@@ -221,6 +277,9 @@ func parse(r io.Reader, send func(provider.Event)) bool {
 	u := dec.Usage()
 	if !dec.Stopped {
 		u.Usage = &wholeUsage
+	}
+	if u.Usage != nil && cost > 0 {
+		u.Usage.CostUSD = cost
 	}
 	send(u)
 	send(provider.Event{Kind: provider.EventDone})

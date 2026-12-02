@@ -233,3 +233,48 @@ func TestStreamNoMessages(t *testing.T) {
 		t.Error("want an error")
 	}
 }
+
+// Recorded from grok 1.0.97 (ids and paths removed): events come wrapped in
+// stream_event, with system, assistant and result lines around them.
+func TestParseRealOutput(t *testing.T) {
+	for _, c := range []struct{ file, want string }{
+		{"testdata/real.jsonl", "PELICAN"},
+		{"testdata/real_server_tools.jsonl", "I don"},
+	} {
+		f, err := os.Open(c.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var text strings.Builder
+		var usage *provider.Usage
+		var bad []string
+		ended := parse(f, func(e provider.Event) {
+			switch e.Kind {
+			case provider.EventTextDelta:
+				text.WriteString(e.Text)
+			case provider.EventUsage, provider.EventDone:
+				if e.Usage != nil {
+					usage = e.Usage
+				}
+			case provider.EventError:
+				bad = append(bad, e.Err.Message)
+			}
+		})
+		f.Close()
+		if !ended || !strings.HasPrefix(text.String(), c.want) || len(bad) > 0 || usage == nil || usage.Out == 0 || usage.CostUSD == 0 {
+			t.Errorf("%s: ended %v text %q errors %v usage %+v", c.file, ended, text.String(), bad, usage)
+		}
+	}
+}
+
+func TestStreamArgsTurnToolsOff(t *testing.T) {
+	got := strings.Join(streamArgs(provider.Request{}, "p", ""), " ")
+	for _, want := range []string{"--permission-mode dontAsk", "--disallowed-tools run_terminal_command,", ",write"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("args lack %q: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "bypassPermissions") {
+		t.Error("never bypass permissions")
+	}
+}
