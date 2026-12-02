@@ -29,5 +29,6 @@ func init() {
 		"the %s API key works and is saved in the OS keychain":        "a chave de API de %s funciona e foi salva no chaveiro do sistema",
 		"the %s stream ended early":                                   "o stream de %s terminou antes da hora",
 		"unexpected output from %s: %.120s":                           "saída inesperada de %s: %.120s",
+		"grok failed: %.200s":                                         "o grok falhou: %.200s",
 	})
 }
