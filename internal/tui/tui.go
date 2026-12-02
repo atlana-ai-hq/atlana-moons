@@ -275,6 +275,10 @@ func (m *Model) send() tea.Cmd {
 	if mo == nil || text == "" {
 		return nil
 	}
+	if m.budgetCommand(mo, text) {
+		m.ta.Reset()
+		return nil
+	}
 	if err := mo.Send(m.ctx, text); err != nil {
 		m.note(mo.Name(), roleError, err.Error())
 		return nil
@@ -333,6 +337,7 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 		c.live = false
 	case moon.EventState:
 		// The sidebar and status bar read the state at render time.
+		m.onBudgetState(c, e)
 	}
 	if visible {
 		m.refresh()
@@ -413,6 +418,8 @@ func stateLabel(s moon.State) string {
 		return "✗"
 	case moon.WaitingApproval:
 		return "?"
+	case moon.BudgetExceeded:
+		return "$"
 	default:
 		return "○"
 	}
@@ -444,7 +451,7 @@ func (m *Model) status() string {
 	u := mo.Usage()
 	s := fmt.Sprintf(" %s · %s · %s · %s",
 		mo.Name(), mo.Spec().Provider, i18n.T(string(mo.State())),
-		i18n.Sprintf("tokens %d in / %d out", u.In, u.Out))
+		i18n.Sprintf("tokens %d in / %d out", u.In, u.Out)) + budgetMeter(mo)
 	return styleStatus.Width(m.width).Render(s)
 }
 
