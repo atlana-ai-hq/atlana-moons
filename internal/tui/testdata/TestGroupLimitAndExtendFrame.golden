@@ -8,7 +8,7 @@
 │Groups                  ││                                                    │
 │‖ naming                ││moon-b · 2                                          │
 │                        ││B1                                                  │
-│ctrl+n/p switch         ││                                                    │
+│←/→ switch              ││                                                    │
 │ctrl+c quit             ││· The group reached its limit. Type /extend [turns] │
 │                        ││to continue or /close to end it.                    │
 │                        │╰────────────────────────────────────────────────────╯

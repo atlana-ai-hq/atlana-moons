@@ -93,7 +93,8 @@ type Model struct {
 	feeds    map[string]*feed
 	queue    []approval // permission requests, oldest first (US-5)
 
-	grp         Groups // nil: no groups (US-8)
+	hist        history // sent prompts, for ↑ and ↓
+	grp         Groups  // nil: no groups (US-8)
 	groupLimits group.Limits
 	groupIDs    []string
 	gviews      map[string]*groupView
@@ -116,6 +117,11 @@ func New(moons []Moon, opts ...Option) *Model {
 	ta.Prompt = ""
 	ta.SetHeight(3)
 	ta.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("alt+enter", "ctrl+j"))
+	st := ta.Styles()
+	st.Focused.CursorLine = lipgloss.NewStyle() // no grey bar behind the prompt
+	st.Focused.Placeholder = styleFaint
+	st.Blurred.Placeholder = styleFaint
+	ta.SetStyles(st)
 	ta.Focus()
 	m := &Model{
 		moons: moons, chats: map[string]*chat{}, vp: viewport.New(), ta: ta,
@@ -233,6 +239,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case ApprovalRequestMsg:
 		return m, m.onEvent(moon.Event{Moon: msg.Moon, Kind: moon.EventPermission, Perm: msg.Permission})
 
+	case tea.MouseClickMsg:
+		m.onClick(msg)
+		return m, nil
+
 	case tea.MouseWheelMsg:
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
@@ -261,6 +271,9 @@ func (m *Model) currentName() string {
 
 func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.approvalKey(msg) {
+		return m, nil
+	}
+	if m.historyKey(msg.String()) || m.switchKey(msg.String()) {
 		return m, nil
 	}
 	switch msg.String() {
@@ -318,6 +331,7 @@ func (m *Model) send() tea.Cmd {
 	if text == "" {
 		return nil
 	}
+	m.hist.remember(text)
 	if strings.HasPrefix(text, "/") {
 		if err := m.runCommand(text); err != nil {
 			m.note(m.currentName(), roleError, err.Error())
@@ -419,15 +433,33 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 	return nil
 }
 
+// The moons palette (the same as the website): main, secondary and
+// tertiary accents on a dark navy. Terminals without true color get the
+// nearest 256 or 16 colors from lipgloss.
 var (
-	styleUser   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("12"))
-	styleMoon   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("13"))
-	styleNote   = lipgloss.NewStyle().Faint(true).Italic(true)
-	styleError  = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
-	styleSel    = lipgloss.NewStyle().Bold(true).Reverse(true)
-	styleFaint  = lipgloss.NewStyle().Faint(true)
-	styleBorder = lipgloss.NewStyle().Border(lipgloss.RoundedBorder())
-	styleStatus = lipgloss.NewStyle().Reverse(true)
+	colorMain   = lipgloss.Color("#7398CD")
+	colorSecond = lipgloss.Color("#7b73cd")
+	colorThird  = lipgloss.Color("#73c5cd")
+	colorMuted  = lipgloss.Color("#8a94ab")
+	colorLine   = lipgloss.Color("#3a4a75")
+	colorWarn   = lipgloss.Color("#e6c07b")
+	colorBad    = lipgloss.Color("#e57b8a")
+	colorNavy   = lipgloss.Color("#0b1733")
+	colorBar    = lipgloss.Color("#1c2a50")
+	colorText   = lipgloss.Color("#edf2fa")
+
+	styleUser    = lipgloss.NewStyle().Bold(true).Foreground(colorThird)
+	styleMoon    = lipgloss.NewStyle().Bold(true).Foreground(colorMain)
+	styleNote    = lipgloss.NewStyle().Italic(true).Foreground(colorMuted)
+	styleError   = lipgloss.NewStyle().Foreground(colorBad)
+	styleSel     = lipgloss.NewStyle().Bold(true).Foreground(colorNavy).Background(colorMain)
+	styleFaint   = lipgloss.NewStyle().Foreground(colorMuted)
+	styleHeading = lipgloss.NewStyle().Bold(true).Foreground(colorSecond)
+	styleBorder  = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorLine)
+	styleFocus   = styleBorder.BorderForeground(colorSecond)
+	styleStatus  = lipgloss.NewStyle().Foreground(colorText).Background(colorBar)
+	styleRunning = lipgloss.NewStyle().Foreground(colorThird)
+	styleWarn    = lipgloss.NewStyle().Foreground(colorWarn)
 )
 
 func (m *Model) markdown(s string) string {
@@ -505,37 +537,37 @@ func (m *Model) refresh() {
 func stateLabel(s moon.State) string {
 	switch s {
 	case moon.Running:
-		return "●"
+		return styleRunning.Render("●")
 	case moon.Error:
-		return "✗"
+		return styleError.Render("✗")
 	case moon.WaitingApproval:
-		return "?"
+		return styleWarn.Render("?")
 	case moon.BudgetExceeded:
-		return "$"
+		return styleWarn.Render("$")
 	default:
-		return "○"
+		return styleFaint.Render("○")
 	}
 }
 
 func (m *Model) sidebar(h int) string {
 	var b strings.Builder
-	b.WriteString(lipgloss.NewStyle().Bold(true).Render(i18n.T("Moons")) + "\n")
+	b.WriteString(styleHeading.Render(i18n.T("Moons")) + "\n")
 	for i, mo := range m.moons {
-		line := fmt.Sprintf("%s %s", stateLabel(mo.State()), mo.Name())
-		badge := m.badge(mo.Name())
-		if lipgloss.Width(line+badge) > sidebarWidth-4 {
-			line = line[:max(sidebarWidth-5-lipgloss.Width(badge), 1)] + "…"
+		name, badge := mo.Name(), m.badge(mo.Name())
+		// Shorten the plain name: the mark and the badge carry colour codes.
+		if room := sidebarWidth - 6 - lipgloss.Width(badge); len([]rune(name)) > room {
+			name = string([]rune(name)[:max(room-1, 1)]) + "…"
 		}
-		line += badge
 		if i == m.sel {
-			line = styleSel.Render(line)
+			name = styleSel.Render(name)
 		}
+		line := stateLabel(mo.State()) + " " + name + badge
 		b.WriteString(line + "\n")
 		b.WriteString(styleFaint.Render("  "+mo.Spec().Provider) + "\n")
 	}
 	b.WriteString(m.channelSidebar())
 	b.WriteString(m.groupSidebar())
-	b.WriteString("\n" + styleFaint.Render(i18n.T("ctrl+n/p switch")+"\n"+i18n.T("ctrl+c quit")))
+	b.WriteString("\n" + styleFaint.Render(i18n.T("←/→ switch")+"\n"+i18n.T("ctrl+c quit")))
 	return styleBorder.Width(sidebarWidth).Height(h).Render(b.String())
 }
 
@@ -561,7 +593,7 @@ func (m *Model) status() string {
 func (m *Model) Render() string {
 	mainH := m.height - 1
 	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(m.vp.View())
-	prompt := styleBorder.Width(m.vp.Width() + 2).Render(m.promptView())
+	prompt := styleFocus.Width(m.vp.Width() + 2).Render(m.promptView())
 	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)
 	side := m.sidebar(lipgloss.Height(right))
 	body := lipgloss.JoinHorizontal(lipgloss.Top, side, right)

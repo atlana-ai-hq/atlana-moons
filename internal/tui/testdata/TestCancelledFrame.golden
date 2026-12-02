@@ -3,7 +3,7 @@
 │○ moon-a-ui             ││hi                                                  │
 │  claude                ││                                                    │
 │                        ││moon-a-ui                                           │
-│ctrl+n/p switch         ││partial answer                                      │
+│←/→ switch              ││partial answer                                      │
 │ctrl+c quit             ││                                                    │
 │                        ││· cancelled                                         │
 │                        ││                                                    │

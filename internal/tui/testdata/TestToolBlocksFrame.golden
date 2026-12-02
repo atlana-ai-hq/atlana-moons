@@ -3,7 +3,7 @@
 │○ moon-a-ui             ││                                                    │
 │  claude                ││⚙ atlana/validate {"path": "packs"}                 │
 │                        ││                                                    │
-│ctrl+n/p switch         ││↳ atlana/validate result                            │
+│←/→ switch              ││↳ atlana/validate result                            │
 │ctrl+c quit             ││packs/a: ok                                         │
 │                        ││packs/b: ok                                         │
 │                        ││                                                    │

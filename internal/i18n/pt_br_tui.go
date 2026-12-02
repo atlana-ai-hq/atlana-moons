@@ -9,6 +9,7 @@ func init() {
 		"you":                   "você",
 		"Moons":                 "Moons",
 		"ctrl+n/p switch":       "ctrl+n/p troca",
+		"←/→ switch":            "←/→ troca",
 		"ctrl+c quit":           "ctrl+c sai",
 		"tokens %d in / %d out": "tokens %d entrada / %d saída",
 		"idle":                  "ocioso",

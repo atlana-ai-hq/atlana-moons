@@ -8,7 +8,7 @@
 │Groups                  ││Agreed.                                             │
 │✓ tabs or spaces        ││RESOLVED: tabs                                      │
 │                        ││                                                    │
-│ctrl+n/p switch         ││· Resolved: tabs                                    │
+│←/→ switch              ││· Resolved: tabs                                    │
 │ctrl+c quit             ││                                                    │
 │                        ││Read-only history.                                  │
 │                        │╰────────────────────────────────────────────────────╯

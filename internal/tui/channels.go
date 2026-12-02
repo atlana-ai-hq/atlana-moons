@@ -215,7 +215,7 @@ func (m *Model) channelSidebar() string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n" + lipgloss.NewStyle().Bold(true).Render(i18n.T("Channels")) + "\n")
+	b.WriteString("\n" + styleHeading.Render(i18n.T("Channels")) + "\n")
 	for i, c := range m.channels {
 		line := c.Name
 		if lipgloss.Width(line) > sidebarWidth-4 {
