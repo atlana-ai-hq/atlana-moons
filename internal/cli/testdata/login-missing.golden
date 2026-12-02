@@ -1,2 +1,4 @@
 PROVIDER  MODE          STATUS         DETAILS
 claude    subscription  not_installed  install Claude Code (https://claude.com/claude-code), or use an API key
+grok      subscription  not_installed  install the Grok CLI, or use an API key
+opencode  subscription  not_installed  install opencode (https://opencode.ai), or use an API key

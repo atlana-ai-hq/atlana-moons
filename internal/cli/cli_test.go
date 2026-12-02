@@ -22,7 +22,7 @@ func claudeEnv(t *testing.T, state string) Env {
 	return Env{
 		ConfigDir: t.TempDir(),
 		LookPath: func(name string) (string, error) {
-			if state == "missing" {
+			if state == "missing" || name != "claude" {
 				return "", exec.ErrNotFound
 			}
 			return "/fake/bin/" + name, nil

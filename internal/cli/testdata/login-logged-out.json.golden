@@ -6,5 +6,19 @@
     "state": "not_logged_in",
     "version": "2.1.334",
     "hint": "run `claude` and log in, then retry"
+  },
+  {
+    "provider": "grok",
+    "driver": "grok-cli",
+    "mode": "subscription",
+    "state": "not_installed",
+    "hint": "install the Grok CLI, or use an API key"
+  },
+  {
+    "provider": "opencode",
+    "driver": "opencode-cli",
+    "mode": "subscription",
+    "state": "not_installed",
+    "hint": "install opencode (https://opencode.ai), or use an API key"
   }
 ]

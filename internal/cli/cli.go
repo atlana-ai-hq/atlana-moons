@@ -20,6 +20,9 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/claudecli"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/cliproc"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/grokcli"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/opencodecli"
 )
 
 // Version is set at build time with -ldflags "-X .../internal/cli.Version=...".
@@ -64,7 +67,12 @@ func (a *App) drivers() []provider.Driver {
 	if a.Drivers != nil {
 		return a.Drivers
 	}
-	return []provider.Driver{&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run, Command: a.Env.Command}}
+	run, command := cliproc.Runner(a.Env.Run), cliproc.Commander(a.Env.Command)
+	return []provider.Driver{
+		&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run, Command: a.Env.Command},
+		&grokcli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
+		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
+	}
 }
 
 // Run executes the command line and returns the exit code.
