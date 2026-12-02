@@ -1,0 +1,17 @@
+[
+  {
+    "name": "moon-a",
+    "source": "project",
+    "provider": "claude",
+    "status": "valid",
+    "dir": "$CWD/.moons/moons/moon-a",
+    "overrides": "$GLOBAL/moons/moon-a"
+  },
+  {
+    "name": "moon-g",
+    "source": "global",
+    "provider": "claude",
+    "status": "valid",
+    "dir": "$GLOBAL/moons/moon-g"
+  }
+]

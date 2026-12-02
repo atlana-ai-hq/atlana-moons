@@ -1,0 +1,466 @@
+// Package moonspec loads and validates moon definitions (moon.yaml) and the
+// shared settings (moons.yaml) from one or more roots. A root is a folder
+// such as ./.moons (project) or ~/.config/atlana-moons (global):
+//
+//	<root>/moons.yaml
+//	<root>/moons/<name>/moon.yaml
+//	<root>/moons/<name>/skills/<skill>/SKILL.md
+//	<root>/moons/<name>/scripts/...
+//
+// Later roots override earlier ones by moon name, so pass the global root
+// first and the project root last. Loading never writes to disk.
+package moonspec
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"golang.org/x/text/language"
+	"golang.org/x/text/message"
+	"gopkg.in/yaml.v3"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec/schema"
+)
+
+// APIVersion is the only format version this build reads.
+const APIVersion = "moons/v1"
+
+// Moon is a moon.yaml.
+type Moon struct {
+	APIVersion string   `yaml:"apiVersion" json:"apiVersion"`
+	Name       string   `yaml:"name" json:"name"`
+	Provider   string   `yaml:"provider" json:"provider"`
+	Auth       string   `yaml:"auth" json:"auth"`
+	Model      string   `yaml:"model" json:"model,omitempty"`
+	Lead       bool     `yaml:"lead" json:"lead,omitempty"`
+	Context    Context  `yaml:"context" json:"context"`
+	Goals      Goals    `yaml:"goals" json:"goals"`
+	Skills     []string `yaml:"skills" json:"skills,omitempty"`
+	Tools      Tools    `yaml:"tools" json:"tools,omitempty"`
+	Scripts    []Script `yaml:"scripts" json:"scripts,omitempty"`
+	Channels   []string `yaml:"channels" json:"channels,omitempty"`
+	Budget     Budget   `yaml:"budget" json:"budget,omitempty"`
+}
+
+// Context is a moon's context window settings.
+type Context struct {
+	MaxTokens       int     `yaml:"max_tokens" json:"max_tokens"`
+	CompactAt       float64 `yaml:"compact_at" json:"compact_at"`
+	KeepRecentTurns int     `yaml:"keep_recent_turns" json:"keep_recent_turns"`
+}
+
+// Goals tell a moon why it exists and what it does.
+type Goals struct {
+	Purpose string   `yaml:"purpose" json:"purpose"`
+	Tasks   []string `yaml:"tasks" json:"tasks"`
+}
+
+// Tools lists the MCP servers a moon may use.
+type Tools struct {
+	MCP []MCPServer `yaml:"mcp" json:"mcp,omitempty"`
+}
+
+// MCPServer is one allowed MCP server; an empty Allow means all its tools.
+type MCPServer struct {
+	Server  string            `yaml:"server" json:"server"`
+	Command string            `yaml:"command" json:"command"`
+	Args    []string          `yaml:"args" json:"args,omitempty"`
+	Env     map[string]string `yaml:"env" json:"env,omitempty"`
+	Allow   []string          `yaml:"allow" json:"allow,omitempty"`
+}
+
+// Script is a declared token-saving script.
+type Script struct {
+	Name           string `yaml:"name" json:"name"`
+	Run            string `yaml:"run" json:"run"`
+	When           string `yaml:"when" json:"when,omitempty"`
+	TimeoutS       int    `yaml:"timeout_s" json:"timeout_s"`
+	MaxOutputBytes int    `yaml:"max_output_bytes" json:"max_output_bytes"`
+}
+
+// Budget limits a moon's token use; 0 means unlimited.
+type Budget struct {
+	MaxTokensPerSession int `yaml:"max_tokens_per_session" json:"max_tokens_per_session,omitempty"`
+}
+
+// Settings is a moons.yaml.
+type Settings struct {
+	APIVersion string    `yaml:"apiVersion" json:"apiVersion,omitempty"`
+	Channels   []Channel `yaml:"channels" json:"channels,omitempty"`
+	Defaults   Defaults  `yaml:"defaults" json:"defaults,omitempty"`
+}
+
+// Channel is a long-lived room declared in moons.yaml.
+type Channel struct {
+	Name    string `yaml:"name" json:"name"`
+	Purpose string `yaml:"purpose" json:"purpose,omitempty"`
+}
+
+// Defaults are settings shared by every moon.
+type Defaults struct {
+	SummaryModel string        `yaml:"summary_model" json:"summary_model,omitempty"`
+	Group        GroupDefaults `yaml:"group" json:"group,omitempty"`
+}
+
+// GroupDefaults are the default group limits.
+type GroupDefaults struct {
+	MaxTurns  int `yaml:"max_turns" json:"max_turns,omitempty"`
+	MaxTokens int `yaml:"max_tokens" json:"max_tokens,omitempty"`
+}
+
+// Source says which root a moon came from.
+type Source string
+
+const (
+	SourceGlobal  Source = "global"
+	SourceProject Source = "project"
+	SourcePath    Source = "path" // a root given on the command line
+)
+
+// Root is a folder to load moons from.
+type Root struct {
+	Dir    string
+	Source Source
+}
+
+// Loaded is a moon with where it came from.
+type Loaded struct {
+	Moon       Moon   `json:"moon"`
+	Dir        string `json:"dir"`
+	Source     Source `json:"source"`
+	Overrides  string `json:"overrides,omitempty"` // dir of the moon it replaced
+	Valid      bool   `json:"valid"`
+	definition string
+}
+
+// Issue is one validation error, printed as `file:field: message`.
+type Issue struct {
+	File    string `json:"file"`
+	Field   string `json:"field,omitempty"`
+	Message string `json:"message"`
+}
+
+func (i Issue) String() string {
+	if i.Field == "" {
+		return i.File + ": " + i.Message
+	}
+	return i.File + ":" + i.Field + ": " + i.Message
+}
+
+// Result is what Load found.
+type Result struct {
+	Moons    []Loaded `json:"moons"`
+	Settings Settings `json:"settings"`
+	Issues   []Issue  `json:"issues,omitempty"`
+}
+
+// OK reports whether there are no issues.
+func (r *Result) OK() bool { return len(r.Issues) == 0 }
+
+// Find returns the moon with that name.
+func (r *Result) Find(name string) (Loaded, bool) {
+	for _, m := range r.Moons {
+		if m.Moon.Name == name {
+			return m, true
+		}
+	}
+	return Loaded{}, false
+}
+
+var (
+	compileOnce          sync.Once
+	moonSch, settingsSch *jsonschema.Schema
+	compileErr           error
+	printer              = message.NewPrinter(language.English)
+)
+
+func schemas() (*jsonschema.Schema, *jsonschema.Schema, error) {
+	compileOnce.Do(func() {
+		c := jsonschema.NewCompiler()
+		for url, b := range map[string][]byte{"moon.schema.json": schema.Moon, "moons.schema.json": schema.Moons} {
+			doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+			if err != nil {
+				compileErr = err
+				return
+			}
+			if err := c.AddResource(url, doc); err != nil {
+				compileErr = err
+				return
+			}
+		}
+		if moonSch, compileErr = c.Compile("moon.schema.json"); compileErr != nil {
+			return
+		}
+		settingsSch, compileErr = c.Compile("moons.schema.json")
+	})
+	return moonSch, settingsSch, compileErr
+}
+
+// Load reads every root in order. Missing roots are skipped. The error is only
+// for problems that stop loading (the embedded schema fails to compile);
+// invalid moons are reported in Result.Issues.
+func Load(roots []Root) (*Result, error) {
+	if _, _, err := schemas(); err != nil {
+		return nil, fmt.Errorf("embedded schema: %w", err)
+	}
+	res := &Result{}
+	byName := map[string]int{}
+	for _, root := range roots {
+		dir, err := filepath.Abs(root.Dir)
+		if err != nil {
+			return nil, err
+		}
+		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+			continue
+		}
+		loadSettings(dir, res)
+		seen := map[string]string{}
+		entries, err := os.ReadDir(filepath.Join(dir, "moons"))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			res.add(filepath.Join(dir, "moons"), "", i18n.Sprintf("can't read: %v", err))
+			continue
+		}
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			mdir := filepath.Join(dir, "moons", e.Name())
+			file := filepath.Join(mdir, "moon.yaml")
+			if _, err := os.Stat(file); err != nil {
+				continue
+			}
+			l, ok := loadMoon(file, mdir, root.Source, res)
+			if !ok && l.Moon.Name == "" {
+				continue
+			}
+			if prev, dup := seen[l.Moon.Name]; dup {
+				res.add(file, "name", i18n.Sprintf("duplicate moon name %q (also in %s)", l.Moon.Name, prev))
+				continue
+			}
+			seen[l.Moon.Name] = file
+			if i, exists := byName[l.Moon.Name]; exists {
+				l.Overrides = res.Moons[i].Dir
+				res.Moons[i] = l
+				continue
+			}
+			byName[l.Moon.Name] = len(res.Moons)
+			res.Moons = append(res.Moons, l)
+		}
+	}
+	checkChannels(res)
+	sort.Slice(res.Moons, func(i, j int) bool { return res.Moons[i].Moon.Name < res.Moons[j].Moon.Name })
+	return res, nil
+}
+
+func (r *Result) add(file, field, msg string) {
+	r.Issues = append(r.Issues, Issue{File: file, Field: field, Message: msg})
+}
+
+// decode parses YAML, validates it against sch and decodes it into out.
+func decode(file string, sch *jsonschema.Schema, out any, res *Result) bool {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		res.add(file, "", i18n.Sprintf("can't read: %v", err))
+		return false
+	}
+	var doc any
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		res.add(file, "", i18n.Sprintf("invalid YAML: %v", err))
+		return false
+	}
+	if doc == nil {
+		doc = map[string]any{}
+	}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		res.add(file, "", i18n.Sprintf("can't be represented as JSON: %v", err))
+		return false
+	}
+	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+	if err != nil {
+		res.add(file, "", i18n.Sprintf("can't be represented as JSON: %v", err))
+		return false
+	}
+	ok := true
+	if err := sch.Validate(inst); err != nil {
+		ok = false
+		var ve *jsonschema.ValidationError
+		if errors.As(err, &ve) {
+			for _, leaf := range leaves(ve) {
+				res.add(file, strings.Join(leaf.InstanceLocation, "."), leaf.ErrorKind.LocalizedString(printer))
+			}
+		} else {
+			res.add(file, "", err.Error())
+		}
+	}
+	// Decode even when invalid, so callers still learn the moon's name.
+	_ = yaml.Unmarshal(raw, out)
+	return ok
+}
+
+func leaves(ve *jsonschema.ValidationError) []*jsonschema.ValidationError {
+	if len(ve.Causes) == 0 {
+		return []*jsonschema.ValidationError{ve}
+	}
+	var out []*jsonschema.ValidationError
+	for _, c := range ve.Causes {
+		out = append(out, leaves(c)...)
+	}
+	return out
+}
+
+func loadSettings(dir string, res *Result) {
+	file := filepath.Join(dir, "moons.yaml")
+	if _, err := os.Stat(file); err != nil {
+		return
+	}
+	_, sch, _ := schemas()
+	var s Settings
+	if !decode(file, sch, &s, res) {
+		return
+	}
+	// Channels add up across roots; later defaults win.
+	have := map[string]bool{}
+	for _, c := range res.Settings.Channels {
+		have[c.Name] = true
+	}
+	for _, c := range s.Channels {
+		if !have[c.Name] {
+			res.Settings.Channels = append(res.Settings.Channels, c)
+		}
+	}
+	if s.Defaults.SummaryModel != "" {
+		res.Settings.Defaults.SummaryModel = s.Defaults.SummaryModel
+	}
+	if s.Defaults.Group.MaxTurns != 0 {
+		res.Settings.Defaults.Group.MaxTurns = s.Defaults.Group.MaxTurns
+	}
+	if s.Defaults.Group.MaxTokens != 0 {
+		res.Settings.Defaults.Group.MaxTokens = s.Defaults.Group.MaxTokens
+	}
+}
+
+func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
+	sch, _, _ := schemas()
+	before := len(res.Issues)
+	l := Loaded{Dir: mdir, Source: src, definition: file}
+	decode(file, sch, &l.Moon, res)
+	m := &l.Moon
+	if m.Auth == "" {
+		m.Auth = "subscription"
+	}
+	if m.Context.CompactAt == 0 {
+		m.Context.CompactAt = 0.8
+	}
+	if m.Context.KeepRecentTurns == 0 {
+		m.Context.KeepRecentTurns = 6
+	}
+	for i := range m.Scripts {
+		if m.Scripts[i].TimeoutS == 0 {
+			m.Scripts[i].TimeoutS = 60
+		}
+		if m.Scripts[i].MaxOutputBytes == 0 {
+			m.Scripts[i].MaxOutputBytes = 16384
+		}
+	}
+	for i, s := range m.Skills {
+		field := fmt.Sprintf("skills.%d", i)
+		p, err := inside(mdir, s)
+		if err != nil {
+			res.add(file, field, err.Error())
+			continue
+		}
+		if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
+			res.add(file, field, i18n.Sprintf("skill %q not found", s))
+			continue
+		}
+		for _, msg := range validateSkill(p) {
+			res.add(file, field, msg)
+		}
+	}
+	names := map[string]bool{}
+	for i, s := range m.Scripts {
+		if names[s.Name] {
+			res.add(file, fmt.Sprintf("scripts.%d.name", i), i18n.Sprintf("duplicate script name %q", s.Name))
+		}
+		names[s.Name] = true
+		prog := scriptProgram(s.Run)
+		if prog == "" {
+			continue // `sh -c ...`: the command line itself is the script
+		}
+		field := fmt.Sprintf("scripts.%d.run", i)
+		p, err := inside(mdir, prog)
+		if err != nil {
+			res.add(file, field, err.Error())
+			continue
+		}
+		if fi, err := os.Stat(p); err != nil || fi.IsDir() {
+			res.add(file, field, i18n.Sprintf("script %q not found", prog))
+		}
+	}
+	l.Valid = len(res.Issues) == before
+	return l, l.Valid
+}
+
+// scriptProgram returns the file a script runs, or "" for `sh -c` scripts.
+func scriptProgram(run string) string {
+	f := strings.Fields(run)
+	if len(f) == 0 {
+		return ""
+	}
+	if len(f) >= 2 && (f[0] == "sh" || f[0] == "bash") && f[1] == "-c" {
+		return ""
+	}
+	return f[0]
+}
+
+// inside resolves rel against dir and checks that it stays inside dir, also
+// after following symbolic links.
+func inside(dir, rel string) (string, error) {
+	if filepath.IsAbs(rel) {
+		return "", i18n.Errorf("path %q must be relative to the moon folder", rel)
+	}
+	p := filepath.Join(dir, rel)
+	if !within(dir, p) {
+		return "", i18n.Errorf("path %q is outside the moon folder", rel)
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return p, nil
+	}
+	if real, err := filepath.EvalSymlinks(p); err == nil && !within(realDir, real) {
+		return "", i18n.Errorf("path %q leaves the moon folder through a symbolic link", rel)
+	}
+	return p, nil
+}
+
+func within(dir, p string) bool {
+	r, err := filepath.Rel(dir, p)
+	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+}
+
+func checkChannels(res *Result) {
+	declared := map[string]bool{}
+	for _, c := range res.Settings.Channels {
+		declared[c.Name] = true
+	}
+	for i := range res.Moons {
+		l := &res.Moons[i]
+		for j, c := range l.Moon.Channels {
+			if !declared[c] {
+				res.add(l.definition, fmt.Sprintf("channels.%d", j), i18n.Sprintf("channel %q isn't declared in moons.yaml", c))
+				l.Valid = false
+			}
+		}
+	}
+}

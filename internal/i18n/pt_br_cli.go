@@ -27,6 +27,8 @@ func init() {
 Commands:
   login [provider] [--json]   show and enable the providers moons can use
   logout <provider>           stop moons from using a provider
+  validate [root] [--json]    check moon files (default: global and ./.moons)
+  ls [--root dir] [--json]    list moons and where they come from
   help                        show this help
 
 Flags:
@@ -36,6 +38,8 @@ Flags:
 Comandos:
   login [provedor] [--json]   mostra e ativa os provedores que os moons podem usar
   logout <provedor>           impede os moons de usar um provedor
+  validate [raiz] [--json]    verifica os arquivos de moon (padrão: global e ./.moons)
+  ls [--root dir] [--json]    lista os moons e de onde eles vêm
   help                        mostra esta ajuda
 
 Flags:

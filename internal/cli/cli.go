@@ -34,6 +34,8 @@ const (
 // Env is everything the CLI takes from the system.
 type Env struct {
 	ConfigDir string // the OS config directory (os.UserConfigDir)
+	GlobalDir string // global moons root (~/.config/atlana-moons)
+	Cwd       string // working directory; the project root is <Cwd>/.moons
 	LookPath  func(string) (string, error)
 	Run       claudecli.Runner
 }
@@ -97,6 +99,10 @@ func (a *App) Run(args []string) int {
 		return a.login(rest[1:])
 	case "logout":
 		return a.logout(rest[1:])
+	case "validate":
+		return a.validate(rest[1:])
+	case "ls":
+		return a.ls(rest[1:])
 	case "help":
 		a.usage()
 		return ExitOK
@@ -113,6 +119,8 @@ func (a *App) usage() {
 Commands:
   login [provider] [--json]   show and enable the providers moons can use
   logout <provider>           stop moons from using a provider
+  validate [root] [--json]    check moon files (default: global and ./.moons)
+  ls [--root dir] [--json]    list moons and where they come from
   help                        show this help
 
 Flags:
