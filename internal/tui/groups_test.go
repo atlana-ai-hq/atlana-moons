@@ -127,3 +127,51 @@ func TestParseGroup(t *testing.T) {
 		t.Errorf("%+v %v", s, err)
 	}
 }
+
+func summarized(e group.Event) bool {
+	return e.Kind == group.EventStatus && e.Info.Status == group.Closed && (e.Info.Summary != "" || e.Info.SummaryError != "")
+}
+
+// A closed group reads as history: transcript, decision summary, read-only.
+func TestGroupHistoryFrame(t *testing.T) {
+	m, g := groupModel(t,
+		&member{name: "moon-a", replies: []string{"Tabs.\nRESOLVED: tabs"}},
+		&member{name: "moon-b", replies: []string{"Agreed.\nRESOLVED: tabs"}})
+	g.Summarize = func(context.Context, group.Info, []group.Turn) (string, provider.Usage, error) {
+		return "Decision: tabs\nNext steps:\n- update the linter\nOpen points:\n- none", provider.Usage{In: 30, Out: 10}, nil
+	}
+	command(m, `/group "tabs" @moon-a @moon-b`)
+	pump(t, m, g, summarized)
+	m.vp.GotoBottom()
+	golden.RequireEqual(t, frame(m))
+
+	typeText(m, "one more thing")
+	m.Update(press("enter"))
+	if out := frame(m); !strings.Contains(out, "history is read-only") {
+		t.Errorf("a closed group must not take input:\n%s", out)
+	}
+}
+
+func TestGroupSummaryRetry(t *testing.T) {
+	m, g := groupModel(t,
+		&member{name: "moon-a", replies: []string{"RESOLVED: tabs"}},
+		&member{name: "moon-b", replies: []string{"RESOLVED: tabs"}})
+	fail := true
+	g.Summarize = func(context.Context, group.Info, []group.Turn) (string, provider.Usage, error) {
+		if fail {
+			return "", provider.Usage{}, context.DeadlineExceeded
+		}
+		return "Decision: tabs", provider.Usage{}, nil
+	}
+	command(m, `/group "tabs" @moon-a @moon-b`)
+	pump(t, m, g, summarized)
+	if out := frame(m); !strings.Contains(out, "type /summarize to retry") {
+		t.Fatalf("failure not shown:\n%s", out)
+	}
+	fail = false // the summarizer runs only after /summarize below
+	command(m, "/summarize tabs")
+	pump(t, m, g, func(e group.Event) bool { return e.Kind == group.EventStatus && e.Info.Summary != "" })
+	if out := frame(m); !strings.Contains(out, "Decision summary") {
+		t.Errorf("retry not shown:\n%s", out)
+	}
+}

@@ -1,0 +1,102 @@
+# Primeiros passos
+
+*[English](getting-started.md)*
+
+Este passo a passo leva uns 20 minutos. No fim, dois moons em provedores diferentes discutiram uma tarefa real em um grupo, e um resumo da decisão está no canal deles, sem você copiar contexto de um para o outro.
+
+## 1. Conecte dois provedores
+
+O moons usa os CLIs oficiais em que você já está logado, ou uma chave de API guardada no chaveiro do sistema.
+
+```bash
+go install ./cmd/moons
+moons login                 # lista claude, grok e opencode com o estado de cada um
+moons login --api-key grok  # opcional: usar uma chave de API da xAI em vez do CLI do grok
+```
+
+Você precisa de pelo menos dois provedores conectados, por exemplo `claude` e `grok`. `moons login` sai com código 3 quando nenhum está.
+
+## 2. Crie dois moons
+
+No seu projeto:
+
+```
+.moons/
+  moons.yaml
+  moons/moon-ui/moon.yaml
+  moons/moon-dev/moon.yaml
+```
+
+`.moons/moons.yaml` declara um canal e os limites dos grupos:
+
+```yaml
+apiVersion: moons/v1
+channels:
+  - name: "#frontend"
+    purpose: UI work for the app
+defaults:
+  group:
+    max_turns: 12
+    max_tokens: 200000
+```
+
+`.moons/moons/moon-ui/moon.yaml`:
+
+```yaml
+apiVersion: moons/v1
+name: moon-ui
+provider: claude
+context:
+  max_tokens: 60000
+goals:
+  purpose: Owns the UI quality of the app.
+  tasks:
+    - Review UI changes
+channels: ["#frontend"]
+```
+
+`.moons/moons/moon-dev/moon.yaml` é igual, com `name: moon-dev`, `provider: grok` e um propósito de desenvolvedor. Depois confira:
+
+```bash
+moons validate   # sai com código 2 e lista cada problema como arquivo:campo: mensagem
+moons ls
+```
+
+[examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
+
+## 3. Converse com cada moon
+
+Rode `moons`. A barra lateral lista os moons, depois os canais, depois os grupos. Ctrl+N e Ctrl+P alternam entre eles; Enter envia, Esc cancela uma resposta.
+
+Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações fica apertada no celular: o que você mudaria?". Cada moon tem a própria janela de contexto e resume os turnos antigos quando ela enche.
+
+## 4. Abra um grupo
+
+Em qualquer moon, digite:
+
+```
+/group "Layout da página de configurações no celular" @moon-ui @moon-dev #frontend
+```
+
+A aba do grupo abre. Os moons se revezam, cada um vendo o tema e os últimos turnos, e a barra de status conta turnos e tokens contra os limites. Acrescente `--max-turns 6` para algo curto.
+
+- No limite o grupo para: `/extend [turnos]` continua, `/close` encerra.
+- Um moon termina a resposta com `RESOLVED: <decisão>` quando acha que o tema está resolvido. O grupo fecha quando todos os membros concordam, ou assim que um moon com `lead: true` diz isso.
+- `/close` encerra quando você quiser.
+
+## 5. Leia a decisão
+
+Quando o grupo fecha, o provedor do primeiro membro escreve um resumo da decisão: a decisão, os próximos passos, os pontos em aberto e os tokens usados. Ele aparece no fim da aba do grupo e é postado em `#frontend` como mensagem `group_decision`. Todo moon de `#frontend` recebe o resumo do canal no contexto no próximo turno.
+
+Se o resumo falhar (um erro do provedor, por exemplo), a transcrição continua salva; digite `/summarize` na aba do grupo para tentar de novo.
+
+Grupos encerrados ficam na barra lateral como histórico somente leitura, também depois de reiniciar. Um grupo que ainda estava aberto quando você saiu volta pausado: `/resume` ou `/close`.
+
+## Onde as coisas ficam
+
+| O quê | Onde |
+| --- | --- |
+| Arquivos dos moons | `.moons/` (projeto) ou `~/.config/atlana-moons/` (global) |
+| Conversas, canais, grupos | `.moons/state/` (projeto) ou `~/.local/share/atlana-moons/` |
+| Log | `~/.local/state/atlana-moons/moons.log` |
+| Chaves de API | só no chaveiro do sistema |

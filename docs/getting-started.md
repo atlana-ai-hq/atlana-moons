@@ -1,0 +1,102 @@
+# Getting started
+
+*[Português (Brasil)](getting-started.pt-BR.md)*
+
+This walkthrough takes about 20 minutes. At the end, two moons on different providers have discussed a real task in a group, and a decision summary sits in their channel, without you copying context between them.
+
+## 1. Connect two providers
+
+moons uses the official CLIs you're already logged in to, or an API key kept in the OS keychain.
+
+```bash
+go install ./cmd/moons
+moons login                 # lists claude, grok and opencode with their state
+moons login --api-key grok  # optional: use an xAI API key instead of the grok CLI
+```
+
+You need at least two providers connected, for example `claude` and `grok`. `moons login` exits 3 when none is.
+
+## 2. Create two moons
+
+In your project:
+
+```
+.moons/
+  moons.yaml
+  moons/moon-ui/moon.yaml
+  moons/moon-dev/moon.yaml
+```
+
+`.moons/moons.yaml` declares a channel and the group limits:
+
+```yaml
+apiVersion: moons/v1
+channels:
+  - name: "#frontend"
+    purpose: UI work for the app
+defaults:
+  group:
+    max_turns: 12
+    max_tokens: 200000
+```
+
+`.moons/moons/moon-ui/moon.yaml`:
+
+```yaml
+apiVersion: moons/v1
+name: moon-ui
+provider: claude
+context:
+  max_tokens: 60000
+goals:
+  purpose: Owns the UI quality of the app.
+  tasks:
+    - Review UI changes
+channels: ["#frontend"]
+```
+
+`.moons/moons/moon-dev/moon.yaml` is the same with `name: moon-dev`, `provider: grok` and a developer's purpose. Then check them:
+
+```bash
+moons validate   # exit 2 lists every problem as file:field: message
+moons ls
+```
+
+[examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
+
+## 3. Talk to each moon
+
+Run `moons`. The sidebar lists the moons, then the channels, then the groups. Ctrl+N and Ctrl+P switch between them; Enter sends, Esc cancels a reply.
+
+Ask each moon about the task, for example "The settings page feels cramped on mobile: what would you change?". Each moon keeps its own context window and compacts older turns when it fills up.
+
+## 4. Open a group
+
+From any moon, type:
+
+```
+/group "Settings page layout on mobile" @moon-ui @moon-dev #frontend
+```
+
+The group tab opens. The moons take turns, each seeing the topic and the last turns, and the status bar counts turns and tokens against the limits. Add `--max-turns 6` to keep it short.
+
+- At a limit the group stops: `/extend [turns]` continues it, `/close` ends it.
+- A moon ends its reply with `RESOLVED: <decision>` when it thinks the topic is settled. The group closes when every member agrees, or as soon as a moon with `lead: true` says so.
+- `/close` ends it yourself at any time.
+
+## 5. Read the decision
+
+When the group closes, the first member's provider writes a decision summary: the decision, the next steps, the open points and the tokens used. It shows at the end of the group tab and is posted to `#frontend` as a `group_decision` message. Every moon in `#frontend` gets the channel's summary in its context on its next turn.
+
+If the summary fails (a provider error, for example), the transcript is still saved; type `/summarize` in the group tab to retry.
+
+Closed groups stay in the sidebar as read-only history, also after you restart. A group that was still open when you quit comes back paused: `/resume` or `/close`.
+
+## Where things are kept
+
+| What | Where |
+| --- | --- |
+| Moon files | `.moons/` (project) or `~/.config/atlana-moons/` (global) |
+| Chats, channels, groups | `.moons/state/` (project) or `~/.local/share/atlana-moons/` |
+| Log | `~/.local/state/atlana-moons/moons.log` |
+| API keys | the OS keychain only |

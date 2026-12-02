@@ -74,6 +74,11 @@ type Info struct {
 	Resolution  string         `json:"resolution,omitempty"` // the RESOLVED line, if any
 	Usage       provider.Usage `json:"usage"`
 	Turns       int            `json:"turns"`
+	// Summary is the decision summary written when the group closed (US-9);
+	// SummaryPending means it failed and /summarize can retry it.
+	Summary        string `json:"summary,omitempty"`
+	SummaryPending bool   `json:"summary_pending,omitempty"`
+	SummaryError   string `json:"summary_error,omitempty"`
 
 	// Paused is not saved: an open group loaded after a restart, or one
 	// that reached a limit, waits for the user (resume, extend or close).
@@ -140,6 +145,10 @@ type Manager struct {
 	Dir     string // the state folder; groups go in Dir/groups
 	Members func(name string) (Member, bool)
 	Now     func() time.Time
+	// Summarize writes the decision summary of a closed group; nil writes none.
+	Summarize Summarizer
+	// Post sends the summary to the group's channel; nil posts nothing.
+	Post func(channel, groupID, text string) error
 
 	mu     sync.Mutex
 	groups map[string]*group
@@ -427,10 +436,16 @@ func (m *Manager) finish(g *group, st Status, reason CloseReason, resolution str
 	if resolution != "" {
 		g.info.Resolution = resolution
 	}
+	if m.Summarize != nil && len(g.turns) > 0 {
+		g.info.SummaryPending = true // until the summary is written
+	}
 	info := g.info
 	m.mu.Unlock()
 	_ = m.save(info)
 	m.emit(Event{Group: info.ID, Kind: EventStatus, Info: info})
+	if info.SummaryPending {
+		go func() { _ = m.SummarizeGroup(context.Background(), info.ID) }()
+	}
 }
 
 func (m *Manager) pause(g *group, atLimit bool) {

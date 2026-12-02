@@ -331,7 +331,11 @@ func (m *Model) send() tea.Cmd {
 		return nil
 	}
 	if id, ok := m.currentGroup(); ok {
-		m.note(id, roleNote, i18n.T("Moons take turns in a group; use /close, /extend or /resume here."))
+		if info, _ := m.grp.Get(id); info.Status == group.Closed || info.Status == group.Failed {
+			m.note(id, roleNote, i18n.T("This group is closed; its history is read-only. /summarize retries its summary."))
+		} else {
+			m.note(id, roleNote, i18n.T("Moons take turns in a group; use /close, /extend or /resume here."))
+		}
 		return nil
 	}
 	if mo == nil {
