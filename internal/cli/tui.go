@@ -13,6 +13,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
+	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -75,7 +76,7 @@ func (a *App) runTUI() (code int) {
 	var specs []moonspec.Moon
 	busDir := a.Env.DataDir
 	for _, l := range res.Moons {
-		if _, ok := drivers[l.Moon.Provider]; l.Valid && ok {
+		if _, ok := drivers[l.Moon.Provider+"/"+l.Moon.Auth]; l.Valid && ok {
 			specs = append(specs, l.Moon)
 			if l.Source == moonspec.SourceProject {
 				busDir = a.stateDir(l)
@@ -92,7 +93,7 @@ func (a *App) runTUI() (code int) {
 					if model == "" {
 						model = s.Model
 					}
-					return drivers[s.Provider], model, true
+					return drivers[s.Provider+"/"+s.Auth], model, true
 				}
 			}
 			return nil, "", false
@@ -103,6 +104,7 @@ func (a *App) runTUI() (code int) {
 		return ExitError
 	}
 	var moons []tui.Moon
+	members := map[string]group.Member{}
 	approvals := tui.NewScriptApprovals()
 	for _, l := range res.Moons {
 		if !l.Valid {
@@ -128,11 +130,22 @@ func (a *App) runTUI() (code int) {
 			continue
 		}
 		moons = append(moons, m)
+		members[l.Moon.Name] = group.DriverMember{Spec: l.Moon, Driver: d, System: moon.SystemPrompt(l.Moon)}
 	}
+	// Groups live next to the channels; ones left open by the last run come
+	// back paused.
+	groups := &group.Manager{Dir: busDir, Members: func(name string) (group.Member, bool) {
+		mb, ok := members[name]
+		return mb, ok
+	}}
+	if err := groups.Load(); err != nil {
+		log.Warn("groups", "err", err.Error())
+	}
+	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels))
+	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels), tui.WithGroups(groups, limits))
 	defer func() {
 		// A panic outside Bubble Tea's own handler: Bubble Tea has already
 		// restored the terminal by the time Run returns or unwinds.

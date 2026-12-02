@@ -18,6 +18,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
+	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -91,6 +92,11 @@ type Model struct {
 	subs     map[string]<-chan bus.ChannelMsg
 	feeds    map[string]*feed
 	queue    []approval // permission requests, oldest first (US-5)
+
+	grp         Groups // nil: no groups (US-8)
+	groupLimits group.Limits
+	groupIDs    []string
+	gviews      map[string]*groupView
 }
 
 // Option changes a new Model.
@@ -122,6 +128,7 @@ func New(moons []Moon, opts ...Option) *Model {
 		o(m)
 	}
 	m.loadChannels()
+	m.loadGroups()
 	m.layout()
 	return m
 }
@@ -143,6 +150,9 @@ func (m *Model) Init() tea.Cmd {
 		cmds = append(cmds, listen(mo))
 	}
 	cmds = append(cmds, m.channelCmds()...)
+	if m.grp != nil {
+		cmds = append(cmds, listenGroups(m.grp))
+	}
 	return tea.Batch(cmds...)
 }
 
@@ -207,6 +217,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case ChannelPostMsg:
 		return m, m.onChannelPost(msg)
 
+	case GroupEventMsg:
+		return m, m.onGroupEvent(msg.Event)
+
 	case frameMsg:
 		m.ticking = false
 		if m.dirty {
@@ -239,6 +252,9 @@ func (m *Model) currentName() string {
 	}
 	if c, ok := m.currentChannel(); ok {
 		return c.Name
+	}
+	if id, ok := m.currentGroup(); ok {
+		return id
 	}
 	return ""
 }
@@ -278,7 +294,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) selectMoon(i int) {
-	n := len(m.moons) + len(m.channels)
+	n := len(m.moons) + len(m.channels) + len(m.groupIDs)
 	if n == 0 {
 		return
 	}
@@ -314,6 +330,10 @@ func (m *Model) send() tea.Cmd {
 		m.postToChannel(c.Name, text)
 		return nil
 	}
+	if id, ok := m.currentGroup(); ok {
+		m.note(id, roleNote, i18n.T("Moons take turns in a group; use /close, /extend or /resume here."))
+		return nil
+	}
 	if mo == nil {
 		return nil
 	}
@@ -326,7 +346,7 @@ func (m *Model) send() tea.Cmd {
 }
 
 func (m *Model) note(name string, r role, text string) {
-	if m.channelNote(name, r, text) {
+	if m.channelNote(name, r, text) || m.groupNote(name, r, text) {
 		return
 	}
 	c := m.chats[name]
@@ -438,6 +458,14 @@ func (m *Model) refresh() {
 		}
 		return
 	}
+	if id, ok := m.currentGroup(); ok {
+		atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
+		m.vp.SetContent(strings.TrimRight(m.groupContent(id), "\n"))
+		if atBottom {
+			m.vp.GotoBottom()
+		}
+		return
+	}
 	if mo == nil {
 		m.vp.SetContent(styleFaint.Render(i18n.T("No moons. Create .moons/moons/<name>/moon.yaml and run `moons validate`.")))
 		return
@@ -502,6 +530,7 @@ func (m *Model) sidebar(h int) string {
 		b.WriteString(styleFaint.Render("  "+mo.Spec().Provider) + "\n")
 	}
 	b.WriteString(m.channelSidebar())
+	b.WriteString(m.groupSidebar())
 	b.WriteString("\n" + styleFaint.Render(i18n.T("ctrl+n/p switch")+"\n"+i18n.T("ctrl+c quit")))
 	return styleBorder.Width(sidebarWidth).Height(h).Render(b.String())
 }
@@ -510,6 +539,9 @@ func (m *Model) status() string {
 	mo := m.current()
 	if c, ok := m.currentChannel(); ok {
 		return m.channelStatus(c)
+	}
+	if id, ok := m.currentGroup(); ok {
+		return m.groupStatus(id)
 	}
 	if mo == nil {
 		return styleStatus.Width(m.width).Render(" moons")

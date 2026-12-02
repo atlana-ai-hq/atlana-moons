@@ -1,0 +1,20 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││Layout of the settings page                         │
+│○ moon-a                ││members: moon-a, moon-b                             │
+│  claude                ││open · turn 1/6 · tokens 120/200000                 │
+│○ moon-b                ││                                                    │
+│  claude                ││moon-a · 1                                          │
+│                        ││Use a sidebar.                                      │
+│Groups                  ││                                                    │
+│● Layout of the setti…  ││moon-b                                              │
+│                        ││thinking about it▍                                  │
+│ctrl+n/p switch         ││                                                    │
+│ctrl+c quit             ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ group · open · turn 1/6 · tokens 120/200000                                    
