@@ -3,6 +3,7 @@ package claudecli
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,6 +68,21 @@ func TestStreamArgsPermissionTool(t *testing.T) {
 	for _, a := range streamArgs(provider.Request{}, "cfg", "") {
 		if a == "--permission-prompt-tool" {
 			t.Error("no tool, no flag")
+		}
+	}
+}
+
+func TestAskedDenialsNotRepeated(t *testing.T) {
+	in := `{"type":"result","subtype":"success","is_error":false,"session_id":"s","permission_denials":[{"tool_name":"mcp__a__x","tool_use_id":"t","tool_input":{}}]}` + "\n"
+	for _, asked := range []bool{false, true} {
+		warns := 0
+		parse(strings.NewReader(in), func(e provider.Event) {
+			if e.Kind == provider.EventWarning {
+				warns++
+			}
+		}, asked)
+		if want := map[bool]int{false: 1, true: 0}[asked]; warns != want {
+			t.Errorf("asked=%v: %d warnings, want %d", asked, warns, want)
 		}
 	}
 }

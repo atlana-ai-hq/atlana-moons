@@ -199,7 +199,7 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 
 	go func() {
 		defer close(out)
-		done := parse(stdout, send)
+		done := parse(stdout, send, appr != nil)
 		_ = stdout.Close()
 		werr := cmd.Wait()
 		cleanup()
@@ -311,7 +311,9 @@ type streamEvent struct {
 }
 
 // parse reads stream-json lines and reports whether a result line arrived.
-func parse(r interface{ Read([]byte) (int, error) }, send func(provider.Event)) bool {
+// asked: the user already answered every denial in the TUI, so the result's
+// permission_denials are not repeated as warnings.
+func parse(r interface{ Read([]byte) (int, error) }, send func(provider.Event), asked bool) bool {
 	names := map[string]string{} // tool_use id → tool name
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
@@ -357,6 +359,9 @@ func parse(r interface{ Read([]byte) (int, error) }, send func(provider.Event)) 
 			}
 		case "result":
 			for _, d := range l.Denials {
+				if asked {
+					break
+				}
 				send(warnEvent(i18n.Sprintf("claude denied the tool %s: it isn't in this moon's allowlist", d.Tool)))
 			}
 			if l.Usage != nil {
