@@ -6,5 +6,33 @@
     "state": "connected",
     "version": "2.1.334",
     "plan": "pro"
+  },
+  {
+    "provider": "claude",
+    "driver": "anthropic-api",
+    "mode": "api_key",
+    "state": "error",
+    "hint": "API keys need a keychain; use subscription mode"
+  },
+  {
+    "provider": "grok",
+    "driver": "grok-cli",
+    "mode": "subscription",
+    "state": "not_installed",
+    "hint": "install the Grok CLI, or use an API key"
+  },
+  {
+    "provider": "grok",
+    "driver": "xai-api",
+    "mode": "api_key",
+    "state": "error",
+    "hint": "API keys need a keychain; use subscription mode"
+  },
+  {
+    "provider": "opencode",
+    "driver": "opencode-cli",
+    "mode": "subscription",
+    "state": "not_installed",
+    "hint": "install opencode (https://opencode.ai), or use an API key"
   }
 ]

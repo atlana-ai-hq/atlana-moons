@@ -30,7 +30,7 @@ func (m *Moon) blockOnBudget(text string, err error) {
 		err = &provider.Error{Code: provider.CodeBudgetExceeded, Message: i18n.T("the budget was ended")}
 	}
 	m.mu.Lock()
-	m.pending = text
+	m.blocked = text
 	m.state = BudgetExceeded
 	m.mu.Unlock()
 	m.emit(Event{Kind: EventError, Err: err})
@@ -52,8 +52,8 @@ func (m *Moon) RaiseBudget(ctx context.Context, n int) error {
 		return nil
 	}
 	m.state = Idle
-	pending := m.pending
-	m.pending = ""
+	pending := m.blocked
+	m.blocked = ""
 	m.mu.Unlock()
 	m.emit(Event{Kind: EventState, State: Idle})
 	if pending != "" {
@@ -66,7 +66,7 @@ func (m *Moon) RaiseBudget(ctx context.Context, n int) error {
 // the moon stays stopped until the budget is raised.
 func (m *Moon) EndBudget() {
 	m.mu.Lock()
-	m.pending = ""
+	m.blocked = ""
 	m.state = BudgetExceeded
 	m.mu.Unlock()
 	m.record(store.RoleSystem, "session ended at the budget", nil)

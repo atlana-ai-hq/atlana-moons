@@ -40,6 +40,17 @@ func budgetPrompt(mo Moon) string {
 	return i18n.Sprintf("Budget reached (%d / %d tokens). Type /budget <n> to raise it and resume, or /budget end to stop here.", used, limit)
 }
 
+func init() {
+	registerCommand("budget", "/budget <tokens>|end", func(m *Model, args []string) error {
+		mo := m.current()
+		if mo == nil {
+			return i18n.New("no moon selected")
+		}
+		m.budgetCommand(mo, strings.Join(append([]string{"/budget"}, args...), " "))
+		return nil
+	})
+}
+
 // budgetCommand handles `/budget <n>` and `/budget end`. It is parsed here,
 // on its own, so it doesn't depend on a slash command framework; ok is false
 // for any other input.
@@ -81,6 +92,6 @@ func (m *Model) onBudgetState(c *chat, e moon.Event) {
 		return
 	}
 	if mo := m.byName(e.Moon); mo != nil {
-		c.entries = append(c.entries, entry{roleNote, budgetPrompt(mo)})
+		c.entries = append(c.entries, entry{role: roleNote, text: budgetPrompt(mo)})
 	}
 }

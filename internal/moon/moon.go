@@ -37,15 +37,18 @@ const (
 type EventKind int
 
 const (
-	EventState     EventKind = iota + 1 // State changed
-	EventTurnStart                      // Text is the user input
-	EventDelta                          // Text is a piece of the reply
-	EventTurnDone                       // Text is the whole reply; Usage set
-	EventCancelled                      // the turn was cancelled
-	EventCompacted                      // Text is the new rolling summary; Turns is how many were folded
-	EventWarning                        // Text explains something that didn't stop the turn
-	EventError                          // Err is set; the turn ended
-	EventScript                         // Text describes a script run before the model call (US-6)
+	EventState      EventKind = iota + 1 // State changed
+	EventTurnStart                       // Text is the user input
+	EventDelta                           // Text is a piece of the reply
+	EventTurnDone                        // Text is the whole reply; Usage set
+	EventCancelled                       // the turn was cancelled
+	EventCompacted                       // Text is the new rolling summary; Turns is how many were folded
+	EventWarning                         // Text explains something that didn't stop the turn
+	EventError                           // Err is set; the turn ended
+	EventToolCall                        // Tool is set: the model called a tool (US-5)
+	EventToolResult                      // Tool is set: the tool's output (US-5)
+	EventPermission                      // Perm is set: answer it with Perm.Reply; no timeout (US-5)
+	EventScript                          // Text describes a script run before the model call (US-6)
 )
 
 // Event is something the moon reports.
@@ -57,6 +60,8 @@ type Event struct {
 	Turns int
 	Usage *provider.Usage
 	Err   error
+	Tool  *provider.ToolInfo   // EventToolCall, EventToolResult
+	Perm  *provider.Permission // EventPermission
 }
 
 // Config builds a Moon.
@@ -68,6 +73,22 @@ type Config struct {
 	// Scripts runs the moon's declared scripts before each model call; nil
 	// runs none.
 	Scripts *scripts.Gate
+
+	// Context, when set, adds to each turn: System is appended to the system
+	// prompt, Messages go right before the user input, and Usage (for
+	// example a channel summary refresh) is charged to this moon. An error
+	// is shown as a warning; what was returned is still used.
+	Context func(ctx context.Context, moon string) (TurnContext, error)
+	// AfterTurn, when set, gets each completed reply (for example to post
+	// to channels). An error is shown as a warning.
+	AfterTurn func(moon, reply string) error
+}
+
+// TurnContext is extra context for one turn (see Config.Context).
+type TurnContext struct {
+	System   string
+	Messages []provider.Message
+	Usage    provider.Usage
 }
 
 // ErrBusy means a turn is already running.
@@ -90,7 +111,11 @@ type Moon struct {
 	summary string
 	turns   []provider.Message // since the last summary
 	usage   provider.Usage
-	pending string // input blocked by the budget, sent again when it is raised
+	blocked string // input blocked by the budget, sent again when it is raised
+
+	extra     func(ctx context.Context, moon string) (TurnContext, error)
+	afterTurn func(moon, reply string) error
+	pending   int // permission requests not answered yet
 }
 
 // New creates a moon and restores its context from the store.
@@ -98,6 +123,7 @@ func New(cfg Config) (*Moon, error) {
 	m := &Moon{
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
 		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts,
+		extra: cfg.Context, afterTurn: cfg.AfterTurn,
 	}
 	if m.now == nil {
 		m.now = time.Now
@@ -185,7 +211,7 @@ func (m *Moon) Send(ctx context.Context, text string) error {
 		return nil
 	}
 	m.mu.Lock()
-	if m.state == Running {
+	if m.state == Running || m.state == WaitingApproval {
 		m.mu.Unlock()
 		return ErrBusy
 	}
@@ -267,9 +293,15 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	}
 
 	prompt := m.runScripts(ctx, input)
+	tc := m.turnContext(ctx)
 	m.mu.Lock()
-	req := provider.Request{Model: m.spec.Model, System: system, Messages: m.messages(prompt)}
+	req := provider.Request{Model: m.spec.Model, System: system + tc.System, Messages: m.messages(prompt)}
 	m.mu.Unlock()
+	if len(tc.Messages) > 0 {
+		last := req.Messages[len(req.Messages)-1]
+		req.Messages = append(append(req.Messages[:len(req.Messages)-1], tc.Messages...), last)
+	}
+	req.MCP, req.AllowedTools = m.toolSet()
 	reply, usage, err := m.stream(ctx, req, true)
 	// Write everything first, then report: once a moon says it is idle or in
 	// error, nothing of this turn is still being written.
@@ -293,13 +325,37 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 		m.mu.Unlock()
 		m.record(store.RoleAssistant, reply, usage)
 		final = Event{Kind: EventTurnDone, Text: reply, Usage: usage}
+		if m.afterTurn != nil {
+			if err := m.afterTurn(m.spec.Name, reply); err != nil {
+				m.emit(Event{Kind: EventWarning, Text: err.Error()})
+			}
+		}
 	}
 	m.saveState()
 	m.mu.Lock()
 	m.cancel = nil
+	m.pending = 0
 	m.mu.Unlock()
 	m.emit(final)
 	m.setState(next)
+}
+
+// turnContext asks Config.Context for this turn's extra context and charges
+// its usage to the moon.
+func (m *Moon) turnContext(ctx context.Context) TurnContext {
+	if m.extra == nil {
+		return TurnContext{}
+	}
+	tc, err := m.extra(ctx, m.spec.Name)
+	if err != nil {
+		m.emit(Event{Kind: EventWarning, Text: err.Error()})
+	}
+	m.mu.Lock()
+	m.usage.In += tc.Usage.In
+	m.usage.Out += tc.Usage.Out
+	m.usage.CostUSD += tc.Usage.CostUSD
+	m.mu.Unlock()
+	return tc
 }
 
 // stream runs one provider call. With live set, deltas are emitted.
@@ -329,6 +385,8 @@ func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (str
 			m.usage.CostUSD += e.Usage.CostUSD
 			m.mu.Unlock()
 			m.meter.Add(*e.Usage)
+		case provider.EventToolCall, provider.EventToolResult, provider.EventPermissionRequest, provider.EventWarning:
+			m.onToolEvent(e)
 		case provider.EventError:
 			if e.Err.Code == provider.CodeStreamParse {
 				m.emit(Event{Kind: EventWarning, Text: e.Err.Message})

@@ -18,6 +18,7 @@ func tuiEnv(t *testing.T) Env {
 	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{
 		"moons/moon-a/moon.yaml": moonFile("moon-a", "sonnet"),
 		"moons/moon-g/moon.yaml": strings.Replace(moonFile("moon-g", "grok-4"), "provider: claude", "provider: grok", 1),
+		"moons/moon-o/moon.yaml": strings.Replace(moonFile("moon-o", "x"), "provider: claude", "provider: opencode\nauth: api_key", 1),
 		"moons/moon-x/moon.yaml": "apiVersion: moons/v1\nname: moon-x\nprovider: claude\n",
 	})
 	return env
@@ -34,13 +35,15 @@ func TestRunTUI(t *testing.T) {
 	if got == nil {
 		t.Fatal("the TUI did not start")
 	}
-	for _, want := range []string{"skipping moon-g: provider grok isn't supported yet", "skipping moon-x: invalid moon file"} {
+	for _, want := range []string{"skipping moon-o: provider opencode with auth api_key isn't supported yet", "skipping moon-x: invalid moon file"} {
 		if !strings.Contains(e.String(), want) {
 			t.Errorf("stderr lacks %q:\n%s", want, e.String())
 		}
 	}
-	if !strings.Contains(got.View().Content, "moon-a") {
-		t.Error("the valid claude moon must be in the TUI")
+	for _, name := range []string{"moon-a", "moon-g"} {
+		if !strings.Contains(got.View().Content, name) {
+			t.Errorf("the valid moon %s must be in the TUI", name)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(env.LogDir, "moons.log")); err != nil {
 		t.Errorf("no log file: %v", err)

@@ -11,6 +11,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
+	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -41,7 +43,16 @@ func (a *App) logger() (*slog.Logger, func()) {
 	if err != nil {
 		return slog.New(slog.DiscardHandler), func() {}
 	}
-	return slog.New(slog.NewJSONHandler(f, nil)), func() { f.Close() }
+	return slog.New(slog.NewJSONHandler(f, auth.LogOptions())), func() { f.Close() }
+}
+
+// driverMode is how a driver reaches its provider: drivers that report no
+// mode are subscription (CLI) drivers.
+func driverMode(d provider.Driver) provider.Mode {
+	if m, ok := d.(interface{ Mode() provider.Mode }); ok {
+		return m.Mode()
+	}
+	return provider.ModeSubscription
 }
 
 // runTUI opens the terminal app with every valid moon whose provider has a driver.
@@ -57,7 +68,39 @@ func (a *App) runTUI() (code int) {
 	}
 	drivers := map[string]provider.Driver{}
 	for _, d := range a.drivers() {
-		drivers[d.Provider()] = d
+		drivers[d.Provider()+"/"+string(driverMode(d))] = d
+	}
+	// Channels: membership from the moon files; the summary refresh runs on
+	// the reading moon's driver (with defaults.summary_model when set).
+	var specs []moonspec.Moon
+	busDir := a.Env.DataDir
+	for _, l := range res.Moons {
+		if _, ok := drivers[l.Moon.Provider]; l.Valid && ok {
+			specs = append(specs, l.Moon)
+			if l.Source == moonspec.SourceProject {
+				busDir = a.stateDir(l)
+			}
+		}
+	}
+	summaryModel := res.Settings.Defaults.SummaryModel
+	channels, err := bus.New(bus.Config{
+		Store: store.New(busDir), Channels: res.Settings.Channels, Moons: specs,
+		Summarize: bus.DriverSummarizer(func(name string) (provider.Driver, string, bool) {
+			for _, s := range specs {
+				if s.Name == name {
+					model := summaryModel
+					if model == "" {
+						model = s.Model
+					}
+					return drivers[s.Provider], model, true
+				}
+			}
+			return nil, "", false
+		}),
+	})
+	if err != nil {
+		a.errorf(err.Error())
+		return ExitError
 	}
 	var moons []tui.Moon
 	approvals := tui.NewScriptApprovals()
@@ -66,9 +109,9 @@ func (a *App) runTUI() (code int) {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: invalid moon file (run `moons validate`)", l.Moon.Name))
 			continue
 		}
-		d, ok := drivers[l.Moon.Provider]
+		d, ok := drivers[l.Moon.Provider+"/"+l.Moon.Auth]
 		if !ok {
-			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s isn't supported yet", l.Moon.Name, l.Moon.Provider))
+			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue
 		}
 		st := store.New(a.stateDir(l))
@@ -76,7 +119,10 @@ func (a *App) runTUI() (code int) {
 			Moon: l.Moon.Name, Scripts: l.Moon.Scripts, Approvals: st, Approve: approvals.Approve,
 			Runner: scripts.Runner{Root: a.Env.Cwd, MoonDir: l.Dir},
 		}
-		m, err := moon.New(moon.Config{Spec: l.Moon, Driver: d, Store: st, Scripts: gate})
+		m, err := moon.New(moon.Config{
+			Spec: l.Moon, Driver: d, Store: st, Scripts: gate,
+			Context: channels.Context, AfterTurn: channels.AfterTurn,
+		})
 		if err != nil {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: %v", l.Moon.Name, err))
 			continue
@@ -86,7 +132,7 @@ func (a *App) runTUI() (code int) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals))
+	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels))
 	defer func() {
 		// A panic outside Bubble Tea's own handler: Bubble Tea has already
 		// restored the terminal by the time Run returns or unwinds.

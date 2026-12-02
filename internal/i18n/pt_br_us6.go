@@ -11,6 +11,7 @@ func init() {
 		"script %s approved":                    "script %s aprovado",
 		"Run script %s (`%s`)? y = yes, n = no": "Rodar o script %s (`%s`)? y = sim, n = não",
 		"Script %s changed since you approved it. Run it (`%s`)? y = yes, n = no": "O script %s mudou desde que você o aprovou. Rodar (`%s`)? y = sim, n = não",
+		"no moon selected": "nenhum moon selecionado",
 	})
 }
 
@@ -25,5 +26,6 @@ func init() {
 		"session ended at its budget; /budget <n> resumes it":  "sessão encerrada no orçamento; /budget <n> a retoma",
 		"budget set to %d tokens":                              "orçamento definido em %d tokens",
 		"Budget reached (%d / %d tokens). Type /budget <n> to raise it and resume, or /budget end to stop here.": "Orçamento atingido (%d / %d tokens). Digite /budget <n> para aumentá-lo e continuar, ou /budget end para parar aqui.",
+		"no moon selected": "nenhum moon selecionado",
 	})
 }

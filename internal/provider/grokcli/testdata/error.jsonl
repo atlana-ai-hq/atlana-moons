@@ -1,0 +1,2 @@
+{"type":"message_start","message":{"id":"msg_2","type":"message","role":"assistant","content":[],"usage":{"input_tokens":10,"output_tokens":0}}}
+{"type":"error","error":{"type":"rate_limit_error","message":"You have reached your usage limit"}}

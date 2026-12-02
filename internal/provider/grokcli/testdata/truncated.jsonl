@@ -1,0 +1,2 @@
+{"type":"message_start","message":{"id":"msg_5","type":"message","role":"assistant","content":[],"usage":{"input_tokens":5,"output_tokens":0}}}
+{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"cut"}}
