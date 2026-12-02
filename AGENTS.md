@@ -1,0 +1,34 @@
+# AGENTS.md
+
+Instructions for coding agents (and people) who edit this repository.
+
+## What it is
+
+`moons` is a terminal app (Go + Bubble Tea) that runs a team of AI agents, called moons. Each moon has its own context window, goals, skills, MCP tools and token-saving scripts, and moons talk through channels and groups. The plan (PRD, story map, tech spec, stories) lives outside the repo: see `.atlana/plan`.
+
+## Map
+
+- `cmd/moons/`: `main`; it only builds `cli.App` with the real environment and picks the language.
+- `internal/cli/`: the commands (standard library `flag`, no framework).
+- `internal/i18n/`: message translation. English is the source text and the catalog key; `pt_br_*.go` holds the Brazilian Portuguese catalog.
+- `internal/config/`: the global settings file (never secrets).
+- `internal/provider/`: the `Driver` contract; one subpackage per driver (`claudecli/`, …).
+
+## Commands
+
+```bash
+gofmt -l .            # must print nothing
+go vet ./...
+go test -race ./...
+go test ./internal/cli -update   # rewrite golden files after an intended output change
+```
+
+## Rules
+
+- Subscriptions go **only** through the provider's official CLI. Never read, copy or refresh a CLI's credentials, and never print account details (email, org).
+- API keys live only in the OS keychain: never in files, argv or logs.
+- Everything that comes from the system goes through `cli.Env` (config dir, `LookPath`, command runner). Tests must not touch the real HOME: use `t.TempDir()` and fake runners.
+- Code, comments, tests and docs are in English. User-facing messages go through `internal/i18n` with a pt-BR entry (`TestCatalogCoversCode` checks it).
+- New dependencies only with a reason in the PR.
+- Commit messages follow Conventional Commits.
+- The repo is private until the maintainers decide otherwise.
