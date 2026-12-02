@@ -1,0 +1,2 @@
+PROVIDER  MODE          STATUS         DETAILS
+claude    subscription  not_logged_in  run `claude` and log in, then retry

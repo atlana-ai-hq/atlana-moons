@@ -1,0 +1,10 @@
+[
+  {
+    "provider": "claude",
+    "driver": "claude-cli",
+    "mode": "subscription",
+    "state": "not_logged_in",
+    "version": "2.1.334",
+    "hint": "run `claude` and log in, then retry"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "provider": "claude",
+    "driver": "claude-cli",
+    "mode": "subscription",
+    "state": "connected",
+    "version": "2.1.334",
+    "plan": "pro"
+  }
+]
