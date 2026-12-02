@@ -84,6 +84,7 @@ const (
 	EventUsage
 	EventDone
 	EventError
+	EventWarning // Text explains something that didn't stop the call (US-5: an MCP server failed)
 )
 
 // ToolInfo describes a tool call or its result.

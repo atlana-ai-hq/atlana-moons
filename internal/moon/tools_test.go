@@ -1,0 +1,113 @@
+package moon
+
+import (
+	"context"
+	"reflect"
+	"testing"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+)
+
+func TestTurnPassesOnlyAllowedTools(t *testing.T) {
+	s := spec(100000)
+	s.Tools.MCP = []moonspec.MCPServer{{Server: "atlana", Command: "atlana", Args: []string{"mcp"}, Allow: []string{"validate"}}}
+	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+	m := newMoon(t, s, d, nil)
+	if err := m.Send(context.Background(), "hi"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, m, EventTurnDone)
+	r := d.reqs[0]
+	if len(r.MCP) != 1 || r.MCP[0].Name != "atlana" || !reflect.DeepEqual(r.MCP[0].Args, []string{"mcp"}) {
+		t.Errorf("MCP %+v", r.MCP)
+	}
+	if !reflect.DeepEqual(r.AllowedTools, []string{"mcp__atlana__validate"}) {
+		t.Errorf("allowed %v", r.AllowedTools)
+	}
+}
+
+func TestToolEventsAndWarnings(t *testing.T) {
+	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) {
+		return append([]provider.Event{
+			{Kind: provider.EventWarning, Text: `MCP server "broken" is not available (failed)`},
+			{Kind: provider.EventToolCall, Tool: &provider.ToolInfo{ID: "t1", Name: "mcp__atlana__doctor", Input: "{}"}},
+			{Kind: provider.EventToolResult, Tool: &provider.ToolInfo{ID: "t1", Name: "mcp__atlana__doctor", Output: "ok"}},
+		}, text("done")...), false
+	}}
+	m := newMoon(t, spec(100000), d, nil)
+	_ = m.Send(context.Background(), "hi")
+	got := until(t, m, EventTurnDone)
+	var kinds []EventKind
+	for _, e := range got {
+		switch e.Kind {
+		case EventWarning, EventToolCall, EventToolResult:
+			kinds = append(kinds, e.Kind)
+		}
+	}
+	if !reflect.DeepEqual(kinds, []EventKind{EventWarning, EventToolCall, EventToolResult}) {
+		t.Errorf("kinds %v", kinds)
+	}
+	if got[len(got)-1].Text != "done" {
+		t.Errorf("a failed MCP server must not stop the turn: %+v", got[len(got)-1])
+	}
+}
+
+// permDriver asks for permission and waits for the answer, with no timeout.
+type permDriver struct {
+	fakeDriver
+	answers chan bool
+}
+
+func (p *permDriver) Stream(ctx context.Context, req provider.Request) (<-chan provider.Event, error) {
+	ch := make(chan provider.Event)
+	go func() {
+		defer close(ch)
+		for i := 0; i < 2; i++ {
+			ch <- provider.Event{Kind: provider.EventPermissionRequest, Perm: &provider.Permission{
+				Tool: "mcp__atlana__plan_install", Summary: "{}", Reply: func(allow bool) { p.answers <- allow },
+			}}
+		}
+		for i := 0; i < 2; i++ {
+			select {
+			case <-p.answers:
+			case <-ctx.Done():
+				return
+			}
+		}
+		for _, e := range text("installed") {
+			ch <- e
+		}
+	}()
+	return ch, nil
+}
+
+func TestPermissionWaitsForEveryAnswer(t *testing.T) {
+	d := &permDriver{answers: make(chan bool, 4)}
+	m := newMoon(t, spec(100000), &d.fakeDriver, nil)
+	m.drv = d
+	_ = m.Send(context.Background(), "install it")
+	first := until(t, m, EventPermission)
+	second := until(t, m, EventPermission)
+	p1, p2 := first[len(first)-1].Perm, second[len(second)-1].Perm
+	if m.State() != WaitingApproval {
+		t.Fatalf("state %s", m.State())
+	}
+	if err := m.Send(context.Background(), "again"); !IsBusy(err) {
+		t.Errorf("a moon waiting for approval is busy: %v", err)
+	}
+	p1.Reply(true)
+	p1.Reply(false) // only the first answer counts
+	if m.State() != WaitingApproval {
+		t.Errorf("one request is still open: %s", m.State())
+	}
+	p2.Reply(false)
+	got := until(t, m, EventTurnDone)
+	if got[len(got)-1].Text != "installed" {
+		t.Errorf("reply %+v", got[len(got)-1])
+	}
+	waitState(t, m, Idle)
+	if len(d.answers) != 0 {
+		t.Errorf("extra answers reached the driver: %d", len(d.answers))
+	}
+}
