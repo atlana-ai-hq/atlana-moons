@@ -55,9 +55,13 @@ go run ./cmd/moons --lang pt-BR login
 | Enter | send the prompt |
 | Alt+Enter | new line |
 | Esc | cancel the moon's reply |
-| Ctrl+N / Ctrl+P | next / previous moon |
+| ← / → (empty prompt), Alt+← / Alt+→, Ctrl+N / Ctrl+P | previous / next moon, channel or group |
+| Click in the sidebar | select that moon, channel or group |
+| ↑ / ↓ | bring back earlier prompts (on the prompt's first / last line) |
 | PgUp / PgDn, mouse wheel | scroll the chat |
 | Ctrl+C | quit |
+
+The mouse is captured for clicks and the wheel; to select text with the mouse, hold Option (macOS Terminal, iTerm2) or Shift (most other terminals).
 
 Each moon keeps its own context window: when it passes `compact_at`, older turns are summarized and the chat shows a note. Logs: `~/.local/state/atlana-moons/moons.log`.
 

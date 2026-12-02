@@ -8,7 +8,7 @@
 │Groups                  ││Open points:                                        │
 │✓ tabs                  ││- none                                              │
 │                        ││                                                    │
-│ctrl+n/p switch         ││Tokens used: 280 (2 turns)                          │
+│←/→ switch              ││Tokens used: 280 (2 turns)                          │
 │ctrl+c quit             ││                                                    │
 │                        ││Read-only history.                                  │
 │                        │╰────────────────────────────────────────────────────╯

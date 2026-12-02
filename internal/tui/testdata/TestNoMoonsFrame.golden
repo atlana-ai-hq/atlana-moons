@@ -1,7 +1,7 @@
 ╭────────────────────────╮╭────────────────────────────────────────────────────╮
 │Moons                   ││No moons. Create .moons/moons/<name>/moon.yaml and r│
 │                        ││                                                    │
-│ctrl+n/p switch         ││                                                    │
+│←/→ switch              ││                                                    │
 │ctrl+c quit             ││                                                    │
 │                        ││                                                    │
 │                        ││                                                    │

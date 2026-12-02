@@ -35,11 +35,11 @@ const (
 )
 
 var (
-	styleTool      = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
-	styleToolOut   = lipgloss.NewStyle().Faint(true)
-	styleApprove   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("11"))
-	styleBadge     = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("11"))
-	styleToolError = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+	styleTool      = lipgloss.NewStyle().Foreground(colorThird)
+	styleToolOut   = lipgloss.NewStyle().Foreground(colorMuted)
+	styleApprove   = lipgloss.NewStyle().Bold(true).Foreground(colorWarn)
+	styleBadge     = lipgloss.NewStyle().Bold(true).Foreground(colorWarn)
+	styleToolError = lipgloss.NewStyle().Foreground(colorBad)
 )
 
 // toolLabel shows "mcp__server__tool" as "server/tool".

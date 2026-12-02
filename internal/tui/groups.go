@@ -374,7 +374,7 @@ func (m *Model) groupSidebar() string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n" + lipgloss.NewStyle().Bold(true).Render(i18n.T("Groups")) + "\n")
+	b.WriteString("\n" + styleHeading.Render(i18n.T("Groups")) + "\n")
 	base := len(m.moons) + len(m.channels)
 	for i, id := range m.groupIDs {
 		info, _ := m.grp.Get(id)
