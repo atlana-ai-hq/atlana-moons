@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/budget"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -80,6 +81,7 @@ type Moon struct {
 	now    func() time.Time
 	events chan Event
 	gate   *scripts.Gate
+	meter  *budget.Meter
 
 	mu      sync.Mutex
 	state   State
@@ -88,6 +90,7 @@ type Moon struct {
 	summary string
 	turns   []provider.Message // since the last summary
 	usage   provider.Usage
+	pending string // input blocked by the budget, sent again when it is raised
 }
 
 // New creates a moon and restores its context from the store.
@@ -102,6 +105,7 @@ func New(cfg Config) (*Moon, error) {
 	if err := m.restore(); err != nil {
 		return nil, err
 	}
+	m.meter = budget.New(m.spec.Budget.MaxTokensPerSession, budget.Totals{In: m.usage.In, Out: m.usage.Out})
 	return m, nil
 }
 
@@ -184,6 +188,11 @@ func (m *Moon) Send(ctx context.Context, text string) error {
 	if m.state == Running {
 		m.mu.Unlock()
 		return ErrBusy
+	}
+	if err := m.meter.Check(); err != nil || m.state == BudgetExceeded {
+		m.mu.Unlock()
+		m.blockOnBudget(text, err)
+		return nil
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	m.cancel = cancel
@@ -276,6 +285,9 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	case err != nil:
 		m.mu.Unlock()
 		final, next = Event{Kind: EventError, Err: err}, Error
+		if isBudget(err) {
+			next = BudgetExceeded
+		}
 	default:
 		m.turns = append(m.turns, provider.Message{Role: "assistant", Text: reply})
 		m.mu.Unlock()
@@ -292,6 +304,9 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 
 // stream runs one provider call. With live set, deltas are emitted.
 func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (string, *provider.Usage, error) {
+	if err := m.meter.Check(); err != nil {
+		return "", nil, err
+	}
 	ch, err := m.drv.Stream(ctx, req)
 	if err != nil {
 		return "", nil, err
@@ -313,6 +328,7 @@ func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (str
 			m.usage.Out += e.Usage.Out
 			m.usage.CostUSD += e.Usage.CostUSD
 			m.mu.Unlock()
+			m.meter.Add(*e.Usage)
 		case provider.EventError:
 			if e.Err.Code == provider.CodeStreamParse {
 				m.emit(Event{Kind: EventWarning, Text: e.Err.Message})
