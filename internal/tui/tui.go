@@ -1,0 +1,468 @@
+// Package tui is the moons terminal app (Bubble Tea): a sidebar of moons, the
+// selected moon's chat, a prompt and a status bar. Moon events reach the
+// model as messages; streamed text is coalesced into at most one chat redraw
+// per frame (30 fps).
+package tui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/textarea"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/glamour/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+)
+
+// Moon is what the TUI needs from a moon (*moon.Moon implements it).
+type Moon interface {
+	Name() string
+	Spec() moonspec.Moon
+	State() moon.State
+	Usage() provider.Usage
+	Send(ctx context.Context, text string) error
+	Cancel()
+	Events() <-chan moon.Event
+}
+
+// Frame is the redraw interval for streamed text.
+const Frame = time.Second / 30
+
+const sidebarWidth = 26
+
+// MoonEventMsg carries a moon event into Update.
+type MoonEventMsg struct{ Event moon.Event }
+
+type frameMsg struct{}
+
+type role int
+
+const (
+	roleUser role = iota
+	roleMoon
+	roleNote
+	roleError
+)
+
+type entry struct {
+	role role
+	text string
+}
+
+type chat struct {
+	entries   []entry
+	streaming strings.Builder
+	live      bool
+}
+
+// Model is the root Bubble Tea model.
+type Model struct {
+	moons   []Moon
+	sel     int
+	chats   map[string]*chat
+	vp      viewport.Model
+	ta      textarea.Model
+	width   int
+	height  int
+	dirty   bool
+	ticking bool
+	md      *glamour.TermRenderer
+	mdW     int
+	plain   bool // no markdown rendering (tests)
+	ctx     context.Context
+}
+
+// Option changes a new Model.
+type Option func(*Model)
+
+// WithContext sets the context moon turns run under.
+func WithContext(ctx context.Context) Option { return func(m *Model) { m.ctx = ctx } }
+
+// PlainText turns off markdown rendering (used by golden tests).
+func PlainText() Option { return func(m *Model) { m.plain = true } }
+
+// New builds the model for the given moons.
+func New(moons []Moon, opts ...Option) *Model {
+	ta := textarea.New()
+	ta.Placeholder = i18n.T("Message the moon · Enter sends · Alt+Enter new line · Esc cancels")
+	ta.ShowLineNumbers = false
+	ta.Prompt = ""
+	ta.SetHeight(3)
+	ta.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("alt+enter", "ctrl+j"))
+	ta.Focus()
+	m := &Model{
+		moons: moons, chats: map[string]*chat{}, vp: viewport.New(), ta: ta,
+		width: 80, height: 24, ctx: context.Background(),
+	}
+	for _, mo := range moons {
+		m.chats[mo.Name()] = &chat{}
+	}
+	for _, o := range opts {
+		o(m)
+	}
+	m.layout()
+	return m
+}
+
+func listen(mo Moon) tea.Cmd {
+	return func() tea.Msg {
+		e, ok := <-mo.Events()
+		if !ok {
+			return nil
+		}
+		return MoonEventMsg{Event: e}
+	}
+}
+
+// Init starts listening to every moon.
+func (m *Model) Init() tea.Cmd {
+	cmds := []tea.Cmd{textarea.Blink}
+	for _, mo := range m.moons {
+		cmds = append(cmds, listen(mo))
+	}
+	return tea.Batch(cmds...)
+}
+
+func (m *Model) current() Moon {
+	if len(m.moons) == 0 {
+		return nil
+	}
+	return m.moons[m.sel]
+}
+
+func (m *Model) byName(name string) Moon {
+	for _, mo := range m.moons {
+		if mo.Name() == name {
+			return mo
+		}
+	}
+	return nil
+}
+
+func (m *Model) layout() {
+	chatW := m.width - sidebarWidth
+	if chatW < 20 {
+		chatW = 20
+	}
+	m.ta.SetWidth(chatW - 2)
+	vh := m.height - m.ta.Height() - 2 /* prompt border */ - 1 /* status */ - 2 /* chat border */
+	if vh < 3 {
+		vh = 3
+	}
+	m.vp.SetWidth(chatW - 2)
+	m.vp.SetHeight(vh)
+	m.refresh()
+}
+
+func (m *Model) tick() tea.Cmd {
+	if m.ticking {
+		return nil
+	}
+	m.ticking = true
+	return tea.Tick(Frame, func(time.Time) tea.Msg { return frameMsg{} })
+}
+
+// Update implements tea.Model.
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+		m.layout()
+		return m, nil
+
+	case MoonEventMsg:
+		cmd := m.onEvent(msg.Event)
+		next := tea.Cmd(nil)
+		if mo := m.byName(msg.Event.Moon); mo != nil {
+			next = listen(mo)
+		}
+		return m, tea.Batch(cmd, next)
+
+	case frameMsg:
+		m.ticking = false
+		if m.dirty {
+			m.refresh()
+		}
+		if c := m.chats[m.currentName()]; c != nil && c.live {
+			return m, m.tick()
+		}
+		return m, nil
+
+	case tea.MouseWheelMsg:
+		var cmd tea.Cmd
+		m.vp, cmd = m.vp.Update(msg)
+		return m, cmd
+
+	case tea.KeyPressMsg:
+		return m.onKey(msg)
+	}
+	var cmd tea.Cmd
+	m.ta, cmd = m.ta.Update(msg)
+	return m, cmd
+}
+
+func (m *Model) currentName() string {
+	if c := m.current(); c != nil {
+		return c.Name()
+	}
+	return ""
+}
+
+func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		for _, mo := range m.moons {
+			mo.Cancel()
+		}
+		return m, tea.Quit
+	case "esc":
+		if c := m.current(); c != nil && c.State() == moon.Running {
+			c.Cancel()
+		}
+		return m, nil
+	case "ctrl+n", "ctrl+down":
+		m.selectMoon(m.sel + 1)
+		return m, nil
+	case "ctrl+p", "ctrl+up":
+		m.selectMoon(m.sel - 1)
+		return m, nil
+	case "pgup", "pgdown", "ctrl+u", "ctrl+d":
+		var cmd tea.Cmd
+		m.vp, cmd = m.vp.Update(msg)
+		return m, cmd
+	case "enter":
+		return m, m.send()
+	}
+	var cmd tea.Cmd
+	m.ta, cmd = m.ta.Update(msg)
+	return m, cmd
+}
+
+func (m *Model) selectMoon(i int) {
+	if len(m.moons) == 0 {
+		return
+	}
+	m.sel = (i + len(m.moons)) % len(m.moons)
+	m.refresh()
+	m.vp.GotoBottom()
+}
+
+// SelectMoon selects a moon by name (used by tests and the app).
+func (m *Model) SelectMoon(name string) {
+	for i, mo := range m.moons {
+		if mo.Name() == name {
+			m.selectMoon(i)
+		}
+	}
+}
+
+func (m *Model) send() tea.Cmd {
+	mo := m.current()
+	text := strings.TrimSpace(m.ta.Value())
+	if mo == nil || text == "" {
+		return nil
+	}
+	if err := mo.Send(m.ctx, text); err != nil {
+		m.note(mo.Name(), roleError, err.Error())
+		return nil
+	}
+	m.ta.Reset()
+	return nil
+}
+
+func (m *Model) note(name string, r role, text string) {
+	c := m.chats[name]
+	if c == nil {
+		return
+	}
+	c.entries = append(c.entries, entry{r, text})
+	if name == m.currentName() {
+		m.refresh()
+	}
+}
+
+func (m *Model) onEvent(e moon.Event) tea.Cmd {
+	c := m.chats[e.Moon]
+	if c == nil {
+		return nil
+	}
+	visible := e.Moon == m.currentName()
+	switch e.Kind {
+	case moon.EventTurnStart:
+		c.entries = append(c.entries, entry{roleUser, e.Text})
+		c.streaming.Reset()
+		c.live = true
+	case moon.EventDelta:
+		c.streaming.WriteString(e.Text)
+		if visible {
+			m.dirty = true
+			return m.tick()
+		}
+		return nil
+	case moon.EventTurnDone:
+		c.entries = append(c.entries, entry{roleMoon, e.Text})
+		c.streaming.Reset()
+		c.live = false
+	case moon.EventCancelled:
+		if s := c.streaming.String(); s != "" {
+			c.entries = append(c.entries, entry{roleMoon, s})
+		}
+		c.entries = append(c.entries, entry{roleNote, i18n.T("cancelled")})
+		c.streaming.Reset()
+		c.live = false
+	case moon.EventCompacted:
+		c.entries = append(c.entries, entry{roleNote, i18n.Sprintf("context compacted: %d older turns summarized", e.Turns)})
+	case moon.EventWarning:
+		c.entries = append(c.entries, entry{roleNote, e.Text})
+	case moon.EventError:
+		c.entries = append(c.entries, entry{roleError, e.Err.Error()})
+		c.streaming.Reset()
+		c.live = false
+	case moon.EventState:
+		// The sidebar and status bar read the state at render time.
+	}
+	if visible {
+		m.refresh()
+	}
+	return nil
+}
+
+var (
+	styleUser   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("12"))
+	styleMoon   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("13"))
+	styleNote   = lipgloss.NewStyle().Faint(true).Italic(true)
+	styleError  = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+	styleSel    = lipgloss.NewStyle().Bold(true).Reverse(true)
+	styleFaint  = lipgloss.NewStyle().Faint(true)
+	styleBorder = lipgloss.NewStyle().Border(lipgloss.RoundedBorder())
+	styleStatus = lipgloss.NewStyle().Reverse(true)
+)
+
+func (m *Model) markdown(s string) string {
+	if m.plain {
+		return s
+	}
+	w := m.vp.Width() - 2
+	if m.md == nil || m.mdW != w {
+		r, err := glamour.NewTermRenderer(glamour.WithStandardStyle("dark"), glamour.WithWordWrap(w))
+		if err != nil {
+			return s
+		}
+		m.md, m.mdW = r, w
+	}
+	out, err := m.md.Render(s)
+	if err != nil {
+		return s
+	}
+	return strings.Trim(out, "\n")
+}
+
+// refresh rebuilds the chat content, keeping the view at the bottom unless
+// the user scrolled up.
+func (m *Model) refresh() {
+	m.dirty = false
+	mo := m.current()
+	if mo == nil {
+		m.vp.SetContent(styleFaint.Render(i18n.T("No moons. Create .moons/moons/<name>/moon.yaml and run `moons validate`.")))
+		return
+	}
+	c := m.chats[mo.Name()]
+	w := m.vp.Width()
+	wrap := lipgloss.NewStyle().Width(w)
+	var b strings.Builder
+	for _, e := range c.entries {
+		switch e.role {
+		case roleUser:
+			b.WriteString(styleUser.Render(i18n.T("you")) + "\n" + wrap.Render(e.text) + "\n\n")
+		case roleMoon:
+			b.WriteString(styleMoon.Render(mo.Name()) + "\n" + m.markdown(e.text) + "\n\n")
+		case roleNote:
+			b.WriteString(styleNote.Render("· "+e.text) + "\n\n")
+		case roleError:
+			b.WriteString(styleError.Render("✗ "+e.text) + "\n\n")
+		}
+	}
+	if c.live {
+		b.WriteString(styleMoon.Render(mo.Name()) + "\n" + wrap.Render(c.streaming.String()+"▍") + "\n")
+	}
+	atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
+	m.vp.SetContent(strings.TrimRight(b.String(), "\n"))
+	if atBottom {
+		m.vp.GotoBottom()
+	}
+}
+
+func stateLabel(s moon.State) string {
+	switch s {
+	case moon.Running:
+		return "●"
+	case moon.Error:
+		return "✗"
+	case moon.WaitingApproval:
+		return "?"
+	default:
+		return "○"
+	}
+}
+
+func (m *Model) sidebar(h int) string {
+	var b strings.Builder
+	b.WriteString(lipgloss.NewStyle().Bold(true).Render(i18n.T("Moons")) + "\n")
+	for i, mo := range m.moons {
+		line := fmt.Sprintf("%s %s", stateLabel(mo.State()), mo.Name())
+		if lipgloss.Width(line) > sidebarWidth-4 {
+			line = line[:sidebarWidth-5] + "…"
+		}
+		if i == m.sel {
+			line = styleSel.Render(line)
+		}
+		b.WriteString(line + "\n")
+		b.WriteString(styleFaint.Render("  "+mo.Spec().Provider) + "\n")
+	}
+	b.WriteString("\n" + styleFaint.Render(i18n.T("ctrl+n/p switch")+"\n"+i18n.T("ctrl+c quit")))
+	return styleBorder.Width(sidebarWidth).Height(h).Render(b.String())
+}
+
+func (m *Model) status() string {
+	mo := m.current()
+	if mo == nil {
+		return styleStatus.Width(m.width).Render(" moons")
+	}
+	u := mo.Usage()
+	s := fmt.Sprintf(" %s · %s · %s · %s",
+		mo.Name(), mo.Spec().Provider, i18n.T(string(mo.State())),
+		i18n.Sprintf("tokens %d in / %d out", u.In, u.Out))
+	return styleStatus.Width(m.width).Render(s)
+}
+
+// Render returns the screen as a string (the View content).
+func (m *Model) Render() string {
+	mainH := m.height - 1
+	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(m.vp.View())
+	prompt := styleBorder.Width(m.vp.Width() + 2).Render(m.ta.View())
+	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)
+	side := m.sidebar(lipgloss.Height(right))
+	body := lipgloss.JoinHorizontal(lipgloss.Top, side, right)
+	if lipgloss.Height(body) > mainH {
+		body = strings.Join(strings.Split(body, "\n")[:mainH], "\n")
+	}
+	return body + "\n" + m.status()
+}
+
+// View implements tea.Model.
+func (m *Model) View() tea.View {
+	v := tea.NewView(m.Render())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	v.WindowTitle = "moons"
+	return v
+}

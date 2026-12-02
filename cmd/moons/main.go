@@ -27,6 +27,7 @@ func main() {
 		Stdout: os.Stdout, Stderr: os.Stderr,
 		Env: cli.Env{
 			ConfigDir: dir, GlobalDir: globalDir(), Cwd: cwd,
+			DataDir: xdg("XDG_DATA_HOME", ".local/share"), LogDir: xdg("XDG_STATE_HOME", ".local/state"),
 			LookPath: exec.LookPath, Run: cli.SystemRunner,
 		},
 	}
@@ -43,4 +44,16 @@ func globalDir() string {
 		return ""
 	}
 	return filepath.Join(home, ".config", "atlana-moons")
+}
+
+// xdg is $<env>/atlana-moons, or ~/<fallback>/atlana-moons.
+func xdg(env, fallback string) string {
+	if x := os.Getenv(env); x != "" {
+		return filepath.Join(x, "atlana-moons")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, fallback, "atlana-moons")
 }
