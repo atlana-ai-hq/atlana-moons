@@ -28,6 +28,10 @@ type Driver struct {
 	Timeout  time.Duration // per probe; default 10 s
 	Command  Commander     // builds the streaming command; nil uses exec.Command
 	TempDir  string        // where per-call MCP configs go; "" is the system temp dir
+	// PermCommand runs moons' permission MCP server (`moons permission-mcp`);
+	// --socket <path> is added. nil: no approvals, a tool outside the
+	// allowlist is denied by claude and reported as a warning.
+	PermCommand []string
 }
 
 // ID implements provider.Driver.
