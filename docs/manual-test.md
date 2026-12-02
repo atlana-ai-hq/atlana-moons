@@ -94,7 +94,7 @@ Ask `Use your tools to validate the packs in this folder.`
 
 - [ ] With `atlana` installed: a tool call block (`mcp__atlana__validate`) and its result appear in the chat.
 - [ ] Without `atlana`: a warning says the server failed to start, and the moon still answers.
-- [ ] Ask it to use a tool outside its list (for example "install a pack"): it can't. Today this shows as a warning, not an approval dialog.
+- [ ] With `atlana` installed, ask `Use the atlana doctor tool.` (`doctor` is not in its `allow` list): an approval prompt shows the tool and its input. Press `n`: the moon says it was denied. Ask again and press `y`: the tool runs and its result shows.
 
 ## 6. Budget (US-6)
 

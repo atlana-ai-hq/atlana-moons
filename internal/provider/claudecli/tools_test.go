@@ -149,7 +149,7 @@ func TestParseToolResultShapes(t *testing.T) {
 		`{"type":"result","subtype":"success","is_error":false,"session_id":"s","permission_denials":[{"tool_name":"mcp__a__deploy","tool_use_id":"t2","tool_input":{}}]}`,
 	}, "\n")
 	var ev []provider.Event
-	parse(strings.NewReader(in), func(e provider.Event) { ev = append(ev, e) })
+	parse(strings.NewReader(in), func(e provider.Event) { ev = append(ev, e) }, false)
 	if len(ev) != 4 {
 		t.Fatalf("events %+v", ev)
 	}

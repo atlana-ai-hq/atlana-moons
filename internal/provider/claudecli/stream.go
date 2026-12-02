@@ -33,14 +33,11 @@ const emptyMCP = `{"mcpServers":{}}`
 // Built-in file and shell tools stay off (`--tools ""`) in the MVP, and
 // `--dangerously-skip-permissions` is never used.
 //
-// Approvals: `claude -p` reads the prompt as plain text on stdin, so there is
-// no SDK host to answer permission prompts and no --permission-prompt-tool is
-// set. A tool call that would need a prompt (any MCP tool not in
-// --allowedTools) is denied by the CLI on its own and listed in the result's
-// permission_denials, which this driver reports as a warning. This driver
-// therefore never emits provider.EventPermissionRequest today; the moon and
-// the TUI handle that event for drivers that can ask.
-func streamArgs(req provider.Request, mcpConfig string) []string {
+// Approvals: with permTool set, a tool call outside --allowedTools goes to
+// moons' permission MCP server (package permmcp), which asks the user in the
+// TUI through a PermissionRequest event. Without it, claude denies the call
+// on its own and the result's permission_denials become a warning.
+func streamArgs(req provider.Request, mcpConfig, permTool string) []string {
 	args := []string{
 		"-p",
 		"--output-format", "stream-json",
@@ -52,6 +49,9 @@ func streamArgs(req provider.Request, mcpConfig string) []string {
 	}
 	if len(req.AllowedTools) > 0 {
 		args = append(args, "--allowedTools", strings.Join(req.AllowedTools, ","))
+	}
+	if permTool != "" {
+		args = append(args, "--permission-prompt-tool", permTool)
 	}
 	args = append(args, "--system-prompt", req.System)
 	if req.Model != "" {
@@ -136,15 +136,39 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	if command == nil {
 		command = exec.Command
 	}
-	mcpConfig, cleanup := emptyMCP, func() {}
-	if len(req.MCP) > 0 {
-		p, err := writeMCPConfig(d.TempDir, req.MCP)
+	out := make(chan provider.Event, 64)
+	send := func(e provider.Event) {
+		select {
+		case out <- e:
+		case <-ctx.Done():
+		}
+	}
+	servers, tool := req.MCP, ""
+	var appr *approvals
+	if len(d.PermCommand) > 0 && len(req.MCP) > 0 { // approvals only matter with tools
+		a, err := startApprovals(d.TempDir, send)
 		if err != nil {
+			return nil, &provider.Error{Code: provider.CodeUnavailable, Message: i18n.Sprintf("can't start approvals: %v", err)}
+		}
+		appr, tool = a, permTool
+		servers = withPermissionServer(req.MCP, d.PermCommand, a.socket)
+	}
+	mcpConfig, cleanup := emptyMCP, func() {}
+	if len(servers) > 0 {
+		p, err := writeMCPConfig(d.TempDir, servers)
+		if err != nil {
+			if appr != nil {
+				appr.close()
+			}
 			return nil, &provider.Error{Code: provider.CodeUnavailable, Message: i18n.Sprintf("can't write the MCP config: %v", err)}
 		}
 		mcpConfig, cleanup = p, func() { _ = os.Remove(p) }
 	}
-	cmd := command(path, streamArgs(req, mcpConfig)...)
+	if appr != nil {
+		rm := cleanup
+		cleanup = func() { appr.close(); rm() }
+	}
+	cmd := command(path, streamArgs(req, mcpConfig, tool)...)
 	cmd.Stdin = strings.NewReader(prompt(req.Messages))
 	var stderr tail
 	cmd.Stderr = &stderr
@@ -159,7 +183,6 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 		return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
 	}
 
-	out := make(chan provider.Event, 64)
 	stopped := make(chan struct{})
 	go func() { // cancellation: SIGTERM to the group, then SIGKILL
 		select {
@@ -176,13 +199,7 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 
 	go func() {
 		defer close(out)
-		send := func(e provider.Event) {
-			select {
-			case out <- e:
-			case <-ctx.Done():
-			}
-		}
-		done := parse(stdout, send)
+		done := parse(stdout, send, appr != nil)
 		_ = stdout.Close()
 		werr := cmd.Wait()
 		cleanup()
@@ -294,7 +311,9 @@ type streamEvent struct {
 }
 
 // parse reads stream-json lines and reports whether a result line arrived.
-func parse(r interface{ Read([]byte) (int, error) }, send func(provider.Event)) bool {
+// asked: the user already answered every denial in the TUI, so the result's
+// permission_denials are not repeated as warnings.
+func parse(r interface{ Read([]byte) (int, error) }, send func(provider.Event), asked bool) bool {
 	names := map[string]string{} // tool_use id → tool name
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
@@ -340,6 +359,9 @@ func parse(r interface{ Read([]byte) (int, error) }, send func(provider.Event)) 
 			}
 		case "result":
 			for _, d := range l.Denials {
+				if asked {
+					break
+				}
 				send(warnEvent(i18n.Sprintf("claude denied the tool %s: it isn't in this moon's allowlist", d.Tool)))
 			}
 			if l.Usage != nil {

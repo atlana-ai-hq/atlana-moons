@@ -77,7 +77,7 @@ func (a *App) drivers() []provider.Driver {
 	}
 	run, command := cliproc.Runner(a.Env.Run), cliproc.Commander(a.Env.Command)
 	return []provider.Driver{
-		&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run, Command: a.Env.Command},
+		&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run, Command: a.Env.Command, PermCommand: permCommand()},
 		&anthropicapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&grokcli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
 		&xaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
@@ -126,6 +126,8 @@ func (a *App) Run(args []string) int {
 		return a.validate(rest[1:])
 	case "ls":
 		return a.ls(rest[1:])
+	case "permission-mcp": // internal: claude starts it for approvals
+		return a.permissionMCP(rest[1:])
 	case "help":
 		a.usage()
 		return ExitOK
