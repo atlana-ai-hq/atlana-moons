@@ -62,7 +62,7 @@ moons validate   # exit 2 lists every problem as file:field: message
 moons ls
 ```
 
-[examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
+[docs/manual-test.md](manual-test.md) checks every feature step by step. [examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
 
 ## 3. Talk to each moon
 
