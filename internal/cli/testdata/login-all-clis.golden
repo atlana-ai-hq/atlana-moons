@@ -1,0 +1,4 @@
+PROVIDER  MODE          STATUS     DETAILS
+claude    subscription  connected  claude-cli 2.1.334 pro
+grok      subscription  connected  grok-cli 1.0.97
+opencode  subscription  connected  opencode-cli 1.18.31

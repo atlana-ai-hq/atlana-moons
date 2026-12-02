@@ -1,0 +1,6 @@
+{"type":"message_start","message":{"id":"msg_3","type":"message","role":"assistant","content":[],"usage":{"input_tokens":5,"output_tokens":0}}}
+{"type":"grok_tool_progress","detail":"something new"}
+not json at all
+{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}
+{"type":"message_delta","usage":{"output_tokens":1}}
+{"type":"message_stop"}

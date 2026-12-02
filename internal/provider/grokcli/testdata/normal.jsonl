@@ -1,0 +1,8 @@
+{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"grok-build","content":[],"usage":{"input_tokens":120,"cache_read_input_tokens":40,"output_tokens":1}}}
+{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+{"type":"ping"}
+{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
+{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" from Grok."}}
+{"type":"content_block_stop","index":0}
+{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":6}}
+{"type":"message_stop"}
