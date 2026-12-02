@@ -27,6 +27,7 @@ type Driver struct {
 	Run      Runner
 	Timeout  time.Duration // per probe; default 10 s
 	Command  Commander     // builds the streaming command; nil uses exec.Command
+	TempDir  string        // where per-call MCP configs go; "" is the system temp dir
 }
 
 // ID implements provider.Driver.
