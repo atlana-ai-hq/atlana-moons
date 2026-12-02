@@ -1,0 +1,45 @@
+package i18n
+
+func init() {
+	add(map[string]string{
+		"print the version and exit":                                      "mostra a versão e sai",
+		"output language: en or pt-BR":                                    "idioma da saída: en ou pt-BR",
+		"unknown language %q (use en or pt-BR)":                           "idioma desconhecido %q (use en ou pt-BR)",
+		"unknown command %q":                                              "comando desconhecido %q",
+		"print JSON":                                                      "imprime JSON",
+		"can't read the config: %v":                                       "não foi possível ler a config: %v",
+		"can't save the config: %v":                                       "não foi possível salvar a config: %v",
+		"unknown provider %q (known: %s)":                                 "provedor desconhecido %q (conhecidos: %s)",
+		"run `moons login %s` to use it again":                            "rode `moons login %s` para usá-lo de novo",
+		"PROVIDER\tMODE\tSTATUS\tDETAILS":                                 "PROVEDOR\tMODO\tESTADO\tDETALHES",
+		"usage: moons logout <provider>":                                  "uso: moons logout <provedor>",
+		"%s is disconnected for moons; its own CLI login was not changed": "%s foi desconectado no moons; o login do próprio CLI não foi alterado",
+		"subscription":                                                    "assinatura",
+		"api_key":                                                         "chave de API",
+		"connected":                                                       "conectado",
+		"not_installed":                                                   "não instalado",
+		"not_logged_in":                                                   "sem login",
+		"outdated":                                                        "desatualizado",
+		"disconnected":                                                    "desconectado",
+		"error":                                                           "erro",
+		`Usage: moons [--lang en|pt-BR] <command>
+
+Commands:
+  login [provider] [--json]   show and enable the providers moons can use
+  logout <provider>           stop moons from using a provider
+  help                        show this help
+
+Flags:
+  --version                   print the version
+`: `Uso: moons [--lang en|pt-BR] <comando>
+
+Comandos:
+  login [provedor] [--json]   mostra e ativa os provedores que os moons podem usar
+  logout <provedor>           impede os moons de usar um provedor
+  help                        mostra esta ajuda
+
+Flags:
+  --version                   mostra a versão
+`,
+	})
+}

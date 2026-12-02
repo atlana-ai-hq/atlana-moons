@@ -1,0 +1,9 @@
+[
+  {
+    "provider": "claude",
+    "driver": "claude-cli",
+    "mode": "subscription",
+    "state": "not_installed",
+    "hint": "install Claude Code (https://claude.com/claude-code), or use an API key"
+  }
+]

@@ -1,0 +1,2 @@
+PROVIDER  MODE          STATUS        DETAILS
+claude    subscription  disconnected  run `moons login claude` to use it again

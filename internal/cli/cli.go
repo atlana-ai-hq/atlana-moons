@@ -1,0 +1,239 @@
+// Package cli implements the `moons` commands with the standard library flag
+// package. Everything that comes from the system goes through Env, so tests
+// never touch the real HOME or PATH.
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os/exec"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/config"
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/claudecli"
+)
+
+// Version is set at build time with -ldflags "-X .../internal/cli.Version=...".
+var Version = "dev"
+
+// Exit codes from the tech spec.
+const (
+	ExitOK           = 0
+	ExitError        = 1
+	ExitInvalid      = 2
+	ExitNotConnected = 3
+)
+
+// Env is everything the CLI takes from the system.
+type Env struct {
+	ConfigDir string // the OS config directory (os.UserConfigDir)
+	LookPath  func(string) (string, error)
+	Run       claudecli.Runner
+}
+
+// SystemRunner runs a real command and returns its standard output.
+func SystemRunner(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return exec.CommandContext(ctx, name, args...).Output()
+}
+
+// App is the moons CLI.
+type App struct {
+	Stdout, Stderr io.Writer
+	Env            Env
+	// Drivers overrides the provider drivers (tests); nil uses Env.
+	Drivers []provider.Driver
+}
+
+func (a *App) drivers() []provider.Driver {
+	if a.Drivers != nil {
+		return a.Drivers
+	}
+	return []provider.Driver{&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run}}
+}
+
+// Run executes the command line and returns the exit code.
+func (a *App) Run(args []string) int {
+	fs := flag.NewFlagSet("moons", flag.ContinueOnError)
+	fs.SetOutput(a.Stderr)
+	version := fs.Bool("version", false, i18n.T("print the version and exit"))
+	lang := fs.String("lang", "", i18n.T("output language: en or pt-BR"))
+	fs.Usage = func() { a.usage() }
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return ExitOK
+		}
+		return ExitError
+	}
+	if *lang != "" {
+		switch strings.ToLower(*lang) {
+		case "en":
+			i18n.Set(i18n.English)
+		case "pt-br", "pt":
+			i18n.Set(i18n.Portuguese)
+		default:
+			a.errorf(i18n.Sprintf("unknown language %q (use en or pt-BR)", *lang))
+			return ExitError
+		}
+	}
+	if *version {
+		fmt.Fprintln(a.Stdout, "moons", Version)
+		return ExitOK
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		// The TUI arrives in US-4; until then, show the help.
+		a.usage()
+		return ExitOK
+	}
+	switch rest[0] {
+	case "login":
+		return a.login(rest[1:])
+	case "logout":
+		return a.logout(rest[1:])
+	case "help":
+		a.usage()
+		return ExitOK
+	default:
+		a.errorf(i18n.Sprintf("unknown command %q", rest[0]))
+		a.usage()
+		return ExitError
+	}
+}
+
+func (a *App) usage() {
+	fmt.Fprint(a.Stderr, i18n.T(`Usage: moons [--lang en|pt-BR] <command>
+
+Commands:
+  login [provider] [--json]   show and enable the providers moons can use
+  logout <provider>           stop moons from using a provider
+  help                        show this help
+
+Flags:
+  --version                   print the version
+`))
+}
+
+func (a *App) errorf(msg string) { fmt.Fprintln(a.Stderr, "moons:", msg) }
+
+func (a *App) configPath() string { return config.Path(a.Env.ConfigDir) }
+
+func (a *App) find(name string) provider.Driver {
+	for _, d := range a.drivers() {
+		if d.Provider() == name {
+			return d
+		}
+	}
+	return nil
+}
+
+func (a *App) known() string {
+	var names []string
+	for _, d := range a.drivers() {
+		names = append(names, d.Provider())
+	}
+	return strings.Join(names, ", ")
+}
+
+// login checks every provider (or one) and prints a status table. Naming a
+// provider also turns it back on after `moons logout`. Nothing else is stored.
+func (a *App) login(args []string) int {
+	fs := flag.NewFlagSet("login", flag.ContinueOnError)
+	fs.SetOutput(a.Stderr)
+	asJSON := fs.Bool("json", false, i18n.T("print JSON"))
+	if err := fs.Parse(args); err != nil {
+		return ExitInvalid
+	}
+	cfg, err := config.Load(a.configPath())
+	if err != nil {
+		a.errorf(i18n.Sprintf("can't read the config: %v", err))
+		return ExitError
+	}
+	drivers := a.drivers()
+	if fs.NArg() > 0 {
+		d := a.find(fs.Arg(0))
+		if d == nil {
+			a.errorf(i18n.Sprintf("unknown provider %q (known: %s)", fs.Arg(0), a.known()))
+			return ExitInvalid
+		}
+		drivers = []provider.Driver{d}
+	}
+
+	var out []provider.Status
+	for _, d := range drivers {
+		st, err := d.Check(context.Background())
+		if err != nil {
+			st = provider.Status{Provider: d.Provider(), Driver: d.ID(), State: provider.StateError, Hint: err.Error()}
+		}
+		if fs.NArg() > 0 && st.Connected() && cfg.IsDisabled(d.Provider()) {
+			cfg.SetDisabled(d.Provider(), false)
+			if err := config.Save(a.configPath(), cfg); err != nil {
+				a.errorf(i18n.Sprintf("can't save the config: %v", err))
+				return ExitError
+			}
+		}
+		if st.Connected() && cfg.IsDisabled(d.Provider()) {
+			st.State = provider.StateDisconnected
+			st.Hint = i18n.Sprintf("run `moons login %s` to use it again", d.Provider())
+		}
+		out = append(out, st)
+	}
+
+	if *asJSON {
+		enc := json.NewEncoder(a.Stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(out)
+	} else {
+		a.table(out)
+	}
+	for _, st := range out {
+		if st.Connected() {
+			return ExitOK
+		}
+	}
+	return ExitNotConnected
+}
+
+func (a *App) table(sts []provider.Status) {
+	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, i18n.T("PROVIDER\tMODE\tSTATUS\tDETAILS"))
+	for _, st := range sts {
+		details := st.Hint
+		if st.Connected() {
+			details = strings.TrimSpace(st.Driver + " " + st.Version + " " + st.Plan)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", st.Provider, i18n.T(string(st.Mode)), i18n.T(string(st.State)), details)
+	}
+	tw.Flush()
+}
+
+// logout turns a provider off for moons. The provider's own CLI login is left alone.
+func (a *App) logout(args []string) int {
+	if len(args) != 1 {
+		a.errorf(i18n.T("usage: moons logout <provider>"))
+		return ExitInvalid
+	}
+	name := args[0]
+	if a.find(name) == nil {
+		a.errorf(i18n.Sprintf("unknown provider %q (known: %s)", name, a.known()))
+		return ExitInvalid
+	}
+	cfg, err := config.Load(a.configPath())
+	if err != nil {
+		a.errorf(i18n.Sprintf("can't read the config: %v", err))
+		return ExitError
+	}
+	cfg.SetDisabled(name, true)
+	if err := config.Save(a.configPath(), cfg); err != nil {
+		a.errorf(i18n.Sprintf("can't save the config: %v", err))
+		return ExitError
+	}
+	fmt.Fprintln(a.Stdout, i18n.Sprintf("%s is disconnected for moons; its own CLI login was not changed", name))
+	return ExitOK
+}

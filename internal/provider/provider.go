@@ -1,0 +1,143 @@
+// Package provider defines the contract every model provider implements: a
+// Driver checks that the provider can be used and streams a moon's turns.
+// Drivers for subscriptions run the provider's official CLI as a subprocess and
+// never read, copy or refresh its credentials.
+package provider
+
+import "context"
+
+// Mode is how a provider is reached.
+type Mode string
+
+const (
+	ModeSubscription Mode = "subscription" // the official CLI owns the login
+	ModeAPIKey       Mode = "api_key"      // a key from the OS keychain
+)
+
+// State is the outcome of Check.
+type State string
+
+const (
+	StateConnected    State = "connected"
+	StateNotInstalled State = "not_installed"
+	StateNotLoggedIn  State = "not_logged_in"
+	StateOutdated     State = "outdated"
+	StateDisconnected State = "disconnected" // turned off by `moons logout`
+	StateError        State = "error"
+)
+
+// Status describes whether a provider can be used right now.
+type Status struct {
+	Provider string `json:"provider"` // "claude", "grok", "opencode"
+	Driver   string `json:"driver"`   // "claude-cli", "anthropic-api", ...
+	Mode     Mode   `json:"mode"`
+	State    State  `json:"state"`
+	Version  string `json:"version,omitempty"`
+	Plan     string `json:"plan,omitempty"` // subscription tier as the CLI reports it
+	Hint     string `json:"hint,omitempty"` // what the user should do next (already translated)
+}
+
+// Connected reports whether a moon can use the provider.
+func (s Status) Connected() bool { return s.State == StateConnected }
+
+// Driver is one way of reaching a provider.
+type Driver interface {
+	ID() string
+	Provider() string
+	Check(ctx context.Context) (Status, error)
+	Stream(ctx context.Context, req Request) (<-chan Event, error)
+}
+
+// Message is one turn of the conversation sent to the provider.
+type Message struct {
+	Role string `json:"role"` // "user" or "assistant"
+	Text string `json:"text"`
+}
+
+// MCPServer is an MCP server a moon is allowed to use, already filtered by its allowlist.
+type MCPServer struct {
+	Name    string            `json:"name"`
+	Command string            `json:"command"`
+	Args    []string          `json:"args,omitempty"`
+	Env     map[string]string `json:"env,omitempty"`
+}
+
+// Request is one model call.
+type Request struct {
+	Model        string
+	System       string
+	Messages     []Message
+	MCP          []MCPServer
+	AllowedTools []string
+	MaxOutput    int
+	ResumeID     string // provider session id, when the CLI supports resuming
+}
+
+// EventKind tells which field of Event is set.
+type EventKind int
+
+const (
+	EventTextDelta EventKind = iota + 1
+	EventToolCall
+	EventToolResult
+	EventPermissionRequest
+	EventUsage
+	EventDone
+	EventError
+)
+
+// ToolInfo describes a tool call or its result.
+type ToolInfo struct {
+	ID, Name, Input, Output string
+	IsError                 bool
+}
+
+// Permission is a request from the provider to run a tool; Reply answers it.
+type Permission struct {
+	Tool, Summary string
+	Reply         func(allow bool)
+}
+
+// Usage is the token count of one call.
+type Usage struct {
+	In, Out, Cached int
+	CostUSD         float64
+}
+
+// Event is one item of a streamed reply.
+type Event struct {
+	Kind  EventKind
+	Text  string
+	Tool  *ToolInfo
+	Perm  *Permission
+	Usage *Usage
+	Err   *Error
+}
+
+// Code is an error code from the tech spec's error taxonomy.
+type Code string
+
+const (
+	CodeNotInstalled        Code = "provider_not_installed"
+	CodeNotLoggedIn         Code = "provider_not_logged_in"
+	CodeInvalidAPIKey       Code = "invalid_api_key"
+	CodeRateLimited         Code = "rate_limited"
+	CodeQuotaExceeded       Code = "quota_exceeded"
+	CodeUnavailable         Code = "provider_unavailable"
+	CodeStreamParse         Code = "stream_parse_error"
+	CodeSpecInvalid         Code = "spec_invalid"
+	CodeScriptFailed        Code = "script_failed"
+	CodeScriptTimeout       Code = "script_timeout"
+	CodeBudgetExceeded      Code = "budget_exceeded"
+	CodeKeychainUnavailable Code = "keychain_unavailable"
+	CodeStoreWriteFailed    Code = "store_write_failed"
+	CodeUnsupportedMode     Code = "unsupported_mode"
+)
+
+// Error is a provider error with a code from the taxonomy.
+type Error struct {
+	Code    Code
+	Message string
+}
+
+func (e *Error) Error() string { return string(e.Code) + ": " + e.Message }
