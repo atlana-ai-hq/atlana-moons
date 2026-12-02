@@ -1,0 +1,16 @@
+╭────────────────────────╮╭────────────────────────────────╮
+│Moons                   ││streaming words streaming words │
+│○ moon-a-ui             ││streaming words streaming words │
+│  claude                ││streaming words streaming words │
+│                        ││streaming words streaming words │
+│ctrl+n/p switch         ││streaming words streaming words │
+│ctrl+c quit             ││streaming words streaming words │
+│                        ││streaming words streaming words │
+│                        ││▍                               │
+│                        │╰────────────────────────────────╯
+│                        │╭────────────────────────────────╮
+│                        ││Message the moon · Enter sends ·│
+│                        ││Alt+Enter new line · Esc cancels│
+│                        ││                                │
+╰────────────────────────╯╰────────────────────────────────╯
+ moon-a-ui · claude · idle · tokens 120 in / 34 out         
