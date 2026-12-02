@@ -23,6 +23,18 @@ type Groups interface {
 	Get(id string) (group.Info, bool)
 	Transcript(id string) []group.Turn
 	Events() <-chan group.Event
+	SummarizeGroup(ctx context.Context, id string) error
+}
+
+// groupByTopic finds a group by id or by its topic (newest first).
+func (m *Model) groupByTopic(q string) (string, bool) {
+	for i := len(m.groupIDs) - 1; i >= 0; i-- {
+		id := m.groupIDs[i]
+		if info, _ := m.grp.Get(id); id == q || strings.EqualFold(info.Topic, q) {
+			return id, true
+		}
+	}
+	return "", false
 }
 
 // GroupEventMsg carries a group event into Update.
@@ -88,6 +100,22 @@ func init() {
 			tokens = info.Limits.MaxTokens / 2
 		}
 		return m.grp.Extend(m.ctx, id, n, tokens)
+	})
+	registerCommand("summarize", "/summarize [topic]", func(m *Model, args []string) error {
+		if m.grp == nil {
+			return i18n.New("groups aren't available")
+		}
+		id, ok := m.currentGroup()
+		if len(args) > 0 {
+			id, ok = m.groupByTopic(strings.Join(args, " "))
+		}
+		if !ok {
+			return i18n.New("select a group first")
+		}
+		m.note(id, roleNote, i18n.T("Writing the decision summary…"))
+		g, ctx := m.grp, m.ctx
+		go func() { _ = g.SummarizeGroup(ctx, id) }() // the result arrives as a group event
+		return nil
 	})
 	registerCommand("resume", "/resume", func(m *Model, args []string) error {
 		id, err := m.groupArg(args, 0)
@@ -306,6 +334,17 @@ func (m *Model) groupContent(id string) string {
 		b.WriteString(styleNote.Render("· "+i18n.T("Closed by you.")) + "\n\n")
 	case info.Status == group.Failed:
 		b.WriteString(styleError.Render("✗ "+i18n.T("Every member failed in a row; the group stopped.")) + "\n\n")
+	}
+	switch {
+	case info.Summary != "":
+		b.WriteString(styleMoon.Render(i18n.T("Decision summary")) + "\n" + m.markdown(info.Summary) + "\n\n")
+	case info.SummaryPending && info.SummaryError != "":
+		b.WriteString(styleError.Render("✗ "+noteWrap.Render(i18n.Sprintf("The summary failed: %s. The transcript is saved; type /summarize to retry.", info.SummaryError))) + "\n\n")
+	case info.SummaryPending:
+		b.WriteString(styleNote.Render("· "+i18n.T("Writing the decision summary…")) + "\n\n")
+	}
+	if info.Status == group.Closed || info.Status == group.Failed {
+		b.WriteString(styleFaint.Render(i18n.T("Read-only history.")) + "\n")
 	}
 	for _, e := range v.notes {
 		if e.role == roleError {

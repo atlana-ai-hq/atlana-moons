@@ -44,10 +44,16 @@ const (
 	KindGoal    = store.KindGoal
 	KindSummary = store.KindSummary
 	KindMessage = store.KindMessage
+	// KindGroupDecision is a closed group's summary (US-9).
+	KindGroupDecision = store.KindGroupDecision
 )
 
 // User is the From of the user's own posts.
 const User = "user"
+
+// Group is the author of group decision summaries (US-9); like User, it
+// may post to any channel.
+const Group = "group"
 
 // DefaultRefreshEvery is how many new messages trigger a summary refresh.
 const DefaultRefreshEvery = 20
@@ -198,7 +204,7 @@ func (b *Bus) Invite(moonName, ch string) error {
 }
 
 // Post appends m to the channel and hands it to the subscribers. m.From must
-// be a member or User.
+// be a member, User or Group.
 func (b *Bus) Post(ch string, m ChannelMsg) error {
 	m.Text = strings.TrimSpace(m.Text)
 	if m.Text == "" {
@@ -213,7 +219,7 @@ func (b *Bus) Post(ch string, m ChannelMsg) error {
 		b.mu.Unlock()
 		return unknownChannel(ch)
 	}
-	if m.From != User && !c.members[m.From] {
+	if m.From != User && m.From != Group && !c.members[m.From] {
 		b.mu.Unlock()
 		return notMember(m.From, ch)
 	}

@@ -138,6 +138,18 @@ func (a *App) runTUI() (code int) {
 		mb, ok := members[name]
 		return mb, ok
 	}}
+	// US-9: when a group closes, its first member's provider writes the
+	// decision summary, posted to the group's channel.
+	groups.Summarize = group.DriverSummarizer(func(info group.Info) (group.DriverMember, bool) {
+		if len(info.Members) == 0 {
+			return group.DriverMember{}, false
+		}
+		mb, ok := members[info.Members[0]].(group.DriverMember)
+		return mb, ok
+	}, summaryModel)
+	groups.Post = func(ch, id, text string) error {
+		return channels.Post(ch, bus.ChannelMsg{From: bus.Group, Kind: bus.KindGroupDecision, GroupID: id, Text: text})
+	}
 	if err := groups.Load(); err != nil {
 		log.Warn("groups", "err", err.Error())
 	}

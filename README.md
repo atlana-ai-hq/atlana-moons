@@ -14,6 +14,8 @@ A terminal app where a team of AI agents (**moons**) with their own goals, conte
 
 moons never touches a CLI's login: it only runs the CLI.
 
+New here? Start with [docs/getting-started.md](docs/getting-started.md).
+
 ## Moons
 
 A moon is a folder with a `moon.yaml`. Moons live in `./.moons/` (project) or `~/.config/atlana-moons/` (global); a project moon replaces a global one with the same name.
