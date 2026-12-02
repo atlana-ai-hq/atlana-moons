@@ -54,3 +54,28 @@ func TestErrorCode(t *testing.T) {
 		t.Error("credit balance must be a quota error")
 	}
 }
+
+// grok sends zeros in message_start and the real input totals in
+// message_delta; the Anthropic API may repeat the same totals there.
+func TestInputInMessageDelta(t *testing.T) {
+	for _, c := range []struct {
+		name, start, delta string
+		in, cached         int
+	}{
+		{"grok", `{"input_tokens":0,"output_tokens":0}`, `{"input_tokens":29244,"output_tokens":27,"cache_read_input_tokens":2304}`, 31548, 2304},
+		{"repeated", `{"input_tokens":100,"output_tokens":1}`, `{"input_tokens":100,"output_tokens":9}`, 100, 0},
+		{"absent", `{"input_tokens":100,"output_tokens":1}`, `{"output_tokens":9}`, 100, 0},
+	} {
+		var d Decoder
+		for _, l := range []string{
+			`{"type":"message_start","message":{"id":"m","usage":` + c.start + `}}`,
+			`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":` + c.delta + `}`,
+			`{"type":"message_stop"}`,
+		} {
+			d.Handle([]byte(l), func(provider.Event) {})
+		}
+		if u := d.Usage().Usage; u.In != c.in || u.Cached != c.cached || u.Out != 9 && c.name != "grok" {
+			t.Errorf("%s: %+v", c.name, u)
+		}
+	}
+}

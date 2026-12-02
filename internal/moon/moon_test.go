@@ -170,6 +170,10 @@ func TestCancelGoesIdle(t *testing.T) {
 		t.Errorf("cancelled event should carry the partial reply: %+v", ev)
 	}
 	waitState(t, m, Idle)
+	// No usage came, but the cancelled call still counts (estimated).
+	if u := m.Usage(); u.In == 0 || u.Out != len("partial")/4+1 {
+		t.Errorf("cancelled call not counted: %+v", u)
+	}
 	// The moon can take a new turn after a cancel.
 	d.reply = func(int, provider.Request) ([]provider.Event, bool) { return text("again"), false }
 	if err := m.Send(context.Background(), "hi again"); err != nil {

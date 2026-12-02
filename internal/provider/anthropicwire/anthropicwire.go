@@ -38,10 +38,11 @@ type event struct {
 // Decoder turns events into provider events and adds up usage across the
 // messages of one reply (an agent CLI may send several).
 type Decoder struct {
-	In, Out, Cached int
-	MessageID       string
-	Stopped         bool // at least one message_stop arrived
-	curOut          int
+	In, Out, Cached  int
+	MessageID        string
+	Stopped          bool // at least one message_stop arrived
+	curOut           int
+	curIn, curCached int // input totals of the current message
 }
 
 // Known reports whether raw is a JSON object with a "type" field.
@@ -61,14 +62,16 @@ func (d *Decoder) Handle(raw []byte, send func(provider.Event)) bool {
 	}
 	switch e.Type {
 	case "message_start":
-		d.curOut = 0
+		d.curOut, d.curIn, d.curCached = 0, 0, 0
 		if e.Message != nil {
 			if e.Message.ID != "" {
 				d.MessageID = e.Message.ID
 			}
 			if u := e.Message.Usage; u != nil {
-				d.In += u.Input + u.CacheCreation + u.CacheRead
-				d.Cached += u.CacheRead
+				d.curIn = u.Input + u.CacheCreation + u.CacheRead
+				d.curCached = u.CacheRead
+				d.In += d.curIn
+				d.Cached += d.curCached
 				d.curOut = u.Output
 			}
 		}
@@ -79,6 +82,18 @@ func (d *Decoder) Handle(raw []byte, send func(provider.Event)) bool {
 	case "message_delta":
 		if e.Usage != nil && e.Usage.Output > 0 {
 			d.curOut = e.Usage.Output // cumulative for this message
+		}
+		// Input totals here are cumulative too; some servers (grok) send
+		// them only here, with zeros in message_start. Count the growth.
+		if u := e.Usage; u != nil {
+			if in := u.Input + u.CacheCreation + u.CacheRead; in > d.curIn {
+				d.In += in - d.curIn
+				d.curIn = in
+			}
+			if u.CacheRead > d.curCached {
+				d.Cached += u.CacheRead - d.curCached
+				d.curCached = u.CacheRead
+			}
 		}
 	case "message_stop":
 		d.Out += d.curOut

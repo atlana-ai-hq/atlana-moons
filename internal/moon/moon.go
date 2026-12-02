@@ -395,6 +395,22 @@ func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (str
 			perr = e.Err
 		}
 	}
+	if usage == nil && ctx.Err() != nil && (b.Len() > 0 || len(req.Messages) > 0) {
+		// Cancelled before the provider reported usage: the call still
+		// cost tokens, so count an estimate (chars/4, like the context
+		// estimate) rather than nothing, for the totals and the budget.
+		in := len(req.System)
+		for _, msg := range req.Messages {
+			in += len(msg.Text)
+		}
+		est := provider.Usage{In: in/4 + 1, Out: b.Len()/4 + 1}
+		usage = &est
+		m.mu.Lock()
+		m.usage.In += est.In
+		m.usage.Out += est.Out
+		m.mu.Unlock()
+		m.meter.Add(est)
+	}
 	if perr == nil && ctx.Err() == nil && b.Len() == 0 {
 		perr = &provider.Error{Code: provider.CodeUnavailable, Message: i18n.T("the provider returned an empty reply")}
 	}
