@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"s-2"}
+{"type":"result","subtype":"success","is_error":true,"result":"Claude AI usage limit reached","session_id":"s-2","usage":{"input_tokens":0,"output_tokens":0}}

@@ -6,7 +6,6 @@ package claudecli
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -27,6 +26,7 @@ type Driver struct {
 	LookPath func(string) (string, error)
 	Run      Runner
 	Timeout  time.Duration // per probe; default 10 s
+	Command  Commander     // builds the streaming command; nil uses exec.Command
 }
 
 // ID implements provider.Driver.
@@ -101,11 +101,6 @@ func (d *Driver) Check(ctx context.Context) (provider.Status, error) {
 	}
 	st.State = provider.StateConnected
 	return st, nil
-}
-
-// Stream implements provider.Driver. Streaming arrives in US-4.
-func (d *Driver) Stream(context.Context, provider.Request) (<-chan provider.Event, error) {
-	return nil, errors.New("claude-cli: streaming is not implemented yet")
 }
 
 // olderThan compares two x.y.z versions.

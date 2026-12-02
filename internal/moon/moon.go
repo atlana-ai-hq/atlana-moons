@@ -1,0 +1,392 @@
+// Package moon runs one moon: it keeps the moon's context window (goals,
+// rolling summary, recent turns), compacts it when it grows past compact_at,
+// streams turns through a provider Driver and records them in the store.
+//
+// A Moon handles one turn at a time. Events are sent on a single channel that
+// the owner (the TUI) must keep reading.
+package moon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/store"
+)
+
+// State of a moon.
+type State string
+
+const (
+	Idle            State = "idle"
+	Running         State = "running"
+	WaitingApproval State = "waiting_approval" // US-5
+	BudgetExceeded  State = "budget_exceeded"  // US-6
+	Error           State = "error"
+)
+
+// EventKind tells what an Event carries.
+type EventKind int
+
+const (
+	EventState     EventKind = iota + 1 // State changed
+	EventTurnStart                      // Text is the user input
+	EventDelta                          // Text is a piece of the reply
+	EventTurnDone                       // Text is the whole reply; Usage set
+	EventCancelled                      // the turn was cancelled
+	EventCompacted                      // Text is the new rolling summary; Turns is how many were folded
+	EventWarning                        // Text explains something that didn't stop the turn
+	EventError                          // Err is set; the turn ended
+)
+
+// Event is something the moon reports.
+type Event struct {
+	Moon  string
+	Kind  EventKind
+	State State
+	Text  string
+	Turns int
+	Usage *provider.Usage
+	Err   error
+}
+
+// Config builds a Moon.
+type Config struct {
+	Spec   moonspec.Moon
+	Driver provider.Driver
+	Store  *store.Store
+	Now    func() time.Time
+}
+
+// ErrBusy means a turn is already running.
+var ErrBusy = i18n.Sentinel("the moon is busy with another turn")
+
+// Moon is a running moon.
+type Moon struct {
+	spec   moonspec.Moon
+	drv    provider.Driver
+	st     *store.Store
+	now    func() time.Time
+	events chan Event
+
+	mu      sync.Mutex
+	state   State
+	cancel  context.CancelFunc
+	session string
+	summary string
+	turns   []provider.Message // since the last summary
+	usage   provider.Usage
+}
+
+// New creates a moon and restores its context from the store.
+func New(cfg Config) (*Moon, error) {
+	m := &Moon{
+		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
+		events: make(chan Event, 256), state: Idle,
+	}
+	if m.now == nil {
+		m.now = time.Now
+	}
+	if err := m.restore(); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// restore loads the rolling summary and the turns after it.
+func (m *Moon) restore() error {
+	st, err := m.st.LoadState(m.spec.Name)
+	if err != nil {
+		return err
+	}
+	m.session = st.SessionID
+	if m.session == "" {
+		m.session = fmt.Sprintf("%s-%d", m.spec.Name, m.now().UnixNano())
+	}
+	m.summary = st.RollingSummary
+	m.usage = provider.Usage{In: st.TokensIn, Out: st.TokensOut}
+	recs, err := m.st.Log(m.spec.Name)
+	if err != nil {
+		return err
+	}
+	for _, r := range recs {
+		switch r.Role {
+		case store.RoleSummary:
+			m.summary, m.turns = r.Text, nil
+		case store.RoleUser, store.RoleAssistant:
+			m.turns = append(m.turns, provider.Message{Role: string(r.Role), Text: r.Text})
+		}
+	}
+	return nil
+}
+
+// Name returns the moon's name.
+func (m *Moon) Name() string { return m.spec.Name }
+
+// Spec returns the moon's definition.
+func (m *Moon) Spec() moonspec.Moon { return m.spec }
+
+// Events returns the moon's event stream.
+func (m *Moon) Events() <-chan Event { return m.events }
+
+// State returns the current state.
+func (m *Moon) State() State {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.state
+}
+
+// Usage returns the tokens used so far.
+func (m *Moon) Usage() provider.Usage {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.usage
+}
+
+// Turns returns the turns since the last summary and the summary itself.
+func (m *Moon) Turns() ([]provider.Message, string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]provider.Message(nil), m.turns...), m.summary
+}
+
+func (m *Moon) emit(e Event) {
+	e.Moon = m.spec.Name
+	m.events <- e
+}
+
+func (m *Moon) setState(s State) {
+	m.mu.Lock()
+	m.state = s
+	m.mu.Unlock()
+	m.emit(Event{Kind: EventState, State: s})
+}
+
+// Send starts a turn with the user's text. It returns ErrBusy while a turn runs.
+func (m *Moon) Send(ctx context.Context, text string) error {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil
+	}
+	m.mu.Lock()
+	if m.state == Running {
+		m.mu.Unlock()
+		return ErrBusy
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	m.cancel = cancel
+	m.state = Running
+	m.mu.Unlock()
+	m.emit(Event{Kind: EventState, State: Running})
+	go m.turn(ctx, cancel, text)
+	return nil
+}
+
+// Cancel stops the running turn, if any.
+func (m *Moon) Cancel() {
+	m.mu.Lock()
+	c := m.cancel
+	m.mu.Unlock()
+	if c != nil {
+		c()
+	}
+}
+
+// SystemPrompt is the moon's system context: who it is and why it exists.
+func SystemPrompt(s moonspec.Moon) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "You are %s, one of the moons: an AI agent in a team of agents working for the user.\n\n", s.Name)
+	fmt.Fprintf(&b, "## Purpose\n%s\n\n## Tasks\n", s.Goals.Purpose)
+	for _, t := range s.Goals.Tasks {
+		fmt.Fprintf(&b, "- %s\n", t)
+	}
+	b.WriteString("\nStay within this purpose and these tasks. Be concise: every token counts.\n")
+	return b.String()
+}
+
+// estimate approximates tokens as one per four characters.
+func estimate(parts ...string) int {
+	n := 0
+	for _, p := range parts {
+		n += len(p)
+	}
+	return n/4 + 1
+}
+
+func (m *Moon) contextTokens(system string) int {
+	parts := []string{system, m.summary}
+	for _, t := range m.turns {
+		parts = append(parts, t.Text)
+	}
+	return estimate(parts...)
+}
+
+func (m *Moon) messages(input string) []provider.Message {
+	var msgs []provider.Message
+	if m.summary != "" {
+		msgs = append(msgs,
+			provider.Message{Role: "user", Text: "Summary of our earlier conversation:\n" + m.summary},
+			provider.Message{Role: "assistant", Text: "Understood."})
+	}
+	msgs = append(msgs, m.turns...)
+	return append(msgs, provider.Message{Role: "user", Text: input})
+}
+
+func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string) {
+	defer cancel()
+	system := SystemPrompt(m.spec)
+	m.emit(Event{Kind: EventTurnStart, Text: input})
+	m.record(store.RoleUser, input, nil)
+
+	m.mu.Lock()
+	over := m.contextTokens(system)+estimate(input) > int(m.spec.Context.CompactAt*float64(m.spec.Context.MaxTokens))
+	m.mu.Unlock()
+	if over {
+		m.compact(ctx, system)
+	}
+
+	m.mu.Lock()
+	req := provider.Request{Model: m.spec.Model, System: system, Messages: m.messages(input)}
+	m.mu.Unlock()
+	reply, usage, err := m.stream(ctx, req, true)
+	// Write everything first, then report: once a moon says it is idle or in
+	// error, nothing of this turn is still being written.
+	var final Event
+	next := Idle
+	m.mu.Lock()
+	m.turns = append(m.turns, provider.Message{Role: "user", Text: input})
+	switch {
+	case ctx.Err() != nil:
+		m.mu.Unlock()
+		m.record(store.RoleSystem, "turn cancelled", nil)
+		final = Event{Kind: EventCancelled, Text: reply}
+	case err != nil:
+		m.mu.Unlock()
+		final, next = Event{Kind: EventError, Err: err}, Error
+	default:
+		m.turns = append(m.turns, provider.Message{Role: "assistant", Text: reply})
+		m.mu.Unlock()
+		m.record(store.RoleAssistant, reply, usage)
+		final = Event{Kind: EventTurnDone, Text: reply, Usage: usage}
+	}
+	m.saveState()
+	m.mu.Lock()
+	m.cancel = nil
+	m.mu.Unlock()
+	m.emit(final)
+	m.setState(next)
+}
+
+// stream runs one provider call. With live set, deltas are emitted.
+func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (string, *provider.Usage, error) {
+	ch, err := m.drv.Stream(ctx, req)
+	if err != nil {
+		return "", nil, err
+	}
+	var b strings.Builder
+	var usage *provider.Usage
+	var perr error
+	for e := range ch {
+		switch e.Kind {
+		case provider.EventTextDelta:
+			b.WriteString(e.Text)
+			if live {
+				m.emit(Event{Kind: EventDelta, Text: e.Text})
+			}
+		case provider.EventUsage:
+			usage = e.Usage
+			m.mu.Lock()
+			m.usage.In += e.Usage.In
+			m.usage.Out += e.Usage.Out
+			m.usage.CostUSD += e.Usage.CostUSD
+			m.mu.Unlock()
+		case provider.EventError:
+			if e.Err.Code == provider.CodeStreamParse {
+				m.emit(Event{Kind: EventWarning, Text: e.Err.Message})
+				continue
+			}
+			perr = e.Err
+		}
+	}
+	if perr == nil && ctx.Err() == nil && b.Len() == 0 {
+		perr = &provider.Error{Code: provider.CodeUnavailable, Message: i18n.T("the provider returned an empty reply")}
+	}
+	return b.String(), usage, perr
+}
+
+// compact folds the oldest turns into the rolling summary, keeping the last
+// keep_recent_turns turns. A failure is a warning: the turn goes on.
+func (m *Moon) compact(ctx context.Context, system string) {
+	m.mu.Lock()
+	keep := m.spec.Context.KeepRecentTurns
+	if keep < 1 {
+		keep = 1
+	}
+	if len(m.turns) <= keep {
+		m.mu.Unlock()
+		return
+	}
+	old := append([]provider.Message(nil), m.turns[:len(m.turns)-keep]...)
+	recent := append([]provider.Message(nil), m.turns[len(m.turns)-keep:]...)
+	prev := m.summary
+	m.mu.Unlock()
+
+	var b strings.Builder
+	b.WriteString("Summarize this conversation so you can continue it later. Keep decisions, facts, open questions and names of files. Be brief.\n\n")
+	if prev != "" {
+		fmt.Fprintf(&b, "Earlier summary:\n%s\n\n", prev)
+	}
+	for _, t := range old {
+		fmt.Fprintf(&b, "%s: %s\n\n", t.Role, t.Text)
+	}
+	summary, _, err := m.stream(ctx, provider.Request{
+		Model: m.spec.Model, System: system,
+		Messages: []provider.Message{{Role: "user", Text: b.String()}},
+	}, false)
+	if err != nil || ctx.Err() != nil {
+		msg := i18n.T("compaction failed; the turn goes on with the full context")
+		if err != nil {
+			msg = i18n.Sprintf("compaction failed; the turn goes on with the full context: %v", err)
+		}
+		m.emit(Event{Kind: EventWarning, Text: msg})
+		return
+	}
+	m.mu.Lock()
+	m.summary = summary
+	m.turns = recent
+	m.mu.Unlock()
+	m.record(store.RoleSummary, summary, nil)
+	// Turns after the summary are logged again so a restart rebuilds the same window.
+	for _, t := range recent {
+		m.record(store.Role(t.Role), t.Text, nil)
+	}
+	m.emit(Event{Kind: EventCompacted, Text: summary, Turns: len(old)})
+}
+
+func (m *Moon) record(role store.Role, text string, u *provider.Usage) {
+	r := store.Record{TS: m.now().UTC(), SessionID: m.session, Role: role, Text: text}
+	if u != nil {
+		r.Usage = &store.Usage{In: u.In, Out: u.Out, Cached: u.Cached, CostUSD: u.CostUSD}
+	}
+	if err := m.st.Append(m.spec.Name, r); err != nil {
+		m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't write the moon log: %v", err)})
+	}
+}
+
+func (m *Moon) saveState() {
+	m.mu.Lock()
+	st := store.State{SessionID: m.session, RollingSummary: m.summary, TokensIn: m.usage.In, TokensOut: m.usage.Out}
+	m.mu.Unlock()
+	if err := m.st.SaveState(m.spec.Name, st); err != nil {
+		m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't save the moon state: %v", err)})
+	}
+}
+
+// IsBusy reports whether err is ErrBusy.
+func IsBusy(err error) bool { return errors.Is(err, ErrBusy) }
