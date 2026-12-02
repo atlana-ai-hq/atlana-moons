@@ -10,19 +10,24 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os/exec"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
 	"github.com/atlana-ai-hq/atlana-moons/internal/config"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/anthropicapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/claudecli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/cliproc"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/grokcli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/opencodecli"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/xaiapi"
 )
 
 // Version is set at build time with -ldflags "-X .../internal/cli.Version=...".
@@ -46,6 +51,8 @@ type Env struct {
 	LookPath  func(string) (string, error)
 	Run       claudecli.Runner
 	Command   claudecli.Commander // builds streaming commands; nil uses exec.Command
+	Keys      *auth.Keys          // API keys; nil behaves as no keychain and no env
+	HTTP      *http.Client        // API-key drivers; nil uses http.DefaultClient
 }
 
 // SystemRunner runs a real command and returns its standard output.
@@ -56,6 +63,7 @@ func SystemRunner(ctx context.Context, name string, args ...string) ([]byte, err
 // App is the moons CLI.
 type App struct {
 	Stdout, Stderr io.Writer
+	Stdin          io.Reader // API key entry; masked when it is a terminal
 	Env            Env
 	// Drivers overrides the provider drivers (tests); nil uses Env.
 	Drivers []provider.Driver
@@ -70,7 +78,9 @@ func (a *App) drivers() []provider.Driver {
 	run, command := cliproc.Runner(a.Env.Run), cliproc.Commander(a.Env.Command)
 	return []provider.Driver{
 		&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run, Command: a.Env.Command},
+		&anthropicapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&grokcli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
+		&xaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
 	}
 }
@@ -159,7 +169,9 @@ func (a *App) find(name string) provider.Driver {
 func (a *App) known() string {
 	var names []string
 	for _, d := range a.drivers() {
-		names = append(names, d.Provider())
+		if !slices.Contains(names, d.Provider()) {
+			names = append(names, d.Provider())
+		}
 	}
 	return strings.Join(names, ", ")
 }
@@ -170,8 +182,12 @@ func (a *App) login(args []string) int {
 	fs := flag.NewFlagSet("login", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
 	asJSON := fs.Bool("json", false, i18n.T("print JSON"))
+	apiKey := fs.String("api-key", "", i18n.T("enter and save an API key for a provider (anthropic or xai)"))
 	if err := fs.Parse(args); err != nil {
 		return ExitInvalid
+	}
+	if *apiKey != "" {
+		return a.loginAPIKey(*apiKey)
 	}
 	cfg, err := config.Load(a.configPath())
 	if err != nil {
@@ -180,12 +196,11 @@ func (a *App) login(args []string) int {
 	}
 	drivers := a.drivers()
 	if fs.NArg() > 0 {
-		d := a.find(fs.Arg(0))
-		if d == nil {
+		if a.find(fs.Arg(0)) == nil {
 			a.errorf(i18n.Sprintf("unknown provider %q (known: %s)", fs.Arg(0), a.known()))
 			return ExitInvalid
 		}
-		drivers = []provider.Driver{d}
+		drivers = slices.DeleteFunc(drivers, func(d provider.Driver) bool { return d.Provider() != fs.Arg(0) })
 	}
 
 	var out []provider.Status
@@ -229,7 +244,7 @@ func (a *App) table(sts []provider.Status) {
 	for _, st := range sts {
 		details := st.Hint
 		if st.Connected() {
-			details = strings.TrimSpace(st.Driver + " " + st.Version + " " + st.Plan)
+			details = strings.Join(strings.Fields(st.Driver+" "+st.Version+" "+st.Plan), " ")
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", st.Provider, i18n.T(string(st.Mode)), i18n.T(string(st.State)), details)
 	}
@@ -257,6 +272,7 @@ func (a *App) logout(args []string) int {
 		a.errorf(i18n.Sprintf("can't save the config: %v", err))
 		return ExitError
 	}
+	a.removeKeys(name)
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("%s is disconnected for moons; its own CLI login was not changed", name))
 	return ExitOK
 }
