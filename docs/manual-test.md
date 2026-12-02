@@ -66,7 +66,7 @@ sed -i.bak '/colour: blue/d' .moons/moons/moon-g/moon.yaml
 ```
 
 - [ ] `ok: 3 moon(s) valid`, and `ls` lists moon-a-ui, moon-b-dev and moon-g with their providers.
-- [ ] The broken file gives exit `2` and a `file:field: message` line naming `colour`.
+- [ ] The broken file gives exit `2`, `1 error(s)` and the line `…/moon-g/moon.yaml: additional properties 'colour' not allowed`. (Errors inside a field read `file:field: message`; an unknown top-level field has no field name.)
 
 ## 3. Chat with one moon (US-4)
 
