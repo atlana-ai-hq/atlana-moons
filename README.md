@@ -2,7 +2,7 @@
 
 A terminal app where a team of AI agents (**moons**) with their own goals, context, skills, MCP tools and scripts work together through **channels** and **groups**.
 
-> Status: early development (MVP: US-1 and US-3 done).
+> Status: early development (MVP: US-1, US-3 and US-4 done).
 
 ## Providers
 
@@ -31,6 +31,7 @@ See [examples/](examples/) for two complete moons.
 ## Usage
 
 ```bash
+go run ./cmd/moons                # open the TUI with the moons in ./.moons and ~/.config/atlana-moons
 go run ./cmd/moons login          # show which providers moons can use
 go run ./cmd/moons login --json
 go run ./cmd/moons logout claude  # stop moons from using Claude (the CLI's login is kept)
@@ -40,6 +41,19 @@ go run ./cmd/moons --lang pt-BR login
 ```
 
 `moons login` exits 3 when no provider is connected.
+
+## In the TUI
+
+| Key | Action |
+| --- | --- |
+| Enter | send the prompt |
+| Alt+Enter | new line |
+| Esc | cancel the moon's reply |
+| Ctrl+N / Ctrl+P | next / previous moon |
+| PgUp / PgDn, mouse wheel | scroll the chat |
+| Ctrl+C | quit |
+
+Each moon keeps its own context window: when it passes `compact_at`, older turns are summarized and the chat shows a note. Logs: `~/.local/state/atlana-moons/moons.log`.
 
 ## Development
 

@@ -14,6 +14,11 @@ func init() {
 		"PROVIDER\tMODE\tSTATUS\tDETAILS":                                 "PROVEDOR\tMODO\tESTADO\tDETALHES",
 		"usage: moons logout <provider>":                                  "uso: moons logout <provedor>",
 		"%s is disconnected for moons; its own CLI login was not changed": "%s foi desconectado no moons; o login do próprio CLI não foi alterado",
+		"skipping %s: invalid moon file (run `moons validate`)":           "ignorando %s: arquivo de moon inválido (rode `moons validate`)",
+		"skipping %s: provider %s isn't supported yet":                    "ignorando %s: o provedor %s ainda não é suportado",
+		"skipping %s: %v":                                                 "ignorando %s: %v",
+		"moons crashed: %v (details in the log)":                          "o moons travou: %v (detalhes no log)",
+		"moons crashed (details in the log)":                              "o moons travou (detalhes no log)",
 		"subscription":                                                    "assinatura",
 		"api_key":                                                         "chave de API",
 		"connected":                                                       "conectado",
@@ -22,7 +27,9 @@ func init() {
 		"outdated":                                                        "desatualizado",
 		"disconnected":                                                    "desconectado",
 		"error":                                                           "erro",
-		`Usage: moons [--lang en|pt-BR] <command>
+		`Usage: moons [--lang en|pt-BR] [command]
+
+With no command, moons opens the terminal app.
 
 Commands:
   login [provider] [--json]   show and enable the providers moons can use
@@ -33,7 +40,9 @@ Commands:
 
 Flags:
   --version                   print the version
-`: `Uso: moons [--lang en|pt-BR] <comando>
+`: `Uso: moons [--lang en|pt-BR] [comando]
+
+Sem comando, o moons abre o app de terminal.
 
 Comandos:
   login [provedor] [--json]   mostra e ativa os provedores que os moons podem usar

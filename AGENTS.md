@@ -14,6 +14,9 @@ Instructions for coding agents (and people) who edit this repository.
 - `internal/config/`: the global settings file (never secrets).
 - `internal/moonspec/`: loads and validates `moon.yaml` and `moons.yaml` (schemas in `schema/`, embedded); project roots override global ones by name. `skill.go` is a small port of Atlana's SKILL.md checks: keep them in step.
 - `examples/`: example moons; they must pass `moons validate examples`.
+- `internal/store/`: what the app writes per moon (`log.jsonl`, `state.json`), 0600/0700.
+- `internal/moon/`: the moon actor (context window, compaction, turns).
+- `internal/tui/`: the Bubble Tea app (charm.land v2 libraries).
 - `internal/provider/`: the `Driver` contract; one subpackage per driver (`claudecli/`, …).
 
 ## Commands
@@ -23,7 +26,9 @@ gofmt -l .            # must print nothing
 go vet ./...
 go test -race ./...
 go run ./cmd/moons validate examples
-go test ./internal/cli -update   # rewrite golden files after an intended output change
+go test ./internal/cli -update   # rewrite CLI golden files after an intended output change
+go test ./internal/tui -update   # rewrite TUI golden frames
+go test -tags live -run TestLive -v ./internal/tui   # live smoke test with your real `claude` (spends a little usage)
 ```
 
 ## Rules

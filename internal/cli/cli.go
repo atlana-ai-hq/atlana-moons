@@ -14,6 +14,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/atlana-ai-hq/atlana-moons/internal/config"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -36,8 +38,11 @@ type Env struct {
 	ConfigDir string // the OS config directory (os.UserConfigDir)
 	GlobalDir string // global moons root (~/.config/atlana-moons)
 	Cwd       string // working directory; the project root is <Cwd>/.moons
+	DataDir   string // state of global moons (~/.local/share/atlana-moons)
+	LogDir    string // moons.log (~/.local/state/atlana-moons)
 	LookPath  func(string) (string, error)
 	Run       claudecli.Runner
+	Command   claudecli.Commander // builds streaming commands; nil uses exec.Command
 }
 
 // SystemRunner runs a real command and returns its standard output.
@@ -51,13 +56,15 @@ type App struct {
 	Env            Env
 	// Drivers overrides the provider drivers (tests); nil uses Env.
 	Drivers []provider.Driver
+	// RunProgram runs the TUI (tests replace it); nil starts Bubble Tea.
+	RunProgram func(tea.Model) error
 }
 
 func (a *App) drivers() []provider.Driver {
 	if a.Drivers != nil {
 		return a.Drivers
 	}
-	return []provider.Driver{&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run}}
+	return []provider.Driver{&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run, Command: a.Env.Command}}
 }
 
 // Run executes the command line and returns the exit code.
@@ -90,9 +97,7 @@ func (a *App) Run(args []string) int {
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		// The TUI arrives in US-4; until then, show the help.
-		a.usage()
-		return ExitOK
+		return a.runTUI()
 	}
 	switch rest[0] {
 	case "login":
@@ -114,7 +119,9 @@ func (a *App) Run(args []string) int {
 }
 
 func (a *App) usage() {
-	fmt.Fprint(a.Stderr, i18n.T(`Usage: moons [--lang en|pt-BR] <command>
+	fmt.Fprint(a.Stderr, i18n.T(`Usage: moons [--lang en|pt-BR] [command]
+
+With no command, moons opens the terminal app.
 
 Commands:
   login [provider] [--json]   show and enable the providers moons can use
