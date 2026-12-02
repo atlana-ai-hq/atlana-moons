@@ -272,11 +272,12 @@ func (m *Manager) Open(ctx context.Context, s Spec) (Info, error) {
 	if err := m.save(g.info); err != nil {
 		return Info{}, err
 	}
+	info := g.info // copy before the turn loop starts writing to it
 	m.mu.Lock()
-	m.groups[g.info.ID] = g
+	m.groups[info.ID] = g
 	m.mu.Unlock()
 	m.start(ctx, g)
-	return g.info, nil
+	return info, nil
 }
 
 func (m *Manager) save(info Info) error {
