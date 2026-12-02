@@ -1,0 +1,5 @@
+{"type":"step_start","sessionID":"ses_3","part":{"type":"step-start"}}
+{"type":"brand_new_event","sessionID":"ses_3","part":{"type":"whatever"}}
+<html>oops</html>
+{"type":"text","sessionID":"ses_3","part":{"type":"text","text":"ok"}}
+{"type":"step_finish","sessionID":"ses_3","part":{"type":"step-finish","reason":"stop","tokens":{"input":1,"output":1,"reasoning":0,"cache":{"read":0,"write":0}}}}

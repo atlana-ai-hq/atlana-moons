@@ -52,17 +52,21 @@ const (
 	roleMoon
 	roleNote
 	roleError
+	roleToolCall   // US-5
+	roleToolResult // US-5
 )
 
 type entry struct {
 	role role
 	text string
+	tool *provider.ToolInfo // roleToolCall, roleToolResult
 }
 
 type chat struct {
 	entries   []entry
 	streaming strings.Builder
 	live      bool
+	flushed   int // bytes of this turn's reply already shown before a tool call
 }
 
 // Model is the root Bubble Tea model.
@@ -85,6 +89,7 @@ type Model struct {
 	channels []moonspec.Channel
 	subs     map[string]<-chan bus.ChannelMsg
 	feeds    map[string]*feed
+	queue    []approval // permission requests, oldest first (US-5)
 }
 
 // Option changes a new Model.
@@ -208,6 +213,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case ApprovalRequestMsg:
+		return m, m.onEvent(moon.Event{Moon: msg.Moon, Kind: moon.EventPermission, Perm: msg.Permission})
+
 	case tea.MouseWheelMsg:
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
@@ -232,14 +240,18 @@ func (m *Model) currentName() string {
 }
 
 func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.approvalKey(msg) {
+		return m, nil
+	}
 	switch msg.String() {
 	case "ctrl+c":
+		m.denyAll()
 		for _, mo := range m.moons {
 			mo.Cancel()
 		}
 		return m, tea.Quit
 	case "esc":
-		if c := m.current(); c != nil && c.State() == moon.Running {
+		if c := m.current(); c != nil && (c.State() == moon.Running || c.State() == moon.WaitingApproval) {
 			c.Cancel()
 		}
 		return m, nil
@@ -317,7 +329,7 @@ func (m *Model) note(name string, r role, text string) {
 	if c == nil {
 		return
 	}
-	c.entries = append(c.entries, entry{r, text})
+	c.entries = append(c.entries, entry{role: r, text: text})
 	if name == m.currentName() {
 		m.refresh()
 	}
@@ -330,10 +342,17 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 	}
 	visible := e.Moon == m.currentName()
 	switch e.Kind {
+	case moon.EventTurnDone, moon.EventCancelled, moon.EventError:
+		m.dropApprovals(e.Moon) // the turn is over: nothing waits for them
+	}
+	switch e.Kind {
+	case moon.EventToolCall, moon.EventToolResult, moon.EventPermission:
+		m.onToolEvent(c, e)
 	case moon.EventTurnStart:
-		c.entries = append(c.entries, entry{roleUser, e.Text})
+		c.entries = append(c.entries, entry{role: roleUser, text: e.Text})
 		c.streaming.Reset()
 		c.live = true
+		c.flushed = 0
 	case moon.EventDelta:
 		c.streaming.WriteString(e.Text)
 		if visible {
@@ -342,22 +361,24 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 		}
 		return nil
 	case moon.EventTurnDone:
-		c.entries = append(c.entries, entry{roleMoon, e.Text})
+		if t := e.Text[min(c.flushed, len(e.Text)):]; c.flushed == 0 || strings.TrimSpace(t) != "" {
+			c.entries = append(c.entries, entry{role: roleMoon, text: t})
+		}
 		c.streaming.Reset()
 		c.live = false
 	case moon.EventCancelled:
 		if s := c.streaming.String(); s != "" {
-			c.entries = append(c.entries, entry{roleMoon, s})
+			c.entries = append(c.entries, entry{role: roleMoon, text: s})
 		}
-		c.entries = append(c.entries, entry{roleNote, i18n.T("cancelled")})
+		c.entries = append(c.entries, entry{role: roleNote, text: i18n.T("cancelled")})
 		c.streaming.Reset()
 		c.live = false
 	case moon.EventCompacted:
-		c.entries = append(c.entries, entry{roleNote, i18n.Sprintf("context compacted: %d older turns summarized", e.Turns)})
+		c.entries = append(c.entries, entry{role: roleNote, text: i18n.Sprintf("context compacted: %d older turns summarized", e.Turns)})
 	case moon.EventWarning:
-		c.entries = append(c.entries, entry{roleNote, e.Text})
+		c.entries = append(c.entries, entry{role: roleNote, text: e.Text})
 	case moon.EventError:
-		c.entries = append(c.entries, entry{roleError, e.Err.Error()})
+		c.entries = append(c.entries, entry{role: roleError, text: e.Err.Error()})
 		c.streaming.Reset()
 		c.live = false
 	case moon.EventState:
@@ -430,6 +451,8 @@ func (m *Model) refresh() {
 			b.WriteString(styleNote.Render("· "+e.text) + "\n\n")
 		case roleError:
 			b.WriteString(styleError.Render("✗ "+e.text) + "\n\n")
+		case roleToolCall, roleToolResult:
+			b.WriteString(renderTool(e, w) + "\n\n")
 		}
 	}
 	if c.live {
@@ -460,9 +483,11 @@ func (m *Model) sidebar(h int) string {
 	b.WriteString(lipgloss.NewStyle().Bold(true).Render(i18n.T("Moons")) + "\n")
 	for i, mo := range m.moons {
 		line := fmt.Sprintf("%s %s", stateLabel(mo.State()), mo.Name())
-		if lipgloss.Width(line) > sidebarWidth-4 {
-			line = line[:sidebarWidth-5] + "…"
+		badge := m.badge(mo.Name())
+		if lipgloss.Width(line+badge) > sidebarWidth-4 {
+			line = line[:max(sidebarWidth-5-lipgloss.Width(badge), 1)] + "…"
 		}
+		line += badge
 		if i == m.sel {
 			line = styleSel.Render(line)
 		}
@@ -493,7 +518,7 @@ func (m *Model) status() string {
 func (m *Model) Render() string {
 	mainH := m.height - 1
 	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(m.vp.View())
-	prompt := styleBorder.Width(m.vp.Width() + 2).Render(m.ta.View())
+	prompt := styleBorder.Width(m.vp.Width() + 2).Render(m.promptView())
 	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)
 	side := m.sidebar(lipgloss.Height(right))
 	body := lipgloss.JoinHorizontal(lipgloss.Top, side, right)

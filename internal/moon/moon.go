@@ -35,14 +35,17 @@ const (
 type EventKind int
 
 const (
-	EventState     EventKind = iota + 1 // State changed
-	EventTurnStart                      // Text is the user input
-	EventDelta                          // Text is a piece of the reply
-	EventTurnDone                       // Text is the whole reply; Usage set
-	EventCancelled                      // the turn was cancelled
-	EventCompacted                      // Text is the new rolling summary; Turns is how many were folded
-	EventWarning                        // Text explains something that didn't stop the turn
-	EventError                          // Err is set; the turn ended
+	EventState      EventKind = iota + 1 // State changed
+	EventTurnStart                       // Text is the user input
+	EventDelta                           // Text is a piece of the reply
+	EventTurnDone                        // Text is the whole reply; Usage set
+	EventCancelled                       // the turn was cancelled
+	EventCompacted                       // Text is the new rolling summary; Turns is how many were folded
+	EventWarning                         // Text explains something that didn't stop the turn
+	EventError                           // Err is set; the turn ended
+	EventToolCall                        // Tool is set: the model called a tool (US-5)
+	EventToolResult                      // Tool is set: the tool's output (US-5)
+	EventPermission                      // Perm is set: answer it with Perm.Reply; no timeout (US-5)
 )
 
 // Event is something the moon reports.
@@ -54,6 +57,8 @@ type Event struct {
 	Turns int
 	Usage *provider.Usage
 	Err   error
+	Tool  *provider.ToolInfo   // EventToolCall, EventToolResult
+	Perm  *provider.Permission // EventPermission
 }
 
 // Config builds a Moon.
@@ -101,6 +106,7 @@ type Moon struct {
 
 	extra     func(ctx context.Context, moon string) (TurnContext, error)
 	afterTurn func(moon, reply string) error
+	pending   int // permission requests not answered yet
 }
 
 // New creates a moon and restores its context from the store.
@@ -195,7 +201,7 @@ func (m *Moon) Send(ctx context.Context, text string) error {
 		return nil
 	}
 	m.mu.Lock()
-	if m.state == Running {
+	if m.state == Running || m.state == WaitingApproval {
 		m.mu.Unlock()
 		return ErrBusy
 	}
@@ -279,6 +285,7 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 		last := req.Messages[len(req.Messages)-1]
 		req.Messages = append(append(req.Messages[:len(req.Messages)-1], tc.Messages...), last)
 	}
+	req.MCP, req.AllowedTools = m.toolSet()
 	reply, usage, err := m.stream(ctx, req, true)
 	// Write everything first, then report: once a moon says it is idle or in
 	// error, nothing of this turn is still being written.
@@ -308,6 +315,7 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	m.saveState()
 	m.mu.Lock()
 	m.cancel = nil
+	m.pending = 0
 	m.mu.Unlock()
 	m.emit(final)
 	m.setState(next)
@@ -354,6 +362,8 @@ func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (str
 			m.usage.Out += e.Usage.Out
 			m.usage.CostUSD += e.Usage.CostUSD
 			m.mu.Unlock()
+		case provider.EventToolCall, provider.EventToolResult, provider.EventPermissionRequest, provider.EventWarning:
+			m.onToolEvent(e)
 		case provider.EventError:
 			if e.Err.Code == provider.CodeStreamParse {
 				m.emit(Event{Kind: EventWarning, Text: e.Err.Message})

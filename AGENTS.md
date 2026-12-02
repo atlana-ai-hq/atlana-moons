@@ -39,6 +39,6 @@ go test -tags live -run TestLive -v ./internal/tui   # live smoke test with your
 - Everything that comes from the system goes through `cli.Env` (config dir, `LookPath`, command runner). Tests must not touch the real HOME: use `t.TempDir()` and fake runners.
 - Code, comments, tests and docs are in English. User-facing messages go through `internal/i18n` with a pt-BR entry (`TestCatalogCoversCode` checks it).
 - Changed the moon format? Update the schema, the loader, the tests and the tech spec's data model together.
-- New dependencies only with a reason in the PR. Today there are three, the same as Atlana: `yaml.v3`, `jsonschema/v6` and `x/text`.
+- New dependencies only with a reason in the PR. Each one needs a reason in its PR.
 - Commit messages follow Conventional Commits.
 - The repo is private until the maintainers decide otherwise.

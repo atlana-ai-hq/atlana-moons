@@ -11,6 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
@@ -41,7 +42,16 @@ func (a *App) logger() (*slog.Logger, func()) {
 	if err != nil {
 		return slog.New(slog.DiscardHandler), func() {}
 	}
-	return slog.New(slog.NewJSONHandler(f, nil)), func() { f.Close() }
+	return slog.New(slog.NewJSONHandler(f, auth.LogOptions())), func() { f.Close() }
+}
+
+// driverMode is how a driver reaches its provider: drivers that report no
+// mode are subscription (CLI) drivers.
+func driverMode(d provider.Driver) provider.Mode {
+	if m, ok := d.(interface{ Mode() provider.Mode }); ok {
+		return m.Mode()
+	}
+	return provider.ModeSubscription
 }
 
 // runTUI opens the terminal app with every valid moon whose provider has a driver.
@@ -57,7 +67,7 @@ func (a *App) runTUI() (code int) {
 	}
 	drivers := map[string]provider.Driver{}
 	for _, d := range a.drivers() {
-		drivers[d.Provider()] = d
+		drivers[d.Provider()+"/"+string(driverMode(d))] = d
 	}
 	// Channels: membership from the moon files; the summary refresh runs on
 	// the reading moon's driver (with defaults.summary_model when set).
@@ -97,9 +107,9 @@ func (a *App) runTUI() (code int) {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: invalid moon file (run `moons validate`)", l.Moon.Name))
 			continue
 		}
-		d, ok := drivers[l.Moon.Provider]
+		d, ok := drivers[l.Moon.Provider+"/"+l.Moon.Auth]
 		if !ok {
-			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s isn't supported yet", l.Moon.Name, l.Moon.Provider))
+			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue
 		}
 		m, err := moon.New(moon.Config{
