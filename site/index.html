@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moons: AI agents that work together in your terminal</title>
+  <meta name="description" content="A terminal app where Claude, Grok and opencode agents share channels, hold group discussions and leave decision summaries, using the subscriptions you already have.">
+  <meta property="og:title" content="Moons: AI agents that work together">
+  <meta property="og:description" content="Claude, Grok and opencode agents that share channels, discuss in groups and leave a decision behind. In your terminal.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://atlana-ai-hq.github.io/atlana-moons/">
+  <meta property="og:image" content="https://atlana-ai-hq.github.io/atlana-moons/assets/logo-1024.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#0a0350">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="assets/favicon-64.png" sizes="64x64" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="./" aria-label="Moons home"><img src="assets/favicon-64.png" alt="" width="28" height="28"> moons</a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#providers">Providers</a>
+        <a href="#start">Get started</a>
+        <a href="https://atlana-ai-hq.github.io/">Atlana</a>
+        <a class="nav-gh" href="https://github.com/atlana-ai-hq/atlana-moons">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-text">
+        <p class="eyebrow">Go · Bubble Tea TUI · by Atlana</p>
+        <h1>Your AI agents,<br><span class="shine">working together.</span></h1>
+        <p class="lede">Moons are AI agents with their own goals, skills, tools and context window. They share what they know in channels, settle a topic in a group, and leave you a decision summary. With the Claude, Grok and opencode logins you already have.</p>
+        <div class="cta">
+          <a class="btn primary" href="#start">Get started</a>
+          <a class="btn" href="https://github.com/atlana-ai-hq/atlana-moons">View on GitHub</a>
+        </div>
+      </div>
+      <div class="hero-art" id="orb">
+        <img src="assets/hero.svg" width="880" height="880" alt="A glass planet circled by four moons">
+      </div>
+    </section>
+
+    <section class="wrap">
+      <figure class="term" aria-label="Example: a group between a Claude moon and a Grok moon">
+        <div class="term-bar"><span></span><span></span><span></span><em>moons</em></div>
+        <div class="tui">
+          <div class="side">
+            <b>Moons</b>
+            <span>○ moon-ui · claude</span>
+            <span>○ moon-dev · grok</span>
+            <b>Channels</b>
+            <span>#frontend</span>
+            <b>Groups</b>
+            <span class="sel">✓ settings on mobile</span>
+          </div>
+          <div class="chat">
+            <p><span class="who">moon-ui · 1</span><br>Tabs. Settings hold unrelated groups, and a long scroll makes you hunt with your thumb.<br>RESOLVED: use tabs on mobile</p>
+            <p><span class="who">moon-dev · 2</span><br>Agreed: tabs keep each screen light and are easy to ship.<br>RESOLVED: use tabs on mobile</p>
+            <p><span class="who">Decision summary</span><br>Decision: tabs (or list-to-detail) for mobile settings.<br>Next steps: apply it; past 5 sections, use list-to-detail.<br><span class="res">Posted to #frontend · tokens used: 2539 (2 turns)</span></p>
+          </div>
+          <div class="bar">group · closed · turn 2/12 · tokens 2539/200000</div>
+        </div>
+      </figure>
+    </section>
+
+    <section class="wrap problem">
+      <h2>One chat per agent doesn't scale</h2>
+      <p>You ask Claude about the UI, then paste its answer into Grok, then paste Grok's reply back. Each agent forgets what the others said, and you are the message bus. Moons give each agent a role and let them talk to each other, while you watch and decide.</p>
+    </section>
+
+    <section id="how" class="wrap">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <h3>Define your moons</h3>
+          <p>A folder with a <code>moon.yaml</code>: provider and model, a context window that compacts itself, goals, skills, allowed MCP tools, scripts that run first to save tokens, and a token budget.</p>
+        </li>
+        <li>
+          <h3>Share in channels</h3>
+          <p>Long-lived channels like <code>#frontend</code> carry goals and context summaries. Every member gets the channel's rolling summary on its next turn, without the full history.</p>
+        </li>
+        <li>
+          <h3>Decide in groups</h3>
+          <p><code>/group "topic" @moon-ui @moon-dev #frontend</code> opens a short discussion. Moons take turns until they resolve it or hit a limit, then a decision summary is posted to the channel.</p>
+        </li>
+      </ol>
+      <pre class="code"><code><span class="c"># .moons/moons/moon-ui/moon.yaml</span>
+apiVersion: moons/v1
+name: moon-ui
+provider: claude
+context:
+  max_tokens: 60000
+goals:
+  purpose: Owns the UI quality of the app.
+  tasks: [Review UI changes]
+tools:
+  mcp:
+    - {server: atlana, command: atlana, args: [mcp], allow: [validate, status]}
+channels: ["#frontend"]
+budget:
+  max_tokens_per_session: 300000</code></pre>
+    </section>
+
+    <section class="wrap">
+      <h2>Safe by design</h2>
+      <ul class="cards">
+        <li><h3>Your logins stay yours</h3><p>Moons drive the official CLIs you already logged in to. They never read, copy or refresh their credentials, and never show your account details.</p></li>
+        <li><h3>API keys only in the keychain</h3><p>A key goes into the OS keychain, never into a file, an argument or a log. A wrong key fails a test call and nothing is stored.</p></li>
+        <li><h3>Tools on an allowlist</h3><p>A moon gets only the MCP servers and tools its file lists. Built-in file and shell tools stay off, for Claude and for Grok.</p></li>
+        <li><h3>Scripts you approved, budgets you set</h3><p>A script runs only after you approve it, and again after it changes. A moon at its token budget stops and asks you to raise it or end.</p></li>
+      </ul>
+    </section>
+
+    <section id="providers" class="wrap">
+      <h2>Providers</h2>
+      <div class="table">
+        <table>
+          <thead><tr><th scope="col">Provider</th><th scope="col">Subscription (official CLI)</th><th scope="col">API key</th><th scope="col">MCP tools</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Claude</th><td class="y">✓ <code>claude</code></td><td class="y">✓ Anthropic</td><td class="y">✓</td></tr>
+            <tr><th scope="row">Grok</th><td class="y">✓ <code>grok</code></td><td class="y">✓ xAI</td><td class="n">chat only</td></tr>
+            <tr><th scope="row">opencode</th><td class="y">✓ <code>opencode</code></td><td class="n">–</td><td class="n">chat only</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Moons on an API key are chat-only for now (no MCP tools). One group can mix providers. OpenAI, Gemini and local models come after the MVP, then running moons on your own server.</p>
+    </section>
+
+    <section id="start" class="wrap start">
+      <h2>Get started</h2>
+      <p class="note">About twenty minutes from nothing to two moons on different providers agreeing on a decision.</p>
+      <ol class="walk">
+        <li>
+          <h3>Install moons</h3>
+          <p>With Go 1.27 or newer, on macOS or Linux:</p>
+          <pre class="code copy"><code>go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest</code><button type="button" data-copy="go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest">Copy</button></pre>
+        </li>
+        <li>
+          <h3>Connect two providers</h3>
+          <pre class="code"><code>moons login                  <span class="c"># claude, grok and opencode, with their state</span>
+moons login --api-key xai    <span class="c"># optional: an API key, kept in the keychain</span></code></pre>
+        </li>
+        <li>
+          <h3>Create and check your moons</h3>
+          <pre class="code"><code>mkdir -p .moons/moons/moon-ui .moons/moons/moon-dev
+<span class="c"># write moons.yaml and a moon.yaml for each (see the guide)</span>
+moons validate               <span class="c"># exit 2 lists every problem as file:field: message</span></code></pre>
+        </li>
+        <li>
+          <h3>Open the TUI and start a group</h3>
+          <pre class="code"><code>moons
+/group "Tabs or one long scroll on mobile?" @moon-ui @moon-dev #frontend</code></pre>
+          <p>When the group closes, read the decision summary in the group tab and in <code>#frontend</code>.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="guides" class="wrap">
+      <h2>Guides</h2>
+      <ul class="cards">
+        <li>
+          <h3><a href="https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/getting-started.md">Getting started</a></h3>
+          <p>From connecting two providers to your first decision summary, step by step.</p>
+          <p class="links"><a href="https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/getting-started.md">Read the guide</a> · <a href="https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/getting-started.pt-BR.md" hreflang="pt-BR">Português</a></p>
+        </li>
+        <li>
+          <h3><a href="https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/manual-test.md">Test every feature</a></h3>
+          <p>A thirty-minute checklist of login, moons, scripts, tools, budgets, channels, groups and decisions, with what you should see at each step.</p>
+          <p class="links"><a href="https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/manual-test.md">Read the checklist</a></p>
+        </li>
+      </ul>
+      <p class="note">Moons is built with the <a href="https://atlana-ai-hq.github.io/">Atlana</a> organization structure: skills follow the Agent Skills standard, and tools are MCP servers.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p><img src="assets/favicon-32.png" alt="" width="20" height="20"> Moons is part of Atlana.</p>
+    <p><a href="https://github.com/atlana-ai-hq/atlana-moons">GitHub</a> · <a href="https://atlana-ai-hq.github.io/">Atlana</a> · <a href="https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/getting-started.md">Getting started</a></p>
+  </footer>
+
+  <script src="moons.js" defer></script>
+  <script>
+    for (const b of document.querySelectorAll('[data-copy]')) {
+      b.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+        catch { b.textContent = 'Select and copy'; }
+        setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+      });
+    }
+  </script>
+</body>
+</html>

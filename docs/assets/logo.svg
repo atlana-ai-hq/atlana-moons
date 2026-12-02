@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a0aa8"/>
+      <stop offset="1" stop-color="#6a22b0"/>
+    </linearGradient>
+    <radialGradient id="planet" cx="0.36" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#9fb4ff"/>
+      <stop offset="0.35" stop-color="#3d3dff"/>
+      <stop offset="0.8" stop-color="#1a0fa0"/>
+      <stop offset="1" stop-color="#0c0660"/>
+    </radialGradient>
+    <radialGradient id="moon" cx="0.35" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#e2ccff"/>
+      <stop offset="1" stop-color="#9a6be0"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8f7bff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#8f7bff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <circle cx="512" cy="512" r="420" fill="url(#glow)"/>
+  <!-- the back half of the orbit, behind the planet -->
+  <g transform="rotate(-18 512 512)">
+    <path d="M 132 512 A 380 140 0 0 1 892 512" fill="none" stroke="#d9c6ff" stroke-opacity="0.55" stroke-width="10" stroke-dasharray="4 26" stroke-linecap="round"/>
+  </g>
+  <circle cx="300" cy="372" r="34" fill="url(#moon)"/>
+  <!-- the planet: a glass orb -->
+  <circle cx="512" cy="512" r="250" fill="url(#planet)"/>
+  <ellipse cx="430" cy="400" rx="118" ry="70" transform="rotate(-30 430 400)" fill="#ffffff" fill-opacity="0.28"/>
+  <ellipse cx="400" cy="372" rx="40" ry="22" transform="rotate(-30 400 372)" fill="#ffffff" fill-opacity="0.6"/>
+  <circle cx="512" cy="512" r="250" fill="none" stroke="#c9b8ff" stroke-opacity="0.5" stroke-width="6"/>
+  <!-- the front half of the orbit, over the planet -->
+  <g transform="rotate(-18 512 512)">
+    <path d="M 892 512 A 380 140 0 0 1 132 512" fill="none" stroke="#e8dcff" stroke-opacity="0.85" stroke-width="12" stroke-dasharray="4 26" stroke-linecap="round"/>
+  </g>
+  <circle cx="842" cy="470" r="44" fill="url(#moon)"/>
+  <circle cx="226" cy="690" r="58" fill="url(#moon)"/>
+  <circle cx="640" cy="730" r="30" fill="url(#moon)"/>
+</svg>

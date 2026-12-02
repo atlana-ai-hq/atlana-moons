@@ -1,8 +1,12 @@
-# atlana-moons
+<p align="center"><img src="docs/assets/logo.png" alt="Moons logo" width="128" height="128"></p>
 
-A terminal app where a team of AI agents (**moons**) with their own goals, context, skills, MCP tools and scripts work together through **channels** and **groups**.
+<h1 align="center">Moons</h1>
 
-> Status: early development (MVP: US-1, US-3 and US-4 done).
+**AI agents that work together in your terminal.** A team of AI agents (**moons**) with their own goals, context, skills, MCP tools and scripts work together through **channels** and **groups**, and leave you a decision summary. Moons use the Claude, Grok and opencode logins you already have, or API keys.
+
+> Status: **MVP** complete (US-1 to US-9). Tested live with Claude and Grok.
+
+[Website](https://atlana-ai-hq.github.io/atlana-moons/) · [Getting started](docs/getting-started.md) · [Manual test](docs/manual-test.md)
 
 ## Providers
 
