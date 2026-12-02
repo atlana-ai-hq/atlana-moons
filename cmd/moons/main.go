@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
 	"github.com/atlana-ai-hq/atlana-moons/internal/cli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 )
@@ -24,11 +25,12 @@ func main() {
 		os.Exit(1)
 	}
 	app := &cli.App{
-		Stdout: os.Stdout, Stderr: os.Stderr,
+		Stdout: os.Stdout, Stderr: os.Stderr, Stdin: os.Stdin,
 		Env: cli.Env{
 			ConfigDir: dir, GlobalDir: globalDir(), Cwd: cwd,
 			DataDir: xdg("XDG_DATA_HOME", ".local/share"), LogDir: xdg("XDG_STATE_HOME", ".local/state"),
 			LookPath: exec.LookPath, Run: cli.SystemRunner,
+			Keys: &auth.Keys{Backend: auth.System(), Getenv: os.Getenv},
 		},
 	}
 	os.Exit(app.Run(os.Args[1:]))

@@ -1,0 +1,6 @@
+PROVIDER  MODE          STATUS         DETAILS
+claude    subscription  connected      claude-cli 2.1.334 pro
+claude    api_key       not_logged_in  run `moons login --api-key anthropic`, or set ANTHROPIC_API_KEY
+grok      subscription  connected      grok-cli 1.0.97
+grok      api_key       connected      xai-api keychain
+opencode  subscription  connected      opencode-cli 1.18.31
