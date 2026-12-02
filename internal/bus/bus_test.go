@@ -363,3 +363,16 @@ func TestDriverSummarizer(t *testing.T) {
 		t.Errorf("unknown reader: %v", err)
 	}
 }
+
+// A closed group's summary is posted as group_decision with its group id,
+// even to a channel no member belongs to (US-9).
+func TestGroupDecisionPost(t *testing.T) {
+	b, _, st := newBus(t, 5, spec("moon-a"))
+	if err := b.Post("#ops", ChannelMsg{From: Group, Kind: KindGroupDecision, GroupID: "g1", Text: "Decision: tabs"}); err != nil {
+		t.Fatal(err)
+	}
+	log, _ := st.ChannelLog("#ops")
+	if len(log) != 1 || log[0].Kind != KindGroupDecision || log[0].GroupID != "g1" || log[0].From != Group {
+		t.Errorf("log %+v", log)
+	}
+}

@@ -1,16 +1,16 @@
 ╭────────────────────────╮╭────────────────────────────────────────────────────╮
-│Moons                   ││members: moon-a, moon-b                             │
-│○ moon-a                ││closed · turn 2/12 · tokens 240/200000              │
-│  claude                ││                                                    │
-│○ moon-b                ││moon-a · 1                                          │
+│Moons                   ││                                                    │
+│○ moon-a                ││moon-a · 1                                          │
 │  claude                ││Go with tabs.                                       │
-│                        ││RESOLVED: tabs                                      │
-│Groups                  ││                                                    │
-│✓ tabs or spaces        ││moon-b · 2                                          │
-│                        ││Agreed.                                             │
-│ctrl+n/p switch         ││RESOLVED: tabs                                      │
+│○ moon-b                ││RESOLVED: tabs                                      │
+│  claude                ││                                                    │
+│                        ││moon-b · 2                                          │
+│Groups                  ││Agreed.                                             │
+│✓ tabs or spaces        ││RESOLVED: tabs                                      │
+│                        ││                                                    │
+│ctrl+n/p switch         ││· Resolved: tabs                                    │
 │ctrl+c quit             ││                                                    │
-│                        ││· Resolved: tabs                                    │
+│                        ││Read-only history.                                  │
 │                        │╰────────────────────────────────────────────────────╯
 │                        │╭────────────────────────────────────────────────────╮
 │                        ││Message the moon · Enter sends · Alt+Enter new line │
