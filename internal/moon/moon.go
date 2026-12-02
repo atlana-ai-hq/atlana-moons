@@ -14,9 +14,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/budget"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
 
@@ -46,6 +48,7 @@ const (
 	EventToolCall                        // Tool is set: the model called a tool (US-5)
 	EventToolResult                      // Tool is set: the tool's output (US-5)
 	EventPermission                      // Perm is set: answer it with Perm.Reply; no timeout (US-5)
+	EventScript                          // Text describes a script run before the model call (US-6)
 )
 
 // Event is something the moon reports.
@@ -67,6 +70,9 @@ type Config struct {
 	Driver provider.Driver
 	Store  *store.Store
 	Now    func() time.Time
+	// Scripts runs the moon's declared scripts before each model call; nil
+	// runs none.
+	Scripts *scripts.Gate
 
 	// Context, when set, adds to each turn: System is appended to the system
 	// prompt, Messages go right before the user input, and Usage (for
@@ -95,6 +101,8 @@ type Moon struct {
 	st     *store.Store
 	now    func() time.Time
 	events chan Event
+	gate   *scripts.Gate
+	meter  *budget.Meter
 
 	mu      sync.Mutex
 	state   State
@@ -103,6 +111,7 @@ type Moon struct {
 	summary string
 	turns   []provider.Message // since the last summary
 	usage   provider.Usage
+	blocked string // input blocked by the budget, sent again when it is raised
 
 	extra     func(ctx context.Context, moon string) (TurnContext, error)
 	afterTurn func(moon, reply string) error
@@ -113,7 +122,7 @@ type Moon struct {
 func New(cfg Config) (*Moon, error) {
 	m := &Moon{
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
-		events: make(chan Event, 256), state: Idle,
+		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts,
 		extra: cfg.Context, afterTurn: cfg.AfterTurn,
 	}
 	if m.now == nil {
@@ -122,6 +131,7 @@ func New(cfg Config) (*Moon, error) {
 	if err := m.restore(); err != nil {
 		return nil, err
 	}
+	m.meter = budget.New(m.spec.Budget.MaxTokensPerSession, budget.Totals{In: m.usage.In, Out: m.usage.Out})
 	return m, nil
 }
 
@@ -205,6 +215,11 @@ func (m *Moon) Send(ctx context.Context, text string) error {
 		m.mu.Unlock()
 		return ErrBusy
 	}
+	if err := m.meter.Check(); err != nil || m.state == BudgetExceeded {
+		m.mu.Unlock()
+		m.blockOnBudget(text, err)
+		return nil
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	m.cancel = cancel
 	m.state = Running
@@ -277,9 +292,10 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 		m.compact(ctx, system)
 	}
 
+	prompt := m.runScripts(ctx, input)
 	tc := m.turnContext(ctx)
 	m.mu.Lock()
-	req := provider.Request{Model: m.spec.Model, System: system + tc.System, Messages: m.messages(input)}
+	req := provider.Request{Model: m.spec.Model, System: system + tc.System, Messages: m.messages(prompt)}
 	m.mu.Unlock()
 	if len(tc.Messages) > 0 {
 		last := req.Messages[len(req.Messages)-1]
@@ -301,6 +317,9 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	case err != nil:
 		m.mu.Unlock()
 		final, next = Event{Kind: EventError, Err: err}, Error
+		if isBudget(err) {
+			next = BudgetExceeded
+		}
 	default:
 		m.turns = append(m.turns, provider.Message{Role: "assistant", Text: reply})
 		m.mu.Unlock()
@@ -341,6 +360,9 @@ func (m *Moon) turnContext(ctx context.Context) TurnContext {
 
 // stream runs one provider call. With live set, deltas are emitted.
 func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (string, *provider.Usage, error) {
+	if err := m.meter.Check(); err != nil {
+		return "", nil, err
+	}
 	ch, err := m.drv.Stream(ctx, req)
 	if err != nil {
 		return "", nil, err
@@ -362,6 +384,7 @@ func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (str
 			m.usage.Out += e.Usage.Out
 			m.usage.CostUSD += e.Usage.CostUSD
 			m.mu.Unlock()
+			m.meter.Add(*e.Usage)
 		case provider.EventToolCall, provider.EventToolResult, provider.EventPermissionRequest, provider.EventWarning:
 			m.onToolEvent(e)
 		case provider.EventError:
@@ -448,3 +471,34 @@ func (m *Moon) saveState() {
 
 // IsBusy reports whether err is ErrBusy.
 func IsBusy(err error) bool { return errors.Is(err, ErrBusy) }
+
+// runScripts runs the matching declared scripts and returns the prompt for
+// this call: their trimmed output, then the user's input. Only this call sees
+// the output; the turn history keeps the input alone.
+func (m *Moon) runScripts(ctx context.Context, input string) string {
+	if m.gate == nil {
+		return input
+	}
+	rans := m.gate.Run(ctx, input)
+	if len(rans) == 0 {
+		return input
+	}
+	block := scripts.Block(rans)
+	m.record(store.RoleScript, block, nil)
+	for _, r := range rans {
+		m.emit(Event{Kind: EventScript, Text: scriptNote(r)})
+	}
+	return block + "\n## Message\n" + input
+}
+
+func scriptNote(r scripts.Ran) string {
+	switch {
+	case r.Declined:
+		return i18n.Sprintf("script %s not run: %s", r.Script.Name, r.Note)
+	case r.Result.TimedOut:
+		return i18n.Sprintf("script %s timed out after %s", r.Script.Name, r.Result.Duration.Round(time.Millisecond))
+	case r.Result.ExitCode != 0:
+		return i18n.Sprintf("script %s failed with exit %d", r.Script.Name, r.Result.ExitCode)
+	}
+	return i18n.Sprintf("script %s ran in %s", r.Script.Name, r.Result.Duration.Round(time.Millisecond))
+}

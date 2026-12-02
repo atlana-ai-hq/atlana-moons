@@ -84,6 +84,7 @@ type Model struct {
 	mdW     int
 	plain   bool // no markdown rendering (tests)
 	ctx     context.Context
+	us6     us6State
 
 	bus      Channels // nil: no channels
 	channels []moonspec.Channel
@@ -137,7 +138,7 @@ func listen(mo Moon) tea.Cmd {
 
 // Init starts listening to every moon.
 func (m *Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{textarea.Blink}
+	cmds := []tea.Cmd{textarea.Blink, m.listenApprovals()}
 	for _, mo := range m.moons {
 		cmds = append(cmds, listen(mo))
 	}
@@ -186,6 +187,9 @@ func (m *Model) tick() tea.Cmd {
 
 // Update implements tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if cmd, ok := m.updateUS6(msg); ok {
+		return m, cmd
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -375,7 +379,7 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 		c.live = false
 	case moon.EventCompacted:
 		c.entries = append(c.entries, entry{role: roleNote, text: i18n.Sprintf("context compacted: %d older turns summarized", e.Turns)})
-	case moon.EventWarning:
+	case moon.EventWarning, moon.EventScript:
 		c.entries = append(c.entries, entry{role: roleNote, text: e.Text})
 	case moon.EventError:
 		c.entries = append(c.entries, entry{role: roleError, text: e.Err.Error()})
@@ -383,6 +387,7 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 		c.live = false
 	case moon.EventState:
 		// The sidebar and status bar read the state at render time.
+		m.onBudgetState(c, e)
 	}
 	if visible {
 		m.refresh()
@@ -473,6 +478,8 @@ func stateLabel(s moon.State) string {
 		return "✗"
 	case moon.WaitingApproval:
 		return "?"
+	case moon.BudgetExceeded:
+		return "$"
 	default:
 		return "○"
 	}
@@ -510,7 +517,7 @@ func (m *Model) status() string {
 	u := mo.Usage()
 	s := fmt.Sprintf(" %s · %s · %s · %s",
 		mo.Name(), mo.Spec().Provider, i18n.T(string(mo.State())),
-		i18n.Sprintf("tokens %d in / %d out", u.In, u.Out))
+		i18n.Sprintf("tokens %d in / %d out", u.In, u.Out)) + budgetMeter(mo)
 	return styleStatus.Width(m.width).Render(s)
 }
 

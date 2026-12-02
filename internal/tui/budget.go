@@ -1,0 +1,97 @@
+package tui
+
+import (
+	"context"
+	"strconv"
+	"strings"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/budget"
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
+)
+
+// budgeter is implemented by moons with a token budget (*moon.Moon does).
+type budgeter interface {
+	Budget() budget.Snapshot
+	RaiseBudget(ctx context.Context, n int) error
+	EndBudget()
+}
+
+// budgetMeter is the status bar's "budget used / limit", or "" without a limit.
+func budgetMeter(mo Moon) string {
+	b, ok := mo.(budgeter)
+	if !ok {
+		return ""
+	}
+	s := b.Budget()
+	if s.Limit <= 0 {
+		return ""
+	}
+	return " · " + i18n.Sprintf("budget %d / %d", s.Session.Tokens(), s.Limit)
+}
+
+// budgetPrompt is shown when a moon stops at its budget.
+func budgetPrompt(mo Moon) string {
+	used, limit := 0, 0
+	if b, ok := mo.(budgeter); ok {
+		s := b.Budget()
+		used, limit = s.Session.Tokens(), s.Limit
+	}
+	return i18n.Sprintf("Budget reached (%d / %d tokens). Type /budget <n> to raise it and resume, or /budget end to stop here.", used, limit)
+}
+
+func init() {
+	registerCommand("budget", "/budget <tokens>|end", func(m *Model, args []string) error {
+		mo := m.current()
+		if mo == nil {
+			return i18n.New("no moon selected")
+		}
+		m.budgetCommand(mo, strings.Join(append([]string{"/budget"}, args...), " "))
+		return nil
+	})
+}
+
+// budgetCommand handles `/budget <n>` and `/budget end`. It is parsed here,
+// on its own, so it doesn't depend on a slash command framework; ok is false
+// for any other input.
+func (m *Model) budgetCommand(mo Moon, text string) bool {
+	f := strings.Fields(text)
+	if len(f) == 0 || f[0] != "/budget" {
+		return false
+	}
+	b, ok := mo.(budgeter)
+	if !ok {
+		m.note(mo.Name(), roleError, i18n.T("this moon has no budget"))
+		return true
+	}
+	if len(f) != 2 {
+		m.note(mo.Name(), roleError, i18n.T("usage: /budget <tokens> or /budget end"))
+		return true
+	}
+	if f[1] == "end" {
+		b.EndBudget()
+		m.note(mo.Name(), roleNote, i18n.T("session ended at its budget; /budget <n> resumes it"))
+		return true
+	}
+	n, err := strconv.Atoi(strings.ReplaceAll(f[1], "_", ""))
+	if err != nil || n < 0 {
+		m.note(mo.Name(), roleError, i18n.T("usage: /budget <tokens> or /budget end"))
+		return true
+	}
+	if err := b.RaiseBudget(m.ctx, n); err != nil {
+		m.note(mo.Name(), roleError, err.Error())
+		return true
+	}
+	m.note(mo.Name(), roleNote, i18n.Sprintf("budget set to %d tokens", n))
+	return true
+}
+
+// onBudgetState adds the raise/end prompt when a moon stops at its budget.
+func (m *Model) onBudgetState(c *chat, e moon.Event) {
+	if e.Kind != moon.EventState || e.State != moon.BudgetExceeded {
+		return
+	}
+	if mo := m.byName(e.Moon); mo != nil {
+		c.entries = append(c.entries, entry{role: roleNote, text: budgetPrompt(mo)})
+	}
+}

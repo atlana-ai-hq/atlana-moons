@@ -17,6 +17,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
@@ -102,6 +103,7 @@ func (a *App) runTUI() (code int) {
 		return ExitError
 	}
 	var moons []tui.Moon
+	approvals := tui.NewScriptApprovals()
 	for _, l := range res.Moons {
 		if !l.Valid {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: invalid moon file (run `moons validate`)", l.Moon.Name))
@@ -112,8 +114,13 @@ func (a *App) runTUI() (code int) {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue
 		}
+		st := store.New(a.stateDir(l))
+		gate := &scripts.Gate{
+			Moon: l.Moon.Name, Scripts: l.Moon.Scripts, Approvals: st, Approve: approvals.Approve,
+			Runner: scripts.Runner{Root: a.Env.Cwd, MoonDir: l.Dir},
+		}
 		m, err := moon.New(moon.Config{
-			Spec: l.Moon, Driver: d, Store: store.New(a.stateDir(l)),
+			Spec: l.Moon, Driver: d, Store: st, Scripts: gate,
 			Context: channels.Context, AfterTurn: channels.AfterTurn,
 		})
 		if err != nil {
@@ -125,7 +132,7 @@ func (a *App) runTUI() (code int) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	model := tui.New(moons, tui.WithContext(ctx), tui.WithChannels(channels))
+	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels))
 	defer func() {
 		// A panic outside Bubble Tea's own handler: Bubble Tea has already
 		// restored the terminal by the time Run returns or unwinds.
