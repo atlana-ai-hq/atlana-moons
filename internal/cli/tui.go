@@ -11,6 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -40,7 +41,7 @@ func (a *App) logger() (*slog.Logger, func()) {
 	if err != nil {
 		return slog.New(slog.DiscardHandler), func() {}
 	}
-	return slog.New(slog.NewJSONHandler(f, nil)), func() { f.Close() }
+	return slog.New(slog.NewJSONHandler(f, auth.LogOptions())), func() { f.Close() }
 }
 
 // driverMode is how a driver reaches its provider: drivers that report no

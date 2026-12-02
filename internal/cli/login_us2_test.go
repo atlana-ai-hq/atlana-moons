@@ -2,7 +2,9 @@ package cli
 
 import (
 	"context"
+
 	"errors"
+	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
 	"strings"
 	"testing"
 )
@@ -13,6 +15,7 @@ func allCLIsEnv(t *testing.T, opencodeLoggedIn bool) Env {
 	t.Helper()
 	return Env{
 		ConfigDir: t.TempDir(),
+		Keys:      &auth.Keys{Backend: &fakeKeyring{m: map[string]string{"atlana-moons/xai": goodKey}}},
 		LookPath:  func(name string) (string, error) { return "/fake/bin/" + name, nil },
 		Run: func(_ context.Context, name string, args ...string) ([]byte, error) {
 			switch name + " " + strings.Join(args, " ") {
