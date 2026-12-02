@@ -25,7 +25,7 @@ const (
 	APIVersion = "2023-06-01"
 	// DefaultModel is used when moon.yaml names none (assumption: kept in step
 	// with Anthropic's current model list).
-	DefaultModel = "claude-sonnet-4-5"
+	DefaultModel = "claude-sonnet-5-5"
 	// DefaultMaxOutput is max_tokens when the request sets none.
 	DefaultMaxOutput = 8192
 )

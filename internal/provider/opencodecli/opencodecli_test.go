@@ -109,7 +109,7 @@ func helper(mode string, gotArgs *[]string) *Driver {
 	}
 }
 
-var req = provider.Request{System: "You are moon-o.", Model: "anthropic/claude-sonnet-4-5", Messages: []provider.Message{{Role: "user", Text: "hi"}}}
+var req = provider.Request{System: "You are moon-o.", Model: "anthropic/claude-sonnet-5-5", Messages: []provider.Message{{Role: "user", Text: "hi"}}}
 
 type result struct {
 	text   string
@@ -152,7 +152,7 @@ func TestStreamNormal(t *testing.T) {
 	if u := r.usage; u == nil || u.In != 130 || u.Out != 10 || u.Cached != 30 || u.CostUSD != 0.0021 {
 		t.Errorf("usage %+v", r.usage)
 	}
-	if got := strings.Join(args, " "); got != "run --format json --pure -m anthropic/claude-sonnet-4-5" {
+	if got := strings.Join(args, " "); got != "run --format json --pure -m anthropic/claude-sonnet-5-5" {
 		t.Errorf("args %q", got)
 	}
 }

@@ -14,5 +14,5 @@
   `POST /v1/chat/completions` (SSE, `stream_options.include_usage`).
   429 and 5xx are retried after 2, 4 and 8 s; quota errors are not retried.
 - Chat-only in the MVP: `tools.mcp` is ignored for `auth: api_key` moons.
-- Default models when moon.yaml names none: `claude-sonnet-4-5` and `grok-4`
+- Default models when moon.yaml names none: `claude-sonnet-5-5` and `grok-4`
   (assumption; keep them current).
