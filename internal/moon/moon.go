@@ -17,6 +17,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
 
@@ -43,6 +44,7 @@ const (
 	EventCompacted                      // Text is the new rolling summary; Turns is how many were folded
 	EventWarning                        // Text explains something that didn't stop the turn
 	EventError                          // Err is set; the turn ended
+	EventScript                         // Text describes a script run before the model call (US-6)
 )
 
 // Event is something the moon reports.
@@ -62,6 +64,9 @@ type Config struct {
 	Driver provider.Driver
 	Store  *store.Store
 	Now    func() time.Time
+	// Scripts runs the moon's declared scripts before each model call; nil
+	// runs none.
+	Scripts *scripts.Gate
 }
 
 // ErrBusy means a turn is already running.
@@ -74,6 +79,7 @@ type Moon struct {
 	st     *store.Store
 	now    func() time.Time
 	events chan Event
+	gate   *scripts.Gate
 
 	mu      sync.Mutex
 	state   State
@@ -88,7 +94,7 @@ type Moon struct {
 func New(cfg Config) (*Moon, error) {
 	m := &Moon{
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
-		events: make(chan Event, 256), state: Idle,
+		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts,
 	}
 	if m.now == nil {
 		m.now = time.Now
@@ -251,8 +257,9 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 		m.compact(ctx, system)
 	}
 
+	prompt := m.runScripts(ctx, input)
 	m.mu.Lock()
-	req := provider.Request{Model: m.spec.Model, System: system, Messages: m.messages(input)}
+	req := provider.Request{Model: m.spec.Model, System: system, Messages: m.messages(prompt)}
 	m.mu.Unlock()
 	reply, usage, err := m.stream(ctx, req, true)
 	// Write everything first, then report: once a moon says it is idle or in
@@ -390,3 +397,34 @@ func (m *Moon) saveState() {
 
 // IsBusy reports whether err is ErrBusy.
 func IsBusy(err error) bool { return errors.Is(err, ErrBusy) }
+
+// runScripts runs the matching declared scripts and returns the prompt for
+// this call: their trimmed output, then the user's input. Only this call sees
+// the output; the turn history keeps the input alone.
+func (m *Moon) runScripts(ctx context.Context, input string) string {
+	if m.gate == nil {
+		return input
+	}
+	rans := m.gate.Run(ctx, input)
+	if len(rans) == 0 {
+		return input
+	}
+	block := scripts.Block(rans)
+	m.record(store.RoleScript, block, nil)
+	for _, r := range rans {
+		m.emit(Event{Kind: EventScript, Text: scriptNote(r)})
+	}
+	return block + "\n## Message\n" + input
+}
+
+func scriptNote(r scripts.Ran) string {
+	switch {
+	case r.Declined:
+		return i18n.Sprintf("script %s not run: %s", r.Script.Name, r.Note)
+	case r.Result.TimedOut:
+		return i18n.Sprintf("script %s timed out after %s", r.Script.Name, r.Result.Duration.Round(time.Millisecond))
+	case r.Result.ExitCode != 0:
+		return i18n.Sprintf("script %s failed with exit %d", r.Script.Name, r.Result.ExitCode)
+	}
+	return i18n.Sprintf("script %s ran in %s", r.Script.Name, r.Result.Duration.Round(time.Millisecond))
+}
