@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","session_id":"s-3"}
+this is not json
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}}
+{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s-3","usage":{"input_tokens":1,"output_tokens":1}}
