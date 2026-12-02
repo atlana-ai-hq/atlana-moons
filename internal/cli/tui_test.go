@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
 func tuiEnv(t *testing.T) Env {
@@ -65,5 +67,32 @@ func TestRunTUIPanic(t *testing.T) {
 	e.Reset()
 	if code := a.Run(nil); code != ExitError || !strings.Contains(e.String(), "moons crashed: boom") {
 		t.Fatalf("exit %d: %s", code, e.String())
+	}
+}
+
+// Channel members and saved groups reach the TUI (regression: channels
+// once looked drivers up by provider alone and found no members).
+func TestRunTUIChannelsAndGroups(t *testing.T) {
+	env := tuiEnv(t)
+	moons := filepath.Join(env.Cwd, ".moons")
+	put(t, moons, map[string]string{
+		"moons.yaml":             "channels:\n  - name: \"#frontend\"\n",
+		"moons/moon-a/moon.yaml": moonFile("moon-a", "sonnet") + "channels: [\"#frontend\"]\n",
+		"state/groups/g1/group.json": `{"v":1,"id":"g1","topic":"left open","members":["moon-a","moon-g"],` +
+			`"status":"open","limits":{"max_turns":12},"opened_at":"2026-12-01T10:00:00Z","usage":{},"turns":0}`,
+	})
+	var e bytes.Buffer
+	var got *tui.Model
+	a := &App{Stdout: &bytes.Buffer{}, Stderr: &e, Env: env, RunProgram: func(m tea.Model) error { got = m.(*tui.Model); return nil }}
+	if code := a.Run(nil); code != ExitOK {
+		t.Fatalf("exit %d: %s", code, e.String())
+	}
+	got.SelectChannel("#frontend")
+	if v := got.Render(); !strings.Contains(v, "members: moon-a") {
+		t.Errorf("channel without its member:\n%s", v)
+	}
+	got.SelectGroup("g1")
+	if v := got.Render(); !strings.Contains(v, "open (paused)") || !strings.Contains(v, "‖ left open") {
+		t.Errorf("saved open group must come back paused:\n%s", v)
 	}
 }

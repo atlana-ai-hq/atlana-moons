@@ -16,7 +16,8 @@ Instructions for coding agents (and people) who edit this repository.
 - `examples/`: example moons; they must pass `moons validate examples`.
 - `internal/store/`: what the app writes per moon (`log.jsonl`, `state.json`), 0600/0700.
 - `internal/moon/`: the moon actor (context window, compaction, turns).
-- `internal/bus/`: channels (membership, `channels/<name>.jsonl`, rolling summaries fed to members as untrusted content); groups later.
+- `internal/bus/`: channels (membership, `channels/<name>.jsonl`, rolling summaries fed to members as untrusted content).
+- `internal/group`: groups (US-8): round-robin turns between moons, `group.json` + `transcript.jsonl`, close on RESOLVED, limits or the user; open groups come back paused after a restart.
 - `internal/tui/`: the Bubble Tea app (charm.land v2 libraries).
 - `internal/provider/`: the `Driver` contract; one subpackage per driver (`claudecli/`, …).
 

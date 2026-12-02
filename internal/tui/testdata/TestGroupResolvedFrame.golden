@@ -1,0 +1,20 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││members: moon-a, moon-b                             │
+│○ moon-a                ││closed · turn 2/12 · tokens 240/200000              │
+│  claude                ││                                                    │
+│○ moon-b                ││moon-a · 1                                          │
+│  claude                ││Go with tabs.                                       │
+│                        ││RESOLVED: tabs                                      │
+│Groups                  ││                                                    │
+│✓ tabs or spaces        ││moon-b · 2                                          │
+│                        ││Agreed.                                             │
+│ctrl+n/p switch         ││RESOLVED: tabs                                      │
+│ctrl+c quit             ││                                                    │
+│                        ││· Resolved: tabs                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ group · closed · turn 2/12 · tokens 240/200000                                 
