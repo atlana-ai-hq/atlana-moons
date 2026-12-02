@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" >
+  <defs>
+    <!-- base: cool grey-blue, lit from the upper left -->
+    <radialGradient id="base" cx="0.36" cy="0.32" r="0.78">
+      <stop offset="0" stop-color="#eef2f8"/>
+      <stop offset="0.35" stop-color="#c3ccdb"/>
+      <stop offset="0.7" stop-color="#8590a6"/>
+      <stop offset="1" stop-color="#4c556b"/>
+    </radialGradient>
+    <!-- the night side: a soft terminator toward the lower right -->
+    <radialGradient id="night" cx="0.3" cy="0.26" r="0.95">
+      <stop offset="0" stop-color="#0a1226" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#0a1226" stop-opacity="0"/>
+      <stop offset="0.82" stop-color="#0a1226" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#050a18" stop-opacity="0.92"/>
+    </radialGradient>
+    <!-- the brand tint: main blue in the shade, teal on the rim -->
+    <radialGradient id="tint" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.6" stop-color="#7398CD" stop-opacity="0"/>
+      <stop offset="0.92" stop-color="#7398CD" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#7b73cd" stop-opacity="0.55"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0.2" y1="0.15" x2="0.8" y2="0.85">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="0.45" stop-color="#73c5cd" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#73c5cd" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.55" stop-color="#7398CD" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#7398CD" stop-opacity="0"/>
+    </radialGradient>
+    <!-- surface grain -->
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="6" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.12  0 0 0 0 0.14  0 0 0 0 0.2  0 0 0 1.6 -0.55"/>
+    </filter>
+    <filter id="fine" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.12" numOctaves="2" seed="3"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 -0.5"/>
+    </filter>
+    <filter id="terminator" x="-80%" y="-80%" width="260%" height="260%" filterUnits="objectBoundingBox"><feGaussianBlur stdDeviation="55"/></filter>
+    <radialGradient id="shadow" gradientUnits="userSpaceOnUse" cx="840" cy="820" r="520">
+      <stop offset="0" stop-color="#0b1733" stop-opacity="0.9"/>
+      <stop offset="0.45" stop-color="#0b1733" stop-opacity="0.8"/>
+      <stop offset="0.7" stop-color="#0b1733" stop-opacity="0.38"/>
+      <stop offset="0.85" stop-color="#0b1733" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="softer"><feGaussianBlur stdDeviation="14"/></filter>
+    <clipPath id="disc"><circle cx="512" cy="512" r="330"/></clipPath>
+    <!-- a crater: a dark floor with a lit lower-right rim and a shaded upper-left wall -->
+    <radialGradient id="crater" cx="0.42" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#5d667c" stop-opacity="0.55"/>
+      <stop offset="0.75" stop-color="#5d667c" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#5d667c" stop-opacity="0"/>
+    </radialGradient>
+    <g id="c">
+      <circle r="1" fill="url(#crater)"/>
+      <path d="M -0.95 0.25 A 1 1 0 0 0 0.25 0.95" fill="none" stroke="#f4f7fc" stroke-opacity="0.45" stroke-width="0.09"/>
+    </g>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101d3d"/>
+      <stop offset="1" stop-color="#1e1a4a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <circle cx="190" cy="230" r="3" fill="#fff" opacity=".7"/><circle cx="860" cy="170" r="2.5" fill="#fff" opacity=".6"/><circle cx="830" cy="860" r="3" fill="#73c5cd" opacity=".6"/><circle cx="150" cy="800" r="2" fill="#fff" opacity=".5"/>
+
+  <circle cx="512" cy="512" r="440" fill="url(#halo)"/>
+  <g clip-path="url(#disc)">
+    <circle cx="512" cy="512" r="330" fill="url(#base)"/>
+    <!-- maria: the large dark plains -->
+    <g fill="#5a6378" opacity="0.5" filter="url(#softer)">
+      <path d="M 360 330 C 420 290 520 300 560 350 C 600 400 540 450 470 440 C 400 430 320 380 360 330 Z"/>
+      <path d="M 560 470 C 620 440 700 470 700 530 C 700 590 630 620 580 590 C 530 560 520 500 560 470 Z"/>
+      <path d="M 380 520 C 420 500 470 530 460 580 C 450 620 400 630 370 600 C 340 570 350 535 380 520 Z"/>
+    </g>
+    <rect x="182" y="182" width="660" height="660" filter="url(#grain)" opacity="0.38"/>
+    <rect x="182" y="182" width="660" height="660" filter="url(#fine)" opacity="0.18"/>
+    <!-- craters -->
+    <use href="#c" transform="translate(620 360) scale(46)"/>
+    <use href="#c" transform="translate(430 620) scale(34)"/>
+    <use href="#c" transform="translate(300 450) scale(22)"/>
+    <use href="#c" transform="translate(540 260) scale(18)"/>
+    <use href="#c" transform="translate(690 610) scale(26)"/>
+    <use href="#c" transform="translate(520 700) scale(14)"/>
+    <use href="#c" transform="translate(380 360) scale(12)"/>
+    <use href="#c" transform="translate(640 470) scale(10)"/>
+    <use href="#c" transform="translate(470 470) scale(9)"/>
+    <use href="#c" transform="translate(330 560) scale(8)"/>
+    <!-- ray system around the big crater -->
+    <g stroke="#ffffff" stroke-opacity="0.12" stroke-width="3" filter="url(#soft)">
+      <path d="M 620 360 L 760 300 M 620 360 L 700 480 M 620 360 L 520 420 M 620 360 L 600 220"/>
+    </g>
+    <circle cx="512" cy="512" r="330" fill="url(#night)"/>
+    <circle cx="512" cy="512" r="330" fill="url(#shadow)"/>
+    <circle cx="512" cy="512" r="330" fill="url(#tint)"/>
+  </g>
+  <!-- rim light on the lit edge -->
+  <circle cx="512" cy="512" r="328" fill="none" stroke="url(#rim)" stroke-width="5"/>
+</svg>
