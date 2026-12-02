@@ -117,6 +117,11 @@ func New(moons []Moon, opts ...Option) *Model {
 	ta.Prompt = ""
 	ta.SetHeight(3)
 	ta.KeyMap.InsertNewline = key.NewBinding(key.WithKeys("alt+enter", "ctrl+j"))
+	st := ta.Styles()
+	st.Focused.CursorLine = lipgloss.NewStyle() // no grey bar behind the prompt
+	st.Focused.Placeholder = styleFaint
+	st.Blurred.Placeholder = styleFaint
+	ta.SetStyles(st)
 	ta.Focus()
 	m := &Model{
 		moons: moons, chats: map[string]*chat{}, vp: viewport.New(), ta: ta,
