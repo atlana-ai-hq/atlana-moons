@@ -95,10 +95,18 @@ boundaries it keeps. A way to cross one of them is a vulnerability.
 - Subscriptions go only through each provider's official CLI (for example
   `claude`). `moons` never reads, copies or refreshes a CLI's credentials and
   never prints account details.
-- `opencode` runs in an empty temporary folder (removed after each turn) with
-  a deny-all permission config (`edit`, `bash` and `webfetch` set to `deny`,
-  passed in `OPENCODE_CONFIG_CONTENT` and `OPENCODE_PERMISSION`). `grok` and
-  `gemini` also run in an empty temporary folder.
+- `opencode` runs in a fresh run folder inside a private (0700) folder under
+  the user's state dir (`<state>/atlana-moons/run`), removed after each turn.
+  The run folder holds only an empty `.git` folder, so opencode's upward
+  search for project config stops there. The config passed in
+  `OPENCODE_CONFIG_CONTENT` denies every tool (`"*": "deny"` plus `edit`,
+  `bash`, `webfetch`, `read`, `glob`, `grep`, `list`, `task`, `websearch`,
+  `codesearch`, `external_directory` and `todowrite` by name) and sets
+  `"mcp": {}`; `OPENCODE_PERMISSION` repeats the permissions.
+  `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` and `XDG_CONFIG_HOME` are removed
+  from its environment; `HOME`, `XDG_DATA_HOME`, `PATH` and the rest stay so
+  it finds its login. `grok` uses the same private parent; `gemini` runs in
+  an empty temporary folder.
 - A `provider: local` moon's `endpoint:` gets the transcript and
   `LOCAL_API_KEY` only if it is local (loopback, private or link-local; a
   name such as `box.local` must resolve to such an address when it is

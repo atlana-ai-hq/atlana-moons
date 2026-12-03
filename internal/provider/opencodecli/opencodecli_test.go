@@ -2,6 +2,7 @@ package opencodecli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -85,8 +86,9 @@ func TestHelperProcess(t *testing.T) {
 		os.Stderr.WriteString("no prompt on stdin")
 		os.Exit(9)
 	}
-	// The driver runs the CLI in an empty folder.
-	if ents, err := os.ReadDir("."); err != nil || len(ents) > 0 {
+	// The driver runs the CLI in a folder that holds only the empty .git
+	// marker.
+	if ents, err := os.ReadDir("."); err != nil || len(ents) != 1 || ents[0].Name() != ".git" || !ents[0].IsDir() {
 		os.Stderr.WriteString("working folder not empty")
 		os.Exit(8)
 	}
@@ -223,14 +225,16 @@ func TestStreamConfined(t *testing.T) {
 	env := strings.Join(cmd.Env, "\n")
 	for _, want := range []string{
 		"OPENCODE_CONFIG_CONTENT=" + DenyConfig,
-		`OPENCODE_PERMISSION={"edit":"deny","bash":"deny","webfetch":"deny"}`,
+		"OPENCODE_PERMISSION=" + DenyPermission,
 		"MOONS_HELPER=1",
 	} {
 		if !strings.Contains(env, want) {
 			t.Errorf("env lacks %q", want)
 		}
 	}
-	for _, perm := range []string{`"edit":"deny"`, `"bash":"deny"`, `"webfetch":"deny"`} {
+	for _, perm := range []string{`"*":"deny"`, `"edit":"deny"`, `"bash":"deny"`, `"webfetch":"deny"`,
+		`"read":"deny"`, `"glob":"deny"`, `"grep":"deny"`, `"list":"deny"`, `"task":"deny"`,
+		`"websearch":"deny"`, `"codesearch":"deny"`, `"external_directory":"deny"`, `"todowrite":"deny"`, `"mcp":{}`} {
 		if !strings.Contains(DenyConfig, perm) {
 			t.Errorf("deny config lacks %s", perm)
 		}
@@ -255,5 +259,62 @@ func TestConfineOverridesInheritedConfig(t *testing.T) {
 	}
 	if n != 1 || cmd.Dir != "/d" || !strings.Contains(strings.Join(cmd.Env, " "), "HOME=/h") {
 		t.Errorf("env %v dir %q", cmd.Env, cmd.Dir)
+	}
+}
+
+// Audit run 2 (h-mcp): variables that point opencode at another config are
+// dropped; what the login needs stays. The deny config is valid JSON.
+func TestConfineDropsConfigSelectors(t *testing.T) {
+	cmd := exec.Command("x")
+	cmd.Env = []string{"OPENCODE_CONFIG=/evil.json", "OPENCODE_CONFIG_DIR=/evil", "XDG_CONFIG_HOME=/evil",
+		"HOME=/h", "XDG_DATA_HOME=/data", "PATH=/bin"}
+	confine(cmd, "/d")
+	env := strings.Join(cmd.Env, "\n")
+	for _, gone := range []string{"OPENCODE_CONFIG=", "OPENCODE_CONFIG_DIR=", "XDG_CONFIG_HOME="} {
+		if strings.Contains("\n"+env, "\n"+gone) {
+			t.Errorf("%s kept", gone)
+		}
+	}
+	for _, kept := range []string{"HOME=/h", "XDG_DATA_HOME=/data", "PATH=/bin"} {
+		if !strings.Contains(env, kept) {
+			t.Errorf("%s dropped", kept)
+		}
+	}
+	var cfg struct {
+		Permission map[string]string `json:"permission"`
+		MCP        map[string]any    `json:"mcp"`
+	}
+	if err := json.Unmarshal([]byte(DenyConfig), &cfg); err != nil || cfg.Permission["*"] != "deny" || cfg.MCP == nil || len(cfg.MCP) != 0 {
+		t.Fatalf("deny config %s: %v", DenyConfig, err)
+	}
+	for k, v := range cfg.Permission {
+		if v != "deny" {
+			t.Errorf("%s = %s", k, v)
+		}
+	}
+}
+
+func TestRunDirIsPrivateWithGitMarker(t *testing.T) {
+	parent := filepath.Join(t.TempDir(), "run")
+	dir, err := runDir(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{parent, dir} {
+		fi, err := os.Stat(p)
+		if err != nil || fi.Mode().Perm() != 0o700 {
+			t.Errorf("%s: %v %v", p, fi.Mode(), err)
+		}
+	}
+	if fi, err := os.Stat(filepath.Join(dir, ".git")); err != nil || !fi.IsDir() {
+		t.Errorf(".git marker missing: %v", err)
+	}
+	// A parent that is a link is refused.
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runDir(link); err == nil {
+		t.Error("a linked parent was accepted")
 	}
 }

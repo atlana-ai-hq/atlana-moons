@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -84,16 +85,27 @@ func (a *App) drivers() []provider.Driver {
 		return a.Drivers
 	}
 	run, command := cliproc.Runner(a.Env.Run), cliproc.Commander(a.Env.Command)
+	runDir := a.runDir()
 	return []provider.Driver{
 		&claudecli.Driver{LookPath: a.Env.LookPath, Run: a.Env.Run, Command: a.Env.Command, PermCommand: permCommand()},
 		&anthropicapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
-		&grokcli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
+		&grokcli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir},
 		&xaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
-		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
+		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir},
 		&openaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&geminicli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
 		&geminiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 	}
+}
+
+// runDir is the private parent of the CLI drivers' run folders: <state
+// dir>/run, kept 0700 so no other user can plant config next to a run. It
+// is "" (the system temp dir) only when there is no state dir.
+func (a *App) runDir() string {
+	if a.Env.LogDir == "" {
+		return ""
+	}
+	return filepath.Join(a.Env.LogDir, "run")
 }
 
 // Run executes the command line and returns the exit code.
