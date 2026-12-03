@@ -159,7 +159,7 @@ func TestApprovalEndToEnd(t *testing.T) {
 
 	// Deny on the selected moon.
 	a.ch <- moon.Event{Moon: "moon-a-ui", Kind: moon.EventPermission, Perm: ans.perm("mcp__atlana__plan_install", "{}")}
-	teatest.WaitFor(t, tm.Output(), contains("Allow atlana/plan_install?"), teatest.WithDuration(3*time.Second))
+	teatest.WaitFor(t, tm.Output(), contains("plan_install?") /* the renderer may redraw only what changed */, teatest.WithDuration(3*time.Second))
 	tm.Send(tea.KeyPressMsg{Code: 'n', Text: "n"})
 	if got := waitAnswers(t, ans, 2); got[1] {
 		t.Fatalf("want deny, got %v", got)
