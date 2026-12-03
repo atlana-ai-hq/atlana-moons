@@ -76,7 +76,7 @@ func Parse(s string) (Ref, error) {
 		}
 		p = parts[2]
 	}
-	if !namePart.MatchString(r.Owner) || !namePart.MatchString(r.Repo) {
+	if !namePart.MatchString(r.Owner) || !namePart.MatchString(r.Repo) || dots(r.Owner) || dots(r.Repo) {
 		return Ref{}, ErrBadSource
 	}
 	p = strings.Trim(p, "/")
@@ -90,6 +90,16 @@ func Parse(s string) (Ref, error) {
 	return r, nil
 }
 
+// dots reports whether s is "." or "..", which namePart lets through but which
+// would move a URL or a path up.
+func dots(s string) bool { return s == "." || s == ".." }
+
+// Default limits for what a tarball may expand to.
+const (
+	DefaultMaxExtract = 512 << 20 // total decompressed bytes
+	DefaultMaxEntries = 20000
+)
+
 // Fetcher downloads sources. The zero value talks to GitHub.
 type Fetcher struct {
 	Client *http.Client
@@ -100,7 +110,35 @@ type Fetcher struct {
 	Hosts []string
 	// MaxBytes caps the tarball; default 50 MiB.
 	MaxBytes int64
+	// MaxExtract caps the decompressed size of the files written, in total
+	// and per file; default DefaultMaxExtract.
+	MaxExtract int64
+	// MaxEntries caps the entries in the tarball; default DefaultMaxEntries.
+	MaxEntries int
 }
+
+// limits bound what extract may write.
+type limits struct {
+	bytes   int64
+	entries int
+}
+
+func (f *Fetcher) limits() limits {
+	l := limits{bytes: f.MaxExtract, entries: f.MaxEntries}
+	if l.bytes <= 0 {
+		l.bytes = DefaultMaxExtract
+	}
+	if l.entries <= 0 {
+		l.entries = DefaultMaxEntries
+	}
+	return l
+}
+
+// errTooBig is returned when the tarball expands past the limits.
+var errTooBig = i18n.Sentinel("the download expands to too much data (a compressed bomb?)")
+
+// errTooMany is returned when the tarball has too many entries.
+var errTooMany = i18n.Sentinel("the download has too many files")
 
 // Fetched is a source extracted into a temp folder.
 type Fetched struct {
@@ -236,7 +274,7 @@ func (f *Fetcher) Fetch(ctx context.Context, r Ref) (*Fetched, error) {
 	}
 	h := sha256.New()
 	body := io.TeeReader(&limited{r: resp.Body, n: max}, h)
-	if err := extract(body, root, r.Path); err != nil {
+	if err := extract(body, root, r.Path, f.limits()); err != nil {
 		os.RemoveAll(root)
 		return nil, err
 	}
@@ -279,14 +317,16 @@ func (l *limited) Read(p []byte) (int, error) {
 // extract writes the part of a GitHub tarball under only ("" for all) into
 // dir, dropping the top folder (<repo>-<sha>/). Inside that part only regular
 // files and folders are allowed: links and special files are refused. Paths
-// that are absolute or leave dir are refused anywhere in the tarball.
-func extract(r io.Reader, dir, only string) error {
+// that are absolute or leave dir are refused anywhere in the tarball. The
+// decompressed bytes written and the number of entries are bounded by lim.
+func extract(r io.Reader, dir, only string, lim limits) error {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
 		return i18n.Errorf("the download isn't a tarball: %v", err)
 	}
 	defer gz.Close()
 	tr := tar.NewReader(gz)
+	budget, entries := lim.bytes, 0
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
@@ -294,6 +334,9 @@ func extract(r io.Reader, dir, only string) error {
 		}
 		if err != nil {
 			return i18n.Errorf("the download isn't a tarball: %v", err)
+		}
+		if entries++; entries > lim.entries {
+			return errTooMany
 		}
 		name := filepath.ToSlash(h.Name)
 		if h.Typeflag == tar.TypeXGlobalHeader || h.Typeflag == tar.TypeXHeader {
@@ -320,6 +363,9 @@ func extract(r io.Reader, dir, only string) error {
 				return err
 			}
 		case tar.TypeReg:
+			if h.Size < 0 || h.Size > budget {
+				return errTooBig
+			}
 			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return err
 			}
@@ -331,7 +377,9 @@ func extract(r io.Reader, dir, only string) error {
 			if err != nil {
 				return err
 			}
-			if _, err := io.Copy(out, tr); err != nil {
+			n, err := io.CopyN(out, tr, h.Size)
+			budget -= n
+			if err != nil {
 				out.Close()
 				return err
 			}
