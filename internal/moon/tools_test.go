@@ -152,6 +152,7 @@ func TestMCPServersNeedApproval(t *testing.T) {
 			t.Fatal(err)
 		}
 		until(t, m, EventTurnDone)
+		waitState(t, m, Idle)
 	}
 	for i, r := range d.reqs {
 		if len(r.MCP) != 1 || r.MCP[0].Name != "good" {
