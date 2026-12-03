@@ -120,3 +120,11 @@ func replaceIn(r *os.Root, rel string, b []byte) error {
 	}
 	return nil
 }
+
+// AppendFile appends b to rel (slash separated) inside the state folder dir
+// with the same protections as the store's own logs: the folder must be a
+// real folder, rel is resolved through an os.Root, opened with O_NOFOLLOW
+// and must be a regular file with a single link.
+func AppendFile(dir, rel string, b []byte) error {
+	return (&Store{Dir: dir}).appendFile(rel, b)
+}
