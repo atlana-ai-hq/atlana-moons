@@ -128,3 +128,38 @@ func (s *Store) SaveChannelSummary(channel string, cs ChannelSummary) error {
 	}
 	return os.Rename(path+".tmp", path)
 }
+
+// ChannelUsage is one channel summary refresh's token use, charged to the
+// moon that read the channel (channels/<name>.usage.jsonl, US-13).
+type ChannelUsage struct {
+	V     int       `json:"v"`
+	TS    time.Time `json:"ts"`
+	Moon  string    `json:"moon"`
+	Usage Usage     `json:"usage"`
+}
+
+// AppendChannelUsage records a summary refresh's usage as one line.
+func (s *Store) AppendChannelUsage(channel string, r ChannelUsage) error {
+	r.V = Version
+	if r.TS.IsZero() {
+		r.TS = time.Now().UTC()
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.ensure(filepath.Join(s.Dir, "channels")); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(s.channelFile(channel, ".usage.jsonl"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(append(b, '\n')); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}

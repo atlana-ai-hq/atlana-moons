@@ -156,6 +156,10 @@ func TestSummaryRefresh(t *testing.T) {
 	if saved.Text != "SUM(m1,m2,m3)" || saved.Tokens != 7 {
 		t.Errorf("summary file %+v", saved)
 	}
+	// US-13: the refresh's usage is logged for `moons usage`, charged to the reader.
+	if b, err := os.ReadFile(filepath.Join(st.Dir, "channels", "frontend.usage.jsonl")); err != nil || !strings.Contains(string(b), `"moon":"moon-a"`) || !strings.Contains(string(b), `"in":100`) {
+		t.Errorf("usage log %q %v", b, err)
+	}
 	// The next refresh rolls the previous summary forward with only the new messages.
 	post("m4")
 	post("m5")
