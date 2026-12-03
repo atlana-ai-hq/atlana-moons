@@ -74,9 +74,16 @@ type conn struct {
 	enc *json.Encoder
 }
 
-func newConn(rw io.ReadWriteCloser) *conn {
+// Line caps: a server reads small requests from clients, a client reads
+// snapshots that can be large.
+const (
+	maxClientLine = 1 << 20
+	maxServerLine = 64 << 20
+)
+
+func newConn(rw io.ReadWriteCloser, maxLine int) *conn {
 	sc := bufio.NewScanner(rw)
-	sc.Buffer(make([]byte, 64*1024), 64*1024*1024)
+	sc.Buffer(make([]byte, 0, min(64*1024, maxLine)), maxLine)
 	return &conn{rw: rw, dec: sc, enc: json.NewEncoder(rw)}
 }
 

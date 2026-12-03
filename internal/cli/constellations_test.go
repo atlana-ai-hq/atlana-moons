@@ -254,3 +254,56 @@ func TestPublishInto(t *testing.T) {
 		t.Errorf("both flags: %d", code)
 	}
 }
+
+func TestPublishIntoSecretsAndLinks(t *testing.T) {
+	env := claudeEnv(t, "connected")
+	env.Cwd = t.TempDir()
+	moon := filepath.Join(env.Cwd, ".moons", "moons", "moon-a")
+	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{
+		"moons/moon-a/moon.yaml": moonFile("moon-a", "project"),
+		"moons/moon-a/.env":      "TOKEN=x\n",
+	})
+	checkout := t.TempDir()
+	code, _, errOut := run(env, "publish", "moon-a", "--into", checkout)
+	if code != ExitError || !strings.Contains(errOut, ".env") || !strings.Contains(errOut, "--allow-secret-files") {
+		t.Fatalf("secret file: %d %q", code, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(checkout, "moons", "moon-a")); !os.IsNotExist(err) {
+		t.Error("copied despite the secret file")
+	}
+	for _, n := range []string{"a.pem", "b.key", "id_rsa", "credentials.json", ".env.local"} {
+		if !isSecretName(n) {
+			t.Errorf("%s not seen as a secret", n)
+		}
+	}
+	if isSecretName("moon.yaml") {
+		t.Error("moon.yaml seen as a secret")
+	}
+
+	// A hard-linked file is left out; --allow-secret-files copies .env.
+	outside := filepath.Join(t.TempDir(), "private")
+	os.WriteFile(outside, []byte("private"), 0o600)
+	if err := os.Link(outside, filepath.Join(moon, "notes.md")); err != nil {
+		t.Skip("hard links not supported:", err)
+	}
+	// An older copy is replaced as a whole.
+	os.MkdirAll(filepath.Join(checkout, "moons", "moon-a"), 0o755)
+	os.WriteFile(filepath.Join(checkout, "moons", "moon-a", "stale.txt"), nil, 0o644)
+	if code, out, errOut := run(env, "publish", "moon-a", "--into", checkout, "--allow-secret-files"); code != ExitOK {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+	dest := filepath.Join(checkout, "moons", "moon-a")
+	if _, err := os.Stat(filepath.Join(dest, ".env")); err != nil {
+		t.Error(".env not copied with --allow-secret-files")
+	}
+	if _, err := os.Stat(filepath.Join(dest, "notes.md")); !os.IsNotExist(err) {
+		t.Error("hard-linked file copied")
+	}
+	if _, err := os.Stat(filepath.Join(dest, "stale.txt")); !os.IsNotExist(err) {
+		t.Error("older copy not replaced")
+	}
+	entries, _ := os.ReadDir(filepath.Join(checkout, "moons"))
+	if len(entries) != 1 {
+		t.Errorf("temp folders left: %v", entries)
+	}
+}

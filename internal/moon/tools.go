@@ -36,7 +36,7 @@ func (m *Moon) onToolEvent(e provider.Event) {
 		}
 		orig := e.Perm
 		var once sync.Once
-		perm := &provider.Permission{Tool: orig.Tool, Summary: orig.Summary}
+		perm := &provider.Permission{Tool: orig.Tool, Summary: orig.Summary, Done: orig.Done}
 		perm.Reply = func(allow bool) {
 			once.Do(func() {
 				m.mu.Lock()

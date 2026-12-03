@@ -99,6 +99,9 @@ type ToolInfo struct {
 type Permission struct {
 	Tool, Summary string
 	Reply         func(allow bool)
+	// Done, when set, is closed once the call that asked has ended: the
+	// question can no longer be answered and should be dropped.
+	Done <-chan struct{}
 }
 
 // Usage is the token count of one call.
