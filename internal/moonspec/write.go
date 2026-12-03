@@ -41,6 +41,7 @@ type moonYAML struct {
 	Name       string   `yaml:"name"`
 	Provider   string   `yaml:"provider"`
 	Auth       string   `yaml:"auth,omitempty"`
+	Endpoint   string   `yaml:"endpoint,omitempty"`
 	Model      string   `yaml:"model,omitempty"`
 	Lead       bool     `yaml:"lead,omitempty"`
 	Context    ctxYAML  `yaml:"context"`
@@ -57,11 +58,11 @@ type ctxYAML struct {
 // Marshal renders a new moon (no skills, tools or scripts yet) as YAML.
 func Marshal(m Moon) ([]byte, error) {
 	y := moonYAML{
-		APIVersion: APIVersion, Name: m.Name, Provider: m.Provider, Model: m.Model, Lead: m.Lead,
+		APIVersion: APIVersion, Name: m.Name, Provider: m.Provider, Endpoint: m.Endpoint, Model: m.Model, Lead: m.Lead,
 		Context: ctxYAML{MaxTokens: m.Context.MaxTokens, CompactAt: m.Context.CompactAt},
 		Goals:   m.Goals, Channels: m.Channels,
 	}
-	if m.Auth != "" && m.Auth != "subscription" {
+	if m.Auth != "" && m.Auth != "subscription" && m.Auth != "local" {
 		y.Auth = m.Auth
 	}
 	if y.Goals.Tasks == nil {

@@ -196,7 +196,7 @@ func (a *App) known() string {
 			names = append(names, d.Provider())
 		}
 	}
-	return strings.Join(names, ", ")
+	return strings.Join(append(names, "local"), ", ")
 }
 
 // login checks every provider (or one) and prints a status table. Naming a
@@ -218,7 +218,9 @@ func (a *App) login(args []string) int {
 		return ExitError
 	}
 	drivers := a.drivers()
-	if fs.NArg() > 0 {
+	if fs.NArg() > 0 && fs.Arg(0) == "local" {
+		drivers = nil
+	} else if fs.NArg() > 0 {
 		if a.find(fs.Arg(0)) == nil {
 			a.errorf(i18n.Sprintf("unknown provider %q (known: %s)", fs.Arg(0), a.known()))
 			return ExitInvalid
@@ -244,6 +246,14 @@ func (a *App) login(args []string) int {
 			st.Hint = i18n.Sprintf("run `moons login %s` to use it again", d.Provider())
 		}
 		out = append(out, st)
+	}
+	if fs.NArg() == 0 || fs.Arg(0) == "local" {
+		local := a.localStatuses()
+		if len(local) == 0 && fs.NArg() > 0 {
+			a.errorf(i18n.T("no moon uses `provider: local` yet; add one with an `endpoint:` (see `moons new`)"))
+			return ExitNotConnected
+		}
+		out = append(out, local...)
 	}
 
 	if *asJSON {

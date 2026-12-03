@@ -24,6 +24,7 @@ const (
 	StateNotLoggedIn  State = "not_logged_in"
 	StateOutdated     State = "outdated"
 	StateDisconnected State = "disconnected" // turned off by `moons logout`
+	StateUnreachable  State = "unreachable"  // a local endpoint that didn't answer (US-15)
 	StateError        State = "error"
 )
 
@@ -104,6 +105,7 @@ type Permission struct {
 type Usage struct {
 	In, Out, Cached int
 	CostUSD         float64
+	Estimated       bool // the server sent no counts; In/Out are guesses (US-15)
 }
 
 // Event is one item of a streamed reply.

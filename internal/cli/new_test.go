@@ -24,6 +24,8 @@ func answer(keys ...string) func(tea.Model) error {
 				msg = tea.KeyPressMsg{Code: tea.KeyEscape}
 			case "down":
 				msg = tea.KeyPressMsg{Code: tea.KeyDown}
+			case "backspace":
+				msg = tea.KeyPressMsg{Code: tea.KeyBackspace}
 			default:
 				for _, r := range k {
 					m, _ = m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})

@@ -470,7 +470,7 @@ func (m *Moon) compact(ctx context.Context, system string) {
 func (m *Moon) record(role store.Role, text string, u *provider.Usage) {
 	r := store.Record{TS: m.now().UTC(), SessionID: m.session, Role: role, Text: text}
 	if u != nil {
-		r.Usage = &store.Usage{In: u.In, Out: u.Out, Cached: u.Cached, CostUSD: u.CostUSD}
+		r.Usage = &store.Usage{In: u.In, Out: u.Out, Cached: u.Cached, CostUSD: u.CostUSD, Estimated: u.Estimated}
 	}
 	if err := m.st.Append(m.spec.Name, r); err != nil {
 		m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't write the moon log: %v", err)})

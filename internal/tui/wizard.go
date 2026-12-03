@@ -16,6 +16,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
 )
 
 // ProviderChoice is one provider the wizard offers, with whether it's
@@ -33,6 +34,8 @@ type NewMoonConfig struct {
 	Root      string   // the moons root the file goes in (<Root>/moons/<name>/moon.yaml)
 	Channels  []string // channels declared in moons.yaml
 	Providers func() []ProviderChoice
+	// Models lists a local endpoint's models (US-15); nil skips the list.
+	Models func(endpoint string) ([]string, error)
 	// Write saves the moon; nil uses moonspec.Write(Root, ...).
 	Write func(m moonspec.Moon, overwrite bool) (string, error)
 }
@@ -45,6 +48,7 @@ type wizStep int
 const (
 	stepName wizStep = iota
 	stepProvider
+	stepEndpoint // only for provider local (US-15)
 	stepModel
 	stepPurpose
 	stepTasks
@@ -70,7 +74,8 @@ type Wizard struct {
 	sel       int // picker cursor
 	in        textinput.Model
 	err       string
-	confirm   bool // the file exists: overwrite?
+	confirm   bool   // the file exists: overwrite?
+	models    string // the local endpoint's models, or why they're unknown
 
 	// Result, once Done.
 	Path      string
@@ -84,8 +89,8 @@ func NewWizard(cfg NewMoonConfig) *Wizard {
 	if cfg.Providers != nil {
 		w.providers = cfg.Providers()
 	}
-	for i, p := range w.providers { // start on the first connected provider
-		if p.Connected {
+	for i, p := range w.providers { // start on the first connected provider (a local server isn't checked yet)
+		if p.Connected && p.Provider != "local" {
 			w.provider = i
 			break
 		}
@@ -99,17 +104,36 @@ func NewWizard(cfg NewMoonConfig) *Wizard {
 func (w *Wizard) Done() bool { return w.Path != "" || w.Cancelled }
 
 func (w *Wizard) isText(s wizStep) bool {
-	return s == stepName || s == stepModel || s == stepPurpose || s == stepTasks || s == stepBudget
+	return s == stepName || s == stepEndpoint || s == stepModel || s == stepPurpose || s == stepTasks || s == stepBudget
+}
+
+// local reports whether the chosen provider is a local server.
+func (w *Wizard) local() bool {
+	return w.provider < len(w.providers) && w.providers[w.provider].Provider == "local"
+}
+
+// shown reports whether step s is part of this wizard run.
+func (w *Wizard) shown(s wizStep) bool {
+	switch s {
+	case stepEndpoint:
+		return w.local()
+	case stepChannels:
+		return len(w.cfg.Channels) > 0
+	}
+	return true
 }
 
 // enter shows step s, restoring its earlier answer.
 func (w *Wizard) enter(s wizStep) {
-	if s == stepChannels && len(w.cfg.Channels) == 0 {
+	for !w.shown(s) {
 		if s > w.step {
-			s = stepBudget
+			s++
 		} else {
-			s = stepPurpose + 1 // stepTasks
+			s--
 		}
+	}
+	if s == stepEndpoint && w.text[stepEndpoint] == "" {
+		w.text[stepEndpoint] = "http://localhost:11434"
 	}
 	w.step, w.err, w.confirm = s, "", false
 	switch s {
@@ -190,6 +214,19 @@ func (w *Wizard) next() {
 				w.err = i18n.T("use 2-41 lowercase letters, digits and dashes, starting with a letter or digit")
 				return
 			}
+		case stepEndpoint:
+			if _, err := localapi.Base(v); err != nil {
+				w.err = err.Error()
+				return
+			}
+			w.models = ""
+			if w.cfg.Models != nil {
+				if list, err := w.cfg.Models(v); err != nil {
+					w.models = i18n.Sprintf("%s isn't answering; the moon can still be written", v)
+				} else {
+					w.models = localapi.ModelsText(list)
+				}
+			}
 		case stepPurpose:
 			if v == "" {
 				w.err = i18n.T("say in one line what this moon is for")
@@ -234,6 +271,9 @@ func (w *Wizard) Moon() moonspec.Moon {
 	if w.provider < len(w.providers) {
 		p := w.providers[w.provider]
 		m.Provider, m.Auth = p.Provider, p.Auth
+		if p.Provider == "local" { // a local moon has an endpoint and no auth
+			m.Auth, m.Endpoint = "", w.text[stepEndpoint]
+		}
 	}
 	for _, t := range strings.Split(w.text[stepTasks], ";") {
 		if t = strings.TrimSpace(t); t != "" {
@@ -275,6 +315,7 @@ func (w *Wizard) save(overwrite bool) {
 var stepTitles = map[wizStep]string{
 	stepName:     "Name",
 	stepProvider: "Provider",
+	stepEndpoint: "Endpoint",
 	stepModel:    "Model",
 	stepPurpose:  "Purpose",
 	stepTasks:    "Tasks",
@@ -285,6 +326,7 @@ var stepTitles = map[wizStep]string{
 
 var stepHelp = map[wizStep]string{
 	stepName:     "lowercase, digits and dashes, e.g. moon-ui",
+	stepEndpoint: "the URL of an OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM)",
 	stepModel:    "leave empty to use the provider's default",
 	stepPurpose:  "one line: what this moon is for",
 	stepTasks:    "what it does, separated by ;",
@@ -295,10 +337,21 @@ var stepHelp = map[wizStep]string{
 
 // Lines draws the wizard in width w.
 func (w *Wizard) Lines(width int) []string {
-	total := int(stepReview) + 1
-	out := []string{styleMoon.Render(fit(i18n.Sprintf("New moon · %d/%d %s", int(w.step)+1, total, i18n.T(stepTitles[w.step])), width))}
+	total, pos := 0, 0
+	for s := stepName; s <= stepReview; s++ {
+		if w.shown(s) {
+			total++
+			if s <= w.step {
+				pos++
+			}
+		}
+	}
+	out := []string{styleMoon.Render(fit(i18n.Sprintf("New moon · %d/%d %s", pos, total, i18n.T(stepTitles[w.step])), width))}
 	if h, ok := stepHelp[w.step]; ok {
 		out = append(out, styleNote.Render(fit(i18n.T(h), width)))
+	}
+	if w.step == stepModel && w.local() && w.models != "" {
+		out = append(out, styleNote.Render(fit(w.models, width)))
 	}
 	switch w.step {
 	case stepProvider:
