@@ -86,6 +86,9 @@ type Info struct {
 	// AtLimit is not saved: the group stopped at a limit and asks to
 	// close or extend.
 	AtLimit bool `json:"-"`
+	// BudgetMoon is set with AtLimit when the group stopped because this
+	// member's token budget ran out (US-13); not saved.
+	BudgetMoon string `json:"-"`
 }
 
 // Turn is one line of transcript.jsonl.
@@ -321,7 +324,7 @@ func (m *Manager) start(ctx context.Context, g *group) {
 	ctx, cancel := context.WithCancel(ctx)
 	m.mu.Lock()
 	g.cancel, g.done = cancel, make(chan struct{})
-	g.info.Paused, g.info.AtLimit = false, false
+	g.info.Paused, g.info.AtLimit, g.info.BudgetMoon = false, false, ""
 	info := g.info
 	m.mu.Unlock()
 	m.emit(Event{Group: info.ID, Kind: EventStatus, Info: info})
@@ -432,7 +435,7 @@ func (m *Manager) finish(g *group, st Status, reason CloseReason, resolution str
 	m.mu.Lock()
 	now := m.Now()
 	g.info.Status, g.info.CloseReason, g.info.ClosedAt = st, reason, &now
-	g.info.Paused, g.info.AtLimit = false, false
+	g.info.Paused, g.info.AtLimit, g.info.BudgetMoon = false, false, ""
 	if resolution != "" {
 		g.info.Resolution = resolution
 	}
@@ -496,6 +499,13 @@ func (m *Manager) run(ctx context.Context, g *group) {
 		if ctx.Err() != nil { // closed by the user while the member spoke
 			return
 		}
+		if isBudget(err) { // the member's budget is used up: pause, no turn
+			m.mu.Lock()
+			g.info.BudgetMoon = name
+			m.mu.Unlock()
+			m.pause(g, true)
+			return
+		}
 		t := Turn{V: 1, TS: m.Now(), Turn: info.Turns + 1, From: name, Text: reply, Usage: usage}
 		if err != nil {
 			t.Error = err.Error()
@@ -537,6 +547,11 @@ func (m *Manager) run(ctx context.Context, g *group) {
 			failures = 0
 		}
 	}
+}
+
+func isBudget(err error) bool {
+	var pe *provider.Error
+	return errors.As(err, &pe) && pe.Code == provider.CodeBudgetExceeded
 }
 
 // Resolved finds a `RESOLVED: <line>` line in a reply.

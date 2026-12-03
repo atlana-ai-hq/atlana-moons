@@ -130,7 +130,7 @@ func (a *App) runTUI() (code int) {
 			continue
 		}
 		moons = append(moons, m)
-		members[l.Moon.Name] = group.DriverMember{Spec: l.Moon, Driver: d, System: moon.SystemPrompt(l.Moon)}
+		members[l.Moon.Name] = group.DriverMember{Spec: l.Moon, Driver: d, System: moon.SystemPrompt(l.Moon), Budget: m}
 	}
 	// Groups live next to the channels; ones left open by the last run come
 	// back paused.

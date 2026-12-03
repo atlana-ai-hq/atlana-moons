@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/budget"
+	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 )
@@ -43,6 +44,13 @@ func budgetPrompt(mo Moon) string {
 func init() {
 	registerCommand("budget", "/budget <tokens>|end", func(m *Model, args []string) error {
 		mo := m.current()
+		if mo == nil && m.grp != nil { // in a group stopped at a moon's budget, raise that moon's (US-13)
+			if id, ok := m.currentGroup(); ok {
+				if info, _ := m.grp.Get(id); info.BudgetMoon != "" {
+					mo = m.byName(info.BudgetMoon)
+				}
+			}
+		}
 		if mo == nil {
 			return i18n.New("no moon selected")
 		}
@@ -83,7 +91,37 @@ func (m *Model) budgetCommand(mo Moon, text string) bool {
 		return true
 	}
 	m.note(mo.Name(), roleNote, i18n.Sprintf("budget set to %d tokens", n))
+	m.resumeBudgetGroups(mo.Name())
 	return true
+}
+
+// resumeBudgetGroups resumes the groups that stopped at this moon's budget
+// (US-13), now that it was raised.
+func (m *Model) resumeBudgetGroups(name string) {
+	if m.grp == nil {
+		return
+	}
+	for _, info := range m.grp.List() {
+		if info.Status == group.Open && info.AtLimit && info.BudgetMoon == name {
+			if err := m.grp.Resume(m.ctx, info.ID); err != nil {
+				m.note(name, roleError, err.Error())
+			}
+		}
+	}
+}
+
+// raiseForGroup gives the moon whose budget stopped a group half its limit
+// again, so /extend can continue the group (US-13).
+func (m *Model) raiseForGroup(name string) error {
+	b, ok := m.byName(name).(budgeter)
+	if !ok {
+		return nil
+	}
+	s := b.Budget()
+	if s.Limit <= 0 {
+		return nil
+	}
+	return b.RaiseBudget(m.ctx, s.Session.Tokens()+max(s.Limit/2, 1))
 }
 
 // onBudgetState adds the raise/end prompt when a moon stops at its budget.

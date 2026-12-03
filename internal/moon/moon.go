@@ -355,6 +355,7 @@ func (m *Moon) turnContext(ctx context.Context) TurnContext {
 	m.usage.Out += tc.Usage.Out
 	m.usage.CostUSD += tc.Usage.CostUSD
 	m.mu.Unlock()
+	m.meter.Add(tc.Usage) // a channel summary refresh counts against the budget (US-13)
 	return tc
 }
 
