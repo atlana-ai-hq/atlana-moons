@@ -57,6 +57,9 @@ func (systemBackend) Delete(s, a string) error {
 var EnvVars = map[string]string{
 	"anthropic": "ANTHROPIC_API_KEY",
 	"xai":       "XAI_API_KEY",
+	"openai":    "OPENAI_API_KEY",
+	"gemini":    "GEMINI_API_KEY",
+	"local":     "LOCAL_API_KEY",
 }
 
 // Source tells where a key came from.

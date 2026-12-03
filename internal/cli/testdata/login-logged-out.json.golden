@@ -34,5 +34,12 @@
     "mode": "subscription",
     "state": "not_installed",
     "hint": "install opencode (https://opencode.ai), or use an API key"
+  },
+  {
+    "provider": "openai",
+    "driver": "openai-api",
+    "mode": "api_key",
+    "state": "error",
+    "hint": "API keys need a keychain; use subscription mode"
   }
 ]

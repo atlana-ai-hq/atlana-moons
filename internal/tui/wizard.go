@@ -21,7 +21,7 @@ import (
 // ProviderChoice is one provider the wizard offers, with whether it's
 // connected (from the driver's Check). Disconnected ones are shown too.
 type ProviderChoice struct {
-	Provider  string // claude, grok, opencode
+	Provider  string // claude, grok, opencode, openai, gemini, local
 	Auth      string // subscription or api_key
 	Label     string // e.g. "claude · subscription (claude-cli)"
 	Connected bool

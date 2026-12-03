@@ -8,8 +8,9 @@
   "properties": {
     "apiVersion": {"const": "moons/v1"},
     "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"},
-    "provider": {"enum": ["claude", "grok", "opencode"]},
-    "auth": {"enum": ["subscription", "api_key"], "default": "subscription"},
+    "provider": {"enum": ["claude", "grok", "opencode", "openai", "gemini", "local"]},
+    "auth": {"enum": ["subscription", "api_key", "local"], "default": "subscription"},
+    "endpoint": {"type": "string", "pattern": "^https?://[^\\s]+$"},
     "model": {"type": "string"},
     "lead": {"type": "boolean"},
     "context": {
