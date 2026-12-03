@@ -314,32 +314,32 @@ func (m *Model) groupContent(id string) string {
 	wrap := lipgloss.NewStyle().Width(m.vp.Width())
 	noteWrap := lipgloss.NewStyle().Width(max(m.vp.Width()-2, 10)) // after "· "
 	var b strings.Builder
-	b.WriteString(lipgloss.NewStyle().Bold(true).Render(wrap.Render(info.Topic)) + "\n")
+	b.WriteString(lipgloss.NewStyle().Bold(true).Render(wrap.Render(cleanText(info.Topic))) + "\n")
 	head := i18n.Sprintf("members: %s", strings.Join(info.Members, ", "))
 	if info.Channel != "" {
 		head += " · " + info.Channel
 	}
-	b.WriteString(styleFaint.Render(wrap.Render(head)) + "\n")
+	b.WriteString(styleFaint.Render(wrap.Render(cleanText(head))) + "\n")
 	b.WriteString(styleFaint.Render(statusLabel(info)+" · "+counter(info)) + "\n\n")
 	for _, t := range m.grp.Transcript(id) {
 		if t.Error != "" {
-			b.WriteString(styleError.Render(fmt.Sprintf("✗ %s: %s", t.From, t.Error)) + "\n\n")
+			b.WriteString(styleError.Render(cleanText(fmt.Sprintf("✗ %s: %s", t.From, t.Error))) + "\n\n")
 			continue
 		}
-		b.WriteString(styleMoon.Render(fmt.Sprintf("%s · %d", t.From, t.Turn)) + "\n" + m.markdown(t.Text) + "\n\n")
+		b.WriteString(styleMoon.Render(cleanText(fmt.Sprintf("%s · %d", t.From, t.Turn))) + "\n" + m.markdown(t.Text) + "\n\n")
 	}
 	if v.speaking != "" {
-		b.WriteString(styleMoon.Render(v.speaking) + "\n" + wrap.Render(v.streaming.String()+"▍") + "\n\n")
+		b.WriteString(styleMoon.Render(cleanText(v.speaking)) + "\n" + wrap.Render(cleanText(v.streaming.String())+"▍") + "\n\n")
 	}
 	switch {
 	case info.Status == group.Open && info.AtLimit && info.BudgetMoon != "":
-		b.WriteString(styleNote.Render("· "+noteWrap.Render(i18n.Sprintf("%s used its token budget. Type /budget <n> on %s or /extend [turns] to continue, or /close to end the group.", info.BudgetMoon, info.BudgetMoon))) + "\n\n")
+		b.WriteString(styleNote.Render("· "+noteWrap.Render(cleanText(i18n.Sprintf("%s used its token budget. Type /budget <n> on %s or /extend [turns] to continue, or /close to end the group.", info.BudgetMoon, info.BudgetMoon)))) + "\n\n")
 	case info.Status == group.Open && info.AtLimit:
 		b.WriteString(styleNote.Render("· "+noteWrap.Render(i18n.T("The group reached its limit. Type /extend [turns] to continue or /close to end it."))) + "\n\n")
 	case info.Status == group.Open && info.Paused:
 		b.WriteString(styleNote.Render("· "+noteWrap.Render(i18n.T("This group was open when moons stopped. Type /resume to continue or /close to end it."))) + "\n\n")
 	case info.Status == group.Closed && info.CloseReason == group.ReasonResolved:
-		b.WriteString(styleNote.Render("· "+noteWrap.Render(i18n.Sprintf("Resolved: %s", info.Resolution))) + "\n\n")
+		b.WriteString(styleNote.Render("· "+noteWrap.Render(cleanText(i18n.Sprintf("Resolved: %s", info.Resolution)))) + "\n\n")
 	case info.Status == group.Closed:
 		b.WriteString(styleNote.Render("· "+i18n.T("Closed by you.")) + "\n\n")
 	case info.Status == group.Failed:
@@ -349,7 +349,7 @@ func (m *Model) groupContent(id string) string {
 	case info.Summary != "":
 		b.WriteString(styleMoon.Render(i18n.T("Decision summary")) + "\n" + m.markdown(info.Summary) + "\n\n")
 	case info.SummaryPending && info.SummaryError != "":
-		b.WriteString(styleError.Render("✗ "+noteWrap.Render(i18n.Sprintf("The summary failed: %s. The transcript is saved; type /summarize to retry.", info.SummaryError))) + "\n\n")
+		b.WriteString(styleError.Render("✗ "+noteWrap.Render(cleanText(i18n.Sprintf("The summary failed: %s. The transcript is saved; type /summarize to retry.", info.SummaryError)))) + "\n\n")
 	case info.SummaryPending:
 		b.WriteString(styleNote.Render("· "+i18n.T("Writing the decision summary…")) + "\n\n")
 	}
@@ -358,9 +358,9 @@ func (m *Model) groupContent(id string) string {
 	}
 	for _, e := range v.notes {
 		if e.role == roleError {
-			b.WriteString(styleError.Render("✗ "+e.text) + "\n\n")
+			b.WriteString(styleError.Render("✗ "+cleanText(e.text)) + "\n\n")
 		} else {
-			b.WriteString(styleNote.Render("· "+e.text) + "\n\n")
+			b.WriteString(styleNote.Render("· "+cleanText(e.text)) + "\n\n")
 		}
 	}
 	return b.String()
@@ -388,7 +388,7 @@ func (m *Model) groupSidebar() string {
 	base := len(m.moons) + len(m.channels)
 	for i, id := range m.groupIDs {
 		info, _ := m.grp.Get(id)
-		line := groupMark(info) + " " + info.Topic
+		line := groupMark(info) + " " + cleanText(info.Topic)
 		if lipgloss.Width(line) > sidebarWidth-4 {
 			line = string([]rune(line)[:sidebarWidth-5]) + "…"
 		}

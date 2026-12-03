@@ -2,6 +2,7 @@ package claudecli
 
 import (
 	"encoding/json"
+	"net"
 	"os"
 	"strings"
 	"testing"
@@ -84,5 +85,43 @@ func TestAskedDenialsNotRepeated(t *testing.T) {
 		if want := map[bool]int{false: 1, true: 0}[asked]; warns != want {
 			t.Errorf("asked=%v: %d warnings, want %d", asked, warns, want)
 		}
+	}
+}
+
+func TestApprovalsBoundedDecodeAndDone(t *testing.T) {
+	events := make(chan provider.Event, 4)
+	a, err := startApprovals("", func(e provider.Event) { events <- e })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A request larger than the cap is dropped without an event.
+	c, err := net.Dial("unix", a.socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	big := `{"tool":"t","input":"` + strings.Repeat("x", maxRequest+10) + `"}`
+	go func() { _, _ = c.Write([]byte(big)) }()
+	_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := c.Read(make([]byte, 1)); err == nil {
+		t.Error("oversized request got an answer")
+	}
+	c.Close()
+	select {
+	case e := <-events:
+		t.Fatalf("oversized request made an event: %+v", e)
+	default:
+	}
+
+	// Done closes when the call ends.
+	go func() { _ = permmcp.Ask(a.socket, permmcp.Request{Tool: "t", Input: json.RawMessage(`{}`)}) }()
+	e := <-events
+	if e.Perm.Done == nil {
+		t.Fatal("no Done channel")
+	}
+	a.close()
+	select {
+	case <-e.Perm.Done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Done not closed when the call ended")
 	}
 }

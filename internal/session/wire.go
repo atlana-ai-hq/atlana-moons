@@ -121,6 +121,8 @@ type Answer struct {
 type Decided struct {
 	RequestID string `json:"request_id"`
 	Allow     bool   `json:"allow"`
+	// Expired is set when nobody answered and the call that asked ended.
+	Expired bool `json:"expired,omitempty"`
 }
 
 // Snapshot is the whole current state, sent to each new client.

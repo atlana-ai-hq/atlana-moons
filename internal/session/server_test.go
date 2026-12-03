@@ -274,10 +274,61 @@ func TestVersionMismatch(t *testing.T) {
 	r := newRig(t)
 	a, b := net.Pipe()
 	go r.srv.Serve(r.ctx, a)
-	c := newConn(b)
+	c := newConn(b, maxServerLine)
 	go c.rw.Write([]byte(`{"v":2,"type":"hello","body":{"client":"x"}}` + "\n"))
 	e, err := c.read()
 	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v1, the other v2") {
 		t.Errorf("%+v %v", e, err)
+	}
+}
+
+func TestOversizedClientLineClosesOnlyThatConnection(t *testing.T) {
+	r := newRig(t)
+	good := r.attach(t)
+	a, b := net.Pipe()
+	served := make(chan error, 1)
+	go func() { served <- r.srv.Serve(r.ctx, a) }()
+	bad := newConn(b, maxServerLine)
+	go func() {
+		_ = bad.send("", TypeHello, Hello{Client: "bad"}, "")
+	}()
+	if e, err := bad.read(); err != nil || e.Type != TypeWelcome {
+		t.Fatalf("welcome: %+v %v", e, err)
+	}
+	waitFor(t, func() bool { return r.srv.Clients() == 2 })
+	go func() {
+		line := append([]byte(`{"v":1,"type":"send","body":"`), []byte(strings.Repeat("x", maxClientLine+1))...)
+		_, _ = b.Write(append(line, []byte("\"}\n")...))
+	}()
+	if err := next(t, served); err == nil {
+		t.Fatal("oversized line was accepted")
+	}
+	waitFor(t, func() bool { return r.srv.Clients() == 1 })
+	// The other client still works.
+	if err := good.Moons()[0].Send(context.Background(), "still here"); err != nil {
+		t.Fatalf("other client broken: %v", err)
+	}
+}
+
+func TestPermissionDroppedWhenCallEnds(t *testing.T) {
+	r := newRig(t)
+	c := r.attach(t)
+	waitFor(t, func() bool { return r.srv.Clients() == 1 })
+	done := make(chan struct{})
+	r.moon.events <- moon.Event{Moon: "moon-a", Kind: moon.EventPermission, Perm: &provider.Permission{Tool: "Bash", Summary: "ls", Reply: func(bool) {}, Done: done}}
+	_ = next(t, c.Moons()[0].Events())
+	if n := len(r.srv.snapshot().Approvals); n != 1 {
+		t.Fatalf("pending %d", n)
+	}
+	close(done)
+	waitFor(t, func() bool { return len(r.srv.snapshot().Approvals) == 0 })
+	if r.srv.answer(Answer{RequestID: "perm-1", Allow: true}) {
+		t.Error("an expired prompt was answered")
+	}
+	// An expired prompt is not reported as another terminal's answer.
+	select {
+	case e := <-c.Moons()[0].Events():
+		t.Errorf("unexpected event %+v", e)
+	case <-time.After(100 * time.Millisecond):
 	}
 }

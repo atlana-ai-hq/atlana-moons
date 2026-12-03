@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 
@@ -401,3 +402,65 @@ func without(xs, drop []string) []string {
 
 // IsInstalled reports whether err is ErrInstalled.
 func IsInstalled(err error) bool { return errors.Is(err, ErrInstalled) }
+
+// MCPCommands lists the MCP server commands a fetched source would let a
+// moon start, one "<moon or pack>/<server>: <command> <args…>" line each,
+// so `moons add` can show them before it installs. Env values are left out
+// (they may be secrets); their names are shown. pack selects how f.Dir is
+// read: as a pack's mcp.json, or as moons.
+func MCPCommands(f *Fetched, pack bool) []string {
+	type def struct {
+		Command string            `json:"command"`
+		Args    []string          `json:"args"`
+		Env     map[string]string `json:"env"`
+	}
+	line := func(owner, server string, d def) string {
+		var parts []string
+		keys := make([]string, 0, len(d.Env))
+		for k := range d.Env {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			parts = append(parts, k+"=…")
+		}
+		parts = append(parts, d.Command)
+		parts = append(parts, d.Args...)
+		// The text comes from an untrusted source: no control characters.
+		return strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return '?'
+			}
+			return r
+		}, owner+"/"+server+": "+strings.Join(parts, " "))
+	}
+	var out []string
+	if pack {
+		b, err := os.ReadFile(filepath.Join(f.Dir, "mcp.json"))
+		if err != nil {
+			return nil
+		}
+		var mj struct {
+			MCPServers map[string]def `json:"mcpServers"`
+		}
+		if json.Unmarshal(b, &mj) != nil {
+			return nil
+		}
+		owner := filepath.Base(f.Dir)
+		if m, err := ReadPack(f.Dir); err == nil {
+			owner = m.Name
+		}
+		for name, d := range mj.MCPServers {
+			out = append(out, line(owner, name, d))
+		}
+		sort.Strings(out)
+		return out
+	}
+	for _, d := range moonDirs(f.Dir) {
+		l, _ := moonspec.CheckDir(d, nil)
+		for _, s := range l.Moon.Tools.MCP {
+			out = append(out, line(l.Moon.Name, s.Server, def{Command: s.Command, Args: s.Args, Env: s.Env}))
+		}
+	}
+	return out
+}

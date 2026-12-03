@@ -19,6 +19,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/session"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
@@ -33,6 +34,36 @@ func (a *App) stateDir(l moonspec.Loaded) string {
 		return filepath.Join(a.Env.Cwd, ".moons", "state")
 	}
 	return a.Env.DataDir
+}
+
+// scriptApprovals is where a moon's script approvals live: in the user's
+// data dir, never in the project tree (US-19). A scripts.lock.json left in
+// the project's state dir is ignored, with one warning.
+func (a *App) scriptApprovals(log *slog.Logger, l moonspec.Loaded) *scripts.UserApprovals {
+	old := filepath.Join(a.stateDir(l), "moons", l.Moon.Name, scripts.LockFile)
+	if _, err := os.Lstat(old); err == nil {
+		log.Warn("ignoring script approvals stored in the project; scripts will ask again", "moon", l.Moon.Name, "file", old)
+	}
+	return &scripts.UserApprovals{DataDir: a.Env.DataDir, Project: a.Env.Cwd}
+}
+
+// scriptGate builds the gate that runs a moon's scripts (TUI and serve).
+func (a *App) scriptGate(log *slog.Logger, l moonspec.Loaded, approve scripts.Approver) *scripts.Gate {
+	return &scripts.Gate{
+		Moon: l.Moon.Name, Scripts: l.Moon.Scripts, Approvals: a.scriptApprovals(log, l), Approve: approve,
+		Runner:   scripts.Runner{Root: a.Env.Cwd, MoonDir: l.Dir, Getenv: a.Env.Getenv},
+		StateDir: a.stateDir(l),
+	}
+}
+
+// mcpGate builds the gate that decides which of a moon's MCP servers may
+// start (US-19). Its approvals live beside the script approvals, in the
+// user's data dir, and are asked through the same approver.
+func (a *App) mcpGate(l moonspec.Loaded, approve scripts.Approver) *scripts.MCPGate {
+	return &scripts.MCPGate{
+		Moon: l.Moon.Name, MoonDir: l.Dir, Approve: approve,
+		Approvals: &scripts.UserApprovals{DataDir: a.Env.DataDir, Project: a.Env.Cwd, File: scripts.MCPLockFile},
+	}
 }
 
 // logger writes JSON logs to <StateDir>/moons.log, never to the terminal.
@@ -121,13 +152,13 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue
 		}
-		st := store.New(a.stateDir(l))
-		gate := &scripts.Gate{
-			Moon: l.Moon.Name, Scripts: l.Moon.Scripts, Approvals: st, Approve: approvals.Approve,
-			Runner: scripts.Runner{Root: a.Env.Cwd, MoonDir: l.Dir},
+		if ld, ok := d.(*localapi.Driver); ok {
+			ld.Approve = a.endpointApprover(l.Moon.Name, approvals.Approve)
 		}
+		st := store.New(a.stateDir(l))
+		gate := a.scriptGate(log, l, approvals.Approve)
 		m, err := moon.New(moon.Config{
-			Spec: l.Moon, Driver: d, Store: st, Scripts: gate,
+			Spec: l.Moon, Driver: d, Store: st, Scripts: gate, MCP: a.mcpGate(l, approvals.Approve),
 			Context: channels.Context, AfterTurn: channels.AfterTurn,
 		})
 		if err != nil {

@@ -10,8 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
+	"path"
 	"sync"
 	"time"
 )
@@ -68,9 +67,8 @@ type Store struct {
 // New returns a store rooted at dir.
 func New(dir string) *Store { return &Store{Dir: dir} }
 
-func (s *Store) moonDir(name string) string { return filepath.Join(s.Dir, "moons", name) }
-
-func (s *Store) ensure(dir string) error { return os.MkdirAll(dir, 0o700) }
+// moonFile is a moon's file, relative to the state folder.
+func moonFile(name, file string) string { return path.Join("moons", name, file) }
 
 // Append writes one record as one line, with a single write call.
 func (s *Store) Append(moon string, r Record) error {
@@ -85,25 +83,13 @@ func (s *Store) Append(moon string, r Record) error {
 	b = append(b, '\n')
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	dir := s.moonDir(moon)
-	if err := s.ensure(dir); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(filepath.Join(dir, "log.jsonl"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(b); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
+	return s.appendFile(moonFile(moon, "log.jsonl"), b)
 }
 
 // Log reads a moon's records. A line that doesn't parse (for example a last
 // line cut by a crash) is skipped; unknown fields are ignored.
 func (s *Store) Log(moon string) ([]Record, error) {
-	b, err := os.ReadFile(filepath.Join(s.moonDir(moon), "log.jsonl"))
+	b, err := s.readFile(moonFile(moon, "log.jsonl"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -125,7 +111,7 @@ func (s *Store) Log(moon string) ([]Record, error) {
 // LoadState reads a moon's state; a missing file is a zero state.
 func (s *Store) LoadState(moon string) (State, error) {
 	var st State
-	b, err := os.ReadFile(filepath.Join(s.moonDir(moon), "state.json"))
+	b, err := s.readFile(moonFile(moon, "state.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return st, nil
 	}
@@ -144,13 +130,5 @@ func (s *Store) SaveState(moon string, st State) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	dir := s.moonDir(moon)
-	if err := s.ensure(dir); err != nil {
-		return err
-	}
-	tmp := filepath.Join(dir, "state.json.tmp")
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(dir, "state.json"))
+	return s.replaceFile(moonFile(moon, "state.json"), append(b, '\n'))
 }

@@ -3,6 +3,8 @@ package group
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -61,7 +63,7 @@ func waitDone(t *testing.T, m *Manager, id string) Info {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		info, _ := m.Get(id)
-		if info.Status != Open || info.Paused {
+		if (info.Status != Open || info.Paused) && savedAs(m, id, info.Status) {
 			return info
 		}
 		if time.Now().After(deadline) {
@@ -69,6 +71,23 @@ func waitDone(t *testing.T, m *Manager, id string) Info {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+}
+
+// savedAs reports whether group.json already records status and no save is
+// half-written: the run loop sets the status, then saves after unlocking.
+func savedAs(m *Manager, id string, status Status) bool {
+	dir := filepath.Join(m.Dir, "groups", id)
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range ents {
+		if strings.Contains(e.Name(), ".tmp") {
+			return false
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "group.json"))
+	return err == nil && strings.Contains(string(b), `"status": "`+string(status)+`"`)
 }
 
 func names(ts []Turn) string {

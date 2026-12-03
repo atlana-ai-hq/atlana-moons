@@ -44,6 +44,7 @@ var (
 
 // toolLabel shows "mcp__server__tool" as "server/tool".
 func toolLabel(name string) string {
+	name = cleanText(name)
 	if rest, ok := strings.CutPrefix(name, "mcp__"); ok {
 		if srv, tool, ok := strings.Cut(rest, "__"); ok {
 			return srv + "/" + tool
@@ -63,7 +64,7 @@ func clip(s string, n int) string {
 
 // summary is a one-line preview of a tool's arguments.
 func summary(input string) string {
-	s := strings.Join(strings.Fields(input), " ")
+	s := strings.Join(strings.Fields(cleanText(input)), " ")
 	if s == "{}" || s == "null" {
 		return ""
 	}
@@ -72,7 +73,7 @@ func summary(input string) string {
 
 // preview is the first lines of a tool result.
 func preview(out string) string {
-	out = strings.TrimRight(out, "\n")
+	out = strings.TrimRight(cleanText(out), "\n")
 	lines := strings.Split(out, "\n")
 	more := 0
 	if len(lines) > maxToolLines {
@@ -229,7 +230,7 @@ func (m *Model) promptView() string {
 	w := m.vp.Width()
 	lines := []string{
 		styleApprove.Render(clip(i18n.Sprintf("Allow %s?", toolLabel(a.perm.Tool)), w)),
-		clip(strings.Join(strings.Fields(a.perm.Summary), " "), w),
+		clip(strings.Join(strings.Fields(cleanText(a.perm.Summary)), " "), w),
 		clip(i18n.Sprintf("[y] allow · [n] deny · %d waiting", m.pendingFor(a.moon)), w),
 	}
 	for len(lines) < m.ta.Height() {

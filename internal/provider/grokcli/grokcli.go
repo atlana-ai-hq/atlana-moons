@@ -30,7 +30,7 @@ type Driver struct {
 	Run      cliproc.Runner
 	Timeout  time.Duration     // per probe; default 10 s
 	Command  cliproc.Commander // builds the streaming command; nil uses exec.Command
-	TempDir  string            // where prompt files go; "" uses os.TempDir()
+	TempDir  string            // private (0700) parent of the prompt files; "" uses os.TempDir()
 }
 
 // ID implements provider.Driver.
@@ -144,7 +144,7 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	if err != nil {
 		return nil, &provider.Error{Code: provider.CodeNotInstalled, Message: i18n.T("install the Grok CLI, or use an API key")}
 	}
-	dir, err := os.MkdirTemp(d.TempDir, "moons-grok-")
+	dir, err := cliproc.RunDir(d.TempDir, "moons-grok-")
 	if err != nil {
 		return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
 	}
@@ -166,9 +166,16 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	if command == nil {
 		command = exec.Command
 	}
+	work := filepath.Join(dir, "work")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		cleanup()
+		return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
+	}
+	cmd := command(path, streamArgs(req, promptFile, systemFile)...)
+	cmd.Dir = work // an empty folder: nothing of the project for the agent to read
 	return cliproc.Start(ctx, cliproc.Spec{
 		Name:     "grok",
-		Cmd:      command(path, streamArgs(req, promptFile, systemFile)...),
+		Cmd:      cmd,
 		Parse:    parse,
 		Cleanup:  cleanup,
 		Classify: classify,

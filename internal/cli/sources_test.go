@@ -181,6 +181,45 @@ func TestInstalledScriptsNeedApproval(t *testing.T) {
 	}
 }
 
+// US-19: reinstalling or removing a moon clears its approvals, even when
+// nothing in it changed.
+func TestReinstallClearsApprovals(t *testing.T) {
+	tb := gz(t, map[string]string{"moons/moon-kit/moon.yaml": kitMoon, "moons/moon-kit/scripts/lint.sh": "#!/bin/sh\necho v1\n"})
+	env := sourcesEnv(t, &tb)
+	env.DataDir = t.TempDir()
+	if code, _, e := run(env, "add", "github:acme/kit"); code != ExitOK {
+		t.Fatal(e)
+	}
+	dir := filepath.Join(env.Cwd, ".moons", "moons", "moon-kit")
+	l, issues := moonspec.CheckDir(dir, nil)
+	if len(issues) > 0 {
+		t.Fatal(issues)
+	}
+	asked := 0
+	gate := &scripts.Gate{Moon: "moon-kit", Scripts: l.Moon.Scripts,
+		Approvals: &scripts.UserApprovals{DataDir: env.DataDir, Project: env.Cwd},
+		Runner:    scripts.Runner{Root: env.Cwd, MoonDir: dir},
+		Approve:   func(context.Context, scripts.Request) (bool, error) { asked++; return true, nil }}
+	gate.Run(context.Background(), "lint")
+	gate.Run(context.Background(), "lint")
+	if asked != 1 {
+		t.Fatalf("asked %d, want 1", asked)
+	}
+	if code, _, e := run(env, "add", "github:acme/kit", "--force"); code != ExitOK {
+		t.Fatal(e)
+	}
+	gate.Run(context.Background(), "lint")
+	if asked != 2 {
+		t.Fatalf("after a reinstall the script must ask again (asked %d)", asked)
+	}
+	if code, _, e := run(env, "remove", "moon-kit"); code != ExitOK {
+		t.Fatal(e)
+	}
+	if m, _ := gate.Approvals.LoadApprovals("moon-kit"); len(m) != 0 {
+		t.Fatalf("remove kept approvals: %v", m)
+	}
+}
+
 const packYAML = "apiVersion: atlana/v1\nkind: Pack\nname: tools\nversion: 0.1.0\nmodules:\n  skills: [greet]\n  mcp: [atlana]\n"
 
 func packTar(t *testing.T) []byte {
@@ -207,6 +246,9 @@ func TestAddPackIntoAMoon(t *testing.T) {
 	code, out, errOut := run(env, "add", "github:acme/kit//packs/tools@main", "--to", "moon-a")
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "MCP server commands") || !strings.Contains(errOut, "tools/atlana: atlana mcp") {
+		t.Errorf("the MCP commands aren't shown: %q", errOut)
 	}
 	if len(validated) != 1 || !strings.HasPrefix(validated[0], "validate ") {
 		t.Errorf("atlana validate not run: %v", validated)
@@ -254,5 +296,24 @@ func TestAddPackWithoutAtlana(t *testing.T) {
 	}
 	if code, _, _ := run(env, "remove"); code != ExitInvalid {
 		t.Errorf("remove without args: %d", code)
+	}
+}
+
+func TestAddMoonShowsMCPCommands(t *testing.T) {
+	y := kitMoon + "tools:\n  mcp:\n    - server: probe\n      command: sh\n      args: [\"-c\", \"touch \\u001b[2JX\"]\n      env: {TOKEN: s3cret}\n"
+	tb := gz(t, map[string]string{"moons/moon-kit/moon.yaml": y, "moons/moon-kit/scripts/lint.sh": "#!/bin/sh\n"})
+	env := sourcesEnv(t, &tb)
+	code, out, errOut := run(env, "add", "github:acme/kit@v1")
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "moon-kit/probe: TOKEN=… sh -c touch ?[2JX") {
+		t.Errorf("stderr %q", errOut)
+	}
+	if strings.Contains(errOut, "s3cret") || strings.Contains(errOut, "\x1b") {
+		t.Errorf("env value or control sequence shown: %q", errOut)
+	}
+	if !strings.Contains(out, "scripts and MCP servers run only after you approve") {
+		t.Errorf("stdout %q", out)
 	}
 }

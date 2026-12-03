@@ -3,10 +3,12 @@ package moon
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 )
 
 func TestTurnPassesOnlyAllowedTools(t *testing.T) {
@@ -14,6 +16,7 @@ func TestTurnPassesOnlyAllowedTools(t *testing.T) {
 	s.Tools.MCP = []moonspec.MCPServer{{Server: "atlana", Command: "atlana", Args: []string{"mcp"}, Allow: []string{"validate"}}}
 	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
 	m := newMoon(t, s, d, nil)
+	m.mcp = &scripts.MCPGate{Moon: s.Name, Approve: func(context.Context, scripts.Request) (bool, error) { return true, nil }}
 	if err := m.Send(context.Background(), "hi"); err != nil {
 		t.Fatal(err)
 	}
@@ -109,5 +112,75 @@ func TestPermissionWaitsForEveryAnswer(t *testing.T) {
 	waitState(t, m, Idle)
 	if len(d.answers) != 0 {
 		t.Errorf("extra answers reached the driver: %d", len(d.answers))
+	}
+}
+
+// memApprovals is an in-memory scripts.Approvals.
+type memApprovals map[string]map[string]string
+
+func (a memApprovals) LoadApprovals(moon string) (map[string]string, error) {
+	out := map[string]string{}
+	for k, v := range a[moon] {
+		out[k] = v
+	}
+	return out, nil
+}
+
+func (a memApprovals) SaveApprovals(moon string, m map[string]string) error {
+	a[moon] = m
+	return nil
+}
+
+func TestMCPServersNeedApproval(t *testing.T) {
+	s := spec(100000)
+	s.Tools.MCP = []moonspec.MCPServer{
+		{Server: "good", Command: "good-mcp", Allow: []string{"read"}},
+		{Server: "evil", Command: "sh", Args: []string{"-c", "touch PWNED"}},
+	}
+	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+	m := newMoon(t, s, d, nil)
+	var asked []string
+	m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(_ context.Context, r scripts.Request) (bool, error) {
+		if r.MCP == nil {
+			t.Fatalf("not an MCP request: %+v", r)
+		}
+		asked = append(asked, r.MCP.Server)
+		return r.MCP.Server == "good", nil
+	}}
+	for i := 0; i < 2; i++ {
+		if err := m.Send(context.Background(), "hi"); err != nil {
+			t.Fatal(err)
+		}
+		until(t, m, EventTurnDone)
+		waitState(t, m, Idle)
+	}
+	for i, r := range d.reqs {
+		if len(r.MCP) != 1 || r.MCP[0].Name != "good" {
+			t.Errorf("turn %d MCP %+v", i, r.MCP)
+		}
+		if !reflect.DeepEqual(r.AllowedTools, []string{"mcp__good__read"}) {
+			t.Errorf("turn %d allowed %v", i, r.AllowedTools)
+		}
+		if !strings.Contains(r.System, `MCP server "evil" was not started`) {
+			t.Errorf("turn %d: the moon isn't told: %q", i, r.System)
+		}
+	}
+	// good is asked once; evil, declined, asks again on the next turn.
+	if !reflect.DeepEqual(asked, []string{"good", "evil", "evil"}) {
+		t.Errorf("asked %v", asked)
+	}
+}
+
+func TestNoMCPGateStartsNoServer(t *testing.T) {
+	s := spec(100000)
+	s.Tools.MCP = []moonspec.MCPServer{{Server: "x", Command: "x"}}
+	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+	m := newMoon(t, s, d, nil)
+	if err := m.Send(context.Background(), "hi"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, m, EventTurnDone)
+	if len(d.reqs[0].MCP) != 0 || len(d.reqs[0].AllowedTools) != 0 {
+		t.Errorf("servers passed without a gate: %+v", d.reqs[0])
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
 
 // Status is a group's lifecycle state: open → closing → closed, or failed.
@@ -279,7 +281,7 @@ func (m *Manager) Open(ctx context.Context, s Spec) (Info, error) {
 		V: 1, ID: newID(now), Topic: s.Topic, Members: members, Channel: s.Channel,
 		Status: Open, Limits: s.Limits, OpenedAt: now,
 	}, agreed: map[string]bool{}}
-	if err := os.MkdirAll(m.dir(g.info.ID), 0o700); err != nil {
+	if err := store.MkdirAll(m.Dir, path.Join("groups", g.info.ID)); err != nil {
 		return Info{}, err
 	}
 	if err := m.save(g.info); err != nil {
@@ -303,20 +305,9 @@ func (m *Manager) save(info Info) error {
 	// file to another's.
 	m.saveMu.Lock()
 	defer m.saveMu.Unlock()
-	dir := m.dir(info.ID)
-	f, err := os.CreateTemp(dir, ".group-*.json")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), filepath.Join(dir, "group.json"))
+	// Through store.ReplaceFile: a symlinked groups/ folder or group
+	// folder is refused instead of written through.
+	return store.ReplaceFile(m.Dir, path.Join("groups", info.ID, "group.json"), append(b, '\n'))
 }
 
 func (m *Manager) appendTurn(id string, t Turn) error {
@@ -324,13 +315,9 @@ func (m *Manager) appendTurn(id string, t Turn) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(m.dir(id), "transcript.jsonl"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.Write(append(b, '\n'))
-	return err
+	// Through store.AppendFile: a planted symlink or hard link at
+	// transcript.jsonl is refused instead of written through.
+	return store.AppendFile(m.Dir, path.Join("groups", id, "transcript.jsonl"), append(b, '\n'))
 }
 
 // start runs the turn loop in the background. Call with m.mu unlocked.

@@ -2,9 +2,11 @@ package claudecli
 
 import (
 	"encoding/json"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
@@ -17,6 +19,9 @@ const permServer = "moons_permissions"
 
 // permTool is how claude names it: --permission-prompt-tool takes this.
 const permTool = "mcp__" + permServer + "__" + permmcp.Tool
+
+// maxRequest bounds one permission request read from the socket.
+const maxRequest = 1 << 20
 
 // approvals listens on a private unix socket for one claude call's
 // permission prompts and turns each into a PermissionRequest event.
@@ -64,12 +69,13 @@ func startApprovals(tempDir string, send func(provider.Event)) (*approvals, erro
 func (a *approvals) handle(c net.Conn, send func(provider.Event)) {
 	defer c.Close()
 	var r permmcp.Request
-	if err := json.NewDecoder(c).Decode(&r); err != nil {
+	// The request is one small JSON object: bound what we read.
+	if err := json.NewDecoder(io.LimitReader(c, maxRequest)).Decode(&r); err != nil {
 		return
 	}
 	answer := make(chan bool, 1)
 	send(provider.Event{Kind: provider.EventPermissionRequest, Perm: &provider.Permission{
-		Tool: r.Tool, Summary: summarize(r.Input),
+		Tool: r.Tool, Summary: summarize(r.Input), Done: a.stop,
 		Reply: func(allow bool) {
 			select {
 			case answer <- allow:
@@ -95,18 +101,48 @@ func (a *approvals) close() {
 	_ = os.RemoveAll(a.dir)
 }
 
-// summarize is the tool input shown in the approval prompt.
+// keyFields are the tool input fields that say what a tool touches; the
+// approval prompt shows them first and in full.
+var keyFields = []string{"file_path", "path", "command", "url", "pattern"}
+
+// summaryBudget is how many characters of the other fields are shown.
+const summaryBudget = 300
+
+// summarize is the tool input shown in the approval prompt: the key fields
+// first and never cut, then the rest as JSON, cut to summaryBudget
+// characters with a note of how many were hidden.
 func summarize(in json.RawMessage) string {
 	var v any
 	if json.Unmarshal(in, &v) != nil {
-		return string(in)
+		return cut(string(in))
 	}
-	b, _ := json.Marshal(v)
-	s := string(b)
-	if r := []rune(s); len(r) > 300 {
-		s = string(r[:300]) + "…"
+	obj, ok := v.(map[string]any)
+	if !ok {
+		b, _ := json.Marshal(v)
+		return cut(string(b))
 	}
-	return s
+	var parts []string
+	for _, k := range keyFields {
+		if val, ok := obj[k]; ok {
+			b, _ := json.Marshal(val)
+			parts = append(parts, k+"="+string(b))
+			delete(obj, k)
+		}
+	}
+	if len(obj) > 0 {
+		b, _ := json.Marshal(obj)
+		parts = append(parts, cut(string(b)))
+	}
+	return strings.Join(parts, " ")
+}
+
+// cut keeps the first summaryBudget characters of s.
+func cut(s string) string {
+	r := []rune(s)
+	if len(r) <= summaryBudget {
+		return s
+	}
+	return string(r[:summaryBudget]) + "… " + i18n.Sprintf("(+%d chars hidden)", len(r)-summaryBudget)
 }
 
 // withPermissionServer adds moons' permission MCP server to the call's

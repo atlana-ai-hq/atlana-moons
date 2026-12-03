@@ -2,6 +2,8 @@ package tui
 
 import (
 	"context"
+	"strconv"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -68,12 +70,7 @@ func (m *Model) updateUS6(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case ScriptApprovalMsg:
 		m.us6.pending = &msg
-		s := msg.Request.Script
-		q := i18n.Sprintf("Run script %s (`%s`)? y = yes, n = no", s.Name, s.Run)
-		if msg.Request.Changed {
-			q = i18n.Sprintf("Script %s changed since you approved it. Run it (`%s`)? y = yes, n = no", s.Name, s.Run)
-		}
-		m.note(msg.Request.Moon, roleNote, q)
+		m.note(msg.Request.Moon, roleNote, approvalQuestion(msg.Request))
 		return nil, true
 	case tea.KeyPressMsg:
 		p := m.us6.pending
@@ -85,13 +82,64 @@ func (m *Model) updateUS6(msg tea.Msg) (tea.Cmd, bool) {
 			ok := msg.String() == "y" || msg.String() == "Y"
 			p.Reply <- ok
 			m.us6.pending = nil
-			ans := i18n.Sprintf("script %s declined", p.Request.Script.Name)
-			if ok {
-				ans = i18n.Sprintf("script %s approved", p.Request.Script.Name)
-			}
-			m.note(p.Request.Moon, roleNote, ans)
+			m.note(p.Request.Moon, roleNote, approvalAnswer(p.Request, ok))
 			return m.listenApprovals(), true
 		}
 	}
 	return nil, false
+}
+
+// approvalQuestion asks about a script, an MCP server or a local endpoint.
+func approvalQuestion(r scripts.Request) string {
+	switch {
+	case r.MCP != nil:
+		cmd := mcpCommandLine(r.MCP)
+		if r.Changed {
+			return i18n.Sprintf("MCP server %s changed since you approved it. Start it (`%s`)? y = yes, n = no", r.MCP.Server, cmd)
+		}
+		return i18n.Sprintf("Start MCP server %s (`%s`)? y = yes, n = no", r.MCP.Server, cmd)
+	case r.Endpoint != "":
+		return i18n.Sprintf("Send this moon's conversation and LOCAL_API_KEY to %s? y = yes, n = no", r.Endpoint)
+	}
+	s := r.Script
+	if r.Changed {
+		return i18n.Sprintf("Script %s changed since you approved it. Run it (`%s`)? The approval covers the moon folder only, not files outside it. y = yes, n = no", s.Name, s.Run)
+	}
+	return i18n.Sprintf("Run script %s (`%s`)? The approval covers the moon folder only, not files outside it. y = yes, n = no", s.Name, s.Run)
+}
+
+func approvalAnswer(r scripts.Request, ok bool) string {
+	switch {
+	case r.MCP != nil && ok:
+		return i18n.Sprintf("MCP server %s approved", r.MCP.Server)
+	case r.MCP != nil:
+		return i18n.Sprintf("MCP server %s declined", r.MCP.Server)
+	case r.Endpoint != "" && ok:
+		return i18n.Sprintf("endpoint %s approved", r.Endpoint)
+	case r.Endpoint != "":
+		return i18n.Sprintf("endpoint %s declined", r.Endpoint)
+	case ok:
+		return i18n.Sprintf("script %s approved", r.Script.Name)
+	}
+	return i18n.Sprintf("script %s declined", r.Script.Name)
+}
+
+// mcpCommandLine shows the command and each arg quoted (so spaces and
+// look-alike characters can't hide where one ends), then the env vars:
+// values of those that pick or change the program (PATH, NODE_OPTIONS,
+// LD_*, DYLD_*, PYTHON*) quoted, names only for the rest.
+func mcpCommandLine(r *scripts.MCPRequest) string {
+	parts := make([]string, 0, len(r.EnvKeys)+len(r.Args)+1)
+	for _, k := range r.EnvKeys {
+		if v, ok := r.EnvShown[k]; ok {
+			parts = append(parts, k+"="+strconv.Quote(v))
+		} else {
+			parts = append(parts, k+"=…")
+		}
+	}
+	parts = append(parts, strconv.Quote(r.Command))
+	for _, a := range r.Args {
+		parts = append(parts, strconv.Quote(a))
+	}
+	return strings.Join(parts, " ")
 }

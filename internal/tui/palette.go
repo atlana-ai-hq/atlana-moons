@@ -416,7 +416,7 @@ func pickerRows(options []string, sel int, multi bool, picked map[int]bool, w in
 				mark = "[x] "
 			}
 		}
-		line := mark + options[i]
+		line := mark + cleanText(options[i])
 		if i == sel {
 			out = append(out, styleApprove.Render(fit("› "+line, w)))
 		} else {

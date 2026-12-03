@@ -194,3 +194,38 @@ func TestExamplesAreValid(t *testing.T) {
 		t.Errorf("examples/: %v", res.Issues)
 	}
 }
+
+func TestMCPNamesCannotAddTools(t *testing.T) {
+	cases := []struct{ name, server, allow, field string }{
+		{"comma in allow", "fs", `["read,Bash"]`, "tools.mcp.0.allow.0"},
+		{"space in allow", "fs", `["read Bash"]`, "tools.mcp.0.allow.0"},
+		{"tab in allow", "fs", `["read\tBash"]`, "tools.mcp.0.allow.0"},
+		{"empty allow", "fs", `[""]`, "tools.mcp.0.allow.0"},
+		{"double underscore server", "a__b", `["read"]`, "tools.mcp.0.server"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			extra := "tools:\n  mcp:\n    - server: " + c.server + "\n      command: srv\n      allow: " + c.allow + "\n"
+			write(t, dir, map[string]string{"moons/a/moon.yaml": moon("moon-a", extra)})
+			res := load(t, Root{dir, SourceProject})
+			if res.OK() || !hasIssue(res, c.field, "") {
+				t.Errorf("want an issue on %s: %v", c.field, res.Issues)
+			}
+		})
+	}
+	dir := t.TempDir()
+	extra := "tools:\n  mcp:\n    - server: my_fs-1\n      command: srv\n      allow: [read_file, list-dir]\n"
+	write(t, dir, map[string]string{"moons/a/moon.yaml": moon("moon-a", extra)})
+	if res := load(t, Root{dir, SourceProject}); !res.OK() {
+		t.Errorf("single underscores must stay valid: %v", res.Issues)
+	}
+}
+
+func TestValidAllowEntry(t *testing.T) {
+	for in, want := range map[string]bool{"read": true, "read_file": true, "": false, "a,b": false, "a b": false, "a\nb": false, "a b": false} {
+		if got := validAllowEntry(in); got != want {
+			t.Errorf("validAllowEntry(%q) = %v", in, got)
+		}
+	}
+}
