@@ -24,6 +24,16 @@ jobs:
           fi
       - name: go vet
         run: go vet ./...
+      - name: schemas match atlana
+        # atlana validates moons and catalogues with its own copies (US-18);
+        # bump ATLANA_VERSION when a schema changes in both repos.
+        env:
+          ATLANA_VERSION: 0.1.11
+        run: |
+          set -euo pipefail
+          base=https://raw.githubusercontent.com/atlana-ai-hq/atlana/v${ATLANA_VERSION}/spec/schemas
+          curl -fsSL "$base/moon.schema.json" | diff -u - internal/moonspec/schema/moon.schema.json
+          curl -fsSL "$base/constellations.schema.json" | diff -u - internal/constellations/constellations.schema.json
       - name: staticcheck
         uses: dominikh/staticcheck-action@v1
         with:
