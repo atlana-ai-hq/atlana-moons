@@ -96,6 +96,7 @@ type Model struct {
 	hist        history     // sent prompts, for ↑ and ↓
 	grp         Groups      // nil: no groups (US-8)
 	usageReport UsageReport // nil: /usage is off (US-13)
+	pal         palette     // the / list and argument prompts (US-12)
 	groupLimits group.Limits
 	groupIDs    []string
 	gviews      map[string]*groupView
@@ -274,6 +275,9 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.approvalKey(msg) {
 		return m, nil
 	}
+	if m.paletteKey(msg.String()) {
+		return m, nil
+	}
 	if m.historyKey(msg.String()) || m.switchKey(msg.String()) {
 		return m, nil
 	}
@@ -304,6 +308,10 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	var cmd tea.Cmd
 	m.ta, cmd = m.ta.Update(msg)
+	if m.pal.asking == nil {
+		m.syncPalette()
+		m.refresh()
+	}
 	return m, cmd
 }
 
@@ -334,6 +342,12 @@ func (m *Model) send() tea.Cmd {
 	}
 	m.hist.remember(text)
 	if strings.HasPrefix(text, "/") {
+		m.pal.open = false
+		if c, err := ParseCommand(text); err == nil {
+			if _, ok := commands[c.Name]; ok && m.startAsking(c.Name, c.Args) {
+				return nil // asks for the missing arguments (US-12)
+			}
+		}
 		if err := m.runCommand(text); err != nil {
 			m.note(m.currentName(), roleError, err.Error())
 			return nil
@@ -593,7 +607,7 @@ func (m *Model) status() string {
 // Render returns the screen as a string (the View content).
 func (m *Model) Render() string {
 	mainH := m.height - 1
-	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(m.vp.View())
+	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(overlay(m.vp.View(), m.paletteLines(m.vp.Width())))
 	prompt := styleFocus.Width(m.vp.Width() + 2).Render(m.promptView())
 	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)
 	side := m.sidebar(lipgloss.Height(right))

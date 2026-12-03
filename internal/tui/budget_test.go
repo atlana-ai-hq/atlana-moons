@@ -39,12 +39,19 @@ func TestBudgetMeterAndCommand(t *testing.T) {
 		t.Fatalf("no raise/end prompt:\n%s", frame(m))
 	}
 
-	for _, in := range []string{"/budget lots", "/budget"} {
-		m.ta.SetValue(in)
-		m.Update(press("enter"))
-	}
+	m.ta.SetValue("/budget lots")
+	m.Update(press("enter"))
 	if len(f.raised) != 0 || !strings.Contains(frame(m), "usage: /budget") {
 		t.Errorf("bad input accepted:\n%s", frame(m))
+	}
+	m.ta.SetValue("/budget") // the amount is asked for (US-12); Esc cancels
+	m.Update(press("enter"))
+	if !strings.Contains(frame(m), "/budget · tokens, or end") {
+		t.Errorf("missing amount not asked:\n%s", frame(m))
+	}
+	m.Update(press("esc"))
+	if len(f.raised) != 0 || m.pal.asking != nil {
+		t.Errorf("cancel: raised %v, asking %v", f.raised, m.pal.asking)
 	}
 
 	m.ta.SetValue("/budget 5000")
