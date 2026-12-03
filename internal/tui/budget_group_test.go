@@ -51,3 +51,24 @@ func TestGroupPausesAtAMoonsBudgetAndBudgetResumes(t *testing.T) {
 		t.Fatalf("group didn't resume to its turn limit: %+v", info)
 	}
 }
+
+func TestExtendRaisesTheBudgetThatStoppedAGroup(t *testing.T) {
+	fb := &budgetFake{fakeMoon: newFake("moon-b"), snap: budget.Snapshot{Session: budget.Totals{In: 900, Out: 200}, Limit: 1000}}
+	by := map[string]group.Member{"moon-a": &budgetMember{name: "moon-a"}, "moon-b": &budgetMember{name: "moon-b", moon: fb}}
+	g := &group.Manager{Dir: t.TempDir(), Members: func(n string) (group.Member, bool) { x, ok := by[n]; return x, ok },
+		Now: func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }}
+	m := model(newFake("moon-a"), fb)
+	WithGroups(g, group.Limits{MaxTurns: 4})(m)
+
+	command(m, `/group "naming" @moon-a @moon-b`)
+	pump(t, m, g, atLimit)
+	command(m, "/extend 2")
+	// half the limit again on top of what was used: 1100 + 500
+	if len(fb.raised) != 1 || fb.raised[0] != 1600 {
+		t.Fatalf("raised %v, want [1600]", fb.raised)
+	}
+	pump(t, m, g, func(e group.Event) bool { return atLimit(e) && e.Info.BudgetMoon == "" })
+	if info := g.List()[0]; info.Turns != 6 || info.Limits.MaxTurns != 6 {
+		t.Fatalf("extend didn't continue to the raised turn limit: %+v", info)
+	}
+}
