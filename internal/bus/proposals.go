@@ -142,6 +142,31 @@ func (b *Bus) Propose(from, topic string, members []string) error {
 	return err
 }
 
+// restoreProposals counts each moon's proposals from the last hour in the
+// channel logs, so restarting doesn't reset the hourly limit. Only a moon's
+// own pending records count (dropped ones never did; answers are the user's).
+func (b *Bus) restoreProposals() {
+	if b.st == nil {
+		return
+	}
+	now := b.now()
+	for _, ch := range b.order {
+		log, err := b.st.ChannelLog(ch)
+		if err != nil {
+			continue // History reports it when the channel is read
+		}
+		for _, r := range log {
+			p := r.Proposal
+			if r.Kind != KindGroupProposal || p == nil || p.Status != ProposalPending || r.From != p.From {
+				continue
+			}
+			if age := now.Sub(r.TS); age >= 0 && age < time.Hour {
+				b.proposed[p.From] = append(b.proposed[p.From], r.TS)
+			}
+		}
+	}
+}
+
 // ProposalText is the one-line text stored with a proposal record.
 func ProposalText(p *Proposal) string {
 	at := make([]string, len(p.Members))

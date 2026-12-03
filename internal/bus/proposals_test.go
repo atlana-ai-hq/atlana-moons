@@ -137,3 +137,34 @@ func TestMoonsAreToldHowToPropose(t *testing.T) {
 		t.Errorf("system prompt:\n%s", tc.System)
 	}
 }
+
+func TestProposalLimitSurvivesARestart(t *testing.T) {
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	cfg := func() Config {
+		return Config{
+			Store:    store.New(dir),
+			Channels: []moonspec.Channel{{Name: "#frontend"}},
+			Moons:    []moonspec.Moon{{Name: "moon-ui", Channels: []string{"#frontend"}}, {Name: "moon-css", Channels: []string{"#frontend"}}},
+			Now:      func() time.Time { return now },
+		}
+	}
+	b, _ := New(cfg())
+	_ = b.Propose("moon-ui", "one", []string{"moon-css"})
+	_ = b.Propose("moon-ui", "alone", nil) // dropped: doesn't count
+	now = now.Add(time.Minute)
+	_ = b.Propose("moon-ui", "two", []string{"moon-css"})
+
+	again, _ := New(cfg()) // restart
+	if err := again.Propose("moon-ui", "three", []string{"moon-css"}); !errors.Is(err, ErrProposalDropped) {
+		t.Fatalf("the limit reset on restart: %v", err)
+	}
+	if err := again.Propose("moon-css", "other", []string{"moon-ui"}); err != nil {
+		t.Errorf("another moon: %v", err)
+	}
+	now = now.Add(time.Hour)
+	later, _ := New(cfg())
+	if err := later.Propose("moon-ui", "four", []string{"moon-css"}); err != nil {
+		t.Errorf("an hour later: %v", err)
+	}
+}
