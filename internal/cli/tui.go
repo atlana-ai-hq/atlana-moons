@@ -35,6 +35,25 @@ func (a *App) stateDir(l moonspec.Loaded) string {
 	return a.Env.DataDir
 }
 
+// scriptApprovals is where a moon's script approvals live: in the user's
+// data dir, never in the project tree (US-19). A scripts.lock.json left in
+// the project's state dir is ignored, with one warning.
+func (a *App) scriptApprovals(log *slog.Logger, l moonspec.Loaded) *scripts.UserApprovals {
+	old := filepath.Join(a.stateDir(l), "moons", l.Moon.Name, scripts.LockFile)
+	if _, err := os.Lstat(old); err == nil {
+		log.Warn("ignoring script approvals stored in the project; scripts will ask again", "moon", l.Moon.Name, "file", old)
+	}
+	return &scripts.UserApprovals{DataDir: a.Env.DataDir, Project: a.Env.Cwd}
+}
+
+// scriptGate builds the gate that runs a moon's scripts (TUI and serve).
+func (a *App) scriptGate(log *slog.Logger, l moonspec.Loaded, approve scripts.Approver) *scripts.Gate {
+	return &scripts.Gate{
+		Moon: l.Moon.Name, Scripts: l.Moon.Scripts, Approvals: a.scriptApprovals(log, l), Approve: approve,
+		Runner: scripts.Runner{Root: a.Env.Cwd, MoonDir: l.Dir},
+	}
+}
+
 // logger writes JSON logs to <StateDir>/moons.log, never to the terminal.
 func (a *App) logger() (*slog.Logger, func()) {
 	if a.Env.LogDir == "" {
@@ -122,10 +141,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 			continue
 		}
 		st := store.New(a.stateDir(l))
-		gate := &scripts.Gate{
-			Moon: l.Moon.Name, Scripts: l.Moon.Scripts, Approvals: st, Approve: approvals.Approve,
-			Runner: scripts.Runner{Root: a.Env.Cwd, MoonDir: l.Dir},
-		}
+		gate := a.scriptGate(log, l, approvals.Approve)
 		m, err := moon.New(moon.Config{
 			Spec: l.Moon, Driver: d, Store: st, Scripts: gate,
 			Context: channels.Context, AfterTurn: channels.AfterTurn,
