@@ -128,3 +128,21 @@ func replaceIn(r *os.Root, rel string, b []byte) error {
 func AppendFile(dir, rel string, b []byte) error {
 	return (&Store{Dir: dir}).appendFile(rel, b)
 }
+
+// ReplaceFile atomically replaces rel (slash separated) inside the state
+// folder dir with b, through an os.Root: a symlinked folder on the way or a
+// planted temp-name link is refused instead of written through.
+func ReplaceFile(dir, rel string, b []byte) error {
+	return (&Store{Dir: dir}).replaceFile(rel, b)
+}
+
+// MkdirAll creates rel (slash separated) and its parents, 0700, inside the
+// state folder dir, through an os.Root.
+func MkdirAll(dir, rel string) error {
+	r, err := (&Store{Dir: dir}).root()
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	return r.MkdirAll(rel, 0o700)
+}

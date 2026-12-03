@@ -281,7 +281,7 @@ func (m *Manager) Open(ctx context.Context, s Spec) (Info, error) {
 		V: 1, ID: newID(now), Topic: s.Topic, Members: members, Channel: s.Channel,
 		Status: Open, Limits: s.Limits, OpenedAt: now,
 	}, agreed: map[string]bool{}}
-	if err := os.MkdirAll(m.dir(g.info.ID), 0o700); err != nil {
+	if err := store.MkdirAll(m.Dir, path.Join("groups", g.info.ID)); err != nil {
 		return Info{}, err
 	}
 	if err := m.save(g.info); err != nil {
@@ -305,20 +305,9 @@ func (m *Manager) save(info Info) error {
 	// file to another's.
 	m.saveMu.Lock()
 	defer m.saveMu.Unlock()
-	dir := m.dir(info.ID)
-	f, err := os.CreateTemp(dir, ".group-*.json")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), filepath.Join(dir, "group.json"))
+	// Through store.ReplaceFile: a symlinked groups/ folder or group
+	// folder is refused instead of written through.
+	return store.ReplaceFile(m.Dir, path.Join("groups", info.ID, "group.json"), append(b, '\n'))
 }
 
 func (m *Manager) appendTurn(id string, t Turn) error {
