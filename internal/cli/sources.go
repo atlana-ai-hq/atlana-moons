@@ -143,12 +143,12 @@ func (a *App) add(args []string) int {
 	if cmds := sources.MCPCommands(f, *to != ""); len(cmds) > 0 {
 		fmt.Fprintln(a.Stderr, i18n.T("It declares these MCP server commands (each asks before it first starts):"))
 		for _, c := range cmds {
-			fmt.Fprintln(a.Stderr, "  "+c)
+			fmt.Fprintln(a.Stderr, "  "+cell(c))
 		}
 	}
 	if entry != nil {
 		f.Constellation, f.Catalogue = entry.Name, entry.Catalogue
-		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted; its scripts and MCP servers will ask before they run. [y/N] ", entry.Name, entry.Kind, orUnknown(entry.Author), ref.String(), short, entry.Label())) {
+		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted; its scripts and MCP servers will ask before they run. [y/N] ", cell(entry.Name), cell(entry.Kind), cell(orUnknown(entry.Author)), ref.String(), short, cell(entry.Label()))) {
 			fmt.Fprintln(a.Stdout, i18n.T("Nothing was installed."))
 			return ExitOK
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
+	"github.com/atlana-ai-hq/atlana-moons/internal/termtext"
 )
 
 // DefaultMaxProposals is each moon's group proposals per hour when
@@ -59,7 +60,8 @@ func ProposalMarkers(reply string) []ProposalMarker {
 }
 
 func clipTopic(s string) string {
-	s = strings.TrimSpace(strings.Trim(strings.TrimSpace(s), `"`))
+	s = strings.Join(strings.Fields(termtext.Clean(s)), " ")
+	s = strings.TrimSpace(strings.Trim(s, `"`))
 	if r := []rune(s); len(r) > 120 {
 		s = string(r[:120])
 	}

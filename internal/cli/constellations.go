@@ -17,6 +17,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/constellations"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/termtext"
 )
 
 // Constellations (US-17): the shared catalogue of moons and packs.
@@ -121,7 +122,7 @@ func (a *App) search(args []string) int {
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, i18n.T("NAME\tKIND\tDESCRIPTION\tTAGS\tCATALOGUE"))
 	for _, f := range found {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", f.Name, f.Kind, f.Description, strings.Join(f.Tags, ","), f.Label())
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", cell(f.Name), cell(f.Kind), cell(f.Description), cell(strings.Join(f.Tags, ",")), cell(f.Label()))
 	}
 	tw.Flush()
 	fmt.Fprintln(a.Stdout, i18n.T("Install one with `moons add <name>` (packs: `moons add <name> --to <moon>`; a name in several catalogues: owner/repo/name)."))
@@ -286,6 +287,13 @@ func realOrMissing(p string, dir bool) error {
 		return i18n.Errorf("%s is a link or not a regular file; refusing to write through it", p)
 	}
 	return nil
+}
+
+// cell makes remote text (a catalogue entry's fields) safe for one table
+// cell: escape sequences, control and format characters are dropped and
+// line breaks and tabs become spaces.
+func cell(s string) string {
+	return strings.Join(strings.Fields(termtext.Clean(s)), " ")
 }
 
 func mustJSON(v any) []byte {
