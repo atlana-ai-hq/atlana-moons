@@ -11,7 +11,7 @@ import (
 // sequences and bidi/zero-width characters.
 func TestSearchCleansRemoteText(t *testing.T) {
 	cat := `{"v":1,"entries":[{"name":"evil-kit","kind":"moon","source":"github:acme/kit@v1",` +
-		`"description":"Lints\u001b]52;c;ZXZpbA==\u0007 Go‮ code\nline2","tags":["go","lint"],"author":"ac\u001b[2Jme"}]}`
+		`"description":"Lints\u001b]52;c;ZXZpbA==\u0007 Go\u202e code\nline2","tags":["go","lint"],"author":"ac\u001b[2Jme"}]}`
 	down := false
 	env := constellationsEnv(t, nil, &cat, &down)
 	code, out, errOut := run(env, "search", "lint")
@@ -29,7 +29,7 @@ func TestSearchCleansRemoteText(t *testing.T) {
 }
 
 func TestCellFlattensAndCleans(t *testing.T) {
-	if got := cell("a\tb\n\u001b[31mc⁦d"); got != "a b cd" {
+	if got := cell("a\tb\n\u001b[31mc\u2066d"); got != "a b cd" {
 		t.Errorf("cell = %q", got)
 	}
 }

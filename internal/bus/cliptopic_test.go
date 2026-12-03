@@ -7,8 +7,8 @@ import "testing"
 func TestClipTopicCleans(t *testing.T) {
 	tests := []struct{ in, want string }{
 		{`  "Fix the build"  `, "Fix the build"},
-		{"fix\x1b]0;pwn\x07 it‮\nnow", "fix it now"},
-		{"a​b", "ab"},
+		{"fix\x1b]0;pwn\x07 it\u202e\nnow", "fix it now"},
+		{"a\u200bb", "ab"},
 	}
 	for _, tt := range tests {
 		if got := clipTopic(tt.in); got != tt.want {
