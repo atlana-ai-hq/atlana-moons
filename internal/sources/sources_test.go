@@ -128,7 +128,7 @@ func TestParse(t *testing.T) {
 			t.Errorf("Parse(%q) = %+v, %v; want %+v", in, got, err, want)
 		}
 	}
-	for _, bad := range []string{"acme/moons", "github:acme", "github:acme/moons//../x", "github:acme/moons@", "github:ac me/moons", "github:acme/moons@a..b", "github:acme/moons/x//y"} {
+	for _, bad := range []string{"acme/moons", "github:acme", "github:acme/moons//../x", "github:acme/moons@", "github:ac me/moons", "github:acme/moons@a..b", "github:acme/moons/x//y", "github:./..//x", "github:../moons", "github:acme/.", "github:./x", "github:acme/.."} {
 		if _, err := Parse(bad); !errors.Is(err, ErrBadSource) {
 			t.Errorf("Parse(%q) accepted", bad)
 		}
