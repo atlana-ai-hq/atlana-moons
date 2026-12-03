@@ -75,3 +75,7 @@ func validateSkill(skillDir string) []string {
 	}
 	return out
 }
+
+// ValidateSkill checks a skill folder (its SKILL.md) the way moon skills are
+// checked; it returns the problems found.
+func ValidateSkill(dir string) []string { return validateSkill(dir) }

@@ -72,11 +72,14 @@ type Tools struct {
 
 // MCPServer is one allowed MCP server; an empty Allow means all its tools.
 type MCPServer struct {
-	Server  string            `yaml:"server" json:"server"`
-	Command string            `yaml:"command" json:"command"`
-	Args    []string          `yaml:"args" json:"args,omitempty"`
-	Env     map[string]string `yaml:"env" json:"env,omitempty"`
-	Allow   []string          `yaml:"allow" json:"allow,omitempty"`
+	Server  string `yaml:"server" json:"server"`
+	Command string `yaml:"command" json:"command"`
+	// Pack names a pack vendored in <moon>/packs/<pack> (US-11); its
+	// mcp.json gives Command, Args and Env.
+	Pack  string            `yaml:"pack" json:"pack,omitempty"`
+	Args  []string          `yaml:"args" json:"args,omitempty"`
+	Env   map[string]string `yaml:"env" json:"env,omitempty"`
+	Allow []string          `yaml:"allow" json:"allow,omitempty"`
 }
 
 // Script is a declared token-saving script.
@@ -388,6 +391,11 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 			res.add(file, field, msg)
 		}
 	}
+	for i := range m.Tools.MCP {
+		if msg := resolvePackServer(mdir, &m.Tools.MCP[i]); msg != "" {
+			res.add(file, fmt.Sprintf("tools.mcp.%d.pack", i), msg)
+		}
+	}
 	names := map[string]bool{}
 	for i, s := range m.Scripts {
 		if names[s.Name] {
@@ -410,6 +418,50 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 	}
 	l.Valid = len(res.Issues) == before
 	return l, l.Valid
+}
+
+// resolvePackServer fills an MCP server that names a pack from the pack's
+// mcp.json; it returns a problem, or "".
+func resolvePackServer(mdir string, srv *MCPServer) string {
+	if srv.Pack == "" {
+		return ""
+	}
+	if srv.Command != "" {
+		return i18n.T("give either command or pack, not both")
+	}
+	b, err := os.ReadFile(filepath.Join(mdir, "packs", srv.Pack, "mcp.json"))
+	if err != nil {
+		return i18n.Sprintf("pack %q isn't installed in this moon (run `moons add <source> --to <moon>`)", srv.Pack)
+	}
+	var mj struct {
+		MCPServers map[string]struct {
+			Command string            `json:"command"`
+			Args    []string          `json:"args"`
+			Env     map[string]string `json:"env"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(b, &mj); err != nil {
+		return i18n.Sprintf("pack %q has an invalid mcp.json: %v", srv.Pack, err)
+	}
+	def, ok := mj.MCPServers[srv.Server]
+	if !ok || def.Command == "" {
+		return i18n.Sprintf("pack %q has no MCP server %q", srv.Pack, srv.Server)
+	}
+	srv.Command = def.Command
+	if len(srv.Args) == 0 {
+		srv.Args = def.Args
+	}
+	if len(def.Env) > 0 {
+		env := map[string]string{}
+		for k, v := range def.Env {
+			env[k] = v
+		}
+		for k, v := range srv.Env { // the moon's own values win
+			env[k] = v
+		}
+		srv.Env = env
+	}
+	return ""
 }
 
 // scriptProgram returns the file a script runs, or "" for `sh -c` scripts.

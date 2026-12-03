@@ -100,8 +100,12 @@ func (a *App) ls(args []string) int {
 	fs.SetOutput(a.Stderr)
 	asJSON := fs.Bool("json", false, i18n.T("print JSON"))
 	root := fs.String("root", "", i18n.T("project moons folder (default ./.moons)"))
+	withSources := fs.Bool("sources", false, i18n.T("list what `moons add` installed and pinned"))
 	if err := fs.Parse(args); err != nil {
 		return ExitInvalid
+	}
+	if *withSources {
+		return a.lsSources(*asJSON)
 	}
 	dir := *root
 	if dir != "" && !filepath.IsAbs(dir) {

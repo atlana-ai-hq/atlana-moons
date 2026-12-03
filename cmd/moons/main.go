@@ -30,7 +30,8 @@ func main() {
 			ConfigDir: dir, GlobalDir: globalDir(), Cwd: cwd,
 			DataDir: xdg("XDG_DATA_HOME", ".local/share"), LogDir: xdg("XDG_STATE_HOME", ".local/state"),
 			LookPath: exec.LookPath, Run: cli.SystemRunner,
-			Keys: &auth.Keys{Backend: auth.System(), Getenv: os.Getenv},
+			Getenv: os.Getenv,
+			Keys:   &auth.Keys{Backend: auth.System(), Getenv: os.Getenv},
 		},
 	}
 	os.Exit(app.Run(os.Args[1:]))

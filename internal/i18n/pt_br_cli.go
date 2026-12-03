@@ -35,8 +35,13 @@ Commands:
   login [provider] [--json]   show and enable the providers moons can use
   logout <provider>           stop moons from using a provider
   validate [root] [--json]    check moon files (default: global and ./.moons)
-  ls [--root dir] [--json]    list moons and where they come from
+  ls [--root dir] [--json] [--sources]
+                              list moons and where they come from (--sources: what add pinned)
   new [--global]              create a moon with a short wizard
+  add <source> [--to moon] [--global] [--force]
+                              install moons, or a pack into a moon, from github:owner/repo//path@ref
+  remove <moon> | --pack <pack> --from <moon>
+                              remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens used per moon, channel or group
   help                        show this help
@@ -51,8 +56,13 @@ Comandos:
   login [provedor] [--json]   mostra e ativa os provedores que os moons podem usar
   logout <provedor>           impede os moons de usar um provedor
   validate [raiz] [--json]    verifica os arquivos de moon (padrão: global e ./.moons)
-  ls [--root dir] [--json]    lista os moons e de onde eles vêm
+  ls [--root dir] [--json] [--sources]
+                              lista os moons e de onde eles vêm (--sources: o que o add fixou)
   new [--global]              cria um moon com um assistente curto
+  add <source> [--to moon] [--global] [--force]
+                              instala moons, ou um pack num moon, de github:owner/repo//path@ref
+  remove <moon> | --pack <pack> --from <moon>
+                              remove o que o add instalou
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens usados por moon, canal ou grupo
   help                        mostra esta ajuda
