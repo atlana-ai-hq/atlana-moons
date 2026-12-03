@@ -141,6 +141,10 @@ func (a *App) Run(args []string) int {
 		return a.add(rest[1:])
 	case "search":
 		return a.search(rest[1:])
+	case "publish":
+		return a.publish(rest[1:])
+	case "constellations":
+		return a.constellationsCmd(rest[1:])
 	case "remove":
 		return a.remove(rest[1:])
 	case "usage":
@@ -174,6 +178,9 @@ Commands:
                               or by name from Constellations
   search [words] [--kind moon|pack]
                               find shared moons and packs in Constellations
+  publish <moon> --source github:…
+                              print the Constellations entry for a moon (sends nothing)
+  constellations check [file] validate a constellations.json
   remove <moon> | --pack <pack> --from <moon>
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]

@@ -43,6 +43,9 @@ Commands:
                               or by name from Constellations
   search [words] [--kind moon|pack]
                               find shared moons and packs in Constellations
+  publish <moon> --source github:…
+                              print the Constellations entry for a moon (sends nothing)
+  constellations check [file] validate a constellations.json
   remove <moon> | --pack <pack> --from <moon>
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
@@ -67,6 +70,9 @@ Comandos:
                               ou pelo nome, do Constellations
   search [words] [--kind moon|pack]
                               procura moons e packs compartilhados no Constellations
+  publish <moon> --source github:…
+                              mostra o item do Constellations para um moon (não envia nada)
+  constellations check [file] valida um constellations.json
   remove <moon> | --pack <pack> --from <moon>
                               remove o que o add instalou
   usage [--since 7d] [--by moon|channel|group] [--json]

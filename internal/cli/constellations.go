@@ -3,8 +3,10 @@ package cli
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/constellations"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 )
 
 // Constellations (US-17): the shared catalogue of moons and packs.
@@ -103,5 +106,92 @@ func (a *App) search(args []string) int {
 	}
 	tw.Flush()
 	fmt.Fprintln(a.Stdout, i18n.T("Install one with `moons add <name>` (packs: `moons add <name> --to <moon>`)."))
+	return ExitOK
+}
+
+// publish is `moons publish <moon> --source github:… [--tags a,b] [--author x]`:
+// it validates the moon and prints the constellations.json entry to submit.
+// Nothing is sent anywhere.
+func (a *App) publish(args []string) int {
+	fs := flag.NewFlagSet("publish", flag.ContinueOnError)
+	fs.SetOutput(a.Stderr)
+	source := fs.String("source", "", i18n.T("where others download it: github:owner/repo//path@ref"))
+	tags := fs.String("tags", "", i18n.T("comma-separated tags"))
+	author := fs.String("author", "", i18n.T("the author to show"))
+	name, rest := splitFirst(args)
+	if err := fs.Parse(rest); err != nil || name == "" || fs.NArg() > 0 || *source == "" {
+		a.errorf(i18n.T("usage: moons publish <moon> --source github:owner/repo//path@ref [--tags a,b] [--author name]"))
+		return ExitInvalid
+	}
+	res, ok := a.load(a.roots(""))
+	if !ok {
+		return ExitError
+	}
+	l, found := res.Find(name)
+	if !found {
+		a.errorf(i18n.Sprintf("there is no moon %q (see `moons ls`)", name))
+		return ExitInvalid
+	}
+	var declared []string
+	for _, c := range res.Settings.Channels {
+		declared = append(declared, c.Name)
+	}
+	if _, issues := moonspec.CheckDir(l.Dir, declared); len(issues) > 0 {
+		for _, is := range issues {
+			fmt.Fprintln(a.Stderr, is.String())
+		}
+		a.errorf(i18n.Sprintf("%s doesn't validate; fix it before publishing", name))
+		return ExitInvalid
+	}
+	e := constellations.Entry{Name: l.Moon.Name, Kind: constellations.KindMoon, Source: *source, Description: l.Moon.Goals.Purpose, Author: *author}
+	if *tags != "" {
+		for _, t := range strings.Split(*tags, ",") {
+			e.Tags = append(e.Tags, strings.TrimSpace(t))
+		}
+	}
+	if _, problems := constellations.Parse(mustJSON(constellations.Catalogue{V: 1, Entries: []constellations.Entry{e}})); len(problems) > 0 {
+		for _, p := range problems {
+			fmt.Fprintln(a.Stderr, p)
+		}
+		a.errorf(i18n.T("the entry isn't valid for Constellations"))
+		return ExitInvalid
+	}
+	a.printJSON(e)
+	fmt.Fprintln(a.Stderr, i18n.Sprintf("Add this entry to %s in %s with a pull request. Nothing was sent.", constellations.File, constellations.Default))
+	return ExitOK
+}
+
+func mustJSON(v any) []byte {
+	b, _ := json.Marshal(v)
+	return b
+}
+
+// constellationsCmd is `moons constellations check [file]`, for the
+// catalogue repo's CI.
+func (a *App) constellationsCmd(args []string) int {
+	if len(args) == 0 || args[0] != "check" || len(args) > 2 {
+		a.errorf(i18n.T("usage: moons constellations check [constellations.json]"))
+		return ExitInvalid
+	}
+	file := constellations.File
+	if len(args) == 2 {
+		file = args[1]
+	}
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(a.Env.Cwd, file)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		a.errorf(err.Error())
+		return ExitError
+	}
+	c, problems := constellations.Parse(b)
+	if len(problems) > 0 {
+		for _, p := range problems {
+			fmt.Fprintln(a.Stdout, p)
+		}
+		return ExitInvalid
+	}
+	fmt.Fprintln(a.Stdout, i18n.Sprintf("%s is valid: %d entries", filepath.Base(file), len(c.Entries)))
 	return ExitOK
 }

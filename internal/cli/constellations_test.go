@@ -116,3 +116,39 @@ func TestCustomConstellations(t *testing.T) {
 		t.Errorf("the setting must pick the repo: %d %q", code, errOut)
 	}
 }
+
+func TestPublish(t *testing.T) {
+	env := claudeEnv(t, "connected")
+	env.Cwd = t.TempDir()
+	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{"moons/moon-a/moon.yaml": moonFile("moon-a", "project")})
+	code, out, errOut := run(env, "publish", "moon-a", "--source", "github:me/moons//moons/moon-a@v1", "--tags", "go, review", "--author", "me")
+	if code != ExitOK || !strings.Contains(out, `"name": "moon-a"`) || !strings.Contains(out, `"tags": [`) || !strings.Contains(errOut, "Nothing was sent") {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+	// The printed entry is accepted by `constellations check`.
+	os.WriteFile(filepath.Join(env.Cwd, "constellations.json"), []byte(`{"v":1,"entries":[`+out+`]}`), 0o644)
+	if code, out, _ := run(env, "constellations", "check"); code != ExitOK || !strings.Contains(out, "1 entries") {
+		t.Errorf("check: %d %q", code, out)
+	}
+	if code, _, _ := run(env, "publish", "moon-a", "--source", "https://x"); code != ExitInvalid {
+		t.Errorf("bad source accepted: %d", code)
+	}
+	if code, _, _ := run(env, "publish", "moon-a"); code != ExitInvalid {
+		t.Errorf("no source: %d", code)
+	}
+	if code, _, _ := run(env, "publish", "nobody", "--source", "github:a/b"); code != ExitInvalid {
+		t.Errorf("unknown moon: %d", code)
+	}
+}
+
+func TestConstellationsCheck(t *testing.T) {
+	env := claudeEnv(t, "connected")
+	env.Cwd = t.TempDir()
+	os.WriteFile(filepath.Join(env.Cwd, "c.json"), []byte(`{"v":1,"entries":[{"name":"ab","kind":"tool","source":"github:a/b","description":"x"}]}`), 0o644)
+	if code, out, _ := run(env, "constellations", "check", "c.json"); code != ExitInvalid || !strings.Contains(out, "/entries/0/kind") {
+		t.Errorf("%d %q", code, out)
+	}
+	if code, _, _ := run(env, "constellations"); code != ExitInvalid {
+		t.Errorf("no subcommand: %d", code)
+	}
+}

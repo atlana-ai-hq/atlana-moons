@@ -23,5 +23,14 @@ func init() {
 		"only moons or only packs":                                                                                       "só moons ou só packs",
 		"usage: moons add <source|name> [--to moon] [--global] [--force] [--yes]":                                        "uso: moons add <origem|nome> [--to moon] [--global] [--force] [--yes]",
 		"usage: moons search [words] [--kind moon|pack] [--json] [--refresh]":                                            "uso: moons search [palavras] [--kind moon|pack] [--json] [--refresh]",
+		"where others download it: github:owner/repo//path@ref":                                                          "de onde os outros baixam: github:owner/repo//path@ref",
+		"comma-separated tags":                                                                                           "tags separadas por vírgula",
+		"the author to show":                                                                                             "o autor a mostrar",
+		"usage: moons publish <moon> --source github:owner/repo//path@ref [--tags a,b] [--author name]":                  "uso: moons publish <moon> --source github:owner/repo//path@ref [--tags a,b] [--author nome]",
+		"%s doesn't validate; fix it before publishing":                                                                  "%s não passa na validação; corrija antes de publicar",
+		"the entry isn't valid for Constellations":                                                                       "o item não é válido para o Constellations",
+		"Add this entry to %s in %s with a pull request. Nothing was sent.":                                              "Adicione este item a %s em %s com um pull request. Nada foi enviado.",
+		"usage: moons constellations check [constellations.json]":                                                        "uso: moons constellations check [constellations.json]",
+		"%s is valid: %d entries":                                                                                        "%s é válido: %d itens",
 	})
 }
