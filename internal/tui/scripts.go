@@ -102,9 +102,9 @@ func approvalQuestion(r scripts.Request) string {
 	}
 	s := r.Script
 	if r.Changed {
-		return i18n.Sprintf("Script %s changed since you approved it. Run it (`%s`)? y = yes, n = no", s.Name, s.Run)
+		return i18n.Sprintf("Script %s changed since you approved it. Run it (`%s`)? The approval covers the moon folder only, not files outside it. y = yes, n = no", s.Name, s.Run)
 	}
-	return i18n.Sprintf("Run script %s (`%s`)? y = yes, n = no", s.Name, s.Run)
+	return i18n.Sprintf("Run script %s (`%s`)? The approval covers the moon folder only, not files outside it. y = yes, n = no", s.Name, s.Run)
 }
 
 func approvalAnswer(r scripts.Request, ok bool) string {

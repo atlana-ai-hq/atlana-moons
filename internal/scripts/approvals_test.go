@@ -134,14 +134,15 @@ func TestHashCoversEveryMoonFile(t *testing.T) {
 	if asked != 2 {
 		t.Fatalf("asked %d, want 2", asked)
 	}
-	// Any other file counts too, a symlink doesn't.
+	// Any other file counts too, and so does a link inside the folder.
 	h2 := g.Hash(g.Scripts[0])
-	if err := os.Symlink("/etc/hosts", filepath.Join(r.MoonDir, "link")); err != nil {
+	if err := os.Symlink("helper.sh", filepath.Join(r.MoonDir, "link")); err != nil {
 		t.Fatal(err)
 	}
-	if g.Hash(g.Scripts[0]) != h2 {
-		t.Error("a symlink changed the hash")
+	if g.Hash(g.Scripts[0]) == h2 {
+		t.Error("a new symlink didn't change the hash")
 	}
+	h2 = g.Hash(g.Scripts[0])
 	writeScript(t, r.MoonDir, "docs/notes.txt", "x")
 	if g.Hash(g.Scripts[0]) == h2 {
 		t.Error("a new file didn't change the hash")
@@ -170,7 +171,7 @@ func TestSwapAfterApprovalIsRefused(t *testing.T) {
 	}
 	g.Scripts[0].Run = "l.sh"
 	g.Approve = func(context.Context, Request) (bool, error) { return true, nil }
-	if rans := g.Run(context.Background(), "hi"); !rans[0].Declined || !strings.Contains(rans[0].Note, "outside the moon folder") {
+	if rans := g.Run(context.Background(), "hi"); !rans[0].Declined || !strings.Contains(rans[0].Note, "symbolic link that leaves it") {
 		t.Fatalf("link outside not refused: %+v", rans)
 	}
 }
