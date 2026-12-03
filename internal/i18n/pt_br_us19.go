@@ -24,5 +24,6 @@ func init() {
 		"%s is in the way and is not a socket left by moons; remove it yourself":              "%s está no caminho e não é um socket deixado pelo moons; remova-o você mesmo",
 		"with --into: copy files that look like secrets (.env, keys, credentials) too":        "com --into: copiar também arquivos que parecem segredos (.env, chaves, credenciais)",
 		"%s holds files that look like secrets: %s; remove them or pass --allow-secret-files": "%s tem arquivos que parecem segredos: %s; remova-os ou passe --allow-secret-files",
+		"(+%d chars hidden)": "(+%d caracteres ocultos)",
 	})
 }
