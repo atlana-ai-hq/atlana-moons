@@ -360,10 +360,7 @@ func (l *Loader) fetch(ctx context.Context, source string) (Loaded, error) {
 	if l.Cache != "" {
 		if data, err := json.Marshal(cacheFile{Source: source, Commit: f.Commit, Fetched: out.Fetched, Body: b}); err == nil {
 			_ = os.MkdirAll(filepath.Dir(l.Cache), 0o755)
-			tmp := l.Cache + ".tmp"
-			if os.WriteFile(tmp, data, 0o644) == nil {
-				_ = os.Rename(tmp, l.Cache)
-			}
+			writeCache(l.Cache, data)
 		}
 	}
 	return out, nil
@@ -386,4 +383,19 @@ func (l *Loader) readCache(source string) (Loaded, bool) {
 		return Loaded{}, false
 	}
 	return Loaded{Catalogue: c, Source: source, Commit: cf.Commit, Fetched: cf.Fetched, Cached: true}, true
+}
+
+// writeCache replaces the cache file through a fresh temp file and a rename,
+// so concurrent fetches never corrupt it. Errors are ignored: the cache is
+// only a fallback.
+func writeCache(file string, data []byte) {
+	f, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".tmp-*")
+	if err != nil {
+		return
+	}
+	_, werr := f.Write(data)
+	cerr := f.Close()
+	if werr != nil || cerr != nil || os.Chmod(f.Name(), 0o644) != nil || os.Rename(f.Name(), file) != nil {
+		_ = os.Remove(f.Name())
+	}
 }
