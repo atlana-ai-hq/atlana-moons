@@ -25,5 +25,7 @@ func init() {
 		"with --into: copy files that look like secrets (.env, keys, credentials) too":        "com --into: copiar também arquivos que parecem segredos (.env, chaves, credenciais)",
 		"%s holds files that look like secrets: %s; remove them or pass --allow-secret-files": "%s tem arquivos que parecem segredos: %s; remova-os ou passe --allow-secret-files",
 		"(+%d chars hidden)": "(+%d caracteres ocultos)",
+		"%s is a link or not a real folder; refusing to write through it":  "%s é um link ou não é uma pasta de verdade; recusando escrever por ele",
+		"%s is a link or not a regular file; refusing to write through it": "%s é um link ou não é um arquivo comum; recusando escrever por ele",
 	})
 }

@@ -201,6 +201,15 @@ func (a *App) publish(args []string) int {
 // The copy is staged in a fresh temp folder and renamed into place.
 func publishInto(checkout, moonDir string, e constellations.Entry, allowSecrets bool) error {
 	file := filepath.Join(checkout, constellations.File)
+	parent := filepath.Join(checkout, "moons")
+	// A link at either path would send the copy or the catalogue outside
+	// the checkout.
+	if err := realOrMissing(file, false); err != nil {
+		return err
+	}
+	if err := realOrMissing(parent, true); err != nil {
+		return err
+	}
 	cat := constellations.Catalogue{V: 1, Entries: []constellations.Entry{}}
 	if b, err := os.ReadFile(file); err == nil {
 		c, problems := constellations.Parse(b)
@@ -223,7 +232,6 @@ func publishInto(checkout, moonDir string, e constellations.Entry, allowSecrets 
 			return i18n.Errorf("%s holds files that look like secrets: %s; remove them or pass --allow-secret-files", moonDir, strings.Join(secrets, ", "))
 		}
 	}
-	parent := filepath.Join(checkout, "moons")
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
@@ -255,7 +263,29 @@ func publishInto(checkout, moonDir string, e constellations.Entry, allowSecrets 
 	if err != nil {
 		return err
 	}
+	if err := realOrMissing(file, false); err != nil {
+		return err
+	}
 	return os.WriteFile(file, append(b, '\n'), 0o644)
+}
+
+// realOrMissing refuses p when it exists and is a symbolic link or not a
+// real folder (dir) or regular file (!dir).
+func realOrMissing(p string, dir bool) error {
+	fi, err := os.Lstat(p)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if dir && !fi.IsDir() {
+		return i18n.Errorf("%s is a link or not a real folder; refusing to write through it", p)
+	}
+	if !dir && !fi.Mode().IsRegular() {
+		return i18n.Errorf("%s is a link or not a regular file; refusing to write through it", p)
+	}
+	return nil
 }
 
 func mustJSON(v any) []byte {
