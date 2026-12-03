@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"golang.org/x/text/language"
@@ -428,8 +429,20 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 		}
 	}
 	for i := range m.Tools.MCP {
-		if msg := resolvePackServer(mdir, &m.Tools.MCP[i]); msg != "" {
+		srv := &m.Tools.MCP[i]
+		if msg := resolvePackServer(mdir, srv); msg != "" {
 			res.add(file, fmt.Sprintf("tools.mcp.%d.pack", i), msg)
+		}
+		// Tool names are joined into "mcp__<server>__<tool>" and a
+		// comma-separated --allowedTools: a "__" in the server name or a
+		// comma or space in an allow entry could grant other tools.
+		if strings.Contains(srv.Server, "__") {
+			res.add(file, fmt.Sprintf("tools.mcp.%d.server", i), i18n.Sprintf("server name %q must not contain \"__\"", srv.Server))
+		}
+		for j, a := range srv.Allow {
+			if !validAllowEntry(a) {
+				res.add(file, fmt.Sprintf("tools.mcp.%d.allow.%d", i, j), i18n.Sprintf("allow entry %q must be one tool name, without commas or spaces", a))
+			}
 		}
 	}
 	names := map[string]bool{}
@@ -454,6 +467,12 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 	}
 	l.Valid = len(res.Issues) == before
 	return l, l.Valid
+}
+
+// validAllowEntry reports whether a is a single tool name: not empty, with
+// no comma and no whitespace.
+func validAllowEntry(a string) bool {
+	return a != "" && !strings.Contains(a, ",") && strings.IndexFunc(a, unicode.IsSpace) < 0
 }
 
 // resolvePackServer fills an MCP server that names a pack from the pack's

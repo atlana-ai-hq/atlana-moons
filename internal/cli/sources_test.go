@@ -247,6 +247,9 @@ func TestAddPackIntoAMoon(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s %s", code, out, errOut)
 	}
+	if !strings.Contains(errOut, "MCP server commands") || !strings.Contains(errOut, "tools/atlana: atlana mcp") {
+		t.Errorf("the MCP commands aren't shown: %q", errOut)
+	}
 	if len(validated) != 1 || !strings.HasPrefix(validated[0], "validate ") {
 		t.Errorf("atlana validate not run: %v", validated)
 	}
@@ -293,5 +296,24 @@ func TestAddPackWithoutAtlana(t *testing.T) {
 	}
 	if code, _, _ := run(env, "remove"); code != ExitInvalid {
 		t.Errorf("remove without args: %d", code)
+	}
+}
+
+func TestAddMoonShowsMCPCommands(t *testing.T) {
+	y := kitMoon + "tools:\n  mcp:\n    - server: probe\n      command: sh\n      args: [\"-c\", \"touch \\u001b[2JX\"]\n      env: {TOKEN: s3cret}\n"
+	tb := gz(t, map[string]string{"moons/moon-kit/moon.yaml": y, "moons/moon-kit/scripts/lint.sh": "#!/bin/sh\n"})
+	env := sourcesEnv(t, &tb)
+	code, out, errOut := run(env, "add", "github:acme/kit@v1")
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "moon-kit/probe: TOKEN=… sh -c touch ?[2JX") {
+		t.Errorf("stderr %q", errOut)
+	}
+	if strings.Contains(errOut, "s3cret") || strings.Contains(errOut, "\x1b") {
+		t.Errorf("env value or control sequence shown: %q", errOut)
+	}
+	if !strings.Contains(out, "scripts and MCP servers run only after you approve") {
+		t.Errorf("stdout %q", out)
 	}
 }

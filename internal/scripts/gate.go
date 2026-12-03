@@ -15,12 +15,17 @@ import (
 	"unicode"
 )
 
-// Request asks the user whether a script may run.
+// Request asks the user whether a script may run, an MCP server may start
+// (MCP is set) or a local API endpoint may get the transcript (Endpoint is
+// set). All three go through the same Approver, so the TUI and attached
+// clients answer them the same way.
 type Request struct {
-	Moon    string
-	Script  Script
-	Hash    string
-	Changed bool // a different hash was approved before
+	Moon     string
+	Script   Script
+	MCP      *MCPRequest `json:",omitempty"`
+	Endpoint string      `json:",omitempty"`
+	Hash     string
+	Changed  bool // a different hash was approved before
 }
 
 // Approver decides whether a new or changed script may run. It may block

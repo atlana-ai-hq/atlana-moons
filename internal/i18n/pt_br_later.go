@@ -90,9 +90,9 @@ func init() {
 		"usage: moons publish <moon> (--source github:owner/repo//path@ref | --into <catalogue checkout>) [--tags a,b] [--author name]": "uso: moons publish <moon> (--source github:owner/repo//path@ref | --into <checkout do catálogo>) [--tags a,b] [--author nome]",
 		"copied %s into %s and listed it in %s; commit it and open a pull request. Nothing was pushed.":                                 "copiei %s para %s e listei em %s; faça o commit e abra um pull request. Nada foi enviado.",
 		"%s is invalid: %s": "%s é inválido: %s",
-		"%s is already listed with source %s; change or remove that entry first":                                                       "%s já está listado com a origem %s; mude ou remova esse item antes",
-		"Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted and its scripts will ask before they run. [y/N] ": "Instalar %s (%s) de %s, vindo de %s em %s, listado em %s? O conteúdo não é confiável e os scripts vão pedir aprovação antes de rodar. [s/N] ",
-		"source %q must stay inside the catalogue repo":                                                                                "a origem %q precisa ficar dentro do repo do catálogo",
-		"%s is in several catalogues; pick one: %s":                                                                                    "%s está em vários catálogos; escolha um: %s",
+		"%s is already listed with source %s; change or remove that entry first":                                                                    "%s já está listado com a origem %s; mude ou remova esse item antes",
+		"Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted; its scripts and MCP servers will ask before they run. [y/N] ": "Instalar %s (%s) de %s, vindo de %s em %s, listado em %s? O conteúdo não é confiável; os scripts e servidores MCP vão pedir aprovação antes de rodar. [s/N] ",
+		"source %q must stay inside the catalogue repo":                                                                                             "a origem %q precisa ficar dentro do repo do catálogo",
+		"%s is in several catalogues; pick one: %s":                                                                                                 "%s está em vários catálogos; escolha um: %s",
 	})
 }

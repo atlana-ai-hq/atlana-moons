@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -28,6 +29,31 @@ type Driver struct {
 	Run      cliproc.Runner
 	Timeout  time.Duration     // per probe; default 10 s
 	Command  cliproc.Commander // builds the streaming command; nil uses exec.Command
+	TempDir  string            // parent of the empty run folder; "" uses os.TempDir()
+}
+
+// DenyConfig is the opencode config every run gets: the agent may not edit
+// files, run a shell or fetch the web. A moon on opencode is chat-only.
+const DenyConfig = `{"permission":{"edit":"deny","bash":"deny","webfetch":"deny"}}`
+
+// confine runs cmd in dir with the deny-all permission config. The config
+// goes through OPENCODE_CONFIG_CONTENT (opencode's inline config, merged
+// last) and OPENCODE_PERMISSION; the rest of the environment is inherited so
+// opencode still finds its login.
+func confine(cmd *exec.Cmd, dir string) {
+	env := cmd.Env
+	if env == nil {
+		env = os.Environ()
+	}
+	out := make([]string, 0, len(env)+2)
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "OPENCODE_CONFIG_CONTENT=") || strings.HasPrefix(kv, "OPENCODE_PERMISSION=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	cmd.Env = append(out, "OPENCODE_CONFIG_CONTENT="+DenyConfig, `OPENCODE_PERMISSION={"edit":"deny","bash":"deny","webfetch":"deny"}`)
+	cmd.Dir = dir // an empty folder: nothing of the project to read or write
 }
 
 // ID implements provider.Driver.
@@ -135,9 +161,14 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	if command == nil {
 		command = exec.Command
 	}
+	dir, err := os.MkdirTemp(d.TempDir, "moons-opencode-")
+	if err != nil {
+		return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
+	}
 	cmd := command(path, streamArgs(req)...)
+	confine(cmd, dir)
 	cmd.Stdin = strings.NewReader(prompt(req))
-	return cliproc.Start(ctx, cliproc.Spec{Name: "opencode", Cmd: cmd, Parse: parse})
+	return cliproc.Start(ctx, cliproc.Spec{Name: "opencode", Cmd: cmd, Parse: parse, Cleanup: func() { _ = os.RemoveAll(dir) }})
 }
 
 // event is one line of `opencode run --format json`. The shapes are pinned by

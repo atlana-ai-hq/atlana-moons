@@ -76,6 +76,11 @@ func TestHelperProcess(t *testing.T) {
 			}
 		}
 	}
+	// The driver runs the CLI in an empty folder.
+	if ents, err := os.ReadDir("."); err != nil || len(ents) > 0 {
+		os.Stderr.WriteString("working folder not empty")
+		os.Exit(8)
+	}
 	switch mode := os.Getenv("MOONS_MODE"); mode {
 	case "hang":
 		fmt.Println(`{"type":"content_block_delta","delta":{"type":"text_delta","text":"thinking"}}`)
@@ -91,6 +96,9 @@ func TestHelperProcess(t *testing.T) {
 }
 
 func helper(t *testing.T, mode string, gotArgs *[]string) *Driver {
+	if abs, err := filepath.Abs(mode); err == nil && strings.HasPrefix(mode, "testdata/") {
+		mode = abs
+	}
 	return &Driver{
 		LookPath: func(string) (string, error) { return "/fake/grok", nil },
 		TempDir:  t.TempDir(),
@@ -276,5 +284,21 @@ func TestStreamArgsTurnToolsOff(t *testing.T) {
 	}
 	if strings.Contains(got, "bypassPermissions") {
 		t.Error("never bypass permissions")
+	}
+}
+
+func TestStreamRunsInEmptyFolder(t *testing.T) {
+	var cmd *exec.Cmd
+	d := helper(t, "testdata/normal.jsonl", nil)
+	inner := d.Command
+	d.Command = func(name string, args ...string) *exec.Cmd {
+		cmd = inner(name, args...)
+		return cmd
+	}
+	if r := run(t, d); len(r.errors) > 0 {
+		t.Fatalf("%+v", r.errors[0])
+	}
+	if cmd.Dir == "" || !strings.HasPrefix(cmd.Dir, d.TempDir) {
+		t.Errorf("dir %q not under %q", cmd.Dir, d.TempDir)
 	}
 }

@@ -73,6 +73,9 @@ type Config struct {
 	// Scripts runs the moon's declared scripts before each model call; nil
 	// runs none.
 	Scripts *scripts.Gate
+	// MCP decides which of the moon's MCP servers may start on a turn
+	// (US-19); nil starts none.
+	MCP *scripts.MCPGate
 
 	// Context, when set, adds to each turn: System is appended to the system
 	// prompt, Messages go right before the user input, and Usage (for
@@ -102,6 +105,7 @@ type Moon struct {
 	now    func() time.Time
 	events chan Event
 	gate   *scripts.Gate
+	mcp    *scripts.MCPGate
 	meter  *budget.Meter
 
 	mu      sync.Mutex
@@ -122,7 +126,7 @@ type Moon struct {
 func New(cfg Config) (*Moon, error) {
 	m := &Moon{
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
-		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts,
+		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts, mcp: cfg.MCP,
 		extra: cfg.Context, afterTurn: cfg.AfterTurn,
 	}
 	if m.now == nil {
@@ -301,7 +305,9 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 		last := req.Messages[len(req.Messages)-1]
 		req.Messages = append(append(req.Messages[:len(req.Messages)-1], tc.Messages...), last)
 	}
-	req.MCP, req.AllowedTools = m.toolSet()
+	var mcpNote string
+	req.MCP, req.AllowedTools, mcpNote = m.toolSet(ctx)
+	req.System += mcpNote
 	reply, usage, err := m.stream(ctx, req, true)
 	// Write everything first, then report: once a moon says it is idle or in
 	// error, nothing of this turn is still being written.

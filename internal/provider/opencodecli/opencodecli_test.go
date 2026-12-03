@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -84,6 +85,11 @@ func TestHelperProcess(t *testing.T) {
 		os.Stderr.WriteString("no prompt on stdin")
 		os.Exit(9)
 	}
+	// The driver runs the CLI in an empty folder.
+	if ents, err := os.ReadDir("."); err != nil || len(ents) > 0 {
+		os.Stderr.WriteString("working folder not empty")
+		os.Exit(8)
+	}
 	switch mode := os.Getenv("MOONS_MODE"); mode {
 	case "crash":
 		os.Stderr.WriteString("boom")
@@ -96,6 +102,9 @@ func TestHelperProcess(t *testing.T) {
 }
 
 func helper(mode string, gotArgs *[]string) *Driver {
+	if abs, err := filepath.Abs(mode); err == nil && strings.HasPrefix(mode, "testdata/") {
+		mode = abs
+	}
 	return &Driver{
 		LookPath: func(string) (string, error) { return "/fake/opencode", nil },
 		Command: func(_ string, args ...string) *exec.Cmd {
@@ -188,5 +197,63 @@ func TestStreamCrash(t *testing.T) {
 	r := run(t, helper("crash", nil))
 	if len(r.errors) != 1 || r.errors[0].Code != provider.CodeUnavailable || !strings.Contains(r.errors[0].Message, "boom") {
 		t.Fatalf("%+v", r.errors)
+	}
+}
+
+func TestStreamConfined(t *testing.T) {
+	parent := t.TempDir()
+	var cmd *exec.Cmd
+	d := helper("testdata/normal.jsonl", nil)
+	d.TempDir = parent
+	inner := d.Command
+	d.Command = func(name string, args ...string) *exec.Cmd {
+		cmd = inner(name, args...)
+		return cmd
+	}
+	r := run(t, d)
+	if len(r.errors) > 0 {
+		t.Fatalf("%+v", r.errors[0])
+	}
+	if cmd.Dir == "" || filepath.Dir(cmd.Dir) != parent {
+		t.Errorf("dir %q is not a temp folder under %q", cmd.Dir, parent)
+	}
+	if _, err := os.Stat(cmd.Dir); !os.IsNotExist(err) {
+		t.Errorf("run folder not removed: %v", err)
+	}
+	env := strings.Join(cmd.Env, "\n")
+	for _, want := range []string{
+		"OPENCODE_CONFIG_CONTENT=" + DenyConfig,
+		`OPENCODE_PERMISSION={"edit":"deny","bash":"deny","webfetch":"deny"}`,
+		"MOONS_HELPER=1",
+	} {
+		if !strings.Contains(env, want) {
+			t.Errorf("env lacks %q", want)
+		}
+	}
+	for _, perm := range []string{`"edit":"deny"`, `"bash":"deny"`, `"webfetch":"deny"`} {
+		if !strings.Contains(DenyConfig, perm) {
+			t.Errorf("deny config lacks %s", perm)
+		}
+	}
+}
+
+func TestConfineOverridesInheritedConfig(t *testing.T) {
+	cmd := exec.Command("x")
+	cmd.Env = []string{"OPENCODE_CONFIG_CONTENT={}", "OPENCODE_PERMISSION=allow", "HOME=/h"}
+	confine(cmd, "/d")
+	n := 0
+	for _, kv := range cmd.Env {
+		if strings.HasPrefix(kv, "OPENCODE_CONFIG_CONTENT=") {
+			n++
+			if kv != "OPENCODE_CONFIG_CONTENT="+DenyConfig {
+				t.Errorf("kept %q", kv)
+			}
+		}
+		if kv == "OPENCODE_PERMISSION=allow" {
+			t.Error("inherited permission kept")
+		}
+	}
+	if n != 1 || cmd.Dir != "/d" || !strings.Contains(strings.Join(cmd.Env, " "), "HOME=/h") {
+		t.Errorf("env %v dir %q", cmd.Env, cmd.Dir)
 	}
 }

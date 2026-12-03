@@ -166,9 +166,16 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	if command == nil {
 		command = exec.Command
 	}
+	work := filepath.Join(dir, "work")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		cleanup()
+		return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
+	}
+	cmd := command(path, streamArgs(req, promptFile, systemFile)...)
+	cmd.Dir = work // an empty folder: nothing of the project for the agent to read
 	return cliproc.Start(ctx, cliproc.Spec{
 		Name:     "grok",
-		Cmd:      command(path, streamArgs(req, promptFile, systemFile)...),
+		Cmd:      cmd,
 		Parse:    parse,
 		Cleanup:  cleanup,
 		Classify: classify,
