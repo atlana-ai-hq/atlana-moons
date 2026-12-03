@@ -50,7 +50,8 @@ func (a *App) scriptApprovals(log *slog.Logger, l moonspec.Loaded) *scripts.User
 func (a *App) scriptGate(log *slog.Logger, l moonspec.Loaded, approve scripts.Approver) *scripts.Gate {
 	return &scripts.Gate{
 		Moon: l.Moon.Name, Scripts: l.Moon.Scripts, Approvals: a.scriptApprovals(log, l), Approve: approve,
-		Runner: scripts.Runner{Root: a.Env.Cwd, MoonDir: l.Dir},
+		Runner:   scripts.Runner{Root: a.Env.Cwd, MoonDir: l.Dir, Getenv: a.Env.Getenv},
+		StateDir: a.stateDir(l),
 	}
 }
 

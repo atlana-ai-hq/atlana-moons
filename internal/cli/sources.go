@@ -11,6 +11,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/constellations"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/sources"
 )
 
@@ -156,6 +157,7 @@ func (a *App) add(args []string) int {
 			return ExitError
 		}
 		for _, n := range names {
+			a.clearApprovals(n)
 			fmt.Fprintln(a.Stdout, i18n.Sprintf("installed %s from %s at %s", n, ref.String(), short))
 		}
 		fmt.Fprintln(a.Stdout, i18n.T("Its scripts run only after you approve them, the first time they're used."))
@@ -175,12 +177,21 @@ func (a *App) add(args []string) int {
 		}
 		return ExitError
 	}
+	a.clearApprovals(target.Moon.Name)
 	if !ran {
 		fmt.Fprintln(a.Stderr, i18n.T("atlana isn't installed, so `atlana validate` was skipped; its skills and mcp.json were still checked"))
 	}
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("installed pack %s into %s from %s at %s", pack, target.Moon.Name, ref.String(), short))
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("Nothing in it is used until moon.yaml lists it: skills as packs/%s/skills/<name>, MCP servers with `pack: %s`.", pack, pack))
 	return ExitOK
+}
+
+// clearApprovals forgets a moon's script approvals after it was installed,
+// reinstalled or changed, so every script asks again (US-19).
+func (a *App) clearApprovals(moon string) {
+	if err := scripts.ClearApprovals(a.Env.DataDir, moon); err != nil {
+		fmt.Fprintln(a.Stderr, i18n.Sprintf("couldn't clear the script approvals of %s: %v", moon, err))
+	}
 }
 
 // splitFirst takes the first argument that isn't a flag, so the source can
@@ -216,6 +227,7 @@ func (a *App) remove(args []string) int {
 			a.errorf(err.Error())
 			return ExitError
 		}
+		a.clearApprovals(name)
 		fmt.Fprintln(a.Stdout, i18n.Sprintf("removed %s", name))
 		return ExitOK
 	}
@@ -232,6 +244,7 @@ func (a *App) remove(args []string) int {
 		a.errorf(err.Error())
 		return ExitError
 	}
+	a.clearApprovals(l.Moon.Name)
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("removed pack %s from %s", *pack, *from))
 	return ExitOK
 }
