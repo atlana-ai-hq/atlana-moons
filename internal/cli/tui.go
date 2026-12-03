@@ -19,6 +19,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/session"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
@@ -150,6 +151,9 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		if !ok {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue
+		}
+		if ld, ok := d.(*localapi.Driver); ok {
+			ld.Approve = a.endpointApprover(l.Moon.Name, approvals.Approve)
 		}
 		st := store.New(a.stateDir(l))
 		gate := a.scriptGate(log, l, approvals.Approve)
