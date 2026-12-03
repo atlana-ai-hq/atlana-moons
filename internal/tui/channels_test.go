@@ -127,7 +127,7 @@ func TestChannelErrors(t *testing.T) {
 		{"/channel #nope", "channel #nope isn't declared in moons.yaml"},
 		{"/invite moon-b-dev #frontend", "usage: /invite @moon #channel"},
 		{"/invite @moon-b-dev #nope", "channel #nope isn't declared in moons.yaml"},
-		{"/channel", "usage: /channel <#name>"},
+		{"/channel", "/channel · channel"}, // asked for (US-12)
 	} {
 		m.ta.Reset()
 		command(m, tt.line)

@@ -107,13 +107,14 @@ func TestGroupResolvedFrame(t *testing.T) {
 func TestGroupCommandErrors(t *testing.T) {
 	m, _ := groupModel(t, &member{name: "moon-a"}, &member{name: "moon-b"})
 	for _, c := range []struct{ line, want string }{
-		{`/group "x" @moon-a`, "usage: /group"},
+		{`/group "x" @moon-a`, "/group · members"}, // a missing member is asked for (US-12)
 		{`/group "x" @moon-a @nobody`, "there is no such moon"},
 		{`/group "x" @moon-a @moon-b --max-turns zero`, "usage: /group"},
 		{"/close", "select a group first"},
 		{"/extend 3", "select a group first"},
 	} {
 		m.ta.Reset() // a failed command keeps its text in the prompt
+		m.pal.asking = nil
 		command(m, c.line)
 		if out := frame(m); !strings.Contains(out, c.want) {
 			t.Errorf("%s: want %q in\n%s", c.line, c.want, out)
