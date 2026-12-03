@@ -93,8 +93,9 @@ type Model struct {
 	feeds    map[string]*feed
 	queue    []approval // permission requests, oldest first (US-5)
 
-	hist        history // sent prompts, for ↑ and ↓
-	grp         Groups  // nil: no groups (US-8)
+	hist        history     // sent prompts, for ↑ and ↓
+	grp         Groups      // nil: no groups (US-8)
+	usageReport UsageReport // nil: /usage is off (US-13)
 	groupLimits group.Limits
 	groupIDs    []string
 	gviews      map[string]*groupView

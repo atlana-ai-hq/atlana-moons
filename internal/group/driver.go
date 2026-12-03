@@ -15,6 +15,15 @@ type DriverMember struct {
 	Spec   moonspec.Moon
 	Driver provider.Driver
 	System string // the moon's system prompt (moon.SystemPrompt)
+	// Budget, when set, is the moon's token budget (*moon.Moon): a turn is
+	// refused once it is used up, and every turn is charged to it (US-13).
+	Budget Budget
+}
+
+// Budget is a moon's token budget as a group member sees it.
+type Budget interface {
+	CheckBudget() error
+	Charge(u provider.Usage)
 }
 
 // Name implements Member.
@@ -24,7 +33,17 @@ func (d DriverMember) Name() string { return d.Spec.Name }
 func (d DriverMember) Lead() bool { return d.Spec.Lead }
 
 // Ask implements Member.
-func (d DriverMember) Ask(ctx context.Context, prompt string, delta func(string)) (string, provider.Usage, error) {
+func (d DriverMember) Ask(ctx context.Context, prompt string, delta func(string)) (text string, usage provider.Usage, err error) {
+	if d.Budget != nil {
+		if err := d.Budget.CheckBudget(); err != nil {
+			return "", provider.Usage{}, err
+		}
+		defer func() { d.Budget.Charge(usage) }()
+	}
+	return d.ask(ctx, prompt, delta)
+}
+
+func (d DriverMember) ask(ctx context.Context, prompt string, delta func(string)) (string, provider.Usage, error) {
 	events, err := d.Driver.Stream(ctx, provider.Request{
 		Model: d.Spec.Model, System: d.System,
 		Messages: []provider.Message{{Role: "user", Text: prompt}},

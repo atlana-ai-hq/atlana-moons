@@ -72,3 +72,34 @@ func (m *Moon) EndBudget() {
 	m.record(store.RoleSystem, "session ended at the budget", nil)
 	m.emit(Event{Kind: EventState, State: BudgetExceeded})
 }
+
+// CheckBudget returns a budget_exceeded error when the moon must not make
+// another model call. Work done outside the moon's own turns (group turns,
+// US-13) checks it first.
+func (m *Moon) CheckBudget() error {
+	if err := m.meter.Check(); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	ended := m.state == BudgetExceeded
+	m.mu.Unlock()
+	if ended {
+		return &provider.Error{Code: provider.CodeBudgetExceeded, Message: i18n.T("the budget was ended")}
+	}
+	return nil
+}
+
+// Charge counts tokens used for the moon outside its own turns (a group turn
+// or a group summary, US-13) in its totals and its budget.
+func (m *Moon) Charge(u provider.Usage) {
+	if u.In == 0 && u.Out == 0 && u.CostUSD == 0 {
+		return
+	}
+	m.mu.Lock()
+	m.usage.In += u.In
+	m.usage.Out += u.Out
+	m.usage.CostUSD += u.CostUSD
+	m.mu.Unlock()
+	m.meter.Add(u)
+	m.saveState()
+}

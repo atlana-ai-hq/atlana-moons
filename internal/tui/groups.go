@@ -99,6 +99,11 @@ func init() {
 		} else if info.Limits.MaxTokens > 0 {
 			tokens = info.Limits.MaxTokens / 2
 		}
+		if info.BudgetMoon != "" {
+			if err := m.raiseForGroup(info.BudgetMoon); err != nil {
+				return err
+			}
+		}
 		return m.grp.Extend(m.ctx, id, n, tokens)
 	})
 	registerCommand("summarize", "/summarize [topic]", func(m *Model, args []string) error {
@@ -279,6 +284,8 @@ func (m *Model) groupNote(id string, r role, text string) bool {
 
 func statusLabel(info group.Info) string {
 	switch {
+	case info.Status == group.Open && info.AtLimit && info.BudgetMoon != "":
+		return i18n.Sprintf("%s's budget reached", info.BudgetMoon)
 	case info.Status == group.Open && info.AtLimit:
 		return i18n.T("limit reached")
 	case info.Status == group.Open && info.Paused:
@@ -324,6 +331,8 @@ func (m *Model) groupContent(id string) string {
 		b.WriteString(styleMoon.Render(v.speaking) + "\n" + wrap.Render(v.streaming.String()+"▍") + "\n\n")
 	}
 	switch {
+	case info.Status == group.Open && info.AtLimit && info.BudgetMoon != "":
+		b.WriteString(styleNote.Render("· "+noteWrap.Render(i18n.Sprintf("%s used its token budget. Type /budget <n> on %s or /extend [turns] to continue, or /close to end the group.", info.BudgetMoon, info.BudgetMoon))) + "\n\n")
 	case info.Status == group.Open && info.AtLimit:
 		b.WriteString(styleNote.Render("· "+noteWrap.Render(i18n.T("The group reached its limit. Type /extend [turns] to continue or /close to end it."))) + "\n\n")
 	case info.Status == group.Open && info.Paused:

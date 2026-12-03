@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
+	"github.com/atlana-ai-hq/atlana-moons/internal/usage"
 )
 
 // stateDir is where the app writes moon logs and state for a moon: the
@@ -130,7 +132,7 @@ func (a *App) runTUI() (code int) {
 			continue
 		}
 		moons = append(moons, m)
-		members[l.Moon.Name] = group.DriverMember{Spec: l.Moon, Driver: d, System: moon.SystemPrompt(l.Moon)}
+		members[l.Moon.Name] = group.DriverMember{Spec: l.Moon, Driver: d, System: moon.SystemPrompt(l.Moon), Budget: m}
 	}
 	// Groups live next to the channels; ones left open by the last run come
 	// back paused.
@@ -157,7 +159,8 @@ func (a *App) runTUI() (code int) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels), tui.WithGroups(groups, limits))
+	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels), tui.WithGroups(groups, limits),
+		tui.WithUsage(func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) }))
 	defer func() {
 		// A panic outside Bubble Tea's own handler: Bubble Tea has already
 		// restored the terminal by the time Run returns or unwinds.
