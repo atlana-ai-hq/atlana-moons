@@ -1,0 +1,525 @@
+package session
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
+	"github.com/atlana-ai-hq/atlana-moons/internal/group"
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
+	"github.com/atlana-ai-hq/atlana-moons/internal/usage"
+)
+
+// CallTimeout bounds one request to the server.
+const CallTimeout = 60 * time.Second
+
+// ErrDetached means the connection to the server is gone.
+var ErrDetached = i18n.Sentinel("the connection to the server closed")
+
+// Remote is a session served by `moons serve`, over any stream (a Unix
+// socket, or ssh running `moons attach --stdio`).
+type Remote struct {
+	host string
+	c    *conn
+
+	mu       sync.Mutex
+	calls    map[string]chan Envelope
+	seq      int
+	moons    []*remoteMoon
+	chans    []ChannelInfo
+	subs     map[string]map[int]chan bus.ChannelMsg
+	subSeq   int
+	groups   map[string]group.Info
+	order    []string
+	limits   group.Limits
+	scripts  map[string]context.CancelFunc
+	answered map[string]bool
+
+	approvals *tui.ScriptApprovals
+	gevents   chan group.Event
+	done      chan struct{}
+	closeOnce sync.Once
+	err       error
+}
+
+// Dial says hello on rw and waits for the server's snapshot.
+func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
+	r := &Remote{host: host, c: newConn(rw), calls: map[string]chan Envelope{},
+		subs: map[string]map[int]chan bus.ChannelMsg{}, groups: map[string]group.Info{},
+		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{},
+		approvals: tui.NewScriptApprovals(), gevents: make(chan group.Event, 256), done: make(chan struct{})}
+	if err := r.c.send("", TypeHello, Hello{Client: client}, ""); err != nil {
+		rw.Close()
+		return nil, err
+	}
+	w, err := r.c.read()
+	if err != nil {
+		rw.Close()
+		if errors.Is(err, io.EOF) {
+			return nil, i18n.New("the server closed the connection before answering")
+		}
+		return nil, err
+	}
+	if w.Type == TypeRefused {
+		rw.Close()
+		return nil, errors.New(w.Err)
+	}
+	if w.V != Version {
+		rw.Close()
+		return nil, versionError(w.V)
+	}
+	if w.Type != TypeWelcome {
+		rw.Close()
+		return nil, i18n.Errorf("unexpected %q from the server", w.Type)
+	}
+	var snap Snapshot
+	if err := json.Unmarshal(w.Body, &snap); err != nil {
+		rw.Close()
+		return nil, err
+	}
+	r.load(snap)
+	go r.readLoop()
+	return r, nil
+}
+
+func (r *Remote) load(s Snapshot) {
+	r.limits = s.Limits
+	r.chans = s.Channels
+	for _, mi := range s.Moons {
+		r.moons = append(r.moons, &remoteMoon{r: r, spec: mi.Spec, state: mi.State, usage: mi.Usage, events: make(chan moon.Event, 1024)})
+	}
+	for _, g := range s.Groups {
+		r.setGroup(g)
+	}
+	for _, a := range s.Approvals {
+		r.onApproval(a)
+	}
+}
+
+func (r *Remote) setGroup(g group.Info) {
+	if _, ok := r.groups[g.ID]; !ok {
+		r.order = append(r.order, g.ID)
+	}
+	r.groups[g.ID] = g
+}
+
+// Done is closed when the connection ends; Err says why.
+func (r *Remote) Done() <-chan struct{} { return r.done }
+
+// Err is why the connection ended (nil for a clean detach).
+func (r *Remote) Err() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.err
+}
+
+func (r *Remote) finish(err error) {
+	r.closeOnce.Do(func() {
+		r.mu.Lock()
+		r.err = err
+		for _, ch := range r.calls {
+			close(ch)
+		}
+		r.calls = map[string]chan Envelope{}
+		for _, cancel := range r.scripts {
+			cancel()
+		}
+		r.mu.Unlock()
+		r.c.rw.Close()
+		close(r.done)
+	})
+}
+
+func (r *Remote) readLoop() {
+	for {
+		e, err := r.c.read()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				err = nil
+			}
+			r.finish(err)
+			return
+		}
+		r.dispatch(e)
+	}
+}
+
+func (r *Remote) dispatch(e Envelope) {
+	switch e.Type {
+	case TypeResult:
+		r.mu.Lock()
+		ch, ok := r.calls[e.ID]
+		delete(r.calls, e.ID)
+		r.mu.Unlock()
+		if ok {
+			ch <- e
+		}
+	case TypeMoon:
+		var u MoonUpdate
+		if json.Unmarshal(e.Body, &u) != nil {
+			return
+		}
+		if m := r.moon(u.Event.Moon); m != nil {
+			m.mu.Lock()
+			m.state, m.usage = u.State, u.Total
+			m.mu.Unlock()
+			m.events <- u.Event.Event(r.replier(u.Event.PermID))
+		}
+	case TypeChannel:
+		var p ChannelPost
+		if json.Unmarshal(e.Body, &p) != nil {
+			return
+		}
+		r.mu.Lock()
+		subs := make([]chan bus.ChannelMsg, 0, len(r.subs[p.Channel]))
+		for _, s := range r.subs[p.Channel] {
+			subs = append(subs, s)
+		}
+		r.mu.Unlock()
+		for _, s := range subs {
+			select {
+			case s <- p.Msg:
+			default: // a stuck subscriber drops messages rather than stall the session
+			}
+		}
+	case TypeChannels:
+		var cs []ChannelInfo
+		if json.Unmarshal(e.Body, &cs) == nil {
+			r.mu.Lock()
+			r.chans = cs
+			r.mu.Unlock()
+		}
+	case TypeGroup:
+		var g GroupEvent
+		if json.Unmarshal(e.Body, &g) != nil {
+			return
+		}
+		if g.Info.ID != "" {
+			r.mu.Lock()
+			r.setGroup(g.Info)
+			r.mu.Unlock()
+		}
+		r.gevents <- g.Event()
+	case TypeApproval:
+		var a Approval
+		if json.Unmarshal(e.Body, &a) == nil {
+			r.mu.Lock()
+			r.onApproval(a)
+			r.mu.Unlock()
+		}
+	case TypeDecided:
+		var d Decided
+		if json.Unmarshal(e.Body, &d) != nil {
+			return
+		}
+		r.mu.Lock()
+		cancel, ok := r.scripts[d.RequestID]
+		delete(r.scripts, d.RequestID)
+		mine := r.answered[d.RequestID]
+		r.mu.Unlock()
+		if ok {
+			cancel()
+		}
+		if !mine {
+			r.noteDecided(d)
+		}
+	}
+}
+
+// noteDecided tells this TUI that another client answered first.
+func (r *Remote) noteDecided(d Decided) {
+	if len(r.moons) == 0 {
+		return
+	}
+	text := i18n.T("another attached terminal denied an approval request")
+	if d.Allow {
+		text = i18n.T("another attached terminal allowed an approval request")
+	}
+	r.moons[0].events <- moon.Event{Moon: r.moons[0].spec.Name, Kind: moon.EventWarning, Text: text}
+}
+
+// onApproval asks this TUI; called with r.mu held.
+func (r *Remote) onApproval(a Approval) {
+	switch a.Kind {
+	case ApprovalScript:
+		if a.Script == nil {
+			return
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		r.scripts[a.ID] = cancel
+		req := *a.Script
+		go func() {
+			ok, err := r.approvals.Approve(ctx, req)
+			if err != nil {
+				return // decided elsewhere, or detached
+			}
+			r.answer(a.ID, ok)
+		}()
+	case ApprovalPermission:
+		// Live permissions arrive as moon events; this is one waiting from
+		// before this client attached.
+		if a.Perm == nil {
+			return
+		}
+		for _, m := range r.moons {
+			if m.spec.Name == a.Perm.Moon {
+				m.events <- a.Perm.Event(r.replier(a.ID))
+			}
+		}
+	}
+}
+
+func (r *Remote) replier(id string) func(bool) {
+	if id == "" {
+		return nil
+	}
+	return func(allow bool) { r.answer(id, allow) }
+}
+
+func (r *Remote) answer(id string, allow bool) {
+	r.mu.Lock()
+	r.answered[id] = true
+	r.mu.Unlock()
+	go func() { _ = r.call(ReqAnswer, Answer{RequestID: id, Allow: allow}, nil) }()
+}
+
+// call sends a request and waits for its result.
+func (r *Remote) call(typ string, req, out any) error {
+	r.mu.Lock()
+	select {
+	case <-r.done:
+		r.mu.Unlock()
+		return ErrDetached
+	default:
+	}
+	r.seq++
+	id := strconv.Itoa(r.seq)
+	ch := make(chan Envelope, 1)
+	r.calls[id] = ch
+	r.mu.Unlock()
+	if err := r.c.send(id, typ, req, ""); err != nil {
+		r.finish(err)
+		return ErrDetached
+	}
+	select {
+	case e, ok := <-ch:
+		if !ok {
+			return ErrDetached
+		}
+		if e.Err != "" {
+			return errors.New(e.Err)
+		}
+		if out != nil && len(e.Body) > 0 {
+			return json.Unmarshal(e.Body, out)
+		}
+		return nil
+	case <-time.After(CallTimeout):
+		r.mu.Lock()
+		delete(r.calls, id)
+		r.mu.Unlock()
+		return i18n.New("the server didn't answer in time")
+	}
+}
+
+func (r *Remote) moon(name string) *remoteMoon {
+	for _, m := range r.moons {
+		if m.spec.Name == name {
+			return m
+		}
+	}
+	return nil
+}
+
+// Moons implements Session.
+func (r *Remote) Moons() []tui.Moon {
+	out := make([]tui.Moon, len(r.moons))
+	for i, m := range r.moons {
+		out[i] = m
+	}
+	return out
+}
+
+// Channels implements Session.
+func (r *Remote) Channels() tui.Channels {
+	if len(r.chans) == 0 {
+		return nil
+	}
+	return remoteChannels{r}
+}
+
+// Groups implements Session.
+func (r *Remote) Groups() tui.Groups { return remoteGroups{r} }
+
+// Limits implements Session.
+func (r *Remote) Limits() group.Limits { return r.limits }
+
+// Approvals implements Session.
+func (r *Remote) Approvals() *tui.ScriptApprovals { return r.approvals }
+
+// Usage implements Session.
+func (r *Remote) Usage() tui.UsageReport {
+	return func(by usage.By) ([]usage.Row, error) {
+		var rows []usage.Row
+		err := r.call(ReqUsage, UsageReq{By: by}, &rows)
+		return rows, err
+	}
+}
+
+// Attached implements Session.
+func (r *Remote) Attached() string { return r.host }
+
+// Close detaches; the server keeps running.
+func (r *Remote) Close() error {
+	r.finish(nil)
+	return nil
+}
+
+type remoteMoon struct {
+	r      *Remote
+	spec   moonspec.Moon
+	mu     sync.Mutex
+	state  moon.State
+	usage  provider.Usage
+	events chan moon.Event
+}
+
+func (m *remoteMoon) Name() string        { return m.spec.Name }
+func (m *remoteMoon) Spec() moonspec.Moon { return m.spec }
+func (m *remoteMoon) State() moon.State {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.state
+}
+func (m *remoteMoon) Usage() provider.Usage {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.usage
+}
+func (m *remoteMoon) Send(_ context.Context, text string) error {
+	return m.r.call(ReqSend, SendReq{Moon: m.spec.Name, Text: text}, nil)
+}
+func (m *remoteMoon) Cancel() {
+	go func() { _ = m.r.call(ReqCancel, MoonReq{Moon: m.spec.Name}, nil) }()
+}
+func (m *remoteMoon) Events() <-chan moon.Event { return m.events }
+
+type remoteChannels struct{ r *Remote }
+
+func (c remoteChannels) Channels() []moonspec.Channel {
+	c.r.mu.Lock()
+	defer c.r.mu.Unlock()
+	out := make([]moonspec.Channel, len(c.r.chans))
+	for i, ch := range c.r.chans {
+		out[i] = ch.Channel
+	}
+	return out
+}
+
+func (c remoteChannels) Members(name string) []string {
+	c.r.mu.Lock()
+	defer c.r.mu.Unlock()
+	for _, ch := range c.r.chans {
+		if ch.Channel.Name == name {
+			return append([]string(nil), ch.Members...)
+		}
+	}
+	return nil
+}
+
+func (c remoteChannels) History(name string) ([]bus.ChannelMsg, error) {
+	var out []bus.ChannelMsg
+	err := c.r.call(ReqHistory, ChannelReq{Channel: name}, &out)
+	return out, err
+}
+
+func (c remoteChannels) Invite(moonName, ch string) error {
+	return c.r.call(ReqInvite, InviteReq{Moon: moonName, Channel: ch}, nil)
+}
+
+func (c remoteChannels) Post(ch string, m bus.ChannelMsg) error {
+	return c.r.call(ReqPost, ChannelPost{Channel: ch, Msg: m}, nil)
+}
+
+func (c remoteChannels) Subscribe(ch string) (<-chan bus.ChannelMsg, func()) {
+	out := make(chan bus.ChannelMsg, 256)
+	c.r.mu.Lock()
+	c.r.subSeq++
+	id := c.r.subSeq
+	if c.r.subs[ch] == nil {
+		c.r.subs[ch] = map[int]chan bus.ChannelMsg{}
+	}
+	c.r.subs[ch][id] = out
+	c.r.mu.Unlock()
+	var once sync.Once
+	return out, func() {
+		once.Do(func() {
+			c.r.mu.Lock()
+			delete(c.r.subs[ch], id)
+			c.r.mu.Unlock()
+			close(out)
+		})
+	}
+}
+
+type remoteGroups struct{ r *Remote }
+
+func (g remoteGroups) Open(_ context.Context, s group.Spec) (group.Info, error) {
+	var info group.Info
+	err := g.r.call(ReqGroupOpen, GroupOpenReq{Spec: s}, &info)
+	if err == nil {
+		g.r.mu.Lock()
+		g.r.setGroup(info)
+		g.r.mu.Unlock()
+	}
+	return info, err
+}
+
+func (g remoteGroups) Close(id string, reason group.CloseReason) error {
+	return g.r.call(ReqGroupClose, GroupCloseReq{ID: id, Reason: reason}, nil)
+}
+
+func (g remoteGroups) Extend(_ context.Context, id string, turns, tokens int) error {
+	return g.r.call(ReqGroupExtend, GroupExtendReq{ID: id, Turns: turns, Tokens: tokens}, nil)
+}
+
+func (g remoteGroups) Resume(_ context.Context, id string) error {
+	return g.r.call(ReqGroupResume, GroupReq{ID: id}, nil)
+}
+
+func (g remoteGroups) List() []group.Info {
+	g.r.mu.Lock()
+	defer g.r.mu.Unlock()
+	out := make([]group.Info, 0, len(g.r.order))
+	for _, id := range g.r.order {
+		out = append(out, g.r.groups[id])
+	}
+	return out
+}
+
+func (g remoteGroups) Get(id string) (group.Info, bool) {
+	g.r.mu.Lock()
+	defer g.r.mu.Unlock()
+	info, ok := g.r.groups[id]
+	return info, ok
+}
+
+func (g remoteGroups) Transcript(id string) []group.Turn {
+	var out []group.Turn
+	_ = g.r.call(ReqGroupTranscript, GroupReq{ID: id}, &out)
+	return out
+}
+
+func (g remoteGroups) Events() <-chan group.Event { return g.r.gevents }
+
+func (g remoteGroups) SummarizeGroup(_ context.Context, id string) error {
+	return g.r.call(ReqGroupSummarize, GroupReq{ID: id}, nil)
+}

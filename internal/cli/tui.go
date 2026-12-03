@@ -20,6 +20,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
+	"github.com/atlana-ai-hq/atlana-moons/internal/session"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 	"github.com/atlana-ai-hq/atlana-moons/internal/usage"
@@ -58,13 +59,13 @@ func driverMode(d provider.Driver) provider.Mode {
 	return provider.ModeSubscription
 }
 
-// runTUI opens the terminal app with every valid moon whose provider has a driver.
-func (a *App) runTUI() (code int) {
-	log, closeLog := a.logger()
-	defer closeLog()
+// localSession wires every valid moon whose provider has a driver, the
+// channels and the groups in this process (US-16: what the TUI and
+// `moons serve` run on).
+func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	res, ok := a.load(a.roots(""))
 	if !ok {
-		return ExitError
+		return nil, false
 	}
 	for _, is := range res.Issues {
 		log.Warn("invalid moon file", "issue", is.String())
@@ -105,7 +106,7 @@ func (a *App) runTUI() (code int) {
 	})
 	if err != nil {
 		a.errorf(err.Error())
-		return ExitError
+		return nil, false
 	}
 	var moons []tui.Moon
 	members := map[string]group.Member{}
@@ -159,11 +160,34 @@ func (a *App) runTUI() (code int) {
 	}
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
+	return &session.Local{
+		MoonList: moons, Bus: channels, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
+		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
+	}, true
+}
+
+// runTUI opens the terminal app on a local session.
+func (a *App) runTUI() (code int) {
+	log, closeLog := a.logger()
+	defer closeLog()
+	sess, ok := a.localSession(log)
+	if !ok {
+		return ExitError
+	}
+	defer sess.Close()
+	return a.runOn(sess, log)
+}
+
+// runOn runs the TUI on any session.
+func (a *App) runOn(sess session.Session, log *slog.Logger) (code int) {
 	newCfg, _ := a.newMoonConfig(false)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels), tui.WithGroups(groups, limits), tui.WithNewMoon(newCfg),
-		tui.WithUsage(func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) }))
+	opts := session.Options(ctx, sess)
+	if sess.Attached() == "" { // the wizard writes moon files on this machine
+		opts = append(opts, tui.WithNewMoon(newCfg))
+	}
+	model := tui.New(sess.Moons(), opts...)
 	defer func() {
 		// A panic outside Bubble Tea's own handler: Bubble Tea has already
 		// restored the terminal by the time Run returns or unwinds.
@@ -176,7 +200,19 @@ func (a *App) runTUI() (code int) {
 	run := a.RunProgram
 	if run == nil {
 		run = func(m tea.Model) error {
-			_, err := tea.NewProgram(m).Run()
+			p := tea.NewProgram(m)
+			if r, ok := sess.(interface{ Done() <-chan struct{} }); ok {
+				finished := make(chan struct{})
+				defer close(finished)
+				go func() {
+					select {
+					case <-r.Done(): // the server went away
+						p.Quit()
+					case <-finished:
+					}
+				}()
+			}
+			_, err := p.Run()
 			return err
 		}
 	}

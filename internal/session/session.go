@@ -1,0 +1,83 @@
+// Package session is everything the TUI works on (US-16): moons, channels,
+// groups, approvals and usage. Local wires them in this process; Remote
+// (stream 2) speaks the wire protocol to a `moons serve` over a socket or
+// SSH. The TUI keeps its own small interfaces (tui.Moon, tui.Channels,
+// tui.Groups); a Session hands them over through Options.
+package session
+
+import (
+	"context"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/group"
+	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
+)
+
+// Session is one running set of moons.
+type Session interface {
+	Moons() []tui.Moon
+	Channels() tui.Channels // nil when the project has no channels
+	Groups() tui.Groups     // nil when groups aren't available
+	Limits() group.Limits
+	// Approvals carries script approval requests to the TUI.
+	Approvals() *tui.ScriptApprovals
+	Usage() tui.UsageReport
+	// Attached names the host of a remote session; "" for a local one.
+	Attached() string
+	Close() error
+}
+
+// Options turns a session into the TUI's options.
+func Options(ctx context.Context, s Session) []tui.Option {
+	opts := []tui.Option{tui.WithContext(ctx), tui.WithScriptApprovals(s.Approvals()), tui.WithUsage(s.Usage())}
+	if c := s.Channels(); c != nil {
+		opts = append(opts, tui.WithChannels(c))
+	}
+	if g := s.Groups(); g != nil {
+		opts = append(opts, tui.WithGroups(g, s.Limits()))
+	}
+	if h := s.Attached(); h != "" {
+		opts = append(opts, tui.WithAttached(h))
+	}
+	return opts
+}
+
+// Local is a session in this process: what `moons` and `moons serve` run.
+type Local struct {
+	MoonList     []tui.Moon
+	Bus          tui.Channels
+	GroupManager tui.Groups
+	GroupLimits  group.Limits
+	ScriptAsk    *tui.ScriptApprovals
+	Report       tui.UsageReport
+	// Stop runs on Close (cancel turns, close logs); may be nil.
+	Stop func()
+}
+
+// Moons implements Session.
+func (l *Local) Moons() []tui.Moon { return l.MoonList }
+
+// Channels implements Session.
+func (l *Local) Channels() tui.Channels { return l.Bus }
+
+// Groups implements Session.
+func (l *Local) Groups() tui.Groups { return l.GroupManager }
+
+// Limits implements Session.
+func (l *Local) Limits() group.Limits { return l.GroupLimits }
+
+// Approvals implements Session.
+func (l *Local) Approvals() *tui.ScriptApprovals { return l.ScriptAsk }
+
+// Usage implements Session.
+func (l *Local) Usage() tui.UsageReport { return l.Report }
+
+// Attached implements Session.
+func (l *Local) Attached() string { return "" }
+
+// Close implements Session.
+func (l *Local) Close() error {
+	if l.Stop != nil {
+		l.Stop()
+	}
+	return nil
+}
