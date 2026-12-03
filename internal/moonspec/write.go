@@ -150,3 +150,31 @@ func IsInvalid(err error) bool {
 	var ie *InvalidError
 	return errors.As(err, &ie)
 }
+
+// CheckDir validates the moon in dir (dir/moon.yaml, its skills, scripts
+// and packs) as Load would, plus that its channels are among declared. It
+// never writes. Used before installing a moon from a source (US-11).
+func CheckDir(dir string, declared []string) (Loaded, []Issue) {
+	res := &Result{}
+	if _, _, err := schemas(); err != nil {
+		res.add(dir, "", err.Error())
+		return Loaded{}, res.Issues
+	}
+	file := filepath.Join(dir, "moon.yaml")
+	if _, err := os.Stat(file); err != nil {
+		res.add(file, "", i18n.T("no moon.yaml here"))
+		return Loaded{}, res.Issues
+	}
+	l, _ := loadMoon(file, dir, SourcePath, res)
+	known := map[string]bool{}
+	for _, c := range declared {
+		known[c] = true
+	}
+	for i, c := range l.Moon.Channels {
+		if !known[c] {
+			res.add(file, fmt.Sprintf("channels.%d", i), i18n.Sprintf("channel %s isn't declared in moons.yaml", c))
+		}
+	}
+	l.Valid = len(res.Issues) == 0
+	return l, res.Issues
+}

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/atlana-ai-hq/atlana-moons/internal/sources"
 	"io"
 	"net/http"
 	"os/exec"
@@ -53,6 +54,8 @@ type Env struct {
 	Command   claudecli.Commander // builds streaming commands; nil uses exec.Command
 	Keys      *auth.Keys          // API keys; nil behaves as no keychain and no env
 	HTTP      *http.Client        // API-key drivers; nil uses http.DefaultClient
+	Getenv    func(string) string // GITHUB_TOKEN for `moons add`; nil reads none
+	Sources   *sources.Fetcher    // `moons add` downloads; nil talks to GitHub
 }
 
 // SystemRunner runs a real command and returns its standard output.
@@ -128,6 +131,10 @@ func (a *App) Run(args []string) int {
 		return a.ls(rest[1:])
 	case "new":
 		return a.newMoon(rest[1:])
+	case "add":
+		return a.add(rest[1:])
+	case "remove":
+		return a.remove(rest[1:])
 	case "usage":
 		return a.usageReport(rest[1:])
 	case "permission-mcp": // internal: claude starts it for approvals
@@ -151,8 +158,13 @@ Commands:
   login [provider] [--json]   show and enable the providers moons can use
   logout <provider>           stop moons from using a provider
   validate [root] [--json]    check moon files (default: global and ./.moons)
-  ls [--root dir] [--json]    list moons and where they come from
+  ls [--root dir] [--json] [--sources]
+                              list moons and where they come from (--sources: what add pinned)
   new [--global]              create a moon with a short wizard
+  add <source> [--to moon] [--global] [--force]
+                              install moons, or a pack into a moon, from github:owner/repo//path@ref
+  remove <moon> | --pack <pack> --from <moon>
+                              remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens used per moon, channel or group
   help                        show this help
