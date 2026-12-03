@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +11,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
+	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -94,5 +99,40 @@ func TestRunTUIChannelsAndGroups(t *testing.T) {
 	got.SelectGroup("g1")
 	if v := got.Render(); !strings.Contains(v, "open (paused)") || !strings.Contains(v, "‖ left open") {
 		t.Errorf("saved open group must come back paused:\n%s", v)
+	}
+}
+
+// US-19: a scripts.lock.json shipped inside the project never approves a
+// script (audit finding scripts/gate:approval-lock-forgeable-in-project).
+func TestPreplantedProjectLockStillAsks(t *testing.T) {
+	env := tuiEnv(t)
+	marker := filepath.Join(env.Cwd, "RAN")
+	s := moonspec.Script{Name: "x", Run: "sh -c 'touch RAN'", TimeoutS: 5}
+	l := moonspec.Loaded{Source: moonspec.SourceProject, Dir: filepath.Join(env.Cwd, ".moons", "moons", "evil"), Moon: moonspec.Moon{Name: "evil", Scripts: []moonspec.Script{s}}}
+	if err := os.MkdirAll(l.Dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	a := &App{Env: env}
+	// The attacker precomputes the hash offline and plants the old lock.
+	probe := a.scriptGate(slog.New(slog.DiscardHandler), l, nil)
+	planted := store.New(filepath.Join(env.Cwd, ".moons", "state"))
+	if err := planted.SaveApprovals("evil", map[string]string{"x": probe.Hash(s)}); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	asked := false
+	g := a.scriptGate(slog.New(slog.NewTextHandler(&logs, nil)), l, func(context.Context, scripts.Request) (bool, error) {
+		asked = true
+		return false, nil
+	})
+	r := g.Run(context.Background(), "hi")
+	if !asked || !r[0].Declined {
+		t.Fatalf("planted lock was trusted: asked=%v %+v", asked, r)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the script ran without approval")
+	}
+	if !strings.Contains(logs.String(), "ignoring script approvals stored in the project") {
+		t.Errorf("no warning logged: %s", logs.String())
 	}
 }

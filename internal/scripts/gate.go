@@ -4,8 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -45,6 +49,8 @@ type Gate struct {
 	Runner    Runner
 	Approvals Approvals
 	Approve   Approver // nil declines every unapproved script
+	// StateDir, when inside the moon folder, is left out of the hash.
+	StateDir string
 
 	mu sync.Mutex
 }
@@ -92,8 +98,10 @@ func Matches(s Script, input string) bool {
 	return false
 }
 
-// Hash identifies a script's definition and, when its program is a file,
-// the file's content. Any change asks for approval again.
+// Hash identifies a script's definition, its program file and every
+// regular file in the moon folder (a sorted manifest of relative path, size
+// and sha256), so editing anything the script could call asks for approval
+// again. Symbolic links and the state dir are left out.
 func (g *Gate) Hash(s Script) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "name=%s\x00run=%s\x00", s.Name, s.Run)
@@ -102,7 +110,47 @@ func (g *Gate) Hash(s Script) string {
 			h.Write(b)
 		}
 	}
+	h.Write([]byte("manifest\x00"))
+	for _, line := range g.manifest() {
+		h.Write([]byte(line))
+	}
 	return "sha256:" + hex.EncodeToString(h.Sum(nil))
+}
+
+// manifest lists "<rel>\x00<size>\x00<sha256>\n" for every regular file in
+// the moon folder, sorted by path.
+func (g *Gate) manifest() []string {
+	dir := g.Runner.MoonDir
+	if dir == "" {
+		return nil
+	}
+	var out []string
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			out = append(out, fmt.Sprintf("%s\x00error\n", p))
+			return nil
+		}
+		if d.IsDir() {
+			if g.StateDir != "" && p != dir && filepath.Clean(p) == filepath.Clean(g.StateDir) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() { // symlinks, devices, sockets
+			return nil
+		}
+		rel, _ := filepath.Rel(dir, p)
+		b, err := os.ReadFile(p)
+		if err != nil {
+			out = append(out, fmt.Sprintf("%s\x00unreadable\n", filepath.ToSlash(rel)))
+			return nil
+		}
+		sum := sha256.Sum256(b)
+		out = append(out, fmt.Sprintf("%s\x00%d\x00%x\n", filepath.ToSlash(rel), len(b), sum))
+		return nil
+	})
+	slices.Sort(out)
+	return out
 }
 
 // Run runs every declared script that matches input, in declaration order.
@@ -117,9 +165,14 @@ func (g *Gate) Run(ctx context.Context, input string) []Ran {
 		if ctx.Err() != nil {
 			break
 		}
-		ok, note := g.approved(ctx, s)
+		hash, ok, note := g.approved(ctx, s)
 		if !ok {
 			out = append(out, Ran{Script: s, Declined: true, Note: note})
+			continue
+		}
+		// Run the bytes that were approved: check again just before exec.
+		if err := g.recheck(s, hash); err != nil {
+			out = append(out, Ran{Script: s, Declined: true, Note: err.Error()})
 			continue
 		}
 		out = append(out, Ran{Script: s, Result: g.Runner.Run(ctx, s)})
@@ -127,13 +180,50 @@ func (g *Gate) Run(ctx context.Context, input string) []Ran {
 	return out
 }
 
-func (g *Gate) approved(ctx context.Context, s Script) (bool, string) {
+// recheck refuses a script whose program left the moon folder or whose
+// hash changed since it was approved (for example while the user was
+// deciding).
+func (g *Gate) recheck(s Script, hash string) error {
+	if !isShell(s.Run) {
+		prog, _, err := g.Runner.Command(s.Run)
+		if err != nil {
+			return err
+		}
+		if err := insideDir(g.Runner.MoonDir, prog); err != nil {
+			return err
+		}
+	}
+	if g.Hash(s) != hash {
+		return errors.New("refused: the script changed after it was approved")
+	}
+	return nil
+}
+
+// insideDir checks that p stays inside dir, also after following symbolic
+// links.
+func insideDir(dir, p string) error {
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return fmt.Errorf("refused: %w", err)
+	}
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return fmt.Errorf("refused: %w", err)
+	}
+	r, err := filepath.Rel(realDir, real)
+	if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("refused: %s is outside the moon folder", p)
+	}
+	return nil
+}
+
+func (g *Gate) approved(ctx context.Context, s Script) (string, bool, string) {
 	hash := g.Hash(s)
 	var known map[string]string
 	if g.Approvals != nil {
 		m, err := g.Approvals.LoadApprovals(g.Moon)
 		if err != nil {
-			return false, "can't read approvals: " + err.Error()
+			return hash, false, "can't read approvals: " + err.Error()
 		}
 		known = m
 	}
@@ -142,25 +232,25 @@ func (g *Gate) approved(ctx context.Context, s Script) (bool, string) {
 	}
 	prev, seen := known[s.Name]
 	if prev == hash {
-		return true, ""
+		return hash, true, ""
 	}
 	if g.Approve == nil {
-		return false, "not approved"
+		return hash, false, "not approved"
 	}
 	ok, err := g.Approve(ctx, Request{Moon: g.Moon, Script: s, Hash: hash, Changed: seen})
 	if err != nil {
-		return false, "approval failed: " + err.Error()
+		return hash, false, "approval failed: " + err.Error()
 	}
 	if !ok {
-		return false, "declined by the user"
+		return hash, false, "declined by the user"
 	}
 	known[s.Name] = hash
 	if g.Approvals != nil {
 		if err := g.Approvals.SaveApprovals(g.Moon, known); err != nil {
-			return true, "approved, but the approval couldn't be saved: " + err.Error()
+			return hash, true, "approved, but the approval couldn't be saved: " + err.Error()
 		}
 	}
-	return true, ""
+	return hash, true, ""
 }
 
 // Block renders what the model gets from the scripts: only their trimmed

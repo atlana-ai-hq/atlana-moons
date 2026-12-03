@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -60,6 +61,27 @@ func (r Result) Failed() bool { return r.TimedOut || r.ExitCode != 0 }
 type Runner struct {
 	Root    string // project root: the working directory of every script
 	MoonDir string // the moon folder: relative programs resolve against it
+	// Getenv reads the app's environment for the allowlisted variables
+	// (os.Getenv when nil).
+	Getenv func(string) string
+}
+
+// EnvAllowlist is the only environment a script gets: never API keys.
+var EnvAllowlist = []string{"PATH", "HOME", "LANG", "TERM", "TMPDIR"}
+
+// Environ returns the allowlisted environment for a script.
+func (r Runner) Environ() []string {
+	get := r.Getenv
+	if get == nil {
+		get = os.Getenv
+	}
+	env := []string{}
+	for _, k := range EnvAllowlist {
+		if v := get(k); v != "" {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
 }
 
 // Command returns the program and arguments a script runs. For `sh -c`
@@ -111,6 +133,7 @@ func (r Runner) Run(ctx context.Context, s Script) Result {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, prog, args...)
 	cmd.Dir = r.Root
+	cmd.Env = r.Environ()
 	setProcessGroup(cmd)
 	cmd.WaitDelay = time.Second // don't wait forever on children holding the pipes
 	out := &capture{head: limit, tail: limit}
