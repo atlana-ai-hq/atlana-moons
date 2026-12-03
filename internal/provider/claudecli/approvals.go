@@ -2,6 +2,7 @@ package claudecli
 
 import (
 	"encoding/json"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -17,6 +18,9 @@ const permServer = "moons_permissions"
 
 // permTool is how claude names it: --permission-prompt-tool takes this.
 const permTool = "mcp__" + permServer + "__" + permmcp.Tool
+
+// maxRequest bounds one permission request read from the socket.
+const maxRequest = 1 << 20
 
 // approvals listens on a private unix socket for one claude call's
 // permission prompts and turns each into a PermissionRequest event.
@@ -64,12 +68,13 @@ func startApprovals(tempDir string, send func(provider.Event)) (*approvals, erro
 func (a *approvals) handle(c net.Conn, send func(provider.Event)) {
 	defer c.Close()
 	var r permmcp.Request
-	if err := json.NewDecoder(c).Decode(&r); err != nil {
+	// The request is one small JSON object: bound what we read.
+	if err := json.NewDecoder(io.LimitReader(c, maxRequest)).Decode(&r); err != nil {
 		return
 	}
 	answer := make(chan bool, 1)
 	send(provider.Event{Kind: provider.EventPermissionRequest, Perm: &provider.Permission{
-		Tool: r.Tool, Summary: summarize(r.Input),
+		Tool: r.Tool, Summary: summarize(r.Input), Done: a.stop,
 		Reply: func(allow bool) {
 			select {
 			case answer <- allow:

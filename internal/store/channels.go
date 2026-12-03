@@ -6,8 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
+	"path"
 	"time"
 )
 
@@ -71,7 +70,7 @@ func (s *Store) channelFile(name, ext string) string {
 	if len(name) > 0 && name[0] == '#' {
 		name = name[1:]
 	}
-	return filepath.Join(s.Dir, "channels", name+ext)
+	return path.Join("channels", name+ext)
 }
 
 // AppendChannel writes one channel record as one line, with a single write call.
@@ -87,23 +86,12 @@ func (s *Store) AppendChannel(channel string, r ChannelRecord) error {
 	b = append(b, '\n')
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.ensure(filepath.Join(s.Dir, "channels")); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(s.channelFile(channel, ".jsonl"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(b); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
+	return s.appendFile(s.channelFile(channel, ".jsonl"), b)
 }
 
 // ChannelLog reads a channel's records; broken lines are skipped.
 func (s *Store) ChannelLog(channel string) ([]ChannelRecord, error) {
-	b, err := os.ReadFile(s.channelFile(channel, ".jsonl"))
+	b, err := s.readFile(s.channelFile(channel, ".jsonl"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -125,7 +113,7 @@ func (s *Store) ChannelLog(channel string) ([]ChannelRecord, error) {
 // LoadChannelSummary reads a channel's rolling summary; missing is zero.
 func (s *Store) LoadChannelSummary(channel string) (ChannelSummary, error) {
 	var cs ChannelSummary
-	b, err := os.ReadFile(s.channelFile(channel, ".summary.json"))
+	b, err := s.readFile(s.channelFile(channel, ".summary.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return cs, nil
 	}
@@ -144,14 +132,7 @@ func (s *Store) SaveChannelSummary(channel string, cs ChannelSummary) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.ensure(filepath.Join(s.Dir, "channels")); err != nil {
-		return err
-	}
-	path := s.channelFile(channel, ".summary.json")
-	if err := os.WriteFile(path+".tmp", append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(path+".tmp", path)
+	return s.replaceFile(s.channelFile(channel, ".summary.json"), append(b, '\n'))
 }
 
 // ChannelUsage is one channel summary refresh's token use, charged to the
@@ -175,16 +156,5 @@ func (s *Store) AppendChannelUsage(channel string, r ChannelUsage) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.ensure(filepath.Join(s.Dir, "channels")); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(s.channelFile(channel, ".usage.jsonl"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
+	return s.appendFile(s.channelFile(channel, ".usage.jsonl"), append(b, '\n'))
 }

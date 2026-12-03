@@ -138,6 +138,7 @@ func (a *App) publish(args []string) int {
 	tags := fs.String("tags", "", i18n.T("comma-separated tags"))
 	author := fs.String("author", "", i18n.T("the author to show"))
 	into := fs.String("into", "", i18n.T("a catalogue checkout: copy the moon into its moons/ folder and add the entry"))
+	allowSecrets := fs.Bool("allow-secret-files", false, i18n.T("with --into: copy files that look like secrets (.env, keys, credentials) too"))
 	name, rest := splitFirst(args)
 	if err := fs.Parse(rest); err != nil || name == "" || fs.NArg() > 0 || (*source == "") == (*into == "") {
 		a.errorf(i18n.T("usage: moons publish <moon> (--source github:owner/repo//path@ref | --into <catalogue checkout>) [--tags a,b] [--author name]"))
@@ -181,7 +182,7 @@ func (a *App) publish(args []string) int {
 		return ExitInvalid
 	}
 	if *into != "" {
-		if err := publishInto(*into, l.Dir, e); err != nil {
+		if err := publishInto(*into, l.Dir, e, *allowSecrets); err != nil {
 			a.errorf(err.Error())
 			return ExitError
 		}
@@ -195,8 +196,10 @@ func (a *App) publish(args []string) int {
 
 // publishInto copies a moon folder into <checkout>/moons/<name> (replacing
 // an older copy) and adds or updates its entry in the checkout's
-// constellations.json. Only regular files are copied.
-func publishInto(checkout, moonDir string, e constellations.Entry) error {
+// constellations.json. Only regular files with a single link are copied;
+// files that look like secrets stop the copy unless allowSecrets is set.
+// The copy is staged in a fresh temp folder and renamed into place.
+func publishInto(checkout, moonDir string, e constellations.Entry, allowSecrets bool) error {
 	file := filepath.Join(checkout, constellations.File)
 	cat := constellations.Catalogue{V: 1, Entries: []constellations.Entry{}}
 	if b, err := os.ReadFile(file); err == nil {
@@ -213,41 +216,30 @@ func publishInto(checkout, moonDir string, e constellations.Entry) error {
 			return i18n.Errorf("%s is already listed with source %s; change or remove that entry first", e.Name, old.Source)
 		}
 	}
-	dest := filepath.Join(checkout, "moons", e.Name)
-	tmp := dest + ".tmp"
-	_ = os.RemoveAll(tmp)
-	err := filepath.WalkDir(moonDir, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
+	if !allowSecrets {
+		if secrets, err := secretFiles(moonDir); err != nil {
 			return err
+		} else if len(secrets) > 0 {
+			return i18n.Errorf("%s holds files that look like secrets: %s; remove them or pass --allow-secret-files", moonDir, strings.Join(secrets, ", "))
 		}
-		rel, _ := filepath.Rel(moonDir, p)
-		target := filepath.Join(tmp, rel)
-		switch {
-		case d.IsDir():
-			if d.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			return os.MkdirAll(target, 0o755)
-		case d.Type().IsRegular():
-			b, err := os.ReadFile(p)
-			if err != nil {
-				return err
-			}
-			info, _ := d.Info()
-			mode := os.FileMode(0o644)
-			if info != nil && info.Mode()&0o111 != 0 {
-				mode = 0o755
-			}
-			return os.WriteFile(target, b, mode)
-		}
-		return nil // links and special files are left out
-	})
-	if err != nil {
-		_ = os.RemoveAll(tmp)
+	}
+	parent := filepath.Join(checkout, "moons")
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	_ = os.RemoveAll(dest)
-	if err := os.Rename(tmp, dest); err != nil {
+	dest := filepath.Join(parent, e.Name)
+	tmp, err := os.MkdirTemp(parent, "."+e.Name+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp) // gone after the rename; cleans up on error
+	if err := os.Chmod(tmp, 0o755); err != nil {
+		return err
+	}
+	if err := copyMoonFolder(moonDir, tmp); err != nil {
+		return err
+	}
+	if err := replaceDir(tmp, dest); err != nil {
 		return err
 	}
 	replaced := false
@@ -299,4 +291,93 @@ func (a *App) constellationsCmd(args []string) int {
 	}
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("%s is valid: %d entries", filepath.Base(file), len(c.Entries)))
 	return ExitOK
+}
+
+// isSecretName reports whether a file name looks like it holds a secret.
+func isSecretName(name string) bool {
+	n := strings.ToLower(name)
+	return strings.HasPrefix(n, ".env") || strings.HasSuffix(n, ".pem") || strings.HasSuffix(n, ".key") ||
+		strings.HasPrefix(n, "id_") || n == "credentials.json"
+}
+
+// secretFiles lists the files under dir (relative, slash separated) whose
+// names look like secrets. .git is skipped.
+func secretFiles(dir string) ([]string, error) {
+	var out []string
+	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && isSecretName(d.Name()) {
+			rel, _ := filepath.Rel(dir, p)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	return out, err
+}
+
+// copyMoonFolder copies regular files with a single link from src into
+// dst; links, hard-linked files and special files are left out.
+func copyMoonFolder(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		target := filepath.Join(dst, rel)
+		switch {
+		case d.IsDir():
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return os.MkdirAll(target, 0o755)
+		case d.Type().IsRegular():
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			if linkCount(info) > 1 {
+				return nil // a hard link may point anywhere: leave it out
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			mode := os.FileMode(0o644)
+			if info.Mode()&0o111 != 0 {
+				mode = 0o755
+			}
+			return os.WriteFile(target, b, mode)
+		}
+		return nil
+	})
+}
+
+// replaceDir puts staged at dest, moving an older dest aside first and
+// back if the rename fails.
+func replaceDir(staged, dest string) error {
+	old := ""
+	if _, err := os.Lstat(dest); err == nil {
+		o, err := os.MkdirTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".old-*")
+		if err != nil {
+			return err
+		}
+		old = filepath.Join(o, "d")
+		if err := os.Rename(dest, old); err != nil {
+			os.RemoveAll(o)
+			return err
+		}
+		defer os.RemoveAll(o)
+	}
+	if err := os.Rename(staged, dest); err != nil {
+		if old != "" {
+			_ = os.Rename(old, dest)
+		}
+		return err
+	}
+	return nil
 }

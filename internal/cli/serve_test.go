@@ -165,10 +165,57 @@ func TestServeStaleSocket(t *testing.T) {
 	a := &App{Env: env}
 	path := a.socketPath()
 	os.MkdirAll(filepath.Dir(path), 0o700)
-	os.WriteFile(path, nil, 0o600) // left by a server that died
+	// A regular file in the way is not ours to remove.
+	os.WriteFile(path, nil, 0o600)
+	if code, _, errOut := run(env, "serve"); code != ExitError || !strings.Contains(errOut, "not a socket") {
+		t.Errorf("file in the way: %d %q", code, errOut)
+	}
+	os.Remove(path)
+	// A socket left by a server that died is removed.
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.(*net.UnixListener).SetUnlinkOnClose(false)
+	ln.Close()
 	s := startServe(t, env)
 	s.shutdown(t)
 	if code, _, _ := run(env, "serve", "--root", "/does/not/exist"); code != ExitInvalid {
 		t.Errorf("bad root: %d", code)
+	}
+}
+
+func TestServeRefusesUnsafeSocketFolder(t *testing.T) {
+	env := serveEnv(t)
+	run0 := env.Getenv("XDG_RUNTIME_DIR")
+	elsewhere := t.TempDir()
+	if err := os.Symlink(elsewhere, filepath.Join(run0, "atlana-moons")); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := run(env, "serve"); code != ExitError || !strings.Contains(errOut, "not a real folder") {
+		t.Errorf("symlinked folder: %d %q", code, errOut)
+	}
+	if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
+		t.Errorf("wrote through the symlink: %v", entries)
+	}
+}
+
+func TestPrepareSocketDirForeignOwner(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root owns everything")
+	}
+	if err := prepareSocketDir("/"); err == nil || !strings.Contains(err.Error(), "another user") {
+		t.Errorf("foreign-owned folder: %v", err)
+	}
+}
+
+func TestPrepareSocketDirFixesMode(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "run")
+	os.Mkdir(dir, 0o755)
+	if err := prepareSocketDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(dir); fi.Mode().Perm() != 0o700 {
+		t.Errorf("mode %v", fi.Mode())
 	}
 }

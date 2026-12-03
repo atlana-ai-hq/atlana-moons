@@ -115,6 +115,9 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 				w := FromMoonEvent(e, permID)
 				reply := e.Perm.Reply
 				s.register(Approval{ID: permID, Kind: ApprovalPermission, Perm: &w}, reply)
+				if done := e.Perm.Done; done != nil {
+					go s.expireOn(ctx, permID, done)
+				}
 			}
 			s.broadcast(TypeMoon, MoonUpdate{Event: FromMoonEvent(e, permID), State: m.State(), Total: m.Usage()})
 		case <-ctx.Done():
@@ -138,6 +141,23 @@ func (s *Server) ask(a Approval, decide func(bool)) {
 	s.broadcast(TypeApproval, a)
 }
 
+// expireOn drops a permission prompt once the call that asked has ended, so
+// no client sees or answers a question nobody waits for.
+func (s *Server) expireOn(ctx context.Context, id string, done <-chan struct{}) {
+	select {
+	case <-done:
+	case <-ctx.Done():
+		return
+	}
+	s.mu.Lock()
+	_, ok := s.pending[id]
+	delete(s.pending, id)
+	s.mu.Unlock()
+	if ok {
+		s.broadcast(TypeDecided, Decided{RequestID: id, Expired: true})
+	}
+}
+
 // answer decides an approval; a late answer (already decided) is ignored.
 func (s *Server) answer(a Answer) bool {
 	s.mu.Lock()
@@ -148,7 +168,7 @@ func (s *Server) answer(a Answer) bool {
 		return false
 	}
 	p.decide(a.Allow)
-	s.broadcast(TypeDecided, Decided(a))
+	s.broadcast(TypeDecided, Decided{RequestID: a.RequestID, Allow: a.Allow})
 	return true
 }
 
@@ -210,7 +230,7 @@ func (s *Server) channels() []ChannelInfo {
 // Serve talks to one client until it disconnects. Detaching never stops
 // the session.
 func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
-	c := newConn(rw)
+	c := newConn(rw, maxClientLine)
 	defer rw.Close()
 	hello, err := c.read()
 	if err != nil {

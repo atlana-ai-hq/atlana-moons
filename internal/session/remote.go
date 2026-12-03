@@ -53,7 +53,7 @@ type Remote struct {
 
 // Dial says hello on rw and waits for the server's snapshot.
 func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
-	r := &Remote{host: host, c: newConn(rw), calls: map[string]chan Envelope{},
+	r := &Remote{host: host, c: newConn(rw, maxServerLine), calls: map[string]chan Envelope{},
 		subs: map[string]map[int]chan bus.ChannelMsg{}, groups: map[string]group.Info{},
 		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{},
 		approvals: tui.NewScriptApprovals(), gevents: make(chan group.Event, 256), done: make(chan struct{})}
@@ -229,7 +229,7 @@ func (r *Remote) dispatch(e Envelope) {
 		if ok {
 			cancel()
 		}
-		if !mine {
+		if !mine && !d.Expired {
 			r.noteDecided(d)
 		}
 	}

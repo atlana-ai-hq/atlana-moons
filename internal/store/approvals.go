@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
 )
 
 // RoleScript is the output of a script that ran before a model call (US-6).
@@ -18,7 +16,7 @@ type approvalsFile struct {
 
 // LoadApprovals reads a moon's approved script hashes; a missing file is none.
 func (s *Store) LoadApprovals(moon string) (map[string]string, error) {
-	b, err := os.ReadFile(filepath.Join(s.moonDir(moon), "scripts.lock.json"))
+	b, err := s.readFile(moonFile(moon, "scripts.lock.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]string{}, nil
 	}
@@ -43,13 +41,5 @@ func (s *Store) SaveApprovals(moon string, approved map[string]string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	dir := s.moonDir(moon)
-	if err := s.ensure(dir); err != nil {
-		return err
-	}
-	tmp := filepath.Join(dir, "scripts.lock.json.tmp")
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(dir, "scripts.lock.json"))
+	return s.replaceFile(moonFile(moon, "scripts.lock.json"), append(b, '\n'))
 }

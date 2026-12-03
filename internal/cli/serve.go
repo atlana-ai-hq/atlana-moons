@@ -71,29 +71,36 @@ func (a *App) serve(args []string) int {
 	defer closeLog()
 
 	path := a.socketPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := prepareSocketDir(filepath.Dir(path)); err != nil {
 		a.errorf(err.Error())
 		return ExitError
 	}
-	_ = os.Chmod(filepath.Dir(path), 0o700)
 	if c, err := net.Dial("unix", path); err == nil {
 		c.Close()
 		a.errorf(i18n.Sprintf("a server already runs for this project (%s)", path))
 		return ExitError
 	}
-	_ = os.Remove(path) // a socket left by a server that died
+	if err := removeStaleSocket(path); err != nil { // left by a server that died
+		a.errorf(err.Error())
+		return ExitError
+	}
 
 	sess, ok := a.localSession(log)
 	if !ok {
 		return ExitError
 	}
-	ln, err := net.Listen("unix", path)
+	ln, err := listenPrivate(path)
 	if err != nil {
 		sess.Close()
 		a.errorf(err.Error())
 		return ExitError
 	}
-	_ = os.Chmod(path, 0o600)
+	if err := os.Chmod(path, 0o600); err != nil {
+		ln.Close()
+		sess.Close()
+		a.errorf(err.Error())
+		return ExitError
+	}
 
 	ctx := a.ServeContext
 	if ctx == nil {

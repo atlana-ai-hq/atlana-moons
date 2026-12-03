@@ -43,3 +43,34 @@ func TestLoadCorrupt(t *testing.T) {
 		t.Error("a corrupt config must be an error")
 	}
 }
+
+func TestConcurrentSavesAndPlantedTmp(t *testing.T) {
+	p := Path(t.TempDir())
+	_ = os.MkdirAll(filepath.Dir(p), 0o700)
+	outside := filepath.Join(t.TempDir(), "victim")
+	_ = os.WriteFile(outside, []byte("original"), 0o600)
+	if err := os.Symlink(outside, p+".tmp"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error)
+	for i := range 20 {
+		go func() {
+			c := Config{}
+			for j := range i {
+				c.SetDisabled(string(rune('a'+j)), true)
+			}
+			done <- Save(p, c)
+		}()
+	}
+	for range 20 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Load(p); err != nil {
+		t.Fatalf("config corrupted: %v", err)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != "original" {
+		t.Fatalf("outside file changed: %q", b)
+	}
+}
