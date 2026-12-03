@@ -66,6 +66,7 @@ func init() {
 		if err != nil {
 			return err
 		}
+		m.groupOpened()
 		m.addGroup(info.ID)
 		m.selectGroup(info.ID)
 		return nil

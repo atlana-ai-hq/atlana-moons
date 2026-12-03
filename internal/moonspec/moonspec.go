@@ -101,6 +101,13 @@ type Settings struct {
 	APIVersion string    `yaml:"apiVersion" json:"apiVersion,omitempty"`
 	Channels   []Channel `yaml:"channels" json:"channels,omitempty"`
 	Defaults   Defaults  `yaml:"defaults" json:"defaults,omitempty"`
+	Groups     Groups    `yaml:"groups" json:"groups,omitempty"`
+}
+
+// Groups are settings for group proposals (US-14).
+type Groups struct {
+	// MaxProposalsPerHour caps each moon's group proposals; 0 means 2.
+	MaxProposalsPerHour int `yaml:"max_proposals_per_hour" json:"max_proposals_per_hour,omitempty"`
 }
 
 // Channel is a long-lived room declared in moons.yaml.
@@ -350,6 +357,9 @@ func loadSettings(dir string, res *Result) {
 	}
 	if s.Defaults.Group.MaxTokens != 0 {
 		res.Settings.Defaults.Group.MaxTokens = s.Defaults.Group.MaxTokens
+	}
+	if s.Groups.MaxProposalsPerHour != 0 {
+		res.Settings.Groups.MaxProposalsPerHour = s.Groups.MaxProposalsPerHour
 	}
 }
 

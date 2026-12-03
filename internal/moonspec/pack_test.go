@@ -64,3 +64,22 @@ func TestPackSkillsAreUsedOnlyWhenListed(t *testing.T) {
 		t.Fatalf("an installed pack must not add anything by itself: %+v %v", l.Moon, issues)
 	}
 }
+
+func TestGroupsSetting(t *testing.T) {
+	for body, want := range map[string]int{
+		"apiVersion: moons/v1\ngroups:\n  max_proposals_per_hour: 5\n": 5,
+		"apiVersion: moons/v1\n": 0,
+	} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte(body), 0o644)
+		res, err := Load([]Root{{Dir: dir}})
+		if err != nil || !res.OK() || res.Settings.Groups.MaxProposalsPerHour != want {
+			t.Errorf("%q: %v %+v %v", body, err, res.Settings.Groups, res.Issues)
+		}
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte("apiVersion: moons/v1\ngroups:\n  max_proposals_per_hour: 0\n"), 0o644)
+	if res, _ := Load([]Root{{Dir: dir}}); res.OK() {
+		t.Error("0 proposals per hour accepted")
+	}
+}

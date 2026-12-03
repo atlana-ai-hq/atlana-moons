@@ -19,6 +19,7 @@ const (
 	KindSummary       ChannelKind = "summary"
 	KindMessage       ChannelKind = "message"
 	KindGroupDecision ChannelKind = "group_decision" // US-9
+	KindGroupProposal ChannelKind = "group_proposal" // US-14
 )
 
 // ChannelRecord is one line of channels/<name>.jsonl.
@@ -29,6 +30,30 @@ type ChannelRecord struct {
 	Kind    ChannelKind `json:"kind"`
 	Text    string      `json:"text"`
 	GroupID string      `json:"group_id,omitempty"`
+	// Proposal is set on KindGroupProposal records. A proposal's later
+	// status (approved, rejected) is a new record with the same ID.
+	Proposal *Proposal `json:"proposal,omitempty"`
+}
+
+// ProposalStatus is where a group proposal stands.
+type ProposalStatus string
+
+const (
+	ProposalPending  ProposalStatus = "pending"
+	ProposalApproved ProposalStatus = "approved"
+	ProposalRejected ProposalStatus = "rejected"
+	ProposalDropped  ProposalStatus = "dropped"
+)
+
+// Proposal is a moon asking for a group (US-14). Its text is untrusted
+// content: nothing opens until the user approves it.
+type Proposal struct {
+	ID      string         `json:"id"`
+	From    string         `json:"from"`
+	Topic   string         `json:"topic"`
+	Members []string       `json:"members"`
+	Status  ProposalStatus `json:"status"`
+	Note    string         `json:"note,omitempty"` // dropped members, why it was dropped
 }
 
 // ChannelSummary is channels/<name>.summary.json: the rolling summary of

@@ -97,6 +97,7 @@ type Model struct {
 	grp         Groups         // nil: no groups (US-8)
 	usageReport UsageReport    // nil: /usage is off (US-13)
 	pal         palette        // the / list and argument prompts (US-12)
+	props       proposals      // group proposals waiting for the user (US-14)
 	newMoon     *NewMoonConfig // nil: /new is off (US-10)
 	wiz         *Wizard        // the /new wizard while it's open
 	groupLimits group.Limits
@@ -138,6 +139,7 @@ func New(moons []Moon, opts ...Option) *Model {
 		o(m)
 	}
 	m.loadChannels()
+	m.askNextProposal() // proposals left waiting by the last run (US-14)
 	m.loadGroups()
 	m.layout()
 	return m
@@ -364,6 +366,10 @@ func (m *Model) send() tea.Cmd {
 			return nil
 		}
 		m.ta.Reset()
+		if m.props.prefill != "" { // /edit (US-14)
+			m.ta.SetValue(m.props.prefill)
+			m.props.prefill = ""
+		}
 		return nil
 	}
 	if c, ok := m.currentChannel(); ok {

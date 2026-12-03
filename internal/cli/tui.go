@@ -88,6 +88,7 @@ func (a *App) runTUI() (code int) {
 	summaryModel := res.Settings.Defaults.SummaryModel
 	channels, err := bus.New(bus.Config{
 		Store: store.New(busDir), Channels: res.Settings.Channels, Moons: specs,
+		MaxProposalsPerHour: res.Settings.Groups.MaxProposalsPerHour,
 		Summarize: bus.DriverSummarizer(func(name string) (provider.Driver, string, bool) {
 			for _, s := range specs {
 				if s.Name == name {
