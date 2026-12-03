@@ -55,6 +55,16 @@ func (a *App) scriptGate(log *slog.Logger, l moonspec.Loaded, approve scripts.Ap
 	}
 }
 
+// mcpGate builds the gate that decides which of a moon's MCP servers may
+// start (US-19). Its approvals live beside the script approvals, in the
+// user's data dir, and are asked through the same approver.
+func (a *App) mcpGate(l moonspec.Loaded, approve scripts.Approver) *scripts.MCPGate {
+	return &scripts.MCPGate{
+		Moon: l.Moon.Name, MoonDir: l.Dir, Approve: approve,
+		Approvals: &scripts.UserApprovals{DataDir: a.Env.DataDir, Project: a.Env.Cwd, File: scripts.MCPLockFile},
+	}
+}
+
 // logger writes JSON logs to <StateDir>/moons.log, never to the terminal.
 func (a *App) logger() (*slog.Logger, func()) {
 	if a.Env.LogDir == "" {
@@ -144,7 +154,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		st := store.New(a.stateDir(l))
 		gate := a.scriptGate(log, l, approvals.Approve)
 		m, err := moon.New(moon.Config{
-			Spec: l.Moon, Driver: d, Store: st, Scripts: gate,
+			Spec: l.Moon, Driver: d, Store: st, Scripts: gate, MCP: a.mcpGate(l, approvals.Approve),
 			Context: channels.Context, AfterTurn: channels.AfterTurn,
 		})
 		if err != nil {

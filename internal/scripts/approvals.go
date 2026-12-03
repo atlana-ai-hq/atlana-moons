@@ -14,8 +14,16 @@ import (
 	"sync"
 )
 
-// LockFile is the name of a moon's approvals file.
+// LockFile is the name of a moon's script approvals file.
 const LockFile = "scripts.lock.json"
+
+// MCPLockFile holds a moon's approved MCP server definitions, and
+// EndpointLockFile its approved local API endpoints. They sit beside
+// LockFile, so ClearApprovals forgets them too.
+const (
+	MCPLockFile      = "mcp.lock.json"
+	EndpointLockFile = "endpoints.lock.json"
+)
 
 // UserApprovals keeps script approvals outside the project tree, under
 // <DataDir>/approvals/<projectKey>/<moon>/scripts.lock.json, so a cloned
@@ -26,6 +34,9 @@ const LockFile = "scripts.lock.json"
 type UserApprovals struct {
 	DataDir string // the user's data dir (cli.Env.DataDir)
 	Project string // the project root; its cleaned absolute path is the key
+	// File is the lock file name; "" means LockFile (scripts). Use
+	// MCPLockFile or EndpointLockFile for the other kinds of approval.
+	File string
 
 	mu sync.Mutex
 }
@@ -51,8 +62,15 @@ func ProjectKey(project string) string {
 
 func (u *UserApprovals) root() string { return filepath.Join(u.DataDir, "approvals") }
 
+func (u *UserApprovals) lockName() string {
+	if u.File == "" {
+		return LockFile
+	}
+	return u.File
+}
+
 func (u *UserApprovals) file(moon string) string {
-	return filepath.Join(u.root(), ProjectKey(u.Project), moon, LockFile)
+	return filepath.Join(u.root(), ProjectKey(u.Project), moon, u.lockName())
 }
 
 // key returns the per-user MAC key, creating it once.
@@ -91,6 +109,10 @@ func (u *UserApprovals) key(create bool) ([]byte, error) {
 
 func (u *UserApprovals) mac(key []byte, moon, name, hash string) string {
 	m := hmac.New(sha256.New, key)
+	if u.lockName() != LockFile {
+		// Bind the record to its kind, so a record can't move between files.
+		fmt.Fprintf(m, "kind\x00%s\x00", u.lockName())
+	}
 	fmt.Fprintf(m, "v1\x00%s\x00%s\x00%s\x00%s", ProjectKey(u.Project), moon, name, hash)
 	return hex.EncodeToString(m.Sum(nil))
 }
@@ -132,7 +154,7 @@ func (u *UserApprovals) SaveApprovals(moon string, approved map[string]string) e
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.DataDir == "" {
-		return errors.New("no data dir for script approvals")
+		return errors.New("no data dir for approvals")
 	}
 	key, err := u.key(true)
 	if err != nil {
@@ -150,7 +172,7 @@ func (u *UserApprovals) SaveApprovals(moon string, approved map[string]string) e
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, LockFile+".*.tmp")
+	tmp, err := os.CreateTemp(dir, u.lockName()+".*.tmp")
 	if err != nil {
 		return err
 	}

@@ -139,9 +139,16 @@ func (a *App) add(args []string) int {
 	}
 	defer f.Cleanup()
 	short := f.Commit[:12]
+	// US-19: show the MCP commands it would let a moon start.
+	if cmds := sources.MCPCommands(f, *to != ""); len(cmds) > 0 {
+		fmt.Fprintln(a.Stderr, i18n.T("It declares these MCP server commands (each asks before it first starts):"))
+		for _, c := range cmds {
+			fmt.Fprintln(a.Stderr, "  "+c)
+		}
+	}
 	if entry != nil {
 		f.Constellation, f.Catalogue = entry.Name, entry.Catalogue
-		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted and its scripts will ask before they run. [y/N] ", entry.Name, entry.Kind, orUnknown(entry.Author), ref.String(), short, entry.Label())) {
+		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted; its scripts and MCP servers will ask before they run. [y/N] ", entry.Name, entry.Kind, orUnknown(entry.Author), ref.String(), short, entry.Label())) {
 			fmt.Fprintln(a.Stdout, i18n.T("Nothing was installed."))
 			return ExitOK
 		}
@@ -160,7 +167,7 @@ func (a *App) add(args []string) int {
 			a.clearApprovals(n)
 			fmt.Fprintln(a.Stdout, i18n.Sprintf("installed %s from %s at %s", n, ref.String(), short))
 		}
-		fmt.Fprintln(a.Stdout, i18n.T("Its scripts run only after you approve them, the first time they're used."))
+		fmt.Fprintln(a.Stdout, i18n.T("Its scripts and MCP servers run only after you approve them, the first time they're used (and again when they change)."))
 		return ExitOK
 	}
 
@@ -186,11 +193,11 @@ func (a *App) add(args []string) int {
 	return ExitOK
 }
 
-// clearApprovals forgets a moon's script approvals after it was installed,
-// reinstalled or changed, so every script asks again (US-19).
+// clearApprovals forgets a moon's script, MCP and endpoint approvals after it was installed,
+// reinstalled or changed, so every script and MCP server asks again (US-19).
 func (a *App) clearApprovals(moon string) {
 	if err := scripts.ClearApprovals(a.Env.DataDir, moon); err != nil {
-		fmt.Fprintln(a.Stderr, i18n.Sprintf("couldn't clear the script approvals of %s: %v", moon, err))
+		fmt.Fprintln(a.Stderr, i18n.Sprintf("couldn't clear the approvals of %s: %v", moon, err))
 	}
 }
 
