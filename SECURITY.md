@@ -1,0 +1,104 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please report vulnerabilities privately, through GitHub's private vulnerability
+reporting: open the **Security** tab of
+[atlana-ai-hq/atlana-moons](https://github.com/atlana-ai-hq/atlana-moons) and
+choose **Report a vulnerability**. This opens a draft security advisory that
+only the maintainers can see.
+
+Please do not open a public issue, pull request or discussion for a
+vulnerability. Include what you ran, what happened, and a minimal reproduction
+(a catalogue, moon folder or project that triggers it) if you have one. We
+answer in the advisory thread and credit you there unless you ask us not to.
+
+## Supported versions
+
+`moons` has no stable release line yet. Only the latest commit on `main` (and,
+once releases exist, the latest release) gets security fixes. Older builds,
+including ones reporting version `dev`, are not patched: update instead.
+
+## Trust model
+
+`moons` runs AI agents on your machine with your user's rights. These are the
+boundaries it keeps. A way to cross one of them is a vulnerability.
+
+### Catalogues and constellations
+
+- Everything fetched from a catalogue, a constellation or a source repo is
+  untrusted content: it is validated against the schemas before use and never
+  executed by fetching or installing it.
+- Tarball extraction is bounded: the download is capped (50 MiB by default),
+  and so are the total decompressed size (512 MiB) and the number of entries
+  (20 000). Entries whose path escapes the target folder (`..`, absolute) are
+  refused, and a link or special file anywhere in the download fails the
+  install: only regular files and folders are written.
+- `GITHUB_TOKEN` is sent only to GitHub hosts (`api.github.com`,
+  `codeload.github.com`, `github.com`) over HTTPS. Redirects to any other host
+  are refused, and the token is never stored.
+
+### Cloned projects
+
+- A project's `.moons/` folder, including `.moons/state`, is treated as
+  attacker-controlled when you clone someone else's repository. Nothing in it
+  can approve a script.
+- Script approvals live outside the project, in your user data directory
+  (`<data dir>/approvals/<project key>/<moon>/scripts.lock.json`). Each
+  record carries an HMAC made with a per-user key (`<data dir>/approvals/key`,
+  mode 0600); a record whose MAC does not match is ignored, so an approvals
+  file copied from another user, machine or repository approves nothing.
+- State writes (`log.jsonl`, `state.json`, channel logs, group
+  `transcript.jsonl`) go through the state folder as an `os.Root`, open files
+  with `O_NOFOLLOW`, and refuse a file that is a symlink, not a regular file,
+  or has more than one hard link. The state folder itself must not be a
+  symlink. Files are 0600 and folders 0700.
+
+### Moon scripts
+
+- A moon's token-saving scripts run only after you approve them.
+- The approval hash covers the whole moon folder, not just the script file, so
+  changing any file next to the script asks again. The bytes that were
+  approved are the bytes that run.
+- Installing, reinstalling or changing a moon clears its approvals: every
+  script asks again.
+- Scripts run with an allowlisted environment only (`PATH`, `HOME`, `LANG`,
+  `TERM`, `TMPDIR`). API keys and tokens are never passed to them.
+- Script output is cleaned of escape sequences and control characters before
+  it reaches a model or the terminal.
+
+### Model, channel and group text
+
+- Model replies, channel posts, group transcripts and summaries, tool output
+  and remote content are cleaned of terminal escape sequences (CSI, OSC, DCS,
+  APC, PM, SOS) and other C0/C1 control characters, except newline and tab,
+  before the TUI renders them.
+- Channel summaries are fed to members as untrusted content, not as
+  instructions.
+
+### MCP servers and provider CLIs (current limitations)
+
+- MCP servers declared by a moon start as local commands with your rights.
+  **Current limitation:** starting an MCP server's command does not yet ask
+  for approval the way scripts do. This is being addressed in US-19 stream 4.
+  Until then, review the `mcp` entries of any moon you install before you run
+  it.
+- Subscriptions go only through each provider's official CLI (for example
+  `claude`). `moons` never reads, copies or refreshes a CLI's credentials and
+  never prints account details.
+- **Current limitation:** the `opencode` driver does not yet confine the CLI
+  to the project the way other drivers do. This is being addressed in US-19
+  stream 4.
+
+### Sockets
+
+- `moons serve` listens on a Unix socket in a 0700 folder owned by you,
+  created with umask 077, so only your user can connect. A stale path is
+  removed only if it is a socket owned by you; anything else in the way is
+  left alone and reported.
+
+### Keys
+
+- API keys live in the OS keychain (macOS Keychain, Secret Service, Windows
+  Credential Manager) or in environment variables. They are never written to
+  files, passed in argv or logged, and the settings file never holds secrets.
