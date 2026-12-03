@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
 
 // Status is a group's lifecycle state: open → closing → closed, or failed.
@@ -324,13 +326,9 @@ func (m *Manager) appendTurn(id string, t Turn) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(m.dir(id), "transcript.jsonl"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.Write(append(b, '\n'))
-	return err
+	// Through store.AppendFile: a planted symlink or hard link at
+	// transcript.jsonl is refused instead of written through.
+	return store.AppendFile(m.Dir, path.Join("groups", id, "transcript.jsonl"), append(b, '\n'))
 }
 
 // start runs the turn loop in the background. Call with m.mu unlocked.
