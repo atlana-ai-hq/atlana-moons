@@ -1,0 +1,248 @@
+// Package usage builds the token usage report (US-13) from the records the
+// app already writes: each moon's log.jsonl, each channel's usage.jsonl and
+// each group's group.json and transcript.jsonl. Nothing new is stored.
+package usage
+
+import (
+	"bufio"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/store"
+)
+
+// By is how a report is grouped.
+type By string
+
+const (
+	ByMoon    By = "moon"
+	ByChannel By = "channel"
+	ByGroup   By = "group"
+)
+
+// Row is one line of a report. Cost is only known when every record in
+// the row reported it.
+type Row struct {
+	Name      string  `json:"name"`
+	Label     string  `json:"label,omitempty"` // a group's topic
+	In        int     `json:"in"`
+	Out       int     `json:"out"`
+	CostUSD   float64 `json:"cost_usd"`
+	CostKnown bool    `json:"cost_known"`
+	Records   int     `json:"records"`
+}
+
+// Tokens is In + Out.
+func (r Row) Tokens() int { return r.In + r.Out }
+
+type entry struct {
+	ts    time.Time
+	moon  string
+	ch    string
+	group string
+	u     store.Usage
+}
+
+// Report aggregates the records under dirs (state folders), grouped by by,
+// keeping those at or after since (zero: everything). Rows are sorted by
+// tokens, largest first. Missing folders or files are no usage.
+func Report(dirs []string, by By, since time.Time) ([]Row, error) {
+	var es []entry
+	topics := map[string]string{}
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		d = filepath.Clean(d)
+		if seen[d] {
+			continue
+		}
+		seen[d] = true
+		e, err := read(d, topics)
+		if err != nil {
+			return nil, err
+		}
+		es = append(es, e...)
+	}
+	rows := map[string]*Row{}
+	for _, e := range es {
+		if !since.IsZero() && e.ts.Before(since) {
+			continue
+		}
+		key := ""
+		switch by {
+		case ByChannel:
+			key = e.ch
+		case ByGroup:
+			key = e.group
+		default:
+			key = e.moon
+		}
+		if key == "" {
+			continue
+		}
+		r := rows[key]
+		if r == nil {
+			r = &Row{Name: key, Label: topics[key], CostKnown: true}
+			if by != ByGroup {
+				r.Label = ""
+			}
+			rows[key] = r
+		}
+		r.In += e.u.In
+		r.Out += e.u.Out
+		r.CostUSD += e.u.CostUSD
+		r.CostKnown = r.CostKnown && e.u.CostUSD > 0
+		r.Records++
+	}
+	out := make([]Row, 0, len(rows))
+	for _, r := range rows {
+		if !r.CostKnown {
+			r.CostUSD = 0
+		}
+		out = append(out, *r)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Tokens() != out[j].Tokens() {
+			return out[i].Tokens() > out[j].Tokens()
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out, nil
+}
+
+func read(dir string, topics map[string]string) ([]entry, error) {
+	var es []entry
+	logs, _ := filepath.Glob(filepath.Join(dir, "moons", "*", "log.jsonl"))
+	for _, p := range logs {
+		name := filepath.Base(filepath.Dir(p))
+		err := lines(p, func(b []byte) {
+			var r store.Record
+			if json.Unmarshal(b, &r) == nil && r.Usage != nil {
+				es = append(es, entry{ts: r.TS, moon: name, u: *r.Usage})
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	chans, _ := filepath.Glob(filepath.Join(dir, "channels", "*.usage.jsonl"))
+	for _, p := range chans {
+		ch := "#" + strings.TrimSuffix(filepath.Base(p), ".usage.jsonl")
+		err := lines(p, func(b []byte) {
+			var r store.ChannelUsage
+			if json.Unmarshal(b, &r) == nil {
+				es = append(es, entry{ts: r.TS, moon: r.Moon, ch: ch, u: r.Usage})
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	groups, _ := filepath.Glob(filepath.Join(dir, "groups", "*", "group.json"))
+	for _, p := range groups {
+		ge, err := readGroup(filepath.Dir(p), topics)
+		if err != nil {
+			return nil, err
+		}
+		es = append(es, ge...)
+	}
+	return es, nil
+}
+
+// group.json and transcript.jsonl, read here without importing package group.
+type groupFile struct {
+	ID       string      `json:"id"`
+	Topic    string      `json:"topic"`
+	Members  []string    `json:"members"`
+	OpenedAt time.Time   `json:"opened_at"`
+	ClosedAt *time.Time  `json:"closed_at"`
+	Usage    store.Usage `json:"usage"`
+}
+
+type turnLine struct {
+	TS    time.Time   `json:"ts"`
+	From  string      `json:"from"`
+	Usage store.Usage `json:"usage"`
+}
+
+// readGroup charges each turn to its moon and to the group. What the group
+// used beyond its turns (the decision summary) is charged to the group
+// and to its first member (whose provider writes it), at the time it closed.
+func readGroup(dir string, topics map[string]string) ([]entry, error) {
+	b, err := os.ReadFile(filepath.Join(dir, "group.json"))
+	if err != nil {
+		return nil, err
+	}
+	var g groupFile
+	if json.Unmarshal(b, &g) != nil || g.ID == "" {
+		return nil, nil
+	}
+	topics[g.ID] = g.Topic
+	var es []entry
+	var turns store.Usage
+	err = lines(filepath.Join(dir, "transcript.jsonl"), func(b []byte) {
+		var t turnLine
+		if json.Unmarshal(b, &t) == nil {
+			es = append(es, entry{ts: t.TS, moon: t.From, group: g.ID, u: t.Usage})
+			turns.In += t.Usage.In
+			turns.Out += t.Usage.Out
+			turns.CostUSD += t.Usage.CostUSD
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	if rest := (store.Usage{In: g.Usage.In - turns.In, Out: g.Usage.Out - turns.Out, CostUSD: g.Usage.CostUSD - turns.CostUSD}); rest.In > 0 || rest.Out > 0 {
+		ts := g.OpenedAt
+		if g.ClosedAt != nil {
+			ts = *g.ClosedAt
+		}
+		first := ""
+		if len(g.Members) > 0 {
+			first = g.Members[0]
+		}
+		es = append(es, entry{ts: ts, moon: first, group: g.ID, u: rest})
+	}
+	return es, nil
+}
+
+// lines calls fn for each line of a JSONL file; a missing file has none.
+func lines(path string, fn func([]byte)) error {
+	f, err := os.Open(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
+	for sc.Scan() {
+		fn(sc.Bytes())
+	}
+	return sc.Err()
+}
+
+// ParseSince reads "7d", "12h", "30m" or a date (2006-01-02) relative to now.
+func ParseSince(s string, now time.Time) (time.Time, bool) {
+	if s == "" {
+		return time.Time{}, true
+	}
+	if t, err := time.ParseInLocation("2006-01-02", s, now.Location()); err == nil {
+		return t, true
+	}
+	if n, ok := strings.CutSuffix(s, "d"); ok {
+		if d, err := time.ParseDuration(n + "h"); err == nil && d > 0 {
+			return now.Add(-24 * d), true
+		}
+		return time.Time{}, false
+	}
+	if d, err := time.ParseDuration(s); err == nil && d > 0 {
+		return now.Add(-d), true
+	}
+	return time.Time{}, false
+}

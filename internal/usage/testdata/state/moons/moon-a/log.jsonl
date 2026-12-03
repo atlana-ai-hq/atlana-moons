@@ -1,0 +1,4 @@
+{"v":1,"ts":"2026-11-20T10:00:00Z","session_id":"s1","role":"user","text":"hi"}
+{"v":1,"ts":"2026-11-20T10:00:05Z","session_id":"s1","role":"assistant","text":"hello","usage":{"in":100,"out":20,"cost_usd":0.01}}
+{"v":1,"ts":"2026-12-01T09:00:05Z","session_id":"s2","role":"assistant","text":"again","usage":{"in":200,"out":40,"cost_usd":0.02}}
+not json

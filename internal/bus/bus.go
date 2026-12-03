@@ -316,6 +316,9 @@ func (b *Bus) Summary(ctx context.Context, reader, ch string) (store.ChannelSumm
 	}
 	text, u, err := b.summarize(ctx, reader, ch, sum.Text, after)
 	usage = u
+	if u.In+u.Out > 0 { // for `moons usage` (US-13); a failed refresh still cost tokens
+		_ = b.st.AppendChannelUsage(ch, store.ChannelUsage{Moon: reader, Usage: store.Usage{In: u.In, Out: u.Out, Cached: u.Cached, CostUSD: u.CostUSD}})
+	}
 	if err != nil {
 		return sum, after, usage, fmt.Errorf("%s: %w", ch, err)
 	}
