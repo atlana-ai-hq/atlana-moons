@@ -166,6 +166,7 @@ func New(cfg Config) (*Bus, error) {
 			c.members[m.Name] = true
 		}
 	}
+	b.restoreProposals()
 	return b, nil
 }
 
