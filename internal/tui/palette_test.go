@@ -33,7 +33,7 @@ func TestEveryCommandIsDescribed(t *testing.T) {
 }
 
 func TestMatches(t *testing.T) {
-	if got := matches("")[0]; got != "budget" {
+	if got := matches("")[0]; got != "approve" {
 		t.Errorf("no filter starts with %q", got)
 	}
 	if got := matches("gr"); len(got) == 0 || got[0] != "group" {
@@ -69,7 +69,7 @@ func TestPaletteFrame(t *testing.T) {
 
 func TestPaletteTabFillsAndArrowsMove(t *testing.T) {
 	m := model(newFake("moon-a"))
-	typeText(m, "/e")
+	typeText(m, "/ex")
 	m.Update(keyDown) // past the last match it stays put
 	m.Update(keyUp)
 	m.Update(keyTab)

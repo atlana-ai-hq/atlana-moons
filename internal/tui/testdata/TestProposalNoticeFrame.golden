@@ -1,0 +1,20 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││#frontend                                           │
+│○ moon-a                ││members: moon-a, moon-b                             │
+│  claude                ││                                                    │
+│○ moon-b                ││moon-a · group_proposal                             │
+│  claude                ││group "logo rollout" with @moon-a @moon-b (pending) │
+│                        ││— not in #frontend, left out: moon-x                │
+│Channels                ││                                                    │
+│#frontend               ││· moon-a proposes a group on "logo rollout" with    │
+│                        ││@moon-a @moon-b. /approve opens it, /edit lets you  │
+│←/→ switch              ││change it, /reject turns it down. (not in #frontend,│
+│ctrl+c quit             ││left out: moon-x)                                   │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ #frontend · members: 2                                                         

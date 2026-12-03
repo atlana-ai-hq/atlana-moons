@@ -110,6 +110,7 @@ func (m *Model) loadChannels() {
 		for _, p := range hist {
 			f.items = append(f.items, postItem(p))
 			f.lastTS = p.TS
+			m.onProposal(c.Name, p, false)
 		}
 		m.feeds[c.Name] = f
 	}
@@ -137,6 +138,7 @@ func (m *Model) onChannelPost(msg ChannelPostMsg) tea.Cmd {
 	if f := m.feeds[msg.Channel]; f != nil && msg.Msg.TS.After(f.lastTS) {
 		f.items = append(f.items, postItem(msg.Msg))
 		f.lastTS = msg.Msg.TS
+		m.onProposal(msg.Channel, msg.Msg, true)
 		if msg.Channel == m.currentName() {
 			m.refresh()
 		}
@@ -202,9 +204,9 @@ func (m *Model) channelContent(c moonspec.Channel) string {
 		case roleMoon:
 			b.WriteString(styleMoon.Render(e.from) + "\n" + wrap.Render(e.text) + "\n\n")
 		case roleNote:
-			b.WriteString(styleNote.Render("· "+e.text) + "\n\n")
+			b.WriteString(styleNote.Render(wrap.Render("· "+e.text)) + "\n\n")
 		case roleError:
-			b.WriteString(styleError.Render("✗ "+e.text) + "\n\n")
+			b.WriteString(styleError.Render(wrap.Render("✗ "+e.text)) + "\n\n")
 		}
 	}
 	return b.String()
