@@ -1,0 +1,152 @@
+package moonspec
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+)
+
+// ErrExists means a moon file is already there and overwriting wasn't allowed.
+var ErrExists = i18n.Sentinel("a moon with that name already exists")
+
+// InvalidError lists why a moon couldn't be written.
+type InvalidError struct{ Issues []Issue }
+
+func (e *InvalidError) Error() string {
+	var b []string
+	for _, is := range e.Issues {
+		if is.Field != "" {
+			b = append(b, is.Field+": "+is.Message)
+		} else {
+			b = append(b, is.Message)
+		}
+	}
+	return i18n.Sprintf("the moon isn't valid: %s", strings.Join(b, "; "))
+}
+
+// File is <root>/moons/<name>/moon.yaml.
+func File(root, name string) string { return filepath.Join(root, "moons", name, "moon.yaml") }
+
+// moonYAML is what Write puts in a file: only the fields that are set, in
+// the order the docs use (US-10).
+type moonYAML struct {
+	APIVersion string   `yaml:"apiVersion"`
+	Name       string   `yaml:"name"`
+	Provider   string   `yaml:"provider"`
+	Auth       string   `yaml:"auth,omitempty"`
+	Model      string   `yaml:"model,omitempty"`
+	Lead       bool     `yaml:"lead,omitempty"`
+	Context    ctxYAML  `yaml:"context"`
+	Goals      Goals    `yaml:"goals"`
+	Channels   []string `yaml:"channels,omitempty"`
+	Budget     *Budget  `yaml:"budget,omitempty"`
+}
+
+type ctxYAML struct {
+	MaxTokens int     `yaml:"max_tokens"`
+	CompactAt float64 `yaml:"compact_at,omitempty"`
+}
+
+// Marshal renders a new moon (no skills, tools or scripts yet) as YAML.
+func Marshal(m Moon) ([]byte, error) {
+	y := moonYAML{
+		APIVersion: APIVersion, Name: m.Name, Provider: m.Provider, Model: m.Model, Lead: m.Lead,
+		Context: ctxYAML{MaxTokens: m.Context.MaxTokens, CompactAt: m.Context.CompactAt},
+		Goals:   m.Goals, Channels: m.Channels,
+	}
+	if m.Auth != "" && m.Auth != "subscription" {
+		y.Auth = m.Auth
+	}
+	if y.Goals.Tasks == nil {
+		y.Goals.Tasks = []string{}
+	}
+	if m.Budget.MaxTokensPerSession > 0 {
+		y.Budget = &Budget{MaxTokensPerSession: m.Budget.MaxTokensPerSession}
+	}
+	var b bytes.Buffer
+	enc := yaml.NewEncoder(&b)
+	enc.SetIndent(2)
+	if err := enc.Encode(y); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), enc.Close()
+}
+
+// Write validates a new moon and writes it to <root>/moons/<name>/moon.yaml.
+// The file is checked against the schema before it replaces anything; an
+// existing file is replaced only with overwrite (else ErrExists). Channels
+// must be declared in the root's moons.yaml (declared lists them).
+func Write(root string, m Moon, declared []string, overwrite bool) (string, error) {
+	sch, _, err := schemas()
+	if err != nil {
+		return "", err
+	}
+	file := File(root, m.Name)
+	if !overwrite {
+		if _, err := os.Stat(file); err == nil {
+			return file, ErrExists
+		}
+	}
+	b, err := Marshal(m)
+	if err != nil {
+		return "", err
+	}
+	known := map[string]bool{}
+	for _, c := range declared {
+		known[c] = true
+	}
+	res := &Result{}
+	for i, c := range m.Channels {
+		if !known[c] {
+			res.add(file, fmt.Sprintf("channels.%d", i), i18n.Sprintf("channel %s isn't declared in moons.yaml", c))
+		}
+	}
+	dir := filepath.Dir(file)
+	_, statErr := os.Stat(dir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	if statErr != nil { // made here: don't leave an empty moon folder behind on failure
+		defer func() {
+			if _, err := os.Stat(file); err != nil {
+				os.Remove(dir)
+			}
+		}()
+	}
+	tmp, err := os.CreateTemp(dir, ".moon-*.yaml")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	var check Moon
+	if !decode(tmp.Name(), sch, &check, res) || len(res.Issues) > 0 {
+		for i := range res.Issues {
+			res.Issues[i].File = file
+		}
+		return file, &InvalidError{Issues: res.Issues}
+	}
+	if err := os.Rename(tmp.Name(), file); err != nil {
+		return "", err
+	}
+	return file, nil
+}
+
+// IsInvalid reports whether err is an *InvalidError.
+func IsInvalid(err error) bool {
+	var ie *InvalidError
+	return errors.As(err, &ie)
+}

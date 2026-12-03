@@ -1,0 +1,422 @@
+package tui
+
+// US-10: the new-moon wizard. It asks for a name, provider, model, goals,
+// channels and budget, shows the moon.yaml it will write, validates it and
+// asks before overwriting. `moons new` runs it on its own; /new runs it
+// inside the app.
+
+import (
+	"errors"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+)
+
+// ProviderChoice is one provider the wizard offers, with whether it's
+// connected (from the driver's Check). Disconnected ones are shown too.
+type ProviderChoice struct {
+	Provider  string // claude, grok, opencode
+	Auth      string // subscription or api_key
+	Label     string // e.g. "claude · subscription (claude-cli)"
+	Connected bool
+	Hint      string // what to do when it isn't connected
+}
+
+// NewMoonConfig is what the wizard needs from the app.
+type NewMoonConfig struct {
+	Root      string   // the moons root the file goes in (<Root>/moons/<name>/moon.yaml)
+	Channels  []string // channels declared in moons.yaml
+	Providers func() []ProviderChoice
+	// Write saves the moon; nil uses moonspec.Write(Root, ...).
+	Write func(m moonspec.Moon, overwrite bool) (string, error)
+}
+
+// WithNewMoon turns on /new (US-10).
+func WithNewMoon(cfg NewMoonConfig) Option { return func(m *Model) { m.newMoon = &cfg } }
+
+type wizStep int
+
+const (
+	stepName wizStep = iota
+	stepProvider
+	stepModel
+	stepPurpose
+	stepTasks
+	stepChannels
+	stepBudget
+	stepReview
+)
+
+// defaultMaxTokens is the context window a new moon starts with.
+const defaultMaxTokens = 100000
+
+var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,40}$`)
+
+// Wizard is the new-moon wizard. It's a plain model: Key handles a key,
+// Lines draws it, Done says it has finished.
+type Wizard struct {
+	cfg       NewMoonConfig
+	providers []ProviderChoice
+	step      wizStep
+	text      map[wizStep]string // answers to text steps, kept when going back
+	provider  int
+	channels  map[int]bool
+	sel       int // picker cursor
+	in        textinput.Model
+	err       string
+	confirm   bool // the file exists: overwrite?
+
+	// Result, once Done.
+	Path      string
+	Cancelled bool
+	Chosen    ProviderChoice
+}
+
+// NewWizard starts the wizard. It checks the providers once, now.
+func NewWizard(cfg NewMoonConfig) *Wizard {
+	w := &Wizard{cfg: cfg, text: map[wizStep]string{}, channels: map[int]bool{}, in: textinput.New()}
+	if cfg.Providers != nil {
+		w.providers = cfg.Providers()
+	}
+	for i, p := range w.providers { // start on the first connected provider
+		if p.Connected {
+			w.provider = i
+			break
+		}
+	}
+	w.in.Focus()
+	w.enter(stepName)
+	return w
+}
+
+// Done reports whether the moon was written or the wizard cancelled.
+func (w *Wizard) Done() bool { return w.Path != "" || w.Cancelled }
+
+func (w *Wizard) isText(s wizStep) bool {
+	return s == stepName || s == stepModel || s == stepPurpose || s == stepTasks || s == stepBudget
+}
+
+// enter shows step s, restoring its earlier answer.
+func (w *Wizard) enter(s wizStep) {
+	if s == stepChannels && len(w.cfg.Channels) == 0 {
+		if s > w.step {
+			s = stepBudget
+		} else {
+			s = stepPurpose + 1 // stepTasks
+		}
+	}
+	w.step, w.err, w.confirm = s, "", false
+	switch s {
+	case stepProvider:
+		w.sel = w.provider
+	case stepChannels:
+		w.sel = 0
+	}
+	if w.isText(s) {
+		w.in.SetValue(w.text[s])
+		w.in.CursorEnd()
+	}
+}
+
+// Key handles one key press: Enter goes on, Shift+Tab goes back, Esc
+// cancels; pickers move with ↑/↓ and Space picks a channel.
+func (w *Wizard) Key(msg tea.KeyPressMsg) tea.Cmd {
+	k := msg.String()
+	if w.confirm {
+		switch k {
+		case "y":
+			w.save(true)
+		case "n", "esc":
+			w.confirm = false
+			w.enter(stepName) // pick another name
+		}
+		return nil
+	}
+	switch k {
+	case "esc":
+		w.Cancelled = true
+		return nil
+	case "shift+tab":
+		if w.isText(w.step) {
+			w.text[w.step] = w.in.Value()
+		}
+		if w.step > stepName {
+			w.enter(w.step - 1)
+		}
+		return nil
+	case "enter":
+		w.next()
+		return nil
+	}
+	switch w.step {
+	case stepProvider, stepChannels:
+		n := len(w.providers)
+		if w.step == stepChannels {
+			n = len(w.cfg.Channels)
+		}
+		switch k {
+		case "up":
+			w.sel = max(w.sel-1, 0)
+		case "down":
+			w.sel = min(w.sel+1, max(n-1, 0))
+		case "space":
+			if w.step == stepChannels {
+				w.channels[w.sel] = !w.channels[w.sel]
+			}
+		}
+		return nil
+	case stepReview:
+		return nil
+	}
+	var cmd tea.Cmd
+	w.in, cmd = w.in.Update(msg)
+	w.err = ""
+	return cmd
+}
+
+// next checks the current answer and moves on.
+func (w *Wizard) next() {
+	if w.isText(w.step) {
+		v := strings.TrimSpace(w.in.Value())
+		switch w.step {
+		case stepName:
+			if !namePattern.MatchString(v) {
+				w.err = i18n.T("use 2-41 lowercase letters, digits and dashes, starting with a letter or digit")
+				return
+			}
+		case stepPurpose:
+			if v == "" {
+				w.err = i18n.T("say in one line what this moon is for")
+				return
+			}
+		case stepTasks: // the schema wants at least one
+			if strings.Trim(v, "; ") == "" {
+				w.err = i18n.T("name at least one task")
+				return
+			}
+		case stepBudget:
+			if v != "" {
+				if n, err := strconv.Atoi(strings.ReplaceAll(v, "_", "")); err != nil || n <= 0 {
+					w.err = i18n.T("type a number of tokens, or leave it empty for no limit")
+					return
+				}
+			}
+		}
+		w.text[w.step] = v
+	}
+	switch w.step {
+	case stepProvider:
+		if len(w.providers) == 0 {
+			w.err = i18n.T("no provider is available")
+			return
+		}
+		w.provider = w.sel
+	case stepReview:
+		w.save(false)
+		return
+	}
+	w.enter(w.step + 1)
+}
+
+// Moon is the moon the answers describe.
+func (w *Wizard) Moon() moonspec.Moon {
+	m := moonspec.Moon{
+		APIVersion: moonspec.APIVersion, Name: w.text[stepName], Model: w.text[stepModel],
+		Context: moonspec.Context{MaxTokens: defaultMaxTokens},
+		Goals:   moonspec.Goals{Purpose: w.text[stepPurpose], Tasks: []string{}},
+	}
+	if w.provider < len(w.providers) {
+		p := w.providers[w.provider]
+		m.Provider, m.Auth = p.Provider, p.Auth
+	}
+	for _, t := range strings.Split(w.text[stepTasks], ";") {
+		if t = strings.TrimSpace(t); t != "" {
+			m.Goals.Tasks = append(m.Goals.Tasks, t)
+		}
+	}
+	for i, c := range w.cfg.Channels {
+		if w.channels[i] {
+			m.Channels = append(m.Channels, c)
+		}
+	}
+	if n, err := strconv.Atoi(strings.ReplaceAll(w.text[stepBudget], "_", "")); err == nil {
+		m.Budget.MaxTokensPerSession = n
+	}
+	return m
+}
+
+func (w *Wizard) save(overwrite bool) {
+	write := w.cfg.Write
+	if write == nil {
+		write = func(m moonspec.Moon, ow bool) (string, error) {
+			return moonspec.Write(w.cfg.Root, m, w.cfg.Channels, ow)
+		}
+	}
+	path, err := write(w.Moon(), overwrite)
+	switch {
+	case errors.Is(err, moonspec.ErrExists):
+		w.confirm = true
+	case err != nil:
+		w.err = err.Error()
+	default:
+		w.Path = path
+		if w.provider < len(w.providers) {
+			w.Chosen = w.providers[w.provider]
+		}
+	}
+}
+
+var stepTitles = map[wizStep]string{
+	stepName:     "Name",
+	stepProvider: "Provider",
+	stepModel:    "Model",
+	stepPurpose:  "Purpose",
+	stepTasks:    "Tasks",
+	stepChannels: "Channels",
+	stepBudget:   "Budget",
+	stepReview:   "Review",
+}
+
+var stepHelp = map[wizStep]string{
+	stepName:     "lowercase, digits and dashes, e.g. moon-ui",
+	stepModel:    "leave empty to use the provider's default",
+	stepPurpose:  "one line: what this moon is for",
+	stepTasks:    "what it does, separated by ;",
+	stepBudget:   "max tokens per session; empty means no limit",
+	stepChannels: "Space picks; none is fine",
+	stepProvider: "a disconnected provider can be picked; log in before using the moon",
+}
+
+// Lines draws the wizard in width w.
+func (w *Wizard) Lines(width int) []string {
+	total := int(stepReview) + 1
+	out := []string{styleMoon.Render(fit(i18n.Sprintf("New moon · %d/%d %s", int(w.step)+1, total, i18n.T(stepTitles[w.step])), width))}
+	if h, ok := stepHelp[w.step]; ok {
+		out = append(out, styleNote.Render(fit(i18n.T(h), width)))
+	}
+	switch w.step {
+	case stepProvider:
+		var opts []string
+		for _, p := range w.providers {
+			if p.Connected {
+				opts = append(opts, p.Label+"  ✓ "+i18n.T("connected"))
+			} else {
+				opts = append(opts, p.Label+"  ✗ "+i18n.T("not connected"))
+			}
+		}
+		out = append(out, pickerRows(opts, w.sel, false, nil, width)...)
+		if w.sel < len(w.providers) && !w.providers[w.sel].Connected {
+			out = append(out, styleWarn.Render(fit(w.loginHint(w.providers[w.sel]), width)))
+		}
+	case stepChannels:
+		out = append(out, pickerRows(w.cfg.Channels, w.sel, true, w.channels, width)...)
+	case stepReview:
+		b, _ := moonspec.Marshal(w.Moon())
+		for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+			out = append(out, fit("  "+l, width))
+		}
+	default:
+		out = append(out, fit("> "+w.in.Value()+"▍", width))
+	}
+	if w.err != "" {
+		out = append(out, styleError.Render(fit("✗ "+w.err, width)))
+	}
+	switch {
+	case w.confirm:
+		out = append(out, styleApprove.Render(fit(i18n.Sprintf("%s already exists. Overwrite it? [y] yes · [n] pick another name", w.text[stepName]), width)))
+	case w.step == stepReview:
+		out = append(out, styleNote.Render(fit(i18n.T("Enter writes the file · Shift+Tab back · Esc cancel"), width)))
+	default:
+		out = append(out, styleNote.Render(fit(i18n.T("Enter next · Shift+Tab back · Esc cancel"), width)))
+	}
+	return out
+}
+
+func (w *Wizard) loginHint(p ProviderChoice) string {
+	login := i18n.Sprintf("%s isn't connected: run `moons login %s`", p.Provider, p.Provider)
+	if p.Hint != "" && !strings.Contains(p.Hint, "moons login") {
+		return login + " (" + p.Hint + ")"
+	}
+	return login
+}
+
+// DoneMessage is what to tell the user after the wizard.
+func (w *Wizard) DoneMessage() string {
+	if w.Cancelled {
+		return i18n.T("No moon was created.")
+	}
+	msg := i18n.Sprintf("Wrote %s.", w.Path)
+	if !w.Chosen.Connected && w.Chosen.Provider != "" {
+		msg += " " + w.loginHint(w.Chosen)
+	}
+	return msg
+}
+
+// WizardProgram runs the wizard full screen (`moons new`).
+type WizardProgram struct {
+	W             *Wizard
+	width, height int
+}
+
+// Init implements tea.Model.
+func (p *WizardProgram) Init() tea.Cmd { return nil }
+
+// Update implements tea.Model.
+func (p *WizardProgram) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		p.width, p.height = msg.Width, msg.Height
+	case tea.KeyPressMsg:
+		if msg.String() == "ctrl+c" {
+			p.W.Cancelled = true
+			return p, tea.Quit
+		}
+		cmd := p.W.Key(msg)
+		if p.W.Done() {
+			return p, tea.Quit
+		}
+		return p, cmd
+	}
+	return p, nil
+}
+
+// View implements tea.Model.
+func (p *WizardProgram) View() tea.View {
+	w := p.width
+	if w <= 0 {
+		w = 80
+	}
+	return tea.NewView(styleBorder.Width(w).Render(strings.Join(p.W.Lines(w-2), "\n")) + "\n")
+}
+
+func init() {
+	registerCommand("new", "/new", func(m *Model, args []string) error {
+		if m.newMoon == nil {
+			return i18n.New("creating moons isn't available here")
+		}
+		if len(args) > 0 {
+			return usageErr(commands["new"])
+		}
+		m.wiz = NewWizard(*m.newMoon)
+		return nil
+	})
+}
+
+// overlayLines is what covers the bottom of the chat: the wizard, else the
+// palette.
+func (m *Model) overlayLines(w int) []string {
+	if m.wiz != nil {
+		lines := m.wiz.Lines(w)
+		if h := m.vp.Height(); len(lines) > h {
+			lines = lines[len(lines)-h:]
+		}
+		return append(lines, make([]string, max(m.vp.Height()-len(lines), 0))...)
+	}
+	return m.paletteLines(w)
+}

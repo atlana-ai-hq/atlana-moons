@@ -126,6 +126,8 @@ func (a *App) Run(args []string) int {
 		return a.validate(rest[1:])
 	case "ls":
 		return a.ls(rest[1:])
+	case "new":
+		return a.newMoon(rest[1:])
 	case "usage":
 		return a.usageReport(rest[1:])
 	case "permission-mcp": // internal: claude starts it for approvals
@@ -150,6 +152,7 @@ Commands:
   logout <provider>           stop moons from using a provider
   validate [root] [--json]    check moon files (default: global and ./.moons)
   ls [--root dir] [--json]    list moons and where they come from
+  new [--global]              create a moon with a short wizard
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens used per moon, channel or group
   help                        show this help

@@ -93,10 +93,12 @@ type Model struct {
 	feeds    map[string]*feed
 	queue    []approval // permission requests, oldest first (US-5)
 
-	hist        history     // sent prompts, for ↑ and ↓
-	grp         Groups      // nil: no groups (US-8)
-	usageReport UsageReport // nil: /usage is off (US-13)
-	pal         palette     // the / list and argument prompts (US-12)
+	hist        history        // sent prompts, for ↑ and ↓
+	grp         Groups         // nil: no groups (US-8)
+	usageReport UsageReport    // nil: /usage is off (US-13)
+	pal         palette        // the / list and argument prompts (US-12)
+	newMoon     *NewMoonConfig // nil: /new is off (US-10)
+	wiz         *Wizard        // the /new wizard while it's open
 	groupLimits group.Limits
 	groupIDs    []string
 	gviews      map[string]*groupView
@@ -274,6 +276,15 @@ func (m *Model) currentName() string {
 func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.approvalKey(msg) {
 		return m, nil
+	}
+	if m.wiz != nil && msg.String() != "ctrl+c" {
+		cmd := m.wiz.Key(msg)
+		if m.wiz.Done() {
+			m.note(m.currentName(), roleNote, m.wiz.DoneMessage())
+			m.wiz = nil
+		}
+		m.refresh()
+		return m, cmd
 	}
 	if m.paletteKey(msg.String()) {
 		return m, nil
@@ -607,7 +618,7 @@ func (m *Model) status() string {
 // Render returns the screen as a string (the View content).
 func (m *Model) Render() string {
 	mainH := m.height - 1
-	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(overlay(m.vp.View(), m.paletteLines(m.vp.Width())))
+	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(overlay(m.vp.View(), m.overlayLines(m.vp.Width())))
 	prompt := styleFocus.Width(m.vp.Width() + 2).Render(m.promptView())
 	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)
 	side := m.sidebar(lipgloss.Height(right))

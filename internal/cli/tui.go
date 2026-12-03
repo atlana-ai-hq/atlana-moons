@@ -157,9 +157,10 @@ func (a *App) runTUI() (code int) {
 	}
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
+	newCfg, _ := a.newMoonConfig(false)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels), tui.WithGroups(groups, limits),
+	model := tui.New(moons, tui.WithContext(ctx), tui.WithScriptApprovals(approvals), tui.WithChannels(channels), tui.WithGroups(groups, limits), tui.WithNewMoon(newCfg),
 		tui.WithUsage(func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) }))
 	defer func() {
 		// A panic outside Bubble Tea's own handler: Bubble Tea has already
