@@ -47,6 +47,8 @@ Commands:
                               print the Constellations entry for a moon (sends nothing)
   constellations check [file] validate a constellations.json
   serve [--root dir]          run the project's moons with no TUI, for "moons attach"
+  attach [user@host] [--root dir]
+                              open the TUI on a running "moons serve", here or over ssh
   remove <moon> | --pack <pack> --from <moon>
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
@@ -75,6 +77,8 @@ Comandos:
                               mostra o item do Constellations para um moon (não envia nada)
   constellations check [file] valida um constellations.json
   serve [--root dir]          roda os moons do projeto sem TUI, para o "moons attach"
+  attach [user@host] [--root dir]
+                              abre a TUI num "moons serve" rodando, aqui ou via ssh
   remove <moon> | --pack <pack> --from <moon>
                               remove o que o add instalou
   usage [--since 7d] [--by moon|channel|group] [--json]

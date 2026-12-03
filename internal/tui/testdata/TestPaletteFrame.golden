@@ -8,8 +8,8 @@
 │                        ││  /budget <tokens>|end  raise the token budget (or… │
 │                        ││  /channel <#name>  open a channel                  │
 │                        ││  /close  close the group                           │
+│                        ││  /detach  leave the server running and close this… │
 │                        ││  /edit  change a proposed group before opening it  │
-│                        ││  /extend [turns]  let a group stopped at a limit … │
 │                        ││↑/↓ choose · Enter pick · Tab fill · Esc close      │
 │                        │╰────────────────────────────────────────────────────╯
 │                        │╭────────────────────────────────────────────────────╮

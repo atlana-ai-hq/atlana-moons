@@ -183,7 +183,10 @@ func (a *App) runOn(sess session.Session, log *slog.Logger) (code int) {
 	newCfg, _ := a.newMoonConfig(false)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	opts := append(session.Options(ctx, sess), tui.WithNewMoon(newCfg))
+	opts := session.Options(ctx, sess)
+	if sess.Attached() == "" { // the wizard writes moon files on this machine
+		opts = append(opts, tui.WithNewMoon(newCfg))
+	}
 	model := tui.New(sess.Moons(), opts...)
 	defer func() {
 		// A panic outside Bubble Tea's own handler: Bubble Tea has already
@@ -197,7 +200,19 @@ func (a *App) runOn(sess session.Session, log *slog.Logger) (code int) {
 	run := a.RunProgram
 	if run == nil {
 		run = func(m tea.Model) error {
-			_, err := tea.NewProgram(m).Run()
+			p := tea.NewProgram(m)
+			if r, ok := sess.(interface{ Done() <-chan struct{} }); ok {
+				finished := make(chan struct{})
+				defer close(finished)
+				go func() {
+					select {
+					case <-r.Done(): // the server went away
+						p.Quit()
+					case <-finished:
+					}
+				}()
+			}
+			_, err := p.Run()
 			return err
 		}
 	}

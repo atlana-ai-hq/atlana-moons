@@ -34,7 +34,6 @@ type pending struct {
 	decide   func(allow bool)
 }
 
-
 // Start reads the session's events until ctx ends.
 func (s *Server) Start(ctx context.Context) {
 	s.mu.Lock()

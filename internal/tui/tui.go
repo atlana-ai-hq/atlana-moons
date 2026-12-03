@@ -72,21 +72,22 @@ type chat struct {
 
 // Model is the root Bubble Tea model.
 type Model struct {
-	attached string // US-16: host of the attached session, "" when local
-	moons    []Moon
-	sel      int
-	chats    map[string]*chat
-	vp       viewport.Model
-	ta       textarea.Model
-	width    int
-	height   int
-	dirty    bool
-	ticking  bool
-	md       *glamour.TermRenderer
-	mdW      int
-	plain    bool // no markdown rendering (tests)
-	ctx      context.Context
-	us6      us6State
+	attached  string // US-16: host of the attached session, "" when local
+	detaching bool   // /detach was run
+	moons     []Moon
+	sel       int
+	chats     map[string]*chat
+	vp        viewport.Model
+	ta        textarea.Model
+	width     int
+	height    int
+	dirty     bool
+	ticking   bool
+	md        *glamour.TermRenderer
+	mdW       int
+	plain     bool // no markdown rendering (tests)
+	ctx       context.Context
+	us6       us6State
 
 	bus      Channels // nil: no channels
 	channels []moonspec.Channel
@@ -300,6 +301,10 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 	switch msg.String() {
 	case "ctrl+c":
+		if m.attached != "" {
+			// Attached: leave the server's turns and approvals alone.
+			return m, tea.Quit
+		}
 		m.denyAll()
 		for _, mo := range m.moons {
 			mo.Cancel()
@@ -370,6 +375,9 @@ func (m *Model) send() tea.Cmd {
 			return nil
 		}
 		m.ta.Reset()
+		if m.detaching { // /detach (US-16)
+			return tea.Quit
+		}
 		if m.props.prefill != "" { // /edit (US-14)
 			m.ta.SetValue(m.props.prefill)
 			m.props.prefill = ""

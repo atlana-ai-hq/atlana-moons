@@ -184,7 +184,7 @@ func splitFirst(args []string) (string, []string) {
 
 func needsValue(flag string) bool {
 	f := strings.TrimLeft(flag, "-")
-	return (f == "to" || f == "from" || f == "pack") && !strings.Contains(flag, "=")
+	return (f == "to" || f == "from" || f == "pack" || f == "root") && !strings.Contains(flag, "=")
 }
 
 // remove is `moons remove <moon>` or `moons remove --pack <pack> --from <moon>`.

@@ -143,6 +143,8 @@ func (a *App) Run(args []string) int {
 		return a.add(rest[1:])
 	case "search":
 		return a.search(rest[1:])
+	case "attach":
+		return a.attach(rest[1:])
 	case "serve":
 		return a.serve(rest[1:])
 	case "publish":
@@ -186,6 +188,8 @@ Commands:
                               print the Constellations entry for a moon (sends nothing)
   constellations check [file] validate a constellations.json
   serve [--root dir]          run the project's moons with no TUI, for "moons attach"
+  attach [user@host] [--root dir]
+                              open the TUI on a running "moons serve", here or over ssh
   remove <moon> | --pack <pack> --from <moon>
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
