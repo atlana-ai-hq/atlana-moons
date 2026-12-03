@@ -112,6 +112,8 @@ type Fetched struct {
 	// Constellation is the catalogue name it was installed by (US-17), "" for
 	// a github: source given directly.
 	Constellation string
+	// Catalogue is the github: source of the catalogue it came from (US-18).
+	Catalogue string
 }
 
 // Cleanup removes the temp folder.

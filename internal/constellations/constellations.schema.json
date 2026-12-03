@@ -16,7 +16,7 @@
         "properties": {
           "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"},
           "kind": {"enum": ["moon", "pack"]},
-          "source": {"type": "string", "pattern": "^github:"},
+          "source": {"type": "string", "pattern": "^(github:|\\./)"},
           "description": {"type": "string", "minLength": 1, "maxLength": 300},
           "tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}, "maxItems": 10},
           "author": {"type": "string", "maxLength": 80}

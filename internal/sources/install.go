@@ -37,6 +37,8 @@ type Entry struct {
 	Into   string   `json:"into,omitempty"`  // ...into this moon
 	// Constellation is the catalogue name it was installed by (US-17).
 	Constellation string `json:"constellation,omitempty"`
+	// Catalogue is the catalogue it was listed in (US-18).
+	Catalogue string `json:"catalogue,omitempty"`
 }
 
 // LoadLock reads <root>/moons.lock; a missing file is an empty lock.
@@ -163,7 +165,7 @@ func InstallMoons(f *Fetched, root string, declared []string, force bool) ([]str
 			keep = append(keep, e)
 		}
 	}
-	lock.Sources = append(keep, Entry{Source: f.Ref.String(), Ref: f.Ref.Ref, Commit: f.Commit, SHA256: f.SHA256, Constellation: f.Constellation, Moons: names})
+	lock.Sources = append(keep, Entry{Source: f.Ref.String(), Ref: f.Ref.Ref, Commit: f.Commit, SHA256: f.SHA256, Constellation: f.Constellation, Catalogue: f.Catalogue, Moons: names})
 	return names, saveLock(root, lock)
 }
 
@@ -229,7 +231,7 @@ func InstallPack(f *Fetched, root, moonName, moonDir string, validate func(dir s
 			keep = append(keep, e)
 		}
 	}
-	lock.Sources = append(keep, Entry{Source: f.Ref.String(), Ref: f.Ref.Ref, Commit: f.Commit, SHA256: f.SHA256, Constellation: f.Constellation, Pack: m.Name, Into: moonName})
+	lock.Sources = append(keep, Entry{Source: f.Ref.String(), Ref: f.Ref.Ref, Commit: f.Commit, SHA256: f.SHA256, Constellation: f.Constellation, Catalogue: f.Catalogue, Pack: m.Name, Into: moonName})
 	return m.Name, saveLock(root, lock)
 }
 

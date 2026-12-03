@@ -13,6 +13,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -119,7 +120,11 @@ func Parse(b []byte) (Catalogue, []string) {
 			problems = append(problems, i18n.Sprintf("%s is listed twice", e.Name))
 		}
 		seen[e.Name] = true
-		if _, err := sources.Parse(e.Source); err != nil {
+		if e.InRepo() {
+			if _, err := InRepoPath(e.Source); err != nil {
+				problems = append(problems, e.Name+": "+err.Error())
+			}
+		} else if _, err := sources.Parse(e.Source); err != nil {
 			problems = append(problems, e.Name+": "+err.Error())
 		}
 	}
@@ -135,6 +140,115 @@ func leaves(ve *jsonschema.ValidationError) []*jsonschema.ValidationError {
 		out = append(out, leaves(c)...)
 	}
 	return out
+}
+
+// InRepo says whether the entry lives inside the catalogue repo (./path, US-18).
+func (e Entry) InRepo() bool { return strings.HasPrefix(e.Source, "./") }
+
+// InRepoPath cleans "./moons/x" to "moons/x", refusing paths that leave the repo.
+func InRepoPath(s string) (string, error) {
+	p := path.Clean(strings.TrimPrefix(s, "./"))
+	if p == "." || p == ".." || strings.HasPrefix(p, "../") || path.IsAbs(p) || strings.Contains(p, "\\") {
+		return "", i18n.Errorf("source %q must stay inside the catalogue repo", s)
+	}
+	return p, nil
+}
+
+// Ref is where the entry downloads from: an in-repo entry comes from the
+// catalogue's repo at the catalogue's commit.
+func (e Entry) Ref(catalogue, commit string) (sources.Ref, error) {
+	if !e.InRepo() {
+		return sources.Parse(e.Source)
+	}
+	p, err := InRepoPath(e.Source)
+	if err != nil {
+		return sources.Ref{}, err
+	}
+	c, err := sources.Parse(catalogue)
+	if err != nil {
+		return sources.Ref{}, err
+	}
+	if c.Path != "" {
+		p = c.Path + "/" + p
+	}
+	if commit == "" {
+		commit = c.Ref
+	}
+	return sources.Ref{Owner: c.Owner, Repo: c.Repo, Path: p, Ref: commit}, nil
+}
+
+// Found is an entry and the catalogue it is in.
+type Found struct {
+	Entry
+	Catalogue string // the catalogue's github: source
+	Commit    string // the catalogue's commit
+}
+
+// Label is the catalogue as owner/repo.
+func (f Found) Label() string { return Label(f.Catalogue) }
+
+// Label shortens a catalogue source to owner/repo.
+func Label(source string) string {
+	if r, err := sources.Parse(source); err == nil {
+		return r.Owner + "/" + r.Repo
+	}
+	return source
+}
+
+// SearchAll searches every catalogue, by name then catalogue.
+func SearchAll(cats []Loaded, words []string, kind string) []Found {
+	var out []Found
+	for _, c := range cats {
+		for _, e := range c.Search(words, kind) {
+			out = append(out, Found{Entry: e, Catalogue: c.Source, Commit: c.Commit})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Catalogue < out[j].Catalogue
+	})
+	return out
+}
+
+// Lookup finds name, or owner/repo/name to pick a catalogue. A name in
+// several catalogues is an error that lists the choices.
+func Lookup(cats []Loaded, name string) (Found, error) {
+	want, only := name, ""
+	if i := strings.LastIndex(name, "/"); i >= 0 {
+		only, want = name[:i], name[i+1:]
+	}
+	var hits []Found
+	for _, c := range cats {
+		if only != "" && Label(c.Source) != only {
+			continue
+		}
+		if e, ok := c.Find(want); ok {
+			hits = append(hits, Found{Entry: e, Catalogue: c.Source, Commit: c.Commit})
+		}
+	}
+	switch len(hits) {
+	case 0:
+		return Found{}, i18n.Errorf("%s isn't in Constellations; try `moons search %s`", name, want)
+	case 1:
+		return hits[0], nil
+	}
+	var names []string
+	for _, h := range hits {
+		names = append(names, h.Label()+"/"+h.Name)
+	}
+	return Found{}, i18n.Errorf("%s is in several catalogues; pick one: %s", name, strings.Join(names, ", "))
+}
+
+// IsName says whether s names a catalogue entry (name or owner/repo/name)
+// rather than a github: source.
+func IsName(s string) bool {
+	if strings.HasPrefix(s, "github:") || strings.Contains(s, "//") || strings.Contains(s, ":") {
+		return false
+	}
+	n := strings.Count(s, "/")
+	return n == 0 || n == 2
 }
 
 // Find returns the entry named name.
