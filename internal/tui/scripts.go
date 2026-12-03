@@ -42,6 +42,10 @@ func (a *ScriptApprovals) Approve(ctx context.Context, req scripts.Request) (boo
 	}
 }
 
+// Requests is the stream of approval requests, for a server that relays
+// them to its clients instead of a TUI (US-16).
+func (a *ScriptApprovals) Requests() <-chan ScriptApprovalMsg { return a.reqs }
+
 // WithScriptApprovals shows script approval requests and answers them.
 func WithScriptApprovals(a *ScriptApprovals) Option { return func(m *Model) { m.us6.approvals = a } }
 

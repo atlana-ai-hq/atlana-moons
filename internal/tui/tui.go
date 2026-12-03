@@ -72,20 +72,21 @@ type chat struct {
 
 // Model is the root Bubble Tea model.
 type Model struct {
-	moons   []Moon
-	sel     int
-	chats   map[string]*chat
-	vp      viewport.Model
-	ta      textarea.Model
-	width   int
-	height  int
-	dirty   bool
-	ticking bool
-	md      *glamour.TermRenderer
-	mdW     int
-	plain   bool // no markdown rendering (tests)
-	ctx     context.Context
-	us6     us6State
+	attached string // US-16: host of the attached session, "" when local
+	moons    []Moon
+	sel      int
+	chats    map[string]*chat
+	vp       viewport.Model
+	ta       textarea.Model
+	width    int
+	height   int
+	dirty    bool
+	ticking  bool
+	md       *glamour.TermRenderer
+	mdW      int
+	plain    bool // no markdown rendering (tests)
+	ctx      context.Context
+	us6      us6State
 
 	bus      Channels // nil: no channels
 	channels []moonspec.Channel
@@ -113,6 +114,9 @@ func WithContext(ctx context.Context) Option { return func(m *Model) { m.ctx = c
 
 // PlainText turns off markdown rendering (used by golden tests).
 func PlainText() Option { return func(m *Model) { m.plain = true } }
+
+// WithAttached marks the TUI as attached to a session on host (US-16).
+func WithAttached(host string) Option { return func(m *Model) { m.attached = host } }
 
 // New builds the model for the given moons.
 func New(moons []Moon, opts ...Option) *Model {
@@ -604,6 +608,18 @@ func (m *Model) sidebar(h int) string {
 }
 
 func (m *Model) status() string {
+	if m.attached == "" {
+		return m.baseStatus()
+	}
+	tag := styleStatus.Render(" " + i18n.Sprintf("attached to %s", m.attached) + " ·")
+	w := m.width
+	m.width -= lipgloss.Width(tag)
+	s := m.baseStatus()
+	m.width = w
+	return tag + s
+}
+
+func (m *Model) baseStatus() string {
 	mo := m.current()
 	if c, ok := m.currentChannel(); ok {
 		return m.channelStatus(c)

@@ -34,3 +34,10 @@ func init() {
 		"%s is valid: %d entries":                                                                                        "%s é válido: %d itens",
 	})
 }
+
+// US-16.
+func init() {
+	add(map[string]string{
+		"attached to %s": "conectado a %s",
+	})
+}
