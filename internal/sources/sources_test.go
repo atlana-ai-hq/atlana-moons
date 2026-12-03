@@ -143,9 +143,9 @@ func TestFetchPinsAndUsesTheToken(t *testing.T) {
 		file{name: "moons-0123/"},
 		file{name: "moons-0123/moon.yaml", body: moon("moon-ui")},
 		file{name: "moons-0123/scripts/lint.sh", body: "#!/bin/sh\n", mode: 0o755},
-		file{name: "moons-0123/docs/link", link: "../README"}, // a link outside the path asked for is fine
+		file{name: "moons-0123/docs/link", link: "../README"}, // the whole repo was asked for, so this link is refused
 	))
-	f, err := fetch(t, g, "github:acme/moons@main")
+	_, err := fetch(t, g, "github:acme/moons@main")
 	if err == nil {
 		t.Fatal("a link inside the requested folder (the whole repo here) must be refused")
 	}
@@ -153,7 +153,7 @@ func TestFetchPinsAndUsesTheToken(t *testing.T) {
 		file{name: "moons-0123/moon.yaml", body: moon("moon-ui")},
 		file{name: "moons-0123/scripts/lint.sh", body: "#!/bin/sh\n", mode: 0o755},
 	)
-	f, err = fetch(t, g, "github:acme/moons@main")
+	f, err := fetch(t, g, "github:acme/moons@main")
 	if err != nil {
 		t.Fatal(err)
 	}
