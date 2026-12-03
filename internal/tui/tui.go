@@ -507,6 +507,7 @@ var (
 )
 
 func (m *Model) markdown(s string) string {
+	s = cleanText(s)
 	if m.plain {
 		return s
 	}
@@ -557,19 +558,19 @@ func (m *Model) refresh() {
 	for _, e := range c.entries {
 		switch e.role {
 		case roleUser:
-			b.WriteString(styleUser.Render(i18n.T("you")) + "\n" + wrap.Render(e.text) + "\n\n")
+			b.WriteString(styleUser.Render(i18n.T("you")) + "\n" + wrap.Render(cleanText(e.text)) + "\n\n")
 		case roleMoon:
 			b.WriteString(styleMoon.Render(mo.Name()) + "\n" + m.markdown(e.text) + "\n\n")
 		case roleNote:
-			b.WriteString(styleNote.Render("· "+e.text) + "\n\n")
+			b.WriteString(styleNote.Render("· "+cleanText(e.text)) + "\n\n")
 		case roleError:
-			b.WriteString(styleError.Render("✗ "+e.text) + "\n\n")
+			b.WriteString(styleError.Render("✗ "+cleanText(e.text)) + "\n\n")
 		case roleToolCall, roleToolResult:
 			b.WriteString(renderTool(e, w) + "\n\n")
 		}
 	}
 	if c.live {
-		b.WriteString(styleMoon.Render(mo.Name()) + "\n" + wrap.Render(c.streaming.String()+"▍") + "\n")
+		b.WriteString(styleMoon.Render(mo.Name()) + "\n" + wrap.Render(cleanText(c.streaming.String())+"▍") + "\n")
 	}
 	atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
 	m.vp.SetContent(strings.TrimRight(b.String(), "\n"))

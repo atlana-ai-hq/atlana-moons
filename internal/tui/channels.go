@@ -188,9 +188,10 @@ func (m *Model) channelContent(c moonspec.Channel) string {
 	if c.Purpose != "" {
 		head += " · " + c.Purpose
 	}
+	head = cleanText(head)
 	b.WriteString(lipgloss.NewStyle().Bold(true).Render(head) + "\n")
 	members := m.bus.Members(c.Name)
-	list := strings.Join(members, ", ")
+	list := cleanText(strings.Join(members, ", "))
 	if list == "" {
 		list = i18n.T("none")
 	}
@@ -200,6 +201,7 @@ func (m *Model) channelContent(c moonspec.Channel) string {
 		b.WriteString(styleNote.Render("· "+i18n.T("no messages yet")) + "\n")
 	}
 	for _, e := range f.items {
+		e.from, e.text = cleanText(e.from), cleanText(e.text)
 		switch e.role {
 		case roleMoon:
 			b.WriteString(styleMoon.Render(e.from) + "\n" + wrap.Render(e.text) + "\n\n")
@@ -219,7 +221,7 @@ func (m *Model) channelSidebar() string {
 	var b strings.Builder
 	b.WriteString("\n" + styleHeading.Render(i18n.T("Channels")) + "\n")
 	for i, c := range m.channels {
-		line := c.Name
+		line := cleanText(c.Name)
 		if lipgloss.Width(line) > sidebarWidth-4 {
 			line = line[:sidebarWidth-5] + "…"
 		}
