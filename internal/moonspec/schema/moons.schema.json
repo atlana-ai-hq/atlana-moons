@@ -18,6 +18,7 @@
         }
       }
     },
+    "constellations": {"type": "string", "pattern": "^github:"},
     "groups": {
       "type": "object",
       "additionalProperties": false,

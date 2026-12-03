@@ -104,6 +104,9 @@ type Settings struct {
 	Channels   []Channel `yaml:"channels" json:"channels,omitempty"`
 	Defaults   Defaults  `yaml:"defaults" json:"defaults,omitempty"`
 	Groups     Groups    `yaml:"groups" json:"groups,omitempty"`
+	// Constellations is the catalogue of shared moons and packs (US-17), a
+	// github: source; "" means constellations.Default.
+	Constellations string `yaml:"constellations" json:"constellations,omitempty"`
 }
 
 // Groups are settings for group proposals (US-14).
@@ -359,6 +362,9 @@ func loadSettings(dir string, res *Result) {
 	}
 	if s.Defaults.Group.MaxTokens != 0 {
 		res.Settings.Defaults.Group.MaxTokens = s.Defaults.Group.MaxTokens
+	}
+	if s.Constellations != "" {
+		res.Settings.Constellations = s.Constellations
 	}
 	if s.Groups.MaxProposalsPerHour != 0 {
 		res.Settings.Groups.MaxProposalsPerHour = s.Groups.MaxProposalsPerHour
