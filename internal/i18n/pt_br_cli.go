@@ -38,8 +38,11 @@ Commands:
   ls [--root dir] [--json] [--sources]
                               list moons and where they come from (--sources: what add pinned)
   new [--global]              create a moon with a short wizard
-  add <source> [--to moon] [--global] [--force]
+  add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
+                              or by name from Constellations
+  search [words] [--kind moon|pack]
+                              find shared moons and packs in Constellations
   remove <moon> | --pack <pack> --from <moon>
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
@@ -59,8 +62,11 @@ Comandos:
   ls [--root dir] [--json] [--sources]
                               lista os moons e de onde eles vêm (--sources: o que o add fixou)
   new [--global]              cria um moon com um assistente curto
-  add <source> [--to moon] [--global] [--force]
+  add <source|name> [--to moon] [--global] [--force] [--yes]
                               instala moons, ou um pack num moon, de github:owner/repo//path@ref
+                              ou pelo nome, do Constellations
+  search [words] [--kind moon|pack]
+                              procura moons e packs compartilhados no Constellations
   remove <moon> | --pack <pack> --from <moon>
                               remove o que o add instalou
   usage [--since 7d] [--by moon|channel|group] [--json]

@@ -1,0 +1,107 @@
+package cli
+
+import (
+	"bufio"
+	"context"
+	"flag"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/constellations"
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+)
+
+// Constellations (US-17): the shared catalogue of moons and packs.
+
+func (a *App) loader() *constellations.Loader {
+	l := &constellations.Loader{Fetcher: a.fetcher()}
+	if a.Env.DataDir != "" {
+		l.Cache = filepath.Join(a.Env.DataDir, "cache", "constellations.json")
+	}
+	return l
+}
+
+// catalogue loads the catalogue, saying when it came from an old cache.
+func (a *App) catalogue(source string, refresh bool) (constellations.Loaded, bool) {
+	c, err := a.loader().Load(context.Background(), source, refresh)
+	if err != nil {
+		a.errorf(i18n.Sprintf("can't read Constellations: %v", err))
+		return c, false
+	}
+	if c.Stale {
+		fmt.Fprintln(a.Stderr, i18n.Sprintf("offline: using the Constellations catalogue from %s ago", time.Since(c.Fetched).Round(time.Minute)))
+	}
+	return c, true
+}
+
+// confirm asks a yes/no question on stdin; anything but y is no.
+func (a *App) confirm(q string) bool {
+	fmt.Fprint(a.Stderr, q)
+	if a.Stdin == nil {
+		fmt.Fprintln(a.Stderr)
+		return false
+	}
+	line, _ := bufio.NewReader(a.Stdin).ReadString('\n')
+	ans := strings.ToLower(strings.TrimSpace(line))
+	return ans == "y" || ans == "yes" || ans == "s" || ans == "sim"
+}
+
+func orUnknown(s string) string {
+	if s == "" {
+		return i18n.T("an unknown author")
+	}
+	return s
+}
+
+// search is `moons search <words> [--kind moon|pack] [--json] [--refresh]`.
+func (a *App) search(args []string) int {
+	fs := flag.NewFlagSet("search", flag.ContinueOnError)
+	fs.SetOutput(a.Stderr)
+	kind := fs.String("kind", "", i18n.T("only moons or only packs"))
+	asJSON := fs.Bool("json", false, i18n.T("print JSON"))
+	refresh := fs.Bool("refresh", false, i18n.T("download the Constellations catalogue again"))
+	var words []string
+	var flags []string
+	for _, x := range args { // words and flags in any order
+		if strings.HasPrefix(x, "-") || (len(flags) > 0 && flags[len(flags)-1] == "--kind") {
+			flags = append(flags, x)
+		} else {
+			words = append(words, x)
+		}
+	}
+	if err := fs.Parse(flags); err != nil || fs.NArg() > 0 || (*kind != "" && *kind != constellations.KindMoon && *kind != constellations.KindPack) {
+		a.errorf(i18n.T("usage: moons search [words] [--kind moon|pack] [--json] [--refresh]"))
+		return ExitInvalid
+	}
+	res, ok := a.load(a.roots(""))
+	if !ok {
+		return ExitError
+	}
+	cat, ok := a.catalogue(res.Settings.Constellations, *refresh)
+	if !ok {
+		return ExitError
+	}
+	found := cat.Search(words, *kind)
+	if *asJSON {
+		if found == nil {
+			found = []constellations.Entry{}
+		}
+		a.printJSON(found)
+		return ExitOK
+	}
+	if len(found) == 0 {
+		fmt.Fprintln(a.Stdout, i18n.T("nothing in Constellations matches"))
+		return ExitOK
+	}
+	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, i18n.T("NAME\tKIND\tDESCRIPTION\tTAGS\tSOURCE"))
+	for _, e := range found {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", e.Name, e.Kind, e.Description, strings.Join(e.Tags, ","), e.Source)
+	}
+	tw.Flush()
+	fmt.Fprintln(a.Stdout, i18n.T("Install one with `moons add <name>` (packs: `moons add <name> --to <moon>`)."))
+	return ExitOK
+}

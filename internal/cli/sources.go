@@ -8,6 +8,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/constellations"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/sources"
@@ -63,19 +64,43 @@ func (a *App) add(args []string) int {
 	to := fs.String("to", "", i18n.T("install a pack into this moon"))
 	global := fs.Bool("global", false, i18n.T("install into the global folder instead of ./.moons"))
 	force := fs.Bool("force", false, i18n.T("replace what is already installed"))
+	yes := fs.Bool("yes", false, i18n.T("install a Constellations entry without asking"))
+	refresh := fs.Bool("refresh", false, i18n.T("download the Constellations catalogue again"))
 	src, rest := splitFirst(args)
 	if err := fs.Parse(rest); err != nil || src == "" || fs.NArg() > 0 {
-		a.errorf(i18n.T("usage: moons add <source> [--to moon] [--global] [--force]"))
-		return ExitInvalid
-	}
-	ref, err := sources.Parse(src)
-	if err != nil {
-		a.errorf(err.Error())
+		a.errorf(i18n.T("usage: moons add <source|name> [--to moon] [--global] [--force] [--yes]"))
 		return ExitInvalid
 	}
 	res, ok := a.load(a.roots(""))
 	if !ok {
 		return ExitError
+	}
+	// A plain name is looked up in Constellations (US-17).
+	var entry *constellations.Entry
+	if !strings.ContainsAny(src, ":/") { // a source has github: or a slash
+		cat, ok := a.catalogue(res.Settings.Constellations, *refresh)
+		if !ok {
+			return ExitError
+		}
+		e, found := cat.Find(src)
+		if !found {
+			a.errorf(i18n.Sprintf("%s isn't in Constellations; try `moons search %s`", src, src))
+			return ExitInvalid
+		}
+		switch {
+		case e.Kind == constellations.KindPack && *to == "":
+			a.errorf(i18n.Sprintf("%s is a pack: add it to a moon with `moons add %s --to <moon>`", e.Name, e.Name))
+			return ExitInvalid
+		case e.Kind == constellations.KindMoon && *to != "":
+			a.errorf(i18n.Sprintf("%s is a moon, not a pack: leave out --to", e.Name))
+			return ExitInvalid
+		}
+		entry, src = &e, e.Source
+	}
+	ref, err := sources.Parse(src)
+	if err != nil {
+		a.errorf(err.Error())
+		return ExitInvalid
 	}
 	var declared []string
 	for _, c := range res.Settings.Channels {
@@ -101,6 +126,13 @@ func (a *App) add(args []string) int {
 	}
 	defer f.Cleanup()
 	short := f.Commit[:12]
+	if entry != nil {
+		f.Constellation = entry.Name
+		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s? Its content is untrusted and its scripts will ask before they run. [y/N] ", entry.Name, entry.Kind, orUnknown(entry.Author), ref.String(), short)) {
+			fmt.Fprintln(a.Stdout, i18n.T("Nothing was installed."))
+			return ExitOK
+		}
+	}
 
 	if *to == "" {
 		names, err := sources.InstallMoons(f, root, declared, *force)

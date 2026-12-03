@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "constellations.schema.json",
+  "title": "constellations.json (v1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "entries"],
+  "properties": {
+    "v": {"const": 1},
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "source", "description"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"},
+          "kind": {"enum": ["moon", "pack"]},
+          "source": {"type": "string", "pattern": "^github:"},
+          "description": {"type": "string", "minLength": 1, "maxLength": 300},
+          "tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}, "maxItems": 10},
+          "author": {"type": "string", "maxLength": 80}
+        }
+      }
+    }
+  }
+}

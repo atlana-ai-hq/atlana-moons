@@ -109,6 +109,9 @@ type Fetched struct {
 	SHA256 string // of the downloaded tarball
 	Root   string // the temp folder (remove it with Cleanup)
 	Dir    string // Root joined with Ref.Path
+	// Constellation is the catalogue name it was installed by (US-17), "" for
+	// a github: source given directly.
+	Constellation string
 }
 
 // Cleanup removes the temp folder.

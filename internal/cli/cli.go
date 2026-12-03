@@ -139,6 +139,8 @@ func (a *App) Run(args []string) int {
 		return a.newMoon(rest[1:])
 	case "add":
 		return a.add(rest[1:])
+	case "search":
+		return a.search(rest[1:])
 	case "remove":
 		return a.remove(rest[1:])
 	case "usage":
@@ -167,8 +169,11 @@ Commands:
   ls [--root dir] [--json] [--sources]
                               list moons and where they come from (--sources: what add pinned)
   new [--global]              create a moon with a short wizard
-  add <source> [--to moon] [--global] [--force]
+  add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
+                              or by name from Constellations
+  search [words] [--kind moon|pack]
+                              find shared moons and packs in Constellations
   remove <moon> | --pack <pack> --from <moon>
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
