@@ -75,6 +75,8 @@ type App struct {
 	Drivers []provider.Driver
 	// RunProgram runs the TUI (tests replace it); nil starts Bubble Tea.
 	RunProgram func(tea.Model) error
+	// ServeContext ends `moons serve` (tests cancel it); nil runs until a signal.
+	ServeContext context.Context
 }
 
 func (a *App) drivers() []provider.Driver {
@@ -141,6 +143,8 @@ func (a *App) Run(args []string) int {
 		return a.add(rest[1:])
 	case "search":
 		return a.search(rest[1:])
+	case "serve":
+		return a.serve(rest[1:])
 	case "publish":
 		return a.publish(rest[1:])
 	case "constellations":
@@ -181,6 +185,7 @@ Commands:
   publish <moon> --source github:…
                               print the Constellations entry for a moon (sends nothing)
   constellations check [file] validate a constellations.json
+  serve [--root dir]          run the project's moons with no TUI, for "moons attach"
   remove <moon> | --pack <pack> --from <moon>
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]

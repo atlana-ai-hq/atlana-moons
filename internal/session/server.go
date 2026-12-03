@@ -1,0 +1,423 @@
+package session
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"strconv"
+	"sync"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
+	"github.com/atlana-ai-hq/atlana-moons/internal/group"
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
+)
+
+// Server shares one Local session with any number of clients (US-16). It
+// is the only reader of the session's event streams and fans every event
+// out to every client. Approvals go to all clients; the first answer wins.
+// With no client attached they wait: nothing is approved by default.
+type Server struct {
+	Sess *Local
+	Log  *slog.Logger
+
+	mu      sync.Mutex
+	clients map[*conn]bool
+	pending map[string]*pending // approvals not answered yet, by id
+	seq     int
+}
+
+type pending struct {
+	approval Approval
+	decide   func(allow bool)
+}
+
+
+// Start reads the session's events until ctx ends.
+func (s *Server) Start(ctx context.Context) {
+	s.mu.Lock()
+	s.clients = map[*conn]bool{}
+	s.pending = map[string]*pending{}
+	s.mu.Unlock()
+	for _, m := range s.Sess.MoonList {
+		go s.pumpMoon(ctx, m)
+	}
+	if g := s.Sess.GroupManager; g != nil {
+		go func() {
+			for {
+				select {
+				case e, ok := <-g.Events():
+					if !ok {
+						return
+					}
+					if info, ok := g.Get(e.Group); ok {
+						e.Info = info // clients cache group state from events
+					}
+					s.broadcast(TypeGroup, FromGroupEvent(e))
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
+	}
+	if b := s.Sess.Bus; b != nil {
+		for _, c := range b.Channels() {
+			msgs, stop := b.Subscribe(c.Name)
+			go func(name string) {
+				defer stop()
+				for {
+					select {
+					case m, ok := <-msgs:
+						if !ok {
+							return
+						}
+						s.broadcast(TypeChannel, ChannelPost{Channel: name, Msg: m})
+					case <-ctx.Done():
+						return
+					}
+				}
+			}(c.Name)
+		}
+	}
+	if a := s.Sess.ScriptAsk; a != nil {
+		go func() {
+			for {
+				select {
+				case req := <-a.Requests():
+					r := req
+					s.ask(Approval{Kind: ApprovalScript, Script: &r.Request}, func(allow bool) { r.Reply <- allow })
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
+	}
+}
+
+func (s *Server) nextID(prefix string) string {
+	s.seq++
+	return prefix + strconv.Itoa(s.seq)
+}
+
+func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
+	for {
+		select {
+		case e, ok := <-m.Events():
+			if !ok {
+				return
+			}
+			permID := ""
+			if e.Perm != nil {
+				s.mu.Lock()
+				permID = s.nextID("perm-")
+				s.mu.Unlock()
+				w := FromMoonEvent(e, permID)
+				reply := e.Perm.Reply
+				s.register(Approval{ID: permID, Kind: ApprovalPermission, Perm: &w}, reply)
+			}
+			s.broadcast(TypeMoon, MoonUpdate{Event: FromMoonEvent(e, permID), State: m.State(), Total: m.Usage()})
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+func (s *Server) register(a Approval, decide func(bool)) {
+	s.mu.Lock()
+	s.pending[a.ID] = &pending{approval: a, decide: decide}
+	s.mu.Unlock()
+}
+
+// ask registers a script approval and sends it to every client.
+func (s *Server) ask(a Approval, decide func(bool)) {
+	s.mu.Lock()
+	a.ID = s.nextID("script-")
+	s.mu.Unlock()
+	s.register(a, decide)
+	s.broadcast(TypeApproval, a)
+}
+
+// answer decides an approval; a late answer (already decided) is ignored.
+func (s *Server) answer(a Answer) bool {
+	s.mu.Lock()
+	p, ok := s.pending[a.RequestID]
+	delete(s.pending, a.RequestID)
+	s.mu.Unlock()
+	if !ok {
+		return false
+	}
+	p.decide(a.Allow)
+	s.broadcast(TypeDecided, Decided(a))
+	return true
+}
+
+func (s *Server) broadcast(typ string, body any) {
+	s.mu.Lock()
+	clients := make([]*conn, 0, len(s.clients))
+	for c := range s.clients {
+		clients = append(clients, c)
+	}
+	s.mu.Unlock()
+	for _, c := range clients {
+		if err := c.send("", typ, body, ""); err != nil {
+			s.drop(c)
+		}
+	}
+}
+
+func (s *Server) drop(c *conn) {
+	s.mu.Lock()
+	delete(s.clients, c)
+	s.mu.Unlock()
+	c.rw.Close()
+}
+
+// Clients is how many clients are attached.
+func (s *Server) Clients() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.clients)
+}
+
+func (s *Server) snapshot() Snapshot {
+	snap := Snapshot{Limits: s.Sess.GroupLimits, Moons: []MoonInfo{}, Channels: []ChannelInfo{}, Groups: []group.Info{}, Approvals: []Approval{}}
+	for _, m := range s.Sess.MoonList {
+		snap.Moons = append(snap.Moons, MoonInfo{Spec: m.Spec(), State: m.State(), Usage: m.Usage()})
+	}
+	snap.Channels = s.channels()
+	if g := s.Sess.GroupManager; g != nil {
+		snap.Groups = append(snap.Groups, g.List()...)
+	}
+	s.mu.Lock()
+	for _, p := range s.pending {
+		snap.Approvals = append(snap.Approvals, p.approval)
+	}
+	s.mu.Unlock()
+	return snap
+}
+
+func (s *Server) channels() []ChannelInfo {
+	out := []ChannelInfo{}
+	if b := s.Sess.Bus; b != nil {
+		for _, c := range b.Channels() {
+			out = append(out, ChannelInfo{Channel: c, Members: b.Members(c.Name)})
+		}
+	}
+	return out
+}
+
+// Serve talks to one client until it disconnects. Detaching never stops
+// the session.
+func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
+	c := newConn(rw)
+	defer rw.Close()
+	hello, err := c.read()
+	if err != nil {
+		return err
+	}
+	if hello.Type != TypeHello {
+		_ = c.send("", TypeRefused, nil, i18n.T("expected hello"))
+		return i18n.New("expected hello")
+	}
+	if hello.V != Version {
+		err := versionError(hello.V)
+		_ = c.send("", TypeRefused, nil, err.Error())
+		return err
+	}
+	// Register before taking the snapshot, so no event falls between them
+	// (a client may see an event twice, never miss one).
+	s.mu.Lock()
+	s.clients[c] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.clients, c)
+		s.mu.Unlock()
+	}()
+	if s.Log != nil {
+		h, _ := decode[Hello](hello)
+		s.Log.Info("client attached", "client", h.Client)
+	}
+	if err := c.send("", TypeWelcome, s.snapshot(), ""); err != nil {
+		return err
+	}
+	for {
+		e, err := c.read()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return err
+		}
+		body, err := s.handle(ctx, e)
+		errText := ""
+		if err != nil {
+			errText = err.Error()
+		}
+		if err := c.send(e.ID, TypeResult, body, errText); err != nil {
+			return err
+		}
+	}
+}
+
+func decode[T any](e Envelope) (T, error) {
+	var v T
+	if err := json.Unmarshal(e.Body, &v); err != nil {
+		return v, i18n.Errorf("bad %s request: %v", e.Type, err)
+	}
+	return v, nil
+}
+
+func (s *Server) moon(name string) (tui.Moon, error) {
+	for _, m := range s.Sess.MoonList {
+		if m.Name() == name {
+			return m, nil
+		}
+	}
+	return nil, i18n.Errorf("there is no moon %q", name)
+}
+
+func (s *Server) groups() (tui.Groups, error) {
+	if s.Sess.GroupManager == nil {
+		return nil, i18n.New("groups aren't available")
+	}
+	return s.Sess.GroupManager, nil
+}
+
+func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
+	switch e.Type {
+	case ReqSend:
+		r, err := decode[SendReq](e)
+		if err != nil {
+			return nil, err
+		}
+		m, err := s.moon(r.Moon)
+		if err != nil {
+			return nil, err
+		}
+		return nil, m.Send(ctx, r.Text)
+	case ReqCancel:
+		r, err := decode[MoonReq](e)
+		if err != nil {
+			return nil, err
+		}
+		m, err := s.moon(r.Moon)
+		if err != nil {
+			return nil, err
+		}
+		m.Cancel()
+		return nil, nil
+	case ReqAnswer:
+		r, err := decode[Answer](e)
+		if err != nil {
+			return nil, err
+		}
+		return s.answer(r), nil
+	case ReqUsage:
+		r, err := decode[UsageReq](e)
+		if err != nil {
+			return nil, err
+		}
+		if s.Sess.Report == nil {
+			return nil, i18n.New("usage isn't available")
+		}
+		return s.Sess.Report(r.By)
+	}
+	if b := s.Sess.Bus; b != nil {
+		switch e.Type {
+		case ReqHistory:
+			r, err := decode[ChannelReq](e)
+			if err != nil {
+				return nil, err
+			}
+			return b.History(r.Channel)
+		case ReqInvite:
+			r, err := decode[InviteReq](e)
+			if err != nil {
+				return nil, err
+			}
+			if err := b.Invite(r.Moon, r.Channel); err != nil {
+				return nil, err
+			}
+			s.broadcast(TypeChannels, s.channels())
+			return nil, nil
+		case ReqPost:
+			r, err := decode[ChannelPost](e)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.decidedProposal(b, r); err != nil {
+				return nil, err
+			}
+			return nil, b.Post(r.Channel, r.Msg)
+		}
+	}
+	g, err := s.groups()
+	if err != nil {
+		return nil, err
+	}
+	switch e.Type {
+	case ReqGroupOpen:
+		r, err := decode[GroupOpenReq](e)
+		if err != nil {
+			return nil, err
+		}
+		return g.Open(ctx, r.Spec)
+	case ReqGroupClose:
+		r, err := decode[GroupCloseReq](e)
+		if err != nil {
+			return nil, err
+		}
+		return nil, g.Close(r.ID, r.Reason)
+	case ReqGroupExtend:
+		r, err := decode[GroupExtendReq](e)
+		if err != nil {
+			return nil, err
+		}
+		return nil, g.Extend(ctx, r.ID, r.Turns, r.Tokens)
+	case ReqGroupResume:
+		r, err := decode[GroupReq](e)
+		if err != nil {
+			return nil, err
+		}
+		return nil, g.Resume(ctx, r.ID)
+	case ReqGroupTranscript:
+		r, err := decode[GroupReq](e)
+		if err != nil {
+			return nil, err
+		}
+		return g.Transcript(r.ID), nil
+	case ReqGroupSummarize:
+		r, err := decode[GroupReq](e)
+		if err != nil {
+			return nil, err
+		}
+		return nil, g.SummarizeGroup(ctx, r.ID)
+	}
+	return nil, i18n.Errorf("unknown request %q", e.Type)
+}
+
+// decidedProposal refuses a second decision on a group proposal: the first
+// client to answer wins.
+func (s *Server) decidedProposal(b tui.Channels, r ChannelPost) error {
+	p := r.Msg.Proposal
+	if p == nil || p.Status == bus.ProposalPending || r.Msg.From != bus.User {
+		return nil
+	}
+	hist, err := b.History(r.Channel)
+	if err != nil {
+		return nil
+	}
+	status := bus.ProposalStatus("")
+	for _, m := range hist {
+		if m.Proposal != nil && m.Proposal.ID == p.ID {
+			status = m.Proposal.Status
+		}
+	}
+	if status != "" && status != bus.ProposalPending {
+		return i18n.Errorf("that group proposal was already %s", status)
+	}
+	return nil
+}

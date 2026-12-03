@@ -38,6 +38,26 @@ func init() {
 // US-16.
 func init() {
 	add(map[string]string{
-		"attached to %s": "conectado a %s",
+		"attached to %s":    "conectado a %s",
+		"%s isn't a folder": "%s não é uma pasta",
+		"the project folder (default: the current one)":      "a pasta do projeto (padrão: a atual)",
+		"usage: moons serve [--root dir]":                    "uso: moons serve [--root pasta]",
+		"a server already runs for this project (%s)":        "já há um servidor rodando para este projeto (%s)",
+		"serving %d moons on %s; attach with `moons attach`": "servindo %d moons em %s; conecte com `moons attach`",
+		"server stopped": "servidor parado",
+		"unexpected message from the other side: %v":                                          "mensagem inesperada do outro lado: %v",
+		"protocol mismatch: this side speaks v%d, the other v%d; upgrade moons so both match": "protocolo incompatível: este lado fala v%d, o outro v%d; atualize o moons para que os dois batam",
+		"the connection to the server closed":                                                 "a conexão com o servidor fechou",
+		"the server closed the connection before answering":                                   "o servidor fechou a conexão antes de responder",
+		"unexpected %q from the server":                                                       "%q inesperado do servidor",
+		"another attached terminal denied an approval request":                                "outro terminal conectado negou um pedido de aprovação",
+		"another attached terminal allowed an approval request":                               "outro terminal conectado permitiu um pedido de aprovação",
+		"the server didn't answer in time":                                                    "o servidor não respondeu a tempo",
+		"expected hello":                                                                      "esperava hello",
+		"bad %s request: %v":                                                                  "pedido %s inválido: %v",
+		"there is no moon %q":                                                                 "não existe o moon %q",
+		"usage isn't available":                                                               "o uso não está disponível",
+		"unknown request %q":                                                                  "pedido desconhecido %q",
+		"that group proposal was already %s":                                                  "essa proposta de grupo já foi %s",
 	})
 }
