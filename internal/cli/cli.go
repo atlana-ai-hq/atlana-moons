@@ -26,6 +26,8 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/anthropicapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/claudecli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/cliproc"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/geminiapi"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/geminicli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/grokcli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/openaiapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/opencodecli"
@@ -87,6 +89,8 @@ func (a *App) drivers() []provider.Driver {
 		&xaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
 		&openaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
+		&geminicli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
+		&geminiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 	}
 }
 

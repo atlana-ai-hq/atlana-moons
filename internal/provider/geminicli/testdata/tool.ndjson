@@ -1,0 +1,4 @@
+{"event":"init","init":{}}
+{"event":"step_update","step_update":{"step_type":"tool_call","text_delta":"ran list_dir"}}
+{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"done"}}
+{"event":"result","result":{"status":"SUCCESS","response":"done","usage":{"input_tokens":1,"output_tokens":1}}}

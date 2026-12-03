@@ -5,3 +5,5 @@ grok      subscription  connected      grok-cli 1.0.97
 grok      api_key       connected      xai-api keychain
 opencode  subscription  connected      opencode-cli 1.18.31
 openai    api_key       not_logged_in  run `moons login --api-key openai`, or set OPENAI_API_KEY
+gemini    subscription  error          `agy --version` failed: unexpected call /fake/bin/agy
+gemini    api_key       not_logged_in  run `moons login --api-key gemini`, or set GEMINI_API_KEY

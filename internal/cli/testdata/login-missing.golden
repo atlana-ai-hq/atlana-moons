@@ -5,3 +5,5 @@ grok      subscription  not_installed  install the Grok CLI, or use an API key
 grok      api_key       error          API keys need a keychain; use subscription mode
 opencode  subscription  not_installed  install opencode (https://opencode.ai), or use an API key
 openai    api_key       error          API keys need a keychain; use subscription mode
+gemini    subscription  not_installed  install the Antigravity CLI (agy), or use an API key
+gemini    api_key       error          API keys need a keychain; use subscription mode

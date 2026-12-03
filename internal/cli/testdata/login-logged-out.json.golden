@@ -41,5 +41,19 @@
     "mode": "api_key",
     "state": "error",
     "hint": "API keys need a keychain; use subscription mode"
+  },
+  {
+    "provider": "gemini",
+    "driver": "gemini-cli",
+    "mode": "subscription",
+    "state": "not_installed",
+    "hint": "install the Antigravity CLI (agy), or use an API key"
+  },
+  {
+    "provider": "gemini",
+    "driver": "gemini-api",
+    "mode": "api_key",
+    "state": "error",
+    "hint": "API keys need a keychain; use subscription mode"
   }
 ]
