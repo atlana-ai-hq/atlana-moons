@@ -88,9 +88,24 @@ func (d *Driver) allowed(ctx context.Context, ask bool) error {
 // send the transcript (and, on the same host, the key) somewhere else.
 func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
+// metadataIPs are cloud instance metadata services (AWS, GCP, Azure, ...
+// use 169.254.169.254; AWS IPv6 uses fd00:ec2::254). They are link-local or
+// private but hand out credentials, so they are never treated as local:
+// they need the operator's approval like any remote endpoint.
+var metadataIPs = []net.IP{net.ParseIP("169.254.169.254"), net.ParseIP("fd00:ec2::254")}
+
+func isMetadataIP(ip net.IP) bool {
+	for _, m := range metadataIPs {
+		if ip.Equal(m) {
+			return true
+		}
+	}
+	return false
+}
+
 // privateIP is the address rule for local endpoints.
 func privateIP(ip net.IP) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
+	return (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()) && !isMetadataIP(ip)
 }
 
 // guardedDial resolves the host itself and dials only a checked address.
@@ -188,7 +203,7 @@ func private(host string) bool {
 		return true
 	}
 	ip := net.ParseIP(host)
-	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
+	return ip != nil && privateIP(ip)
 }
 
 func (d *Driver) key() string {

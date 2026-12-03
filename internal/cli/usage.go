@@ -50,9 +50,9 @@ func (a *App) usageReport(args []string) int {
 	var total usage.Row
 	total.CostKnown = true
 	for _, r := range rows {
-		name := r.Name
+		name := cell(r.Name)
 		if r.Label != "" {
-			name = r.Label + " (" + r.Name + ")"
+			name = cell(r.Label) + " (" + cell(r.Name) + ")"
 		}
 		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%s\n", name, r.In, r.Out, r.Tokens(), cost(r))
 		total.In += r.In

@@ -1,6 +1,7 @@
 package group
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -67,5 +68,30 @@ func TestAppendTurnWritesRegularFile(t *testing.T) {
 	turns, err := readTurns(filepath.Join(dir, "groups", "g1", "transcript.jsonl"))
 	if err != nil || len(turns) != 1 || turns[0].Text != "hi" {
 		t.Fatalf("turns = %+v, err = %v", turns, err)
+	}
+}
+
+// Audit run 2 (rv-store): a symlinked groups/ folder made Open write
+// group.json outside the state folder.
+func TestOpenRefusesSymlinkedGroupsFolder(t *testing.T) {
+	base := t.TempDir()
+	st := filepath.Join(base, "state")
+	outside := filepath.Join(base, "outside")
+	for _, d := range []string{st, outside} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(outside, filepath.Join(st, "groups")); err != nil {
+		t.Fatal(err)
+	}
+	m := &Manager{Dir: st, Members: func(n string) (Member, bool) { return &fake{name: n}, true }}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := m.Open(ctx, Spec{Topic: "t", Members: []string{"a", "b"}}); err == nil {
+		t.Fatal("Open wrote through a symlinked groups folder")
+	}
+	if ents, _ := os.ReadDir(outside); len(ents) != 0 {
+		t.Fatalf("wrote outside the state folder: %v", ents)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/session"
+	"github.com/atlana-ai-hq/atlana-moons/internal/termtext"
 )
 
 // attach is `moons attach [user@host] [--root dir]` and `moons attach
@@ -70,13 +71,13 @@ func (a *App) attach(args []string) int {
 		if stderr != nil && strings.TrimSpace(stderr.String()) != "" {
 			msg += "\n" + strings.TrimSpace(stderr.String())
 		}
-		a.errorf(msg)
+		a.errorf(termtext.Clean(msg))
 		return ExitError
 	}
 	defer rem.Close()
 	code := a.runOn(rem, log)
 	if err := rem.Err(); err != nil {
-		a.errorf(i18n.Sprintf("the connection to the server was lost: %v", err))
+		a.errorf(i18n.Sprintf("the connection to the server was lost: %v", termtext.Clean(err.Error())))
 		return ExitError
 	}
 	if code == ExitOK {

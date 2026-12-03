@@ -83,7 +83,10 @@ boundaries it keeps. A way to cross one of them is a vulnerability.
   list and (for a vendored pack) the pack's `mcp.json` are hashed; before the
   first turn that would start a new or changed server, `moons` asks you (in
   the TUI, or in an attached client under `moons serve`). An approved,
-  unchanged server doesn't ask again. A declined server is left out of that
+  unchanged server doesn't ask again. The prompt quotes the command and
+  each arg, and shows the values of env vars that change what runs (`PATH`,
+  `NODE_OPTIONS`, `LD_*`, `DYLD_*`, `PYTHON*`); other env values stay
+  hidden. A declined server is left out of that
   turn's `--mcp-config` and `--allowedTools`, and the moon is told. Approvals
   live in your data dir (`approvals/<project>/<moon>/mcp.lock.json`, HMAC
   signed, like script approvals) and are forgotten when the moon is
@@ -95,15 +98,25 @@ boundaries it keeps. A way to cross one of them is a vulnerability.
 - Subscriptions go only through each provider's official CLI (for example
   `claude`). `moons` never reads, copies or refreshes a CLI's credentials and
   never prints account details.
-- `opencode` runs in an empty temporary folder (removed after each turn) with
-  a deny-all permission config (`edit`, `bash` and `webfetch` set to `deny`,
-  passed in `OPENCODE_CONFIG_CONTENT` and `OPENCODE_PERMISSION`). `grok` and
-  `gemini` also run in an empty temporary folder.
+- `opencode` runs in a fresh run folder inside a private (0700) folder under
+  the user's state dir (`<state>/atlana-moons/run`), removed after each turn.
+  The run folder holds only an empty `.git` folder, so opencode's upward
+  search for project config stops there. The config passed in
+  `OPENCODE_CONFIG_CONTENT` denies every tool (`"*": "deny"` plus `edit`,
+  `bash`, `webfetch`, `read`, `glob`, `grep`, `list`, `task`, `websearch`,
+  `codesearch`, `external_directory` and `todowrite` by name) and sets
+  `"mcp": {}`; `OPENCODE_PERMISSION` repeats the permissions.
+  `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` and `XDG_CONFIG_HOME` are removed
+  from its environment; `HOME`, `XDG_DATA_HOME`, `PATH` and the rest stay so
+  it finds its login. `grok` uses the same private parent; `gemini` runs in
+  an empty temporary folder.
 - A `provider: local` moon's `endpoint:` gets the transcript and
   `LOCAL_API_KEY` only if it is local (loopback, private or link-local; a
   name such as `box.local` must resolve to such an address when it is
   dialed, so DNS rebinding can't move it to a public host) or you approved
-  that URL on the moon's first turn. Redirects are never followed.
+  that URL on the moon's first turn. Cloud metadata addresses
+  (`169.254.169.254`, `fd00:ec2::254`) are never treated as local. Redirects
+  are never followed.
 - **Current limitation:** these confinements rely on each CLI honouring its
   documented flags and config; they were checked with unit tests and stubs,
   and the owner tests with the real `claude` and `opencode` CLIs are still

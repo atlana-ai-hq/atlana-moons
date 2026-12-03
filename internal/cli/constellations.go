@@ -17,6 +17,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/constellations"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/termtext"
 )
 
 // Constellations (US-17): the shared catalogue of moons and packs.
@@ -121,7 +122,7 @@ func (a *App) search(args []string) int {
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, i18n.T("NAME\tKIND\tDESCRIPTION\tTAGS\tCATALOGUE"))
 	for _, f := range found {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", f.Name, f.Kind, f.Description, strings.Join(f.Tags, ","), f.Label())
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", cell(f.Name), cell(f.Kind), cell(f.Description), cell(strings.Join(f.Tags, ",")), cell(f.Label()))
 	}
 	tw.Flush()
 	fmt.Fprintln(a.Stdout, i18n.T("Install one with `moons add <name>` (packs: `moons add <name> --to <moon>`; a name in several catalogues: owner/repo/name)."))
@@ -201,6 +202,15 @@ func (a *App) publish(args []string) int {
 // The copy is staged in a fresh temp folder and renamed into place.
 func publishInto(checkout, moonDir string, e constellations.Entry, allowSecrets bool) error {
 	file := filepath.Join(checkout, constellations.File)
+	parent := filepath.Join(checkout, "moons")
+	// A link at either path would send the copy or the catalogue outside
+	// the checkout.
+	if err := realOrMissing(file, false); err != nil {
+		return err
+	}
+	if err := realOrMissing(parent, true); err != nil {
+		return err
+	}
 	cat := constellations.Catalogue{V: 1, Entries: []constellations.Entry{}}
 	if b, err := os.ReadFile(file); err == nil {
 		c, problems := constellations.Parse(b)
@@ -223,7 +233,6 @@ func publishInto(checkout, moonDir string, e constellations.Entry, allowSecrets 
 			return i18n.Errorf("%s holds files that look like secrets: %s; remove them or pass --allow-secret-files", moonDir, strings.Join(secrets, ", "))
 		}
 	}
-	parent := filepath.Join(checkout, "moons")
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
@@ -255,7 +264,36 @@ func publishInto(checkout, moonDir string, e constellations.Entry, allowSecrets 
 	if err != nil {
 		return err
 	}
+	if err := realOrMissing(file, false); err != nil {
+		return err
+	}
 	return os.WriteFile(file, append(b, '\n'), 0o644)
+}
+
+// realOrMissing refuses p when it exists and is a symbolic link or not a
+// real folder (dir) or regular file (!dir).
+func realOrMissing(p string, dir bool) error {
+	fi, err := os.Lstat(p)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if dir && !fi.IsDir() {
+		return i18n.Errorf("%s is a link or not a real folder; refusing to write through it", p)
+	}
+	if !dir && !fi.Mode().IsRegular() {
+		return i18n.Errorf("%s is a link or not a regular file; refusing to write through it", p)
+	}
+	return nil
+}
+
+// cell makes remote text (a catalogue entry's fields) safe for one table
+// cell: escape sequences, control and format characters are dropped and
+// line breaks and tabs become spaces.
+func cell(s string) string {
+	return strings.Join(strings.Fields(termtext.Clean(s)), " ")
 }
 
 func mustJSON(v any) []byte {
@@ -296,8 +334,17 @@ func (a *App) constellationsCmd(args []string) int {
 // isSecretName reports whether a file name looks like it holds a secret.
 func isSecretName(name string) bool {
 	n := strings.ToLower(name)
-	return strings.HasPrefix(n, ".env") || strings.HasSuffix(n, ".pem") || strings.HasSuffix(n, ".key") ||
-		strings.HasPrefix(n, "id_") || n == "credentials.json"
+	switch n {
+	case "credentials", "credentials.json", ".npmrc", ".netrc", ".pypirc":
+		return true
+	}
+	for _, ext := range []string{".pem", ".key", ".p12", ".pfx", ".ppk", ".jks"} {
+		if strings.HasSuffix(n, ext) {
+			return true
+		}
+	}
+	return strings.HasPrefix(n, ".env") || strings.HasPrefix(n, "id_") ||
+		strings.HasPrefix(n, "service-account") && strings.HasSuffix(n, ".json")
 }
 
 // secretFiles lists the files under dir (relative, slash separated) whose

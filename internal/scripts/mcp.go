@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -21,7 +22,19 @@ type MCPRequest struct {
 	Command string   `json:"command"`
 	Args    []string `json:"args,omitempty"`
 	EnvKeys []string `json:"env_keys,omitempty"`
-	Pack    string   `json:"pack,omitempty"`
+	// EnvShown holds the values of the env vars that change which program
+	// runs or how (see ShowEnvValue); other values stay hidden.
+	EnvShown map[string]string `json:"env_shown,omitempty"`
+	Pack     string            `json:"pack,omitempty"`
+}
+
+// ShowEnvValue reports whether the approval prompt shows an env var's
+// value: PATH, NODE_OPTIONS, LD_*, DYLD_* and PYTHON* pick or change the
+// program that runs, so the user must see them. Other values may be
+// secrets and stay hidden.
+func ShowEnvValue(key string) bool {
+	k := strings.ToUpper(key)
+	return k == "PATH" || k == "NODE_OPTIONS" || strings.HasPrefix(k, "LD_") || strings.HasPrefix(k, "DYLD_") || strings.HasPrefix(k, "PYTHON")
 }
 
 // MCPDeclined is an MCP server left out of a turn, and why.
@@ -149,9 +162,18 @@ func (g *MCPGate) Filter(ctx context.Context, servers []moonspec.MCPServer) ([]m
 		s := first[name]
 		keys := envKeys[name]
 		sort.Strings(keys)
+		var shown map[string]string
+		for k, v := range s.Env {
+			if ShowEnvValue(k) {
+				if shown == nil {
+					shown = map[string]string{}
+				}
+				shown[k] = v
+			}
+		}
 		yes, err := g.Approve(ctx, Request{
 			Moon: g.Moon, Hash: hash, Changed: seen,
-			MCP: &MCPRequest{Server: name, Command: s.Command, Args: slices.Clone(s.Args), EnvKeys: keys, Pack: s.Pack},
+			MCP: &MCPRequest{Server: name, Command: s.Command, Args: slices.Clone(s.Args), EnvKeys: keys, EnvShown: shown, Pack: s.Pack},
 		})
 		switch {
 		case err != nil:

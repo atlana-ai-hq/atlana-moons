@@ -13,7 +13,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,17 +31,28 @@ type Driver struct {
 	Run      cliproc.Runner
 	Timeout  time.Duration     // per probe; default 10 s
 	Command  cliproc.Commander // builds the streaming command; nil uses exec.Command
-	TempDir  string            // parent of the empty run folder; "" uses os.TempDir()
+	TempDir  string            // private (0700) parent of the empty run folder; "" uses os.TempDir()
 }
 
-// DenyConfig is the opencode config every run gets: the agent may not edit
-// files, run a shell or fetch the web. A moon on opencode is chat-only.
-const DenyConfig = `{"permission":{"edit":"deny","bash":"deny","webfetch":"deny"}}`
+// DenyPermission denies every opencode tool: "*" first, then each known
+// tool by name in case a later opencode version stops honouring the
+// wildcard for one of them.
+const DenyPermission = `{"*":"deny","edit":"deny","bash":"deny","webfetch":"deny","read":"deny","glob":"deny","grep":"deny","list":"deny","task":"deny","websearch":"deny","codesearch":"deny","external_directory":"deny","todowrite":"deny"}`
 
-// confine runs cmd in dir with the deny-all permission config. The config
-// goes through OPENCODE_CONFIG_CONTENT (opencode's inline config, merged
-// last) and OPENCODE_PERMISSION; the rest of the environment is inherited so
-// opencode still finds its login.
+// DenyConfig is the opencode config every run gets: every tool is denied
+// and no MCP server is configured. A moon on opencode is chat-only.
+const DenyConfig = `{"permission":` + DenyPermission + `,"mcp":{}}`
+
+// strippedEnv are variables that would point opencode at another config
+// (or a config folder) than the inline deny config; they are dropped.
+// HOME, XDG_DATA_HOME and PATH stay so opencode still finds its login.
+var strippedEnv = []string{"OPENCODE_CONFIG_CONTENT", "OPENCODE_PERMISSION", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME"}
+
+// confine runs cmd in dir with the deny-all config. The config goes
+// through OPENCODE_CONFIG_CONTENT (opencode's inline config, merged last)
+// and OPENCODE_PERMISSION; variables that select another config are
+// removed, and the rest of the environment is inherited so opencode still
+// finds its login.
 func confine(cmd *exec.Cmd, dir string) {
 	env := cmd.Env
 	if env == nil {
@@ -47,13 +60,30 @@ func confine(cmd *exec.Cmd, dir string) {
 	}
 	out := make([]string, 0, len(env)+2)
 	for _, kv := range env {
-		if strings.HasPrefix(kv, "OPENCODE_CONFIG_CONTENT=") || strings.HasPrefix(kv, "OPENCODE_PERMISSION=") {
+		name, _, _ := strings.Cut(kv, "=")
+		if slices.Contains(strippedEnv, name) {
 			continue
 		}
 		out = append(out, kv)
 	}
-	cmd.Env = append(out, "OPENCODE_CONFIG_CONTENT="+DenyConfig, `OPENCODE_PERMISSION={"edit":"deny","bash":"deny","webfetch":"deny"}`)
+	cmd.Env = append(out, "OPENCODE_CONFIG_CONTENT="+DenyConfig, "OPENCODE_PERMISSION="+DenyPermission)
 	cmd.Dir = dir // an empty folder: nothing of the project to read or write
+}
+
+// runDir makes the empty run folder inside the private parent, with an
+// empty .git folder so opencode's upward search for project config
+// (opencode.json, .opencode/) stops there instead of reaching a shared
+// temp folder or the user's home.
+func runDir(parent string) (string, error) {
+	dir, err := cliproc.RunDir(parent, "moons-opencode-")
+	if err != nil {
+		return "", err
+	}
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o700); err != nil {
+		_ = os.RemoveAll(dir)
+		return "", err
+	}
+	return dir, nil
 }
 
 // ID implements provider.Driver.
@@ -161,7 +191,7 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	if command == nil {
 		command = exec.Command
 	}
-	dir, err := os.MkdirTemp(d.TempDir, "moons-opencode-")
+	dir, err := runDir(d.TempDir)
 	if err != nil {
 		return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
 	}

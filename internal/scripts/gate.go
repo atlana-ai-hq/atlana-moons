@@ -103,10 +103,12 @@ func Matches(s Script, input string) bool {
 	return false
 }
 
-// Hash identifies a script's definition, its program file and every
-// regular file in the moon folder (a sorted manifest of relative path, size
-// and sha256), so editing anything the script could call asks for approval
-// again. Symbolic links and the state dir are left out.
+// Hash identifies a script's definition, its program file and every file
+// in the moon folder (a sorted manifest of relative path, size and sha256;
+// symbolic links that stay inside the folder are recorded with their
+// target), so editing anything the script could call asks for approval
+// again. The state dir is left out. A moon whose folder holds a link that
+// leaves it is never approved or run (see Gate.unsafeLink).
 func (g *Gate) Hash(s Script) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "name=%s\x00run=%s\x00", s.Name, s.Run)
@@ -116,20 +118,32 @@ func (g *Gate) Hash(s Script) string {
 		}
 	}
 	h.Write([]byte("manifest\x00"))
-	for _, line := range g.manifest() {
+	lines, err := g.manifest()
+	for _, line := range lines {
 		h.Write([]byte(line))
+	}
+	if err != nil {
+		fmt.Fprintf(h, "unsafe\x00%s\n", err)
 	}
 	return "sha256:" + hex.EncodeToString(h.Sum(nil))
 }
 
-// manifest lists "<rel>\x00<size>\x00<sha256>\n" for every regular file in
-// the moon folder, sorted by path.
-func (g *Gate) manifest() []string {
+// manifest lists "<rel>\x00<size>\x00<sha256>\n" for every regular file
+// and "<rel>\x00link\x00<target>\n" for every symbolic link in the moon
+// folder, sorted by path. It returns an error for a link that resolves
+// outside the moon folder (or can't be resolved): the hash can't cover what
+// such a link points at.
+func (g *Gate) manifest() ([]string, error) {
 	dir := g.Runner.MoonDir
 	if dir == "" {
-		return nil
+		return nil, nil
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, fmt.Errorf("refused: %w", err)
 	}
 	var out []string
+	var unsafe error
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			out = append(out, fmt.Sprintf("%s\x00error\n", p))
@@ -141,21 +155,55 @@ func (g *Gate) manifest() []string {
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() { // symlinks, devices, sockets
+		rel, _ := filepath.Rel(dir, p)
+		rel = filepath.ToSlash(rel)
+		if d.Type()&fs.ModeSymlink != 0 {
+			target, err := os.Readlink(p)
+			if err == nil {
+				err = linkInside(realDir, p)
+			}
+			if err != nil {
+				if unsafe == nil {
+					unsafe = fmt.Errorf("refused: the moon folder has a symbolic link that leaves it or can't be followed (%s); remove it or copy the file in", rel)
+				}
+				return nil
+			}
+			out = append(out, fmt.Sprintf("%s\x00link\x00%s\n", rel, target))
 			return nil
 		}
-		rel, _ := filepath.Rel(dir, p)
+		if !d.Type().IsRegular() { // devices, sockets, pipes
+			return nil
+		}
 		b, err := os.ReadFile(p)
 		if err != nil {
-			out = append(out, fmt.Sprintf("%s\x00unreadable\n", filepath.ToSlash(rel)))
+			out = append(out, fmt.Sprintf("%s\x00unreadable\n", rel))
 			return nil
 		}
 		sum := sha256.Sum256(b)
-		out = append(out, fmt.Sprintf("%s\x00%d\x00%x\n", filepath.ToSlash(rel), len(b), sum))
+		out = append(out, fmt.Sprintf("%s\x00%d\x00%x\n", rel, len(b), sum))
 		return nil
 	})
 	slices.Sort(out)
-	return out
+	return out, unsafe
+}
+
+// linkInside checks that the link p resolves inside realDir.
+func linkInside(realDir, p string) error {
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return err
+	}
+	r, err := filepath.Rel(realDir, real)
+	if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) || filepath.IsAbs(r) {
+		return fmt.Errorf("%s is outside the moon folder", p)
+	}
+	return nil
+}
+
+// unsafeLink reports a symbolic link in the moon folder that leaves it.
+func (g *Gate) unsafeLink() error {
+	_, err := g.manifest()
+	return err
 }
 
 // Run runs every declared script that matches input, in declaration order.
@@ -189,6 +237,9 @@ func (g *Gate) Run(ctx context.Context, input string) []Ran {
 // hash changed since it was approved (for example while the user was
 // deciding).
 func (g *Gate) recheck(s Script, hash string) error {
+	if err := g.unsafeLink(); err != nil {
+		return err
+	}
 	if !isShell(s.Run) {
 		prog, _, err := g.Runner.Command(s.Run)
 		if err != nil {
@@ -224,6 +275,9 @@ func insideDir(dir, p string) error {
 
 func (g *Gate) approved(ctx context.Context, s Script) (string, bool, string) {
 	hash := g.Hash(s)
+	if err := g.unsafeLink(); err != nil {
+		return hash, false, err.Error()
+	}
 	var known map[string]string
 	if g.Approvals != nil {
 		m, err := g.Approvals.LoadApprovals(g.Moon)

@@ -103,3 +103,14 @@ func TestMCPApprovalsDontApproveScripts(t *testing.T) {
 		t.Errorf("an MCP record approved a script: %v", got)
 	}
 }
+
+func TestShowEnvValue(t *testing.T) {
+	for k, want := range map[string]bool{
+		"PATH": true, "NODE_OPTIONS": true, "LD_PRELOAD": true, "DYLD_INSERT_LIBRARIES": true,
+		"PYTHONPATH": true, "PYTHONSTARTUP": true, "TOKEN": false, "API_KEY": false, "HOME": false,
+	} {
+		if got := ShowEnvValue(k); got != want {
+			t.Errorf("ShowEnvValue(%q) = %v", k, got)
+		}
+	}
+}
