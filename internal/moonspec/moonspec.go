@@ -104,9 +104,26 @@ type Settings struct {
 	Channels   []Channel `yaml:"channels" json:"channels,omitempty"`
 	Defaults   Defaults  `yaml:"defaults" json:"defaults,omitempty"`
 	Groups     Groups    `yaml:"groups" json:"groups,omitempty"`
-	// Constellations is the catalogue of shared moons and packs (US-17), a
-	// github: source; "" means constellations.Default.
-	Constellations string `yaml:"constellations" json:"constellations,omitempty"`
+	// Constellations are the catalogues of shared moons and packs (US-17,
+	// US-18): github: sources, searched in order; none means the public one.
+	Constellations Catalogues `yaml:"constellations" json:"constellations,omitempty"`
+}
+
+// Catalogues is a list of catalogue sources; YAML may give one string.
+type Catalogues []string
+
+// UnmarshalYAML accepts a string or a list of strings.
+func (c *Catalogues) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		*c = Catalogues{n.Value}
+		return nil
+	}
+	var list []string
+	if err := n.Decode(&list); err != nil {
+		return err
+	}
+	*c = list
+	return nil
 }
 
 // Groups are settings for group proposals (US-14).
@@ -363,7 +380,7 @@ func loadSettings(dir string, res *Result) {
 	if s.Defaults.Group.MaxTokens != 0 {
 		res.Settings.Defaults.Group.MaxTokens = s.Defaults.Group.MaxTokens
 	}
-	if s.Constellations != "" {
+	if len(s.Constellations) > 0 {
 		res.Settings.Constellations = s.Constellations
 	}
 	if s.Groups.MaxProposalsPerHour != 0 {

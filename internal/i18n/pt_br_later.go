@@ -79,3 +79,20 @@ func init() {
 		"this TUI isn't attached to a server; ctrl+c quits":                                       "esta TUI não está conectada a um servidor; ctrl+c sai",
 	})
 }
+
+// US-18: team catalogues.
+func init() {
+	add(map[string]string{
+		"offline: using %s from %s ago":            "offline: usando %s de %s atrás",
+		"NAME\tKIND\tDESCRIPTION\tTAGS\tCATALOGUE": "NOME\tTIPO\tDESCRIÇÃO\tTAGS\tCATÁLOGO",
+		"Install one with `moons add <name>` (packs: `moons add <name> --to <moon>`; a name in several catalogues: owner/repo/name).":   "Instale um com `moons add <nome>` (packs: `moons add <nome> --to <moon>`; um nome em vários catálogos: owner/repo/nome).",
+		"a catalogue checkout: copy the moon into its moons/ folder and add the entry":                                                  "um checkout de catálogo: copia o moon para a pasta moons/ dele e adiciona o item",
+		"usage: moons publish <moon> (--source github:owner/repo//path@ref | --into <catalogue checkout>) [--tags a,b] [--author name]": "uso: moons publish <moon> (--source github:owner/repo//path@ref | --into <checkout do catálogo>) [--tags a,b] [--author nome]",
+		"copied %s into %s and listed it in %s; commit it and open a pull request. Nothing was pushed.":                                 "copiei %s para %s e listei em %s; faça o commit e abra um pull request. Nada foi enviado.",
+		"%s is invalid: %s": "%s é inválido: %s",
+		"%s is already listed with source %s; change or remove that entry first":                                                       "%s já está listado com a origem %s; mude ou remova esse item antes",
+		"Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted and its scripts will ask before they run. [y/N] ": "Instalar %s (%s) de %s, vindo de %s em %s, listado em %s? O conteúdo não é confiável e os scripts vão pedir aprovação antes de rodar. [s/N] ",
+		"source %q must stay inside the catalogue repo":                                                                                "a origem %q precisa ficar dentro do repo do catálogo",
+		"%s is in several catalogues; pick one: %s":                                                                                    "%s está em vários catálogos; escolha um: %s",
+	})
+}

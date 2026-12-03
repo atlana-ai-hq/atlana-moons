@@ -55,7 +55,7 @@ func TestSearch(t *testing.T) {
 	cat, down := catalogueJSON, false
 	env := constellationsEnv(t, nil, &cat, &down)
 	code, out, errOut := run(env, "search", "lint")
-	if code != ExitOK || !strings.Contains(out, "moon-kit") || strings.Contains(out, "tools ") || !strings.Contains(out, "github:acme/kit@v1") {
+	if code != ExitOK || !strings.Contains(out, "moon-kit") || strings.Contains(out, "tools ") || !strings.Contains(out, "atlana-ai-hq/constellations") {
 		t.Fatalf("%d %q %q", code, out, errOut)
 	}
 	if _, out, _ := run(env, "search", "--kind", "pack"); !strings.Contains(out, "tools") || strings.Contains(out, "moon-kit") {
@@ -150,5 +150,107 @@ func TestConstellationsCheck(t *testing.T) {
 	}
 	if code, _, _ := run(env, "constellations"); code != ExitInvalid {
 		t.Errorf("no subcommand: %d", code)
+	}
+}
+
+// teamEnv serves the public catalogue and a private team one (acme/stars)
+// that keeps moon-team inside its own repo, plus moon-kit from acme/kit.
+func teamEnv(t *testing.T) (Env, *[]string) {
+	tb := gz(t, map[string]string{"moons/moon-kit/moon.yaml": kitMoon, "moons/moon-kit/scripts/lint.sh": "#!/bin/sh\n"})
+	team := strings.Replace(kitMoon, "moon-kit", "moon-team", 1)
+	starsTar := gz(t, map[string]string{
+		"constellations.json": `{"v":1,"entries":[
+		 {"name":"moon-team","kind":"moon","source":"./moons/moon-team","description":"Team lint."},
+		 {"name":"moon-kit","kind":"moon","source":"github:acme/kit@v1","description":"Our pinned lint kit."}]}`,
+		"moons/moon-team/moon.yaml":       team,
+		"moons/moon-team/scripts/lint.sh": "#!/bin/sh\n",
+	})
+	pubTar := gz(t, map[string]string{"constellations.json": catalogueJSON})
+	env := sourcesEnv(t, &tb)
+	env.DataDir = t.TempDir()
+	var auth []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = append(auth, r.URL.Path+" "+r.Header.Get("Authorization"))
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/repos/"):
+			w.Write([]byte(commit))
+		case r.URL.Path == "/acme/kit/tar.gz/"+commit:
+			w.Write(tb)
+		case r.URL.Path == "/acme/stars/tar.gz/"+commit:
+			w.Write(starsTar)
+		case r.URL.Path == "/atlana-ai-hq/constellations/tar.gz/"+commit:
+			w.Write(pubTar)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	u, _ := url.Parse(srv.URL)
+	env.Sources = &sources.Fetcher{API: srv.URL, Code: srv.URL, Hosts: []string{u.Host}}
+	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{"moons.yaml": "apiVersion: moons/v1\nconstellations:\n  - github:atlana-ai-hq/constellations\n  - github:acme/stars\n"})
+	return env, &auth
+}
+
+func TestTeamCatalogues(t *testing.T) {
+	env, auth := teamEnv(t)
+	code, out, errOut := run(env, "search", "lint")
+	if code != ExitOK || !strings.Contains(out, "moon-team") || !strings.Contains(out, "acme/stars") || strings.Count(out, "moon-kit ") != 2 {
+		t.Fatalf("search across both: %d %q %q", code, out, errOut)
+	}
+	// moon-kit is in both: the name alone is ambiguous.
+	if code, _, errOut := run(env, "add", "moon-kit", "--yes"); code != ExitInvalid || !strings.Contains(errOut, "acme/stars/moon-kit") {
+		t.Errorf("ambiguous: %d %q", code, errOut)
+	}
+	if code, out, errOut := run(env, "add", "acme/stars/moon-kit", "--yes"); code != ExitOK || !strings.Contains(out, "installed moon-kit") {
+		t.Fatalf("picked: %d %q %q", code, out, errOut)
+	}
+	// An in-repo entry downloads the catalogue repo at its commit.
+	if code, out, errOut := run(env, "add", "moon-team", "--yes"); code != ExitOK || !strings.Contains(out, "installed moon-team from github:acme/stars//moons/moon-team@"+commit) {
+		t.Fatalf("in-repo: %d %q %q", code, out, errOut)
+	}
+	b, _ := os.ReadFile(filepath.Join(env.Cwd, ".moons", "moons.lock"))
+	if !strings.Contains(string(b), `"catalogue": "github:acme/stars"`) || !strings.Contains(string(b), `"constellation": "moon-team"`) {
+		t.Errorf("lock:\n%s", b)
+	}
+	// The private catalogue is read with GITHUB_TOKEN, never stored.
+	for _, a := range *auth {
+		if strings.Contains(a, "stars") && !strings.HasSuffix(a, "Bearer secret-token") {
+			t.Errorf("token not sent: %s", a)
+		}
+	}
+	if strings.Contains(string(b), "secret-token") {
+		t.Error("token stored")
+	}
+}
+
+func TestPublishInto(t *testing.T) {
+	env := claudeEnv(t, "connected")
+	env.Cwd = t.TempDir()
+	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{
+		"moons/moon-a/moon.yaml":       moonFile("moon-a", "project") + "scripts:\n  - name: lint\n    run: scripts/lint.sh\n",
+		"moons/moon-a/scripts/lint.sh": "#!/bin/sh\n",
+	})
+	os.Chmod(filepath.Join(env.Cwd, ".moons", "moons", "moon-a", "scripts", "lint.sh"), 0o755)
+	checkout := t.TempDir()
+	os.WriteFile(filepath.Join(checkout, "constellations.json"), []byte(`{"v":1,"entries":[{"name":"other","kind":"pack","source":"github:a/b","description":"x"}]}`), 0o644)
+	code, out, errOut := run(env, "publish", "moon-a", "--into", checkout, "--tags", "go")
+	if code != ExitOK || !strings.Contains(out, "Nothing was pushed") {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+	if fi, err := os.Stat(filepath.Join(checkout, "moons", "moon-a", "scripts", "lint.sh")); err != nil || fi.Mode()&0o111 == 0 {
+		t.Errorf("script not copied runnable: %v", err)
+	}
+	env.Cwd = checkout
+	if code, out, _ := run(env, "constellations", "check"); code != ExitOK || !strings.Contains(out, "2 entries") {
+		t.Errorf("check: %d %q", code, out)
+	}
+	// Publishing again updates the entry instead of adding a second one.
+	env.Cwd = filepath.Dir(filepath.Join(checkout, "x"))
+	b, _ := os.ReadFile(filepath.Join(checkout, "constellations.json"))
+	if strings.Count(string(b), `"moon-a"`) != 1 || !strings.Contains(string(b), `"source": "./moons/moon-a"`) {
+		t.Errorf("catalogue:\n%s", b)
+	}
+	if code, _, _ := run(env, "publish", "moon-a", "--into", checkout, "--source", "github:a/b"); code != ExitInvalid {
+		t.Errorf("both flags: %d", code)
 	}
 }

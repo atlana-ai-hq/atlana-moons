@@ -76,15 +76,16 @@ func (a *App) add(args []string) int {
 		return ExitError
 	}
 	// A plain name is looked up in Constellations (US-17).
-	var entry *constellations.Entry
-	if !strings.ContainsAny(src, ":/") { // a source has github: or a slash
-		cat, ok := a.catalogue(res.Settings.Constellations, *refresh)
+	var entry *constellations.Found
+	var catRef *sources.Ref
+	if constellations.IsName(src) {
+		cats, ok := a.catalogues(res.Settings.Constellations, *refresh)
 		if !ok {
 			return ExitError
 		}
-		e, found := cat.Find(src)
-		if !found {
-			a.errorf(i18n.Sprintf("%s isn't in Constellations; try `moons search %s`", src, src))
+		e, err := constellations.Lookup(cats, src)
+		if err != nil {
+			a.errorf(err.Error())
 			return ExitInvalid
 		}
 		switch {
@@ -95,12 +96,23 @@ func (a *App) add(args []string) int {
 			a.errorf(i18n.Sprintf("%s is a moon, not a pack: leave out --to", e.Name))
 			return ExitInvalid
 		}
-		entry, src = &e, e.Source
+		r, err := e.Ref(e.Catalogue, e.Commit)
+		if err != nil {
+			a.errorf(err.Error())
+			return ExitInvalid
+		}
+		entry, catRef = &e, &r
 	}
-	ref, err := sources.Parse(src)
-	if err != nil {
-		a.errorf(err.Error())
-		return ExitInvalid
+	var ref sources.Ref
+	if catRef != nil {
+		ref = *catRef
+	} else {
+		r, err := sources.Parse(src)
+		if err != nil {
+			a.errorf(err.Error())
+			return ExitInvalid
+		}
+		ref = r
 	}
 	var declared []string
 	for _, c := range res.Settings.Channels {
@@ -127,8 +139,8 @@ func (a *App) add(args []string) int {
 	defer f.Cleanup()
 	short := f.Commit[:12]
 	if entry != nil {
-		f.Constellation = entry.Name
-		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s? Its content is untrusted and its scripts will ask before they run. [y/N] ", entry.Name, entry.Kind, orUnknown(entry.Author), ref.String(), short)) {
+		f.Constellation, f.Catalogue = entry.Name, entry.Catalogue
+		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted and its scripts will ask before they run. [y/N] ", entry.Name, entry.Kind, orUnknown(entry.Author), ref.String(), short, entry.Label())) {
 			fmt.Fprintln(a.Stdout, i18n.T("Nothing was installed."))
 			return ExitOK
 		}

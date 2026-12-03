@@ -3,6 +3,8 @@ package cli
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -19,25 +21,37 @@ import (
 
 // Constellations (US-17): the shared catalogue of moons and packs.
 
-func (a *App) loader() *constellations.Loader {
+// loader reads one catalogue, with its own cache file.
+func (a *App) loader(source string) *constellations.Loader {
 	l := &constellations.Loader{Fetcher: a.fetcher()}
 	if a.Env.DataDir != "" {
-		l.Cache = filepath.Join(a.Env.DataDir, "cache", "constellations.json")
+		sum := sha256.Sum256([]byte(source))
+		l.Cache = filepath.Join(a.Env.DataDir, "cache", "constellations-"+hex.EncodeToString(sum[:])[:12]+".json")
 	}
 	return l
 }
 
-// catalogue loads the catalogue, saying when it came from an old cache.
-func (a *App) catalogue(source string, refresh bool) (constellations.Loaded, bool) {
-	c, err := a.loader().Load(context.Background(), source, refresh)
-	if err != nil {
-		a.errorf(i18n.Sprintf("can't read Constellations: %v", err))
-		return c, false
+// catalogues loads every catalogue in moons.yaml (the public one when none
+// is listed), saying when one came from an old cache. One failing catalogue
+// stops the command: results from the others alone could install the wrong
+// entry of the same name.
+func (a *App) catalogues(list moonspec.Catalogues, refresh bool) ([]constellations.Loaded, bool) {
+	if len(list) == 0 {
+		list = moonspec.Catalogues{constellations.Default}
 	}
-	if c.Stale {
-		fmt.Fprintln(a.Stderr, i18n.Sprintf("offline: using the Constellations catalogue from %s ago", time.Since(c.Fetched).Round(time.Minute)))
+	var out []constellations.Loaded
+	for _, src := range list {
+		c, err := a.loader(src).Load(context.Background(), src, refresh)
+		if err != nil {
+			a.errorf(i18n.Sprintf("can't read Constellations: %v", err))
+			return nil, false
+		}
+		if c.Stale {
+			fmt.Fprintln(a.Stderr, i18n.Sprintf("offline: using %s from %s ago", constellations.Label(src), time.Since(c.Fetched).Round(time.Minute)))
+		}
+		out = append(out, c)
 	}
-	return c, true
+	return out, true
 }
 
 // confirm asks a yes/no question on stdin; anything but y is no.
@@ -83,16 +97,21 @@ func (a *App) search(args []string) int {
 	if !ok {
 		return ExitError
 	}
-	cat, ok := a.catalogue(res.Settings.Constellations, *refresh)
+	cats, ok := a.catalogues(res.Settings.Constellations, *refresh)
 	if !ok {
 		return ExitError
 	}
-	found := cat.Search(words, *kind)
+	found := constellations.SearchAll(cats, words, *kind)
 	if *asJSON {
-		if found == nil {
-			found = []constellations.Entry{}
+		type row struct {
+			constellations.Entry
+			Catalogue string `json:"catalogue"`
 		}
-		a.printJSON(found)
+		rows := []row{}
+		for _, f := range found {
+			rows = append(rows, row{f.Entry, f.Catalogue})
+		}
+		a.printJSON(rows)
 		return ExitOK
 	}
 	if len(found) == 0 {
@@ -100,12 +119,12 @@ func (a *App) search(args []string) int {
 		return ExitOK
 	}
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, i18n.T("NAME\tKIND\tDESCRIPTION\tTAGS\tSOURCE"))
-	for _, e := range found {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", e.Name, e.Kind, e.Description, strings.Join(e.Tags, ","), e.Source)
+	fmt.Fprintln(tw, i18n.T("NAME\tKIND\tDESCRIPTION\tTAGS\tCATALOGUE"))
+	for _, f := range found {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", f.Name, f.Kind, f.Description, strings.Join(f.Tags, ","), f.Label())
 	}
 	tw.Flush()
-	fmt.Fprintln(a.Stdout, i18n.T("Install one with `moons add <name>` (packs: `moons add <name> --to <moon>`)."))
+	fmt.Fprintln(a.Stdout, i18n.T("Install one with `moons add <name>` (packs: `moons add <name> --to <moon>`; a name in several catalogues: owner/repo/name)."))
 	return ExitOK
 }
 
@@ -118,9 +137,10 @@ func (a *App) publish(args []string) int {
 	source := fs.String("source", "", i18n.T("where others download it: github:owner/repo//path@ref"))
 	tags := fs.String("tags", "", i18n.T("comma-separated tags"))
 	author := fs.String("author", "", i18n.T("the author to show"))
+	into := fs.String("into", "", i18n.T("a catalogue checkout: copy the moon into its moons/ folder and add the entry"))
 	name, rest := splitFirst(args)
-	if err := fs.Parse(rest); err != nil || name == "" || fs.NArg() > 0 || *source == "" {
-		a.errorf(i18n.T("usage: moons publish <moon> --source github:owner/repo//path@ref [--tags a,b] [--author name]"))
+	if err := fs.Parse(rest); err != nil || name == "" || fs.NArg() > 0 || (*source == "") == (*into == "") {
+		a.errorf(i18n.T("usage: moons publish <moon> (--source github:owner/repo//path@ref | --into <catalogue checkout>) [--tags a,b] [--author name]"))
 		return ExitInvalid
 	}
 	res, ok := a.load(a.roots(""))
@@ -143,7 +163,11 @@ func (a *App) publish(args []string) int {
 		a.errorf(i18n.Sprintf("%s doesn't validate; fix it before publishing", name))
 		return ExitInvalid
 	}
-	e := constellations.Entry{Name: l.Moon.Name, Kind: constellations.KindMoon, Source: *source, Description: l.Moon.Goals.Purpose, Author: *author}
+	src := *source
+	if *into != "" {
+		src = "./moons/" + l.Moon.Name
+	}
+	e := constellations.Entry{Name: l.Moon.Name, Kind: constellations.KindMoon, Source: src, Description: l.Moon.Goals.Purpose, Author: *author}
 	if *tags != "" {
 		for _, t := range strings.Split(*tags, ",") {
 			e.Tags = append(e.Tags, strings.TrimSpace(t))
@@ -156,9 +180,90 @@ func (a *App) publish(args []string) int {
 		a.errorf(i18n.T("the entry isn't valid for Constellations"))
 		return ExitInvalid
 	}
+	if *into != "" {
+		if err := publishInto(*into, l.Dir, e); err != nil {
+			a.errorf(err.Error())
+			return ExitError
+		}
+		fmt.Fprintln(a.Stdout, i18n.Sprintf("copied %s into %s and listed it in %s; commit it and open a pull request. Nothing was pushed.", e.Name, filepath.Join(*into, "moons", e.Name), constellations.File))
+		return ExitOK
+	}
 	a.printJSON(e)
 	fmt.Fprintln(a.Stderr, i18n.Sprintf("Add this entry to %s in %s with a pull request. Nothing was sent.", constellations.File, constellations.Default))
 	return ExitOK
+}
+
+// publishInto copies a moon folder into <checkout>/moons/<name> (replacing
+// an older copy) and adds or updates its entry in the checkout's
+// constellations.json. Only regular files are copied.
+func publishInto(checkout, moonDir string, e constellations.Entry) error {
+	file := filepath.Join(checkout, constellations.File)
+	cat := constellations.Catalogue{V: 1, Entries: []constellations.Entry{}}
+	if b, err := os.ReadFile(file); err == nil {
+		c, problems := constellations.Parse(b)
+		if len(problems) > 0 {
+			return i18n.Errorf("%s is invalid: %s", file, strings.Join(problems, "; "))
+		}
+		cat = c
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	for _, old := range cat.Entries {
+		if old.Name == e.Name && !old.InRepo() {
+			return i18n.Errorf("%s is already listed with source %s; change or remove that entry first", e.Name, old.Source)
+		}
+	}
+	dest := filepath.Join(checkout, "moons", e.Name)
+	tmp := dest + ".tmp"
+	_ = os.RemoveAll(tmp)
+	err := filepath.WalkDir(moonDir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(moonDir, p)
+		target := filepath.Join(tmp, rel)
+		switch {
+		case d.IsDir():
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return os.MkdirAll(target, 0o755)
+		case d.Type().IsRegular():
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			info, _ := d.Info()
+			mode := os.FileMode(0o644)
+			if info != nil && info.Mode()&0o111 != 0 {
+				mode = 0o755
+			}
+			return os.WriteFile(target, b, mode)
+		}
+		return nil // links and special files are left out
+	})
+	if err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	_ = os.RemoveAll(dest)
+	if err := os.Rename(tmp, dest); err != nil {
+		return err
+	}
+	replaced := false
+	for i, old := range cat.Entries {
+		if old.Name == e.Name {
+			cat.Entries[i], replaced = e, true
+		}
+	}
+	if !replaced {
+		cat.Entries = append(cat.Entries, e)
+	}
+	b, err := json.MarshalIndent(cat, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(file, append(b, '\n'), 0o644)
 }
 
 func mustJSON(v any) []byte {
