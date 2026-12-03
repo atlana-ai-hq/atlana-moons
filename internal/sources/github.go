@@ -314,6 +314,19 @@ func (l *limited) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// chargeSkipped counts a skipped regular entry's size against the extract
+// budget: tar.Reader decompresses it to skip it.
+func chargeSkipped(h *tar.Header, budget *int64) error {
+	if h.Typeflag != tar.TypeReg {
+		return nil
+	}
+	if h.Size < 0 || h.Size > *budget {
+		return errTooBig
+	}
+	*budget -= h.Size
+	return nil
+}
+
 // extract writes the part of a GitHub tarball under only ("" for all) into
 // dir, dropping the top folder (<repo>-<sha>/). Inside that part only regular
 // files and folders are allowed: links and special files are refused. Paths
@@ -347,6 +360,9 @@ func extract(r io.Reader, dir, only string, lim limits) error {
 		}
 		_, rel, _ := strings.Cut(name, "/") // drop <repo>-<sha>/
 		if rel == "" {
+			if err := chargeSkipped(h, &budget); err != nil {
+				return err
+			}
 			continue
 		}
 		clean := path.Clean(rel)
@@ -354,7 +370,12 @@ func extract(r io.Reader, dir, only string, lim limits) error {
 			return i18n.Errorf("refused an unsafe path in the download: %s", h.Name)
 		}
 		if only != "" && clean != only && !strings.HasPrefix(clean, only+"/") {
-			continue // outside the folder asked for
+			// Outside the folder asked for: not written, but the reader
+			// still inflates it, so it counts against the budget.
+			if err := chargeSkipped(h, &budget); err != nil {
+				return err
+			}
+			continue
 		}
 		target := filepath.Join(dir, filepath.FromSlash(clean))
 		switch h.Typeflag {

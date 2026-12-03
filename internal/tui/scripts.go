@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -123,14 +124,22 @@ func approvalAnswer(r scripts.Request, ok bool) string {
 	return i18n.Sprintf("script %s declined", r.Script.Name)
 }
 
-// mcpCommandLine shows the command, its args and the names (not values) of
-// the env vars it gets.
+// mcpCommandLine shows the command and each arg quoted (so spaces and
+// look-alike characters can't hide where one ends), then the env vars:
+// values of those that pick or change the program (PATH, NODE_OPTIONS,
+// LD_*, DYLD_*, PYTHON*) quoted, names only for the rest.
 func mcpCommandLine(r *scripts.MCPRequest) string {
 	parts := make([]string, 0, len(r.EnvKeys)+len(r.Args)+1)
 	for _, k := range r.EnvKeys {
-		parts = append(parts, k+"=…")
+		if v, ok := r.EnvShown[k]; ok {
+			parts = append(parts, k+"="+strconv.Quote(v))
+		} else {
+			parts = append(parts, k+"=…")
+		}
 	}
-	parts = append(parts, r.Command)
-	parts = append(parts, r.Args...)
+	parts = append(parts, strconv.Quote(r.Command))
+	for _, a := range r.Args {
+		parts = append(parts, strconv.Quote(a))
+	}
 	return strings.Join(parts, " ")
 }

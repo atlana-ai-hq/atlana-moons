@@ -334,8 +334,17 @@ func (a *App) constellationsCmd(args []string) int {
 // isSecretName reports whether a file name looks like it holds a secret.
 func isSecretName(name string) bool {
 	n := strings.ToLower(name)
-	return strings.HasPrefix(n, ".env") || strings.HasSuffix(n, ".pem") || strings.HasSuffix(n, ".key") ||
-		strings.HasPrefix(n, "id_") || n == "credentials.json"
+	switch n {
+	case "credentials", "credentials.json", ".npmrc", ".netrc", ".pypirc":
+		return true
+	}
+	for _, ext := range []string{".pem", ".key", ".p12", ".pfx", ".ppk", ".jks"} {
+		if strings.HasSuffix(n, ext) {
+			return true
+		}
+	}
+	return strings.HasPrefix(n, ".env") || strings.HasPrefix(n, "id_") ||
+		strings.HasPrefix(n, "service-account") && strings.HasSuffix(n, ".json")
 }
 
 // secretFiles lists the files under dir (relative, slash separated) whose
