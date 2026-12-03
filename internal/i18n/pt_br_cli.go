@@ -36,6 +36,7 @@ Commands:
   logout <provider>           stop moons from using a provider
   validate [root] [--json]    check moon files (default: global and ./.moons)
   ls [--root dir] [--json]    list moons and where they come from
+  new [--global]              create a moon with a short wizard
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens used per moon, channel or group
   help                        show this help
@@ -51,6 +52,7 @@ Comandos:
   logout <provedor>           impede os moons de usar um provedor
   validate [raiz] [--json]    verifica os arquivos de moon (padrão: global e ./.moons)
   ls [--root dir] [--json]    lista os moons e de onde eles vêm
+  new [--global]              cria um moon com um assistente curto
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens usados por moon, canal ou grupo
   help                        mostra esta ajuda

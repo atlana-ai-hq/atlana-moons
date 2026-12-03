@@ -154,6 +154,7 @@ type Manager struct {
 	Post func(channel, groupID, text string) error
 
 	mu     sync.Mutex
+	saveMu sync.Mutex // serializes group.json writes
 	groups map[string]*group
 	events chan Event
 	once   sync.Once
@@ -297,12 +298,25 @@ func (m *Manager) save(info Info) error {
 	if err != nil {
 		return err
 	}
-	p := filepath.Join(m.dir(info.ID), "group.json")
-	tmp := p + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+	// The turn loop and Extend/Close can save the same group at once: write
+	// one at a time, each through its own temp file, so no rename loses its
+	// file to another's.
+	m.saveMu.Lock()
+	defer m.saveMu.Unlock()
+	dir := m.dir(info.ID)
+	f, err := os.CreateTemp(dir, ".group-*.json")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, p)
+	defer os.Remove(f.Name())
+	if _, err := f.Write(append(b, '\n')); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), filepath.Join(dir, "group.json"))
 }
 
 func (m *Manager) appendTurn(id string, t Turn) error {

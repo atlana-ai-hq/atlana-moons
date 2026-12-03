@@ -49,6 +49,7 @@ var commandInfos = map[string]commandInfo{
 	"extend":     {"let a group stopped at a limit continue", []ArgSpec{{"turns", ArgNumber, true}}},
 	"resume":     {"resume a paused group", nil},
 	"summarize":  {"write or retry a closed group's decision summary", []ArgSpec{{"topic", ArgText, true}}},
+	"new":        {"create a moon with a short wizard", nil},
 	"usage":      {"show tokens used per moon, channel or group", []ArgSpec{{"moon, channel or group", ArgText, true}}},
 }
 
@@ -393,28 +394,36 @@ func (m *Model) askLines(p *argPrompt, w int) []string {
 	if !p.picker() {
 		return []string{head, styleNote.Render(fit(i18n.T("type it below · Enter confirm · Esc cancel"), w))}
 	}
-	out := []string{head}
-	start := max(0, min(p.sel-paletteRows+1, len(p.options)-paletteRows))
-	for i := start; i < min(len(p.options), start+paletteRows); i++ {
-		mark := "  "
-		if spec.Kind == ArgMoons {
-			mark = "[ ] "
-			if p.picked[i] {
-				mark = "[x] "
-			}
-		}
-		line := mark + p.options[i]
-		if i == p.sel {
-			out = append(out, styleApprove.Render(fit("› "+line, w)))
-		} else {
-			out = append(out, fit("  "+line, w))
-		}
-	}
+	out := append([]string{head}, pickerRows(p.options, p.sel, spec.Kind == ArgMoons, p.picked, w)...)
 	hint := i18n.T("↑/↓ choose · Enter confirm · Esc cancel")
 	if spec.Kind == ArgMoons {
 		hint = i18n.T("↑/↓ choose · Space pick · Enter confirm · Esc cancel")
 	}
 	return append(out, styleNote.Render(fit(hint, w)))
+}
+
+// pickerRows draws a picker: the cursor row highlighted, [x]/[ ] marks for a
+// multi-select, scrolled to keep the cursor in view. The palette's argument
+// prompts and the new-moon wizard (US-10) share it.
+func pickerRows(options []string, sel int, multi bool, picked map[int]bool, w int) []string {
+	var out []string
+	start := max(0, min(sel-paletteRows+1, len(options)-paletteRows))
+	for i := start; i < min(len(options), start+paletteRows); i++ {
+		mark := "  "
+		if multi {
+			mark = "[ ] "
+			if picked[i] {
+				mark = "[x] "
+			}
+		}
+		line := mark + options[i]
+		if i == sel {
+			out = append(out, styleApprove.Render(fit("› "+line, w)))
+		} else {
+			out = append(out, fit("  "+line, w))
+		}
+	}
+	return out
 }
 
 // overlay puts lines over the bottom of a block of text.
