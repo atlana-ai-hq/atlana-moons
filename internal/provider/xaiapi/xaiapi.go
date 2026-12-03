@@ -5,9 +5,7 @@
 package xaiapi
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -15,6 +13,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/httpapi"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/openaiwire"
 )
 
 const (
@@ -78,72 +77,8 @@ func (d *Driver) Validate(ctx context.Context, key string) error {
 	return resp.Body.Close()
 }
 
-// classify reads xAI's error body, either {"code","error":"message"} or the
-// OpenAI shape {"error":{"message","type"}}.
-func classify(status int, body []byte) *provider.Error {
-	msg := strings.TrimSpace(string(body))
-	var flat struct {
-		Error string `json:"error"`
-	}
-	var nested struct {
-		Error struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	switch {
-	case json.Unmarshal(body, &flat) == nil && flat.Error != "":
-		msg = flat.Error
-	case json.Unmarshal(body, &nested) == nil && nested.Error.Message != "":
-		msg = nested.Error.Message
-	}
-	if msg == "" {
-		msg = http.StatusText(status)
-	}
-	code := httpapi.CodeFor(status)
-	// xAI answers a wrong key with 400 "Incorrect API key provided".
-	if status == http.StatusBadRequest && strings.Contains(strings.ToLower(msg), "api key") {
-		code = provider.CodeInvalidAPIKey
-	}
-	// xAI answers a key with no credits with 403 or 429; neither is retried.
-	if (status == http.StatusTooManyRequests || status == http.StatusForbidden) && httpapi.IsQuota(msg) {
-		code = provider.CodeQuotaExceeded
-	}
-	return &provider.Error{Code: code, Message: msg}
-}
-
-type message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-type body struct {
-	Model         string    `json:"model"`
-	Messages      []message `json:"messages"`
-	MaxTokens     int       `json:"max_tokens,omitempty"`
-	Stream        bool      `json:"stream"`
-	StreamOptions struct {
-		IncludeUsage bool `json:"include_usage"`
-	} `json:"stream_options"`
-}
-
-type chunk struct {
-	Choices []struct {
-		Delta struct {
-			Content string `json:"content"`
-		} `json:"delta"`
-		FinishReason string `json:"finish_reason"`
-	} `json:"choices"`
-	Usage *struct {
-		Prompt     int `json:"prompt_tokens"`
-		Completion int `json:"completion_tokens"`
-		Details    struct {
-			Cached int `json:"cached_tokens"`
-		} `json:"prompt_tokens_details"`
-	} `json:"usage"`
-	Error *struct {
-		Message string `json:"message"`
-	} `json:"error"`
-}
+// classify reads xAI's error body; xAI uses the OpenAI-compatible shapes.
+func classify(status int, body []byte) *provider.Error { return openaiwire.Classify(status, body) }
 
 // Stream implements provider.Driver over SSE.
 func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provider.Event, error) {
@@ -154,77 +89,5 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	if err != nil {
 		return nil, err
 	}
-	b := body{Model: req.Model, MaxTokens: req.MaxOutput, Stream: true}
-	if b.Model == "" {
-		b.Model = DefaultModel
-	}
-	b.StreamOptions.IncludeUsage = true
-	if req.System != "" {
-		b.Messages = append(b.Messages, message{Role: "system", Content: req.System})
-	}
-	for _, m := range req.Messages {
-		b.Messages = append(b.Messages, message{Role: m.Role, Content: m.Text})
-	}
-	payload, _ := json.Marshal(b)
-	resp, err := d.client(key).Do(ctx, func(ctx context.Context) (*http.Request, error) {
-		r, err := http.NewRequestWithContext(ctx, http.MethodPost, d.base()+"/v1/chat/completions", bytes.NewReader(payload))
-		if err == nil {
-			r.Header.Set("Authorization", "Bearer "+key)
-			r.Header.Set("Content-Type", "application/json")
-			r.Header.Set("Accept", "text/event-stream")
-		}
-		return r, err
-	})
-	key = ""
-	if err != nil {
-		return nil, err
-	}
-	out := make(chan provider.Event, 64)
-	go func() {
-		defer close(out)
-		defer resp.Body.Close()
-		send := func(e provider.Event) {
-			select {
-			case out <- e:
-			case <-ctx.Done():
-			}
-		}
-		var usage provider.Usage
-		done, failed := false, false
-		serr := httpapi.SSE(resp.Body, func(_, data string) bool {
-			if strings.TrimSpace(data) == "[DONE]" {
-				done = true
-				return false
-			}
-			var c chunk
-			if err := json.Unmarshal([]byte(data), &c); err != nil {
-				send(httpapi.ErrEvent(&provider.Error{Code: provider.CodeStreamParse, Message: i18n.Sprintf("unexpected output from %s: %.120s", "xai", data)}))
-				return true
-			}
-			if c.Error != nil {
-				failed = true
-				send(httpapi.ErrEvent(&provider.Error{Code: provider.CodeUnavailable, Message: auth.Redact(c.Error.Message)}))
-				return false
-			}
-			for _, ch := range c.Choices {
-				if ch.Delta.Content != "" {
-					send(provider.Event{Kind: provider.EventTextDelta, Text: ch.Delta.Content})
-				}
-			}
-			if u := c.Usage; u != nil {
-				usage = provider.Usage{In: u.Prompt, Out: u.Completion, Cached: u.Details.Cached}
-			}
-			return true
-		})
-		switch {
-		case ctx.Err() != nil, failed:
-		case done:
-			u := usage
-			send(provider.Event{Kind: provider.EventUsage, Usage: &u})
-			send(provider.Event{Kind: provider.EventDone})
-		default:
-			send(httpapi.ErrEvent(httpapi.Broken("xai", serr)))
-		}
-	}()
-	return out, nil
+	return openaiwire.Call{Client: d.client(key), URL: d.base() + "/v1/chat/completions", Key: key, Name: "xai", Model: DefaultModel}.Stream(ctx, req)
 }

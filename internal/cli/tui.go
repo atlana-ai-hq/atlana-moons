@@ -78,7 +78,7 @@ func (a *App) runTUI() (code int) {
 	var specs []moonspec.Moon
 	busDir := a.Env.DataDir
 	for _, l := range res.Moons {
-		if _, ok := drivers[l.Moon.Provider+"/"+l.Moon.Auth]; l.Valid && ok {
+		if _, ok := a.driverFor(drivers, l.Moon); l.Valid && ok {
 			specs = append(specs, l.Moon)
 			if l.Source == moonspec.SourceProject {
 				busDir = a.stateDir(l)
@@ -96,7 +96,8 @@ func (a *App) runTUI() (code int) {
 					if model == "" {
 						model = s.Model
 					}
-					return drivers[s.Provider+"/"+s.Auth], model, true
+					d, _ := a.driverFor(drivers, s)
+					return d, model, true
 				}
 			}
 			return nil, "", false
@@ -114,7 +115,7 @@ func (a *App) runTUI() (code int) {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: invalid moon file (run `moons validate`)", l.Moon.Name))
 			continue
 		}
-		d, ok := drivers[l.Moon.Provider+"/"+l.Moon.Auth]
+		d, ok := a.driverFor(drivers, l.Moon)
 		if !ok {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue

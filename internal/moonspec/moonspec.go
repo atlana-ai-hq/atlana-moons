@@ -37,19 +37,21 @@ const APIVersion = "moons/v1"
 
 // Moon is a moon.yaml.
 type Moon struct {
-	APIVersion string   `yaml:"apiVersion" json:"apiVersion"`
-	Name       string   `yaml:"name" json:"name"`
-	Provider   string   `yaml:"provider" json:"provider"`
-	Auth       string   `yaml:"auth" json:"auth"`
-	Model      string   `yaml:"model" json:"model,omitempty"`
-	Lead       bool     `yaml:"lead" json:"lead,omitempty"`
-	Context    Context  `yaml:"context" json:"context"`
-	Goals      Goals    `yaml:"goals" json:"goals"`
-	Skills     []string `yaml:"skills" json:"skills,omitempty"`
-	Tools      Tools    `yaml:"tools" json:"tools,omitempty"`
-	Scripts    []Script `yaml:"scripts" json:"scripts,omitempty"`
-	Channels   []string `yaml:"channels" json:"channels,omitempty"`
-	Budget     Budget   `yaml:"budget" json:"budget,omitempty"`
+	APIVersion string `yaml:"apiVersion" json:"apiVersion"`
+	Name       string `yaml:"name" json:"name"`
+	Provider   string `yaml:"provider" json:"provider"`
+	Auth       string `yaml:"auth" json:"auth"`
+	Model      string `yaml:"model" json:"model,omitempty"`
+	// Endpoint is the OpenAI-compatible server of a `provider: local` moon (US-15).
+	Endpoint string   `yaml:"endpoint" json:"endpoint,omitempty"`
+	Lead     bool     `yaml:"lead" json:"lead,omitempty"`
+	Context  Context  `yaml:"context" json:"context"`
+	Goals    Goals    `yaml:"goals" json:"goals"`
+	Skills   []string `yaml:"skills" json:"skills,omitempty"`
+	Tools    Tools    `yaml:"tools" json:"tools,omitempty"`
+	Scripts  []Script `yaml:"scripts" json:"scripts,omitempty"`
+	Channels []string `yaml:"channels" json:"channels,omitempty"`
+	Budget   Budget   `yaml:"budget" json:"budget,omitempty"`
 }
 
 // Context is a moon's context window settings.
@@ -369,6 +371,7 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 	l := Loaded{Dir: mdir, Source: src, definition: file}
 	decode(file, sch, &l.Moon, res)
 	m := &l.Moon
+	checkProvider(file, m, res)
 	if m.Auth == "" {
 		m.Auth = "subscription"
 	}
@@ -524,5 +527,26 @@ func checkChannels(res *Result) {
 				l.Valid = false
 			}
 		}
+	}
+}
+
+// checkProvider checks what the schema can't say clearly (US-15): a local
+// moon needs an endpoint and no auth; other providers take no endpoint.
+func checkProvider(file string, m *Moon, res *Result) {
+	if m.Provider == "local" {
+		if m.Endpoint == "" {
+			res.add(file, "endpoint", i18n.T("a local moon needs `endpoint:`, the URL of an OpenAI-compatible server (for example http://localhost:11434)"))
+		}
+		if m.Auth != "" && m.Auth != "local" {
+			res.add(file, "auth", i18n.T("a local moon takes no `auth:`; leave it out"))
+		}
+		m.Auth = "local"
+		return
+	}
+	if m.Endpoint != "" {
+		res.add(file, "endpoint", i18n.Sprintf("`endpoint:` is only for `provider: local`, not %s", m.Provider))
+	}
+	if m.Auth == "local" {
+		res.add(file, "auth", i18n.Sprintf("`auth: local` is only for `provider: local`, not %s", m.Provider))
 	}
 }

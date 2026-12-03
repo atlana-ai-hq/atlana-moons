@@ -12,6 +12,7 @@ type Mode string
 const (
 	ModeSubscription Mode = "subscription" // the official CLI owns the login
 	ModeAPIKey       Mode = "api_key"      // a key from the OS keychain
+	ModeLocal        Mode = "local"        // a local OpenAI-compatible server, no login (US-15)
 )
 
 // State is the outcome of Check.
@@ -23,12 +24,13 @@ const (
 	StateNotLoggedIn  State = "not_logged_in"
 	StateOutdated     State = "outdated"
 	StateDisconnected State = "disconnected" // turned off by `moons logout`
+	StateUnreachable  State = "unreachable"  // a local endpoint that didn't answer (US-15)
 	StateError        State = "error"
 )
 
 // Status describes whether a provider can be used right now.
 type Status struct {
-	Provider string `json:"provider"` // "claude", "grok", "opencode"
+	Provider string `json:"provider"` // "claude", "grok", "opencode", "openai", "gemini", "local"
 	Driver   string `json:"driver"`   // "claude-cli", "anthropic-api", ...
 	Mode     Mode   `json:"mode"`
 	State    State  `json:"state"`
@@ -103,6 +105,7 @@ type Permission struct {
 type Usage struct {
 	In, Out, Cached int
 	CostUSD         float64
+	Estimated       bool // the server sent no counts; In/Out are guesses (US-15)
 }
 
 // Event is one item of a streamed reply.

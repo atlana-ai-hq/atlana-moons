@@ -1,0 +1,2 @@
+{"event":"init","conversation_id":"c1","init":{"cwd":"/tmp/x","tools":[],"permission_mode":"request-review"}}
+{"event":"result","result":{"conversation_id":"c1","status":"ERROR","response":"","error":"quota exhausted for this model","num_turns":0}}

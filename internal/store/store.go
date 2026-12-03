@@ -35,6 +35,8 @@ type Usage struct {
 	Out     int     `json:"out"`
 	Cached  int     `json:"cached,omitempty"`
 	CostUSD float64 `json:"cost_usd,omitempty"`
+	// Estimated marks counts guessed because the server sent none (US-15).
+	Estimated bool `json:"estimated,omitempty"`
 }
 
 // Record is one line of a moon's log.jsonl.

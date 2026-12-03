@@ -4,6 +4,8 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
 	"path/filepath"
 
 	tea "charm.land/bubbletea/v2"
@@ -59,7 +61,12 @@ func (a *App) newMoonConfig(global bool) (tui.NewMoonConfig, bool) {
 	for _, c := range res.Settings.Channels {
 		channels = append(channels, c.Name)
 	}
-	return tui.NewMoonConfig{Root: root, Channels: channels, Providers: a.providerChoices}, true
+	models := func(endpoint string) ([]string, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), localapi.CheckTimeout)
+		defer cancel()
+		return a.localDriver(endpoint).Models(ctx)
+	}
+	return tui.NewMoonConfig{Root: root, Channels: channels, Providers: a.providerChoices, Models: models}, true
 }
 
 // providerChoices checks every driver once; disconnected ones are listed too.
@@ -81,5 +88,7 @@ func (a *App) providerChoices() []tui.ProviderChoice {
 		}
 		out = append(out, c)
 	}
-	return out
+	// Local models need no login; the wizard asks for the endpoint (US-15).
+	return append(out, tui.ProviderChoice{Provider: "local", Auth: string(provider.ModeLocal), Connected: true,
+		Label: i18n.T("local · OpenAI-compatible server (local-api)")})
 }
