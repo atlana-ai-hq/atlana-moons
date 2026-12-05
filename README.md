@@ -43,10 +43,15 @@ go run ./cmd/moons login --json
 go run ./cmd/moons logout claude  # stop moons from using Claude (the CLI's login is kept)
 go run ./cmd/moons validate examples # check moon files (exit 2 if invalid)
 go run ./cmd/moons ls              # list moons from ./.moons and ~/.config/atlana-moons
+go run ./cmd/moons new              # create a moon with the wizard
+go run ./cmd/moons new hello --provider claude --purpose "A first moon to try." --task "Say hello"
+                                   # the same without the wizard (moons new -h lists the flags)
 go run ./cmd/moons --lang pt-BR login
 ```
 
 `moons login` exits 3 when no provider is connected.
+
+`moons new <name>` takes the same flags as `atlana new moon` and writes the same `moon.yaml`: `--provider`, `--purpose` and at least one `--task` are required; `--auth`, `--endpoint` (only for `local`), `--model`, `--channel`, `--budget`, `--max-tokens`, `--force`, `--global` and `--json` are optional. Nothing is written when an answer is wrong.
 
 ## In the TUI
 

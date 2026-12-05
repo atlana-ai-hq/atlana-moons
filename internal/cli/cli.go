@@ -191,6 +191,8 @@ Commands:
   ls [--root dir] [--json] [--sources]
                               list moons and where they come from (--sources: what add pinned)
   new [--global]              create a moon with a short wizard
+  new <name> --provider p --purpose "…" --task "…" [flags]
+                              create a moon without the wizard (flags: moons new -h)
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations

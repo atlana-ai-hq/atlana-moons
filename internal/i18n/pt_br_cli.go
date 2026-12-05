@@ -38,6 +38,8 @@ Commands:
   ls [--root dir] [--json] [--sources]
                               list moons and where they come from (--sources: what add pinned)
   new [--global]              create a moon with a short wizard
+  new <name> --provider p --purpose "…" --task "…" [flags]
+                              create a moon without the wizard (flags: moons new -h)
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations
@@ -68,6 +70,8 @@ Comandos:
   ls [--root dir] [--json] [--sources]
                               lista os moons e de onde eles vêm (--sources: o que o add fixou)
   new [--global]              cria um moon com um assistente curto
+  new <nome> --provider p --purpose "…" --task "…" [flags]
+                              cria um moon sem o assistente (flags: moons new -h)
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               instala moons, ou um pack num moon, de github:owner/repo//path@ref
                               ou pelo nome, do Constellations
