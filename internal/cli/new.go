@@ -41,6 +41,8 @@ func (a *App) newMoon(args []string) int {
 	fs.StringVar(&ans.Purpose, "purpose", "", i18n.T("one line: what this moon is for"))
 	fs.Var(&tasks, "task", i18n.T("a task; repeat for more"))
 	fs.Var(&channels, "channel", i18n.T("a channel from moons.yaml; repeat for more"))
+	var fallbacks list
+	fs.Var(&fallbacks, "fallback", i18n.T("a backup model, provider or provider/model, tried when the model fails; repeat for more"))
 	fs.IntVar(&ans.Budget, "budget", 0, i18n.T("max tokens per session; 0 means no limit"))
 	fs.IntVar(&ans.MaxTokens, "max-tokens", 0, i18n.T("the context window; 0 uses 100000"))
 	force := fs.Bool("force", false, i18n.T("replace an existing moon.yaml"))
@@ -57,7 +59,7 @@ func (a *App) newMoon(args []string) int {
 		return ExitInvalid
 	}
 	if ans.Name != "" {
-		ans.Tasks, ans.Channels = tasks, channels
+		ans.Tasks, ans.Channels, ans.Fallback = tasks, channels, fallbacks
 		return a.newMoonFromFlags(ans, *global, *force, *asJSON)
 	}
 	if fs.NFlag() > 0 && !(fs.NFlag() == 1 && *global) {
@@ -161,6 +163,11 @@ func (a *App) newMoonFromFlags(ans tui.Answers, global, force, asJSON bool) int 
 	}
 	if ans.Budget < 0 || ans.MaxTokens < 0 {
 		problems = append(problems, i18n.T("token counts can't be negative"))
+	}
+	if len(ans.Fallback) > 0 {
+		if _, err := moonspec.ParseFallback(ans.Fallback, tui.BuildMoon(tui.Answers{Provider: ans.Provider, Auth: ans.Auth, Endpoint: ans.Endpoint})); err != nil {
+			problems = append(problems, err.Error())
+		}
 	}
 	if len(problems) > 0 {
 		a.errorf(strings.Join(problems, "; "))

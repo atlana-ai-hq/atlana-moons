@@ -18,13 +18,13 @@ func (a *App) usageReport(args []string) int {
 	fs.SetOutput(a.Stderr)
 	asJSON := fs.Bool("json", false, i18n.T("print JSON"))
 	sinceArg := fs.String("since", "", i18n.T("only usage since a duration (7d, 12h) or a date (2026-11-30)"))
-	byArg := fs.String("by", "moon", i18n.T("group rows by moon, channel or group"))
+	byArg := fs.String("by", "moon", i18n.T("group rows by moon, channel, group or model"))
 	if err := fs.Parse(args); err != nil {
 		return ExitInvalid
 	}
 	by := usage.By(*byArg)
-	if by != usage.ByMoon && by != usage.ByChannel && by != usage.ByGroup {
-		a.errorf(i18n.Sprintf("--by must be moon, channel or group, not %q", *byArg))
+	if by != usage.ByMoon && by != usage.ByChannel && by != usage.ByGroup && by != usage.ByModel {
+		a.errorf(i18n.Sprintf("--by must be moon, channel, group or model, not %q", *byArg))
 		return ExitInvalid
 	}
 	since, ok := usage.ParseSince(*sinceArg, time.Now())
@@ -77,6 +77,8 @@ func usageHeader(by usage.By) string {
 		return i18n.T("CHANNEL\tIN\tOUT\tTOKENS\tCOST")
 	case usage.ByGroup:
 		return i18n.T("GROUP\tIN\tOUT\tTOKENS\tCOST")
+	case usage.ByModel:
+		return i18n.T("MOON · MODEL\tIN\tOUT\tTOKENS\tCOST")
 	default:
 		return i18n.T("MOON\tIN\tOUT\tTOKENS\tCOST")
 	}

@@ -22,7 +22,14 @@ const (
 	ByMoon    By = "moon"
 	ByChannel By = "channel"
 	ByGroup   By = "group"
+	// ByModel splits each moon's tokens by the model that used them, for
+	// moons with backup models (US-22). Usage recorded without a model is
+	// the moon's own model.
+	ByModel By = "model"
 )
+
+// OwnModel is the model name of usage recorded without one.
+const OwnModel = "own model"
 
 // Row is one line of a report. Cost is only known when every record in
 // the row reported it.
@@ -66,6 +73,9 @@ func Report(dirs []string, by By, since time.Time) ([]Row, error) {
 		}
 		es = append(es, e...)
 	}
+	if by == ByModel {
+		es = splitByModel(es)
+	}
 	rows := map[string]*Row{}
 	for _, e := range es {
 		if !since.IsZero() && e.ts.Before(since) {
@@ -77,6 +87,15 @@ func Report(dirs []string, by By, since time.Time) ([]Row, error) {
 			key = e.ch
 		case ByGroup:
 			key = e.group
+		case ByModel:
+			key = e.moon
+			if e.moon != "" {
+				m := e.u.Model
+				if m == "" {
+					m = OwnModel
+				}
+				key = e.moon + " · " + m
+			}
 		default:
 			key = e.moon
 		}
@@ -111,6 +130,25 @@ func Report(dirs []string, by By, since time.Time) ([]Row, error) {
 		return out[i].Name < out[j].Name
 	})
 	return out, nil
+}
+
+// splitByModel turns each record that tried backup models into one entry
+// per model: the models tried first and the one that answered.
+func splitByModel(es []entry) []entry {
+	out := make([]entry, 0, len(es))
+	for _, e := range es {
+		own := e.u
+		own.Tried = nil
+		for _, t := range e.u.Tried {
+			own.In, own.Out, own.Cached, own.CostUSD = own.In-t.In, own.Out-t.Out, own.Cached-t.Cached, own.CostUSD-t.CostUSD
+			te := e
+			te.u = t
+			out = append(out, te)
+		}
+		e.u = own
+		out = append(out, e)
+	}
+	return out
 }
 
 func read(dir string, topics map[string]string) ([]entry, error) {

@@ -67,7 +67,8 @@ type chat struct {
 	entries   []entry
 	streaming strings.Builder
 	live      bool
-	flushed   int // bytes of this turn's reply already shown before a tool call
+	flushed   int    // bytes of this turn's reply already shown before a tool call
+	backup    string // the backup model that answered the last turn (US-22), "" for the moon's own
 }
 
 // Model is the root Bubble Tea model.
@@ -447,6 +448,10 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 		}
 		return nil
 	case moon.EventTurnDone:
+		c.backup = ""
+		if e.Usage != nil && len(e.Usage.Tried) > 0 {
+			c.backup = e.Usage.Model
+		}
 		if t := e.Text[min(c.flushed, len(e.Text)):]; c.flushed == 0 || strings.TrimSpace(t) != "" {
 			c.entries = append(c.entries, entry{role: roleMoon, text: t})
 		}
@@ -640,8 +645,12 @@ func (m *Model) baseStatus() string {
 		return styleStatus.Width(m.width).Render(" moons")
 	}
 	u := mo.Usage()
+	prov := mo.Spec().Provider
+	if c := m.chats[mo.Name()]; c != nil && c.backup != "" {
+		prov += " · " + i18n.Sprintf("%s (fallback)", c.backup)
+	}
 	s := fmt.Sprintf(" %s · %s · %s · %s",
-		mo.Name(), mo.Spec().Provider, i18n.T(string(mo.State())),
+		mo.Name(), prov, i18n.T(string(mo.State())),
 		i18n.Sprintf("tokens %d in / %d out", u.In, u.Out)) + budgetMeter(mo)
 	return styleStatus.Width(m.width).Render(s)
 }
