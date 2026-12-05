@@ -238,7 +238,7 @@ func TestStatusBarShowsTheBackupModel(t *testing.T) {
 	a := newFake("moon-a-ui")
 	m := model(a)
 	m.Update(MoonEventMsg{Event: moon.Event{Moon: "moon-a-ui", Kind: moon.EventTurnDone, Text: "hi",
-		Usage: &provider.Usage{Model: "opencode ollama/qwen3:8b", Tried: []provider.Usage{{Model: "opencode"}}}}})
+		Usage: &provider.Usage{Model: "opencode ollama/qwen3:8b", Backup: true}}}) // the failed model reported no usage
 	if out := frame(m); !strings.Contains(out, "claude · opencode ollama/qwen3:8b (fallback)") {
 		t.Fatalf("status bar:\n%s", out)
 	}

@@ -206,3 +206,22 @@ func TestBudgetStopsBeforeTheNextModel(t *testing.T) {
 		t.Fatalf("b asked %v errs %v usage %v", b.models, errs, models)
 	}
 }
+
+// The answering backup is marked even when the failed model reported no
+// usage (opencode stopped by its log diagnosis).
+func TestBackupMarkedWithoutUsageFromTheFailedModel(t *testing.T) {
+	a := &fake{id: "a", events: []provider.Event{fail(provider.CodeQuotaExceeded, "no credit")}}
+	b := &fake{id: "b", events: []provider.Event{text("hi"), usage(4)}}
+	main := &fake{id: "m", events: []provider.Event{text("own"), usage(2)}}
+	for _, tc := range []struct {
+		d    *Driver
+		want bool
+	}{{drv(a, b), true}, {drv(main, b), false}} {
+		ch, _ := tc.d.Stream(context.Background(), provider.Request{})
+		for _, e := range collect(t, ch) {
+			if e.Kind == provider.EventUsage && e.Usage.Backup != tc.want {
+				t.Errorf("usage %+v, want Backup %v", e.Usage, tc.want)
+			}
+		}
+	}
+}

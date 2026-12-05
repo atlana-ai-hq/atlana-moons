@@ -449,7 +449,7 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 		return nil
 	case moon.EventTurnDone:
 		c.backup = ""
-		if e.Usage != nil && len(e.Usage.Tried) > 0 {
+		if e.Usage != nil && e.Usage.Backup {
 			c.backup = e.Usage.Model
 		}
 		if t := e.Text[min(c.flushed, len(e.Text)):]; c.flushed == 0 || strings.TrimSpace(t) != "" {
