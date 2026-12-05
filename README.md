@@ -18,6 +18,8 @@
 
 moons never touches a CLI's login: it only runs the CLI.
 
+**OpenRouter** gives one API key for many vendors' models, free ones included. Run `moons login --api-key openrouter` (or set `OPENROUTER_API_KEY`), then use `provider: openrouter` with `model: <vendor>/<model>`, for example `meta-llama/llama-3.3-70b-instruct:free`. It is chat only (no MCP tools), works as a backup model, and `moons usage` shows its cost.
+
 New here? Start with [docs/getting-started.md](docs/getting-started.md).
 
 ## Moons

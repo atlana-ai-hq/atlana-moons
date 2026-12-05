@@ -21,7 +21,7 @@ func init() {
 		"%s rejected the key: %s":                                                     "%s recusou a chave: %s",
 		"API keys need a keychain; use subscription mode":                             "chaves de API precisam de um chaveiro do sistema; use o modo assinatura",
 		"can't read the key: %v":                                                      "não foi possível ler a chave: %v",
-		"enter and save an API key for a provider (anthropic, xai, openai or gemini)": "digita e salva uma chave de API de um provedor (anthropic, xai, openai ou gemini)",
+		"enter and save an API key for a provider (anthropic, xai, openai, gemini or openrouter)": "digita e salva uma chave de API de um provedor (anthropic, xai, openai, gemini ou openrouter)",
 		"no %s API key: run `moons login --api-key %s`":                               "sem chave de API de %s: rode `moons login --api-key %s`",
 		"no API-key driver for %q (known: %s)":                                        "nenhum driver de chave de API para %q (conhecidos: %s)",
 		"no key entered":                                                              "nenhuma chave digitada",

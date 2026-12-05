@@ -3,7 +3,7 @@ package i18n
 // US-20: `moons new <name>` with flags, without the wizard.
 func init() {
 	add(map[string]string{
-		"claude, grok, opencode, openai, gemini or local": "claude, grok, opencode, openai, gemini ou local",
+		"claude, grok, opencode, openai, gemini, openrouter or local": "claude, grok, opencode, openai, gemini, openrouter ou local",
 		"subscription or api_key":                         "subscription ou api_key",
 		"the server URL, only for --provider local":       "a URL do servidor, só para --provider local",
 		"the model; empty uses the provider's default":    "o modelo; vazio usa o padrão do provedor",

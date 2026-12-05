@@ -22,7 +22,7 @@ import (
 // ProviderChoice is one provider the wizard offers, with whether it's
 // connected (from the driver's Check). Disconnected ones are shown too.
 type ProviderChoice struct {
-	Provider  string // claude, grok, opencode, openai, gemini, local
+	Provider  string // claude, grok, opencode, openai, gemini, openrouter, local
 	Auth      string // subscription or api_key
 	Label     string // e.g. "claude · subscription (claude-cli)"
 	Connected bool
@@ -285,6 +285,9 @@ func BuildMoon(a Answers) moonspec.Moon {
 	}
 	if a.MaxTokens > 0 {
 		m.Context.MaxTokens = a.MaxTokens
+	}
+	if a.Provider == "openrouter" { // API key only (US-23)
+		m.Auth = "api_key"
 	}
 	if a.Provider == "local" { // a local moon has an endpoint and no auth
 		m.Auth, m.Endpoint = "", a.Endpoint
