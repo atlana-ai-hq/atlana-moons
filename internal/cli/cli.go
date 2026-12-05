@@ -32,6 +32,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/grokcli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/openaiapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/opencodecli"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/openrouterapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/xaiapi"
 )
 
@@ -93,6 +94,7 @@ func (a *App) drivers() []provider.Driver {
 		&xaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir, LogPath: opencodecli.LogPath(a.Env.Getenv)},
 		&openaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
+		&openrouterapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&geminicli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
 		&geminiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 	}
@@ -244,7 +246,7 @@ func (a *App) login(args []string) int {
 	fs := flag.NewFlagSet("login", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
 	asJSON := fs.Bool("json", false, i18n.T("print JSON"))
-	apiKey := fs.String("api-key", "", i18n.T("enter and save an API key for a provider (anthropic, xai, openai or gemini)"))
+	apiKey := fs.String("api-key", "", i18n.T("enter and save an API key for a provider (anthropic, xai, openai, gemini or openrouter)"))
 	if err := fs.Parse(args); err != nil {
 		return ExitInvalid
 	}

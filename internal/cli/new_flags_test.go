@@ -140,3 +140,17 @@ func TestNewFromFlagsFallback(t *testing.T) {
 		t.Fatalf("validate exit %d: %s", code, out)
 	}
 }
+
+func TestNewFromFlagsOpenRouter(t *testing.T) {
+	env := flagsEnv(t)
+	if code, out, errOut := newRun(env, noTUI(t), "new", "or", "--provider", "openrouter", "--model", "meta-llama/llama-3.3-70b-instruct:free", "--purpose", "p", "--task", "t"); code != ExitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	got, _ := os.ReadFile(filepath.Join(env.Cwd, ".moons", "moons", "or", "moon.yaml"))
+	if !strings.Contains(string(got), "provider: openrouter\nauth: api_key\n") {
+		t.Fatalf("moon.yaml:\n%s", got)
+	}
+	if code, out, _ := newRun(env, noTUI(t), "validate"); code != ExitOK {
+		t.Fatalf("validate exit %d: %s", code, out)
+	}
+}

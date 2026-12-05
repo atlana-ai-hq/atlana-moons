@@ -42,6 +42,13 @@
     "hint": "API keys need a keychain; use subscription mode"
   },
   {
+    "provider": "openrouter",
+    "driver": "openrouter-api",
+    "mode": "api_key",
+    "state": "error",
+    "hint": "API keys need a keychain; use subscription mode"
+  },
+  {
     "provider": "gemini",
     "driver": "gemini-cli",
     "mode": "subscription",

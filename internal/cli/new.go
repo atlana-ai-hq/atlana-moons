@@ -34,7 +34,7 @@ func (a *App) newMoon(args []string) int {
 	global := fs.Bool("global", false, i18n.T("create the moon in the global folder instead of ./.moons"))
 	var ans tui.Answers
 	var tasks, channels list
-	fs.StringVar(&ans.Provider, "provider", "", i18n.T("claude, grok, opencode, openai, gemini or local"))
+	fs.StringVar(&ans.Provider, "provider", "", i18n.T("claude, grok, opencode, openai, gemini, openrouter or local"))
 	fs.StringVar(&ans.Auth, "auth", "subscription", i18n.T("subscription or api_key"))
 	fs.StringVar(&ans.Endpoint, "endpoint", "", i18n.T("the server URL, only for --provider local"))
 	fs.StringVar(&ans.Model, "model", "", i18n.T("the model; empty uses the provider's default"))
