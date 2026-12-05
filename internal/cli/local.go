@@ -4,10 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"slices"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/fallback"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 )
@@ -85,4 +88,39 @@ func (a *App) endpointApprover(moon string, approve scripts.Approver) func(conte
 		_ = st.SaveApprovals(moon, known) // approved for this session either way
 		return true, nil
 	}
+}
+
+// withFallback wraps a moon's driver with its backup models (US-22). An
+// entry whose provider and auth have no driver is skipped with a warning.
+func (a *App) withFallback(drivers map[string]provider.Driver, m moonspec.Moon, main provider.Driver, local func(*localapi.Driver)) provider.Driver {
+	if len(m.Fallback) == 0 {
+		return main
+	}
+	entries := []fallback.Entry{{Label: modelLabel(m.Provider, m.Model), Driver: main}}
+	for i, f := range m.Fallback {
+		spec := m
+		spec.Provider, spec.Auth, spec.Model, spec.Endpoint = f.Provider, f.Auth, f.Model, f.Endpoint
+		d, ok := a.driverFor(drivers, spec)
+		if !ok {
+			fmt.Fprintln(a.Stderr, i18n.Sprintf("%s: skipping fallback.%d: provider %s with auth %s isn't supported yet", m.Name, i, f.Provider, f.Auth))
+			continue
+		}
+		if ld, ok := d.(*localapi.Driver); ok && local != nil {
+			local(ld)
+		}
+		entries = append(entries, fallback.Entry{Label: modelLabel(f.Provider, f.Model), Model: f.Model, Driver: d})
+	}
+	if len(entries) == 1 {
+		return main
+	}
+	return &fallback.Driver{Entries: entries}
+}
+
+// modelLabel names a model in notes and usage: "opencode ollama/qwen3:8b",
+// or the provider alone when the moon uses its default model.
+func modelLabel(provider, model string) string {
+	if model == "" {
+		return provider
+	}
+	return provider + " " + model
 }

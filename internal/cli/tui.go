@@ -155,6 +155,9 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		if ld, ok := d.(*localapi.Driver); ok {
 			ld.Approve = a.endpointApprover(l.Moon.Name, approvals.Approve)
 		}
+		d = a.withFallback(drivers, l.Moon, d, func(ld *localapi.Driver) {
+			ld.Approve = a.endpointApprover(l.Moon.Name, approvals.Approve)
+		})
 		st := store.New(a.stateDir(l))
 		gate := a.scriptGate(log, l, approvals.Approve)
 		m, err := moon.New(moon.Config{

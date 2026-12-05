@@ -19,6 +19,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -53,7 +55,22 @@ type Moon struct {
 	Scripts  []Script `yaml:"scripts" json:"scripts,omitempty"`
 	Channels []string `yaml:"channels" json:"channels,omitempty"`
 	Budget   Budget   `yaml:"budget" json:"budget,omitempty"`
+	// Fallback lists backup models tried in order when the model fails
+	// with an error another model can fix (US-22). It is checked by the
+	// loader, not the schema: atlana's moons/v1 schema has no such field yet.
+	Fallback []Fallback `yaml:"fallback" json:"fallback,omitempty"`
 }
+
+// Fallback is one backup model. An empty Provider means the moon's own.
+type Fallback struct {
+	Provider string `yaml:"provider" json:"provider,omitempty"`
+	Auth     string `yaml:"auth" json:"auth,omitempty"`
+	Model    string `yaml:"model" json:"model,omitempty"`
+	Endpoint string `yaml:"endpoint" json:"endpoint,omitempty"`
+}
+
+// MaxFallbacks is how many backup models a moon may list.
+const MaxFallbacks = 5
 
 // Context is a moon's context window settings.
 type Context struct {
@@ -301,6 +318,13 @@ func (r *Result) add(file, field, msg string) {
 
 // decode parses YAML, validates it against sch and decodes it into out.
 func decode(file string, sch *jsonschema.Schema, out any, res *Result) bool {
+	return decodeExtra(file, sch, out, res, nil)
+}
+
+// decodeExtra is decode that first removes the top-level keys in extra
+// from what the schema sees, and stores their raw values in extra: fields
+// moons reads before atlana's schema knows them (US-22 `fallback`).
+func decodeExtra(file string, sch *jsonschema.Schema, out any, res *Result, extra map[string]any) bool {
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		res.add(file, "", i18n.Sprintf("can't read: %v", err))
@@ -313,6 +337,14 @@ func decode(file string, sch *jsonschema.Schema, out any, res *Result) bool {
 	}
 	if doc == nil {
 		doc = map[string]any{}
+	}
+	if top, ok := doc.(map[string]any); ok {
+		for k := range extra {
+			if v, has := top[k]; has {
+				extra[k] = v
+				delete(top, k)
+			}
+		}
 	}
 	b, err := json.Marshal(doc)
 	if err != nil {
@@ -393,9 +425,11 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 	sch, _, _ := schemas()
 	before := len(res.Issues)
 	l := Loaded{Dir: mdir, Source: src, definition: file}
-	decode(file, sch, &l.Moon, res)
+	extra := map[string]any{"fallback": nil}
+	decodeExtra(file, sch, &l.Moon, res, extra)
 	m := &l.Moon
 	checkProvider(file, m, res)
+	checkFallback(file, m, extra["fallback"], res)
 	if m.Auth == "" {
 		m.Auth = "subscription"
 	}
@@ -591,4 +625,100 @@ func checkProvider(file string, m *Moon, res *Result) {
 	if m.Auth == "local" {
 		res.add(file, "auth", i18n.Sprintf("`auth: local` is only for `provider: local`, not %s", m.Provider))
 	}
+}
+
+var (
+	fallbackKeys      = []string{"provider", "auth", "model", "endpoint"}
+	fallbackProviders = []string{"claude", "grok", "opencode", "openai", "gemini", "local"}
+	fallbackAuths     = []string{"subscription", "api_key", "local"}
+	endpointRE        = regexp.MustCompile(`^https?://[^\s]+$`)
+)
+
+// checkFallback checks `fallback:` the way the schema checks the main
+// model (US-22): known keys and values, local needs an endpoint, at most
+// MaxFallbacks entries, no entry equal to the main model or another entry.
+// It also fills each entry's provider and auth defaults.
+func checkFallback(file string, m *Moon, raw any, res *Result) {
+	if raw == nil {
+		m.Fallback = nil
+		return
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		res.add(file, "fallback", i18n.T("`fallback:` must be a list of backup models"))
+		m.Fallback = nil
+		return
+	}
+	if len(list) > MaxFallbacks {
+		res.add(file, "fallback", i18n.Sprintf("at most %d backup models", MaxFallbacks))
+	}
+	seen := map[string]int{fallbackKey(m.Provider, m.Model, m.Endpoint): -1}
+	for i, item := range list {
+		field := fmt.Sprintf("fallback.%d", i)
+		obj, ok := item.(map[string]any)
+		if !ok {
+			res.add(file, field, i18n.T("each backup model is a map with provider, auth, model or endpoint"))
+			continue
+		}
+		for k, v := range obj {
+			if !slices.Contains(fallbackKeys, k) {
+				res.add(file, field+"."+k, i18n.Sprintf("unknown field %q", k))
+				continue
+			}
+			if _, isStr := v.(string); !isStr {
+				res.add(file, field+"."+k, i18n.T("must be a string"))
+			}
+		}
+		if i >= len(m.Fallback) {
+			continue
+		}
+		f := &m.Fallback[i]
+		if f.Provider == "" {
+			f.Provider = m.Provider
+			if f.Auth == "" && f.Provider != "local" {
+				f.Auth = m.Auth
+			}
+			if f.Endpoint == "" && f.Provider == "local" {
+				f.Endpoint = m.Endpoint
+			}
+		}
+		if !slices.Contains(fallbackProviders, f.Provider) {
+			res.add(file, field+".provider", i18n.Sprintf("unknown provider %q", f.Provider))
+		}
+		if f.Provider == "local" {
+			if f.Endpoint == "" {
+				res.add(file, field+".endpoint", i18n.T("a local moon needs `endpoint:`, the URL of an OpenAI-compatible server (for example http://localhost:11434)"))
+			} else if !endpointRE.MatchString(f.Endpoint) {
+				res.add(file, field+".endpoint", i18n.T("must be an http:// or https:// URL"))
+			}
+			if f.Auth != "" && f.Auth != "local" {
+				res.add(file, field+".auth", i18n.T("a local moon takes no `auth:`; leave it out"))
+			}
+			f.Auth = "local"
+		} else {
+			if f.Endpoint != "" {
+				res.add(file, field+".endpoint", i18n.Sprintf("`endpoint:` is only for `provider: local`, not %s", f.Provider))
+			}
+			if f.Auth == "" {
+				f.Auth = "subscription"
+			}
+			if !slices.Contains(fallbackAuths, f.Auth) || f.Auth == "local" {
+				res.add(file, field+".auth", i18n.Sprintf("unknown auth %q", f.Auth))
+			}
+		}
+		key := fallbackKey(f.Provider, f.Model, f.Endpoint)
+		if j, dup := seen[key]; dup {
+			if j < 0 {
+				res.add(file, field, i18n.T("same as the moon's own model"))
+			} else {
+				res.add(file, field, i18n.Sprintf("same as fallback.%d", j))
+			}
+			continue
+		}
+		seen[key] = i
+	}
+}
+
+func fallbackKey(provider, model, endpoint string) string {
+	return provider + "\x00" + model + "\x00" + endpoint
 }

@@ -36,6 +36,10 @@ type Usage struct {
 	CostUSD float64 `json:"cost_usd,omitempty"`
 	// Estimated marks counts guessed because the server sent none (US-15).
 	Estimated bool `json:"estimated,omitempty"`
+	// Model answered the turn when the moon has backup models; Tried holds
+	// the models that failed first, included in the counts above (US-22).
+	Model string  `json:"model,omitempty"`
+	Tried []Usage `json:"tried,omitempty"`
 }
 
 // Record is one line of a moon's log.jsonl.
