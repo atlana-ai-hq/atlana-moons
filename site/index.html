@@ -142,6 +142,7 @@ budget:
         </table>
       </div>
       <p class="note">MCP tools work with the Claude CLI. Every other provider is chat-only for now. One group can mix providers. Local models run on Ollama, LM Studio, llama.cpp or vLLM; a server that isn't on your machine is used only after you approve it.</p>
+      <p class="note"><strong>Backup models:</strong> list them under <code>fallback:</code> in <code>moon.yaml</code> (or <code>moons new … --fallback claude</code>). When a model is out of credit, rate-limited or not answering, the moon tries the next one and says why.</p>
     </section>
 
     <section id="start" class="wrap start">

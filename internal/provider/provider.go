@@ -73,6 +73,9 @@ type Request struct {
 	AllowedTools []string
 	MaxOutput    int
 	ResumeID     string // provider session id, when the CLI supports resuming
+	// Budget, when set, is checked before a backup model is tried (US-22):
+	// an error stops the turn instead of spending more tokens.
+	Budget func() error
 }
 
 // EventKind tells which field of Event is set.
@@ -108,7 +111,12 @@ type Permission struct {
 type Usage struct {
 	In, Out, Cached int
 	CostUSD         float64
-	Estimated       bool // the server sent no counts; In/Out are guesses (US-15)
+	Estimated       bool   // the server sent no counts; In/Out are guesses (US-15)
+	Model           string // the model that ran it, when a moon has backups (US-22)
+	Backup          bool   // Model is a backup model, not the moon's own (US-22)
+	// Tried is the usage of the backup models that failed before Model
+	// answered, already counted in the totals above (US-22).
+	Tried []Usage
 }
 
 // Event is one item of a streamed reply.

@@ -50,6 +50,7 @@ const (
 	stepProvider
 	stepEndpoint // only for provider local (US-15)
 	stepModel
+	stepFallback // optional backup models (US-22)
 	stepPurpose
 	stepTasks
 	stepChannels
@@ -104,7 +105,7 @@ func NewWizard(cfg NewMoonConfig) *Wizard {
 func (w *Wizard) Done() bool { return w.Path != "" || w.Cancelled }
 
 func (w *Wizard) isText(s wizStep) bool {
-	return s == stepName || s == stepEndpoint || s == stepModel || s == stepPurpose || s == stepTasks || s == stepBudget
+	return s == stepName || s == stepEndpoint || s == stepModel || s == stepFallback || s == stepPurpose || s == stepTasks || s == stepBudget
 }
 
 // local reports whether the chosen provider is a local server.
@@ -227,6 +228,11 @@ func (w *Wizard) next() {
 					w.models = localapi.ModelsText(list)
 				}
 			}
+		case stepFallback:
+			if _, err := moonspec.ParseFallback(strings.Split(v, ";"), w.Moon()); err != nil {
+				w.err = err.Error()
+				return
+			}
 		case stepPurpose:
 			if v == "" {
 				w.err = i18n.T("say in one line what this moon is for")
@@ -266,7 +272,8 @@ func (w *Wizard) next() {
 type Answers struct {
 	Name, Provider, Auth, Endpoint, Model, Purpose string
 	Tasks, Channels                                []string
-	Budget, MaxTokens                              int // 0: no budget; default context window
+	Fallback                                       []string // "provider" or "provider/model" (US-22)
+	Budget, MaxTokens                              int      // 0: no budget; default context window
 }
 
 // BuildMoon is the moon the answers describe.
@@ -291,13 +298,16 @@ func BuildMoon(a Answers) moonspec.Moon {
 	if a.Budget > 0 {
 		m.Budget.MaxTokensPerSession = a.Budget
 	}
+	// Checked where the answers come in (the wizard step, --fallback).
+	m.Fallback, _ = moonspec.ParseFallback(a.Fallback, m)
 	return m
 }
 
 // Moon is the moon the wizard's answers describe.
 func (w *Wizard) Moon() moonspec.Moon {
 	a := Answers{Name: w.text[stepName], Model: w.text[stepModel], Purpose: w.text[stepPurpose],
-		Endpoint: w.text[stepEndpoint], Tasks: strings.Split(w.text[stepTasks], ";")}
+		Endpoint: w.text[stepEndpoint], Tasks: strings.Split(w.text[stepTasks], ";"),
+		Fallback: strings.Split(w.text[stepFallback], ";")}
 	if w.provider < len(w.providers) {
 		a.Provider, a.Auth = w.providers[w.provider].Provider, w.providers[w.provider].Auth
 	}
@@ -341,6 +351,7 @@ var stepTitles = map[wizStep]string{
 	stepProvider: "Provider",
 	stepEndpoint: "Endpoint",
 	stepModel:    "Model",
+	stepFallback: "Backup models",
 	stepPurpose:  "Purpose",
 	stepTasks:    "Tasks",
 	stepChannels: "Channels",
@@ -352,6 +363,7 @@ var stepHelp = map[wizStep]string{
 	stepName:     "lowercase, digits and dashes, e.g. moon-ui",
 	stepEndpoint: "the URL of an OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM)",
 	stepModel:    "leave empty to use the provider's default",
+	stepFallback: "optional, tried when the model fails: provider/model separated by ;, e.g. opencode/ollama/qwen3:8b; claude",
 	stepPurpose:  "one line: what this moon is for",
 	stepTasks:    "what it does, separated by ;",
 	stepBudget:   "max tokens per session; empty means no limit",

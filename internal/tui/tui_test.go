@@ -232,3 +232,18 @@ func TestLongNotesAndErrorsWrap(t *testing.T) {
 		}
 	}
 }
+
+// After a turn answered by a backup model, the status bar names it.
+func TestStatusBarShowsTheBackupModel(t *testing.T) {
+	a := newFake("moon-a-ui")
+	m := model(a)
+	m.Update(MoonEventMsg{Event: moon.Event{Moon: "moon-a-ui", Kind: moon.EventTurnDone, Text: "hi",
+		Usage: &provider.Usage{Model: "opencode ollama/qwen3:8b", Backup: true}}}) // the failed model reported no usage
+	if out := frame(m); !strings.Contains(out, "claude · opencode ollama/qwen3:8b (fallback)") {
+		t.Fatalf("status bar:\n%s", out)
+	}
+	m.Update(MoonEventMsg{Event: moon.Event{Moon: "moon-a-ui", Kind: moon.EventTurnDone, Text: "again", Usage: &provider.Usage{}}})
+	if out := frame(m); strings.Contains(out, "(fallback)") {
+		t.Fatalf("still shown after the own model answered:\n%s", out)
+	}
+}
