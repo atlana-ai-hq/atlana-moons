@@ -198,7 +198,8 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	cmd := command(path, streamArgs(req)...)
 	confine(cmd, dir)
 	cmd.Stdin = strings.NewReader(prompt(req))
-	return cliproc.Start(ctx, cliproc.Spec{Name: "opencode", Cmd: cmd, Parse: parse, Cleanup: func() { _ = os.RemoveAll(dir) }})
+	return cliproc.Start(ctx, cliproc.Spec{Name: "opencode", Cmd: cmd, Parse: parse, Cleanup: func() { _ = os.RemoveAll(dir) },
+		Hint: i18n.T("Its model may be out of credit or rate-limited: run `opencode run \"hi\"` to see the error, and pick a model you can use with `opencode models`.")})
 }
 
 // event is one line of `opencode run --format json`. The shapes are pinned by
