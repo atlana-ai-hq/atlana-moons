@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="disc"><circle cx="256" cy="256" r="190"/></clipPath>
+    <radialGradient id="base" cx="0.36" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="#eef2fa"/>
+      <stop offset="0.3" stop-color="#c9d4e8"/>
+      <stop offset="0.6" stop-color="#97a8c8"/>
+      <stop offset="0.85" stop-color="#5d6f96"/>
+      <stop offset="1" stop-color="#3b4a70"/>
+    </radialGradient>
+    <linearGradient id="bands" x1="0" y1="0" x2="0" y2="1" gradientTransform="rotate(-18 .5 .5)">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.3" stop-color="#fff" stop-opacity=".1"/>
+      <stop offset="0.45" stop-color="#3b4a70" stop-opacity=".12"/><stop offset="0.7" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#3b4a70" stop-opacity=".1"/>
+    </linearGradient>
+    <!-- night side: the terminator toward the lower right -->
+    <radialGradient id="night" cx="0.34" cy="0.3" r="0.78">
+      <stop offset="0" stop-color="#050b1c" stop-opacity="0"/>
+      <stop offset="0.38" stop-color="#050b1c" stop-opacity="0"/>
+      <stop offset="0.62" stop-color="#050b1c" stop-opacity="0.45"/>
+      <stop offset="0.8" stop-color="#02050f" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#02050f" stop-opacity="0.97"/>
+    </radialGradient>
+    <!-- a soft highlight where the light hits -->
+    <radialGradient id="spec" cx="0.33" cy="0.29" r="0.32">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <!-- rim light on the lit edge, and a blue glow around the disc -->
+    <linearGradient id="rim" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.5" stop-color="#a3bde2" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#7398CD" stop-opacity="0.1"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.72" stop-color="#7398CD" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#7398CD" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bowl" x1="0.15" y1="0.15" x2="0.85" y2="0.85">
+      <stop offset="0" stop-color="#050b1c" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#050b1c" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="rimlit" x1="0.1" y1="0.1" x2="0.9" y2="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.6" stop-color="#050b1c" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050b1c" stop-opacity="0.45"/>
+    </linearGradient>
+    <!-- surface relief: noise turned into bumps lit from the upper left -->
+    <filter id="relief" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="5" seed="5" result="n"/>
+      <feDiffuseLighting in="n" surfaceScale="4" diffuseConstant="1" lighting-color="#ffffff">
+        <feDistantLight azimuth="225" elevation="40"/>
+      </feDiffuseLighting>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+  </defs>
+  <circle cx="256" cy="256" r="240" fill="url(#glow)"/>
+  <circle cx="256" cy="256" r="190" fill="url(#base)"/>
+  <g clip-path="url(#disc)">
+    <rect x="66" y="66" width="380" height="380" filter="url(#relief)" style="mix-blend-mode:multiply" opacity="0.55"/>
+    <rect x="66" y="66" width="380" height="380" fill="url(#bands)"/>
+    <g>
+      <circle cx="196" cy="190" r="34.0" fill="url(#bowl)"/>
+      <circle cx="196" cy="190" r="34.7" fill="none" stroke="url(#rimlit)" stroke-width="4.1"/>
+    </g><g>
+      <circle cx="318" cy="222" r="22.0" fill="url(#bowl)"/>
+      <circle cx="318" cy="222" r="22.4" fill="none" stroke="url(#rimlit)" stroke-width="2.6"/>
+    </g><g>
+      <circle cx="262" cy="318" r="46.0" fill="url(#bowl)"/>
+      <circle cx="262" cy="318" r="46.9" fill="none" stroke="url(#rimlit)" stroke-width="5.5"/>
+    </g><g>
+      <circle cx="170" cy="300" r="18.0" fill="url(#bowl)"/>
+      <circle cx="170" cy="300" r="18.4" fill="none" stroke="url(#rimlit)" stroke-width="2.2"/>
+    </g><g>
+      <circle cx="340" cy="330" r="14.0" fill="url(#bowl)"/>
+      <circle cx="340" cy="330" r="14.3" fill="none" stroke="url(#rimlit)" stroke-width="1.7"/>
+    </g><g>
+      <circle cx="228" cy="248" r="12.0" fill="url(#bowl)"/>
+      <circle cx="228" cy="248" r="12.2" fill="none" stroke="url(#rimlit)" stroke-width="1.5"/>
+    </g><g>
+      <circle cx="300" cy="150" r="9.0" fill="url(#bowl)"/>
+      <circle cx="300" cy="150" r="9.2" fill="none" stroke="url(#rimlit)" stroke-width="1.5"/>
+    </g><g>
+      <circle cx="150" cy="240" r="8.0" fill="url(#bowl)"/>
+      <circle cx="150" cy="240" r="8.2" fill="none" stroke="url(#rimlit)" stroke-width="1.5"/>
+    </g>
+  </g>
+  <circle cx="256" cy="256" r="190" fill="url(#night)"/>
+  <circle cx="256" cy="256" r="190" fill="url(#spec)"/>
+  <circle cx="256" cy="256" r="188.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+</svg>
