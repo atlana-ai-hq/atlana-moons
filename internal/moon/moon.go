@@ -370,6 +370,7 @@ func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (str
 	if err := m.meter.Check(); err != nil {
 		return "", nil, err
 	}
+	req.Budget = m.meter.Check
 	ch, err := m.drv.Stream(ctx, req)
 	if err != nil {
 		return "", nil, err
@@ -385,7 +386,9 @@ func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (str
 				m.emit(Event{Kind: EventDelta, Text: e.Text})
 			}
 		case provider.EventUsage:
-			usage = e.Usage
+			// With backup models (US-22) a turn has one usage per model
+			// tried: the turn's usage is their sum, named after the last.
+			usage = addUsage(usage, *e.Usage)
 			m.mu.Lock()
 			m.usage.In += e.Usage.In
 			m.usage.Out += e.Usage.Out
@@ -476,7 +479,10 @@ func (m *Moon) compact(ctx context.Context, system string) {
 func (m *Moon) record(role store.Role, text string, u *provider.Usage) {
 	r := store.Record{TS: m.now().UTC(), SessionID: m.session, Role: role, Text: text}
 	if u != nil {
-		r.Usage = &store.Usage{In: u.In, Out: u.Out, Cached: u.Cached, CostUSD: u.CostUSD, Estimated: u.Estimated}
+		r.Usage = &store.Usage{In: u.In, Out: u.Out, Cached: u.Cached, CostUSD: u.CostUSD, Estimated: u.Estimated, Model: u.Model}
+		for _, t := range u.Tried {
+			r.Usage.Tried = append(r.Usage.Tried, store.Usage{In: t.In, Out: t.Out, Cached: t.Cached, CostUSD: t.CostUSD, Estimated: t.Estimated, Model: t.Model})
+		}
 	}
 	if err := m.st.Append(m.spec.Name, r); err != nil {
 		m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't write the moon log: %v", err)})
@@ -524,4 +530,28 @@ func scriptNote(r scripts.Ran) string {
 		return i18n.Sprintf("script %s failed with exit %d", r.Script.Name, r.Result.ExitCode)
 	}
 	return i18n.Sprintf("script %s ran in %s", r.Script.Name, r.Result.Duration.Round(time.Millisecond))
+}
+
+// addUsage adds u to the turn's usage so far. When a backup model ran, the
+// models that failed before it are kept in Tried.
+func addUsage(sum *provider.Usage, u provider.Usage) *provider.Usage {
+	if sum == nil {
+		return &u
+	}
+	out := *sum
+	if out.Model != u.Model {
+		own := *sum // the previous model's part alone
+		own.Tried = nil
+		for _, t := range sum.Tried {
+			own.In, own.Out, own.Cached, own.CostUSD = own.In-t.In, own.Out-t.Out, own.Cached-t.Cached, own.CostUSD-t.CostUSD
+		}
+		out.Tried = append(append([]provider.Usage(nil), sum.Tried...), own)
+	}
+	out.In += u.In
+	out.Out += u.Out
+	out.Cached += u.Cached
+	out.CostUSD += u.CostUSD
+	out.Estimated = out.Estimated || u.Estimated
+	out.Model = u.Model
+	return &out
 }
