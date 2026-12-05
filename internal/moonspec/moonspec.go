@@ -646,8 +646,8 @@ var (
 	fallbackProviders = []string{"claude", "grok", "opencode", "openai", "gemini", "local", "openrouter"}
 	// extraProviders are known to moons but not yet to atlana's schema.
 	extraProviders = []string{"openrouter"}
-	fallbackAuths     = []string{"subscription", "api_key", "local"}
-	endpointRE        = regexp.MustCompile(`^https?://[^\s]+$`)
+	fallbackAuths  = []string{"subscription", "api_key", "local"}
+	endpointRE     = regexp.MustCompile(`^https?://[^\s]+$`)
 )
 
 // checkFallback checks `fallback:` the way the schema checks the main
