@@ -32,6 +32,7 @@ type Driver struct {
 	Timeout  time.Duration     // per probe; default 10 s
 	Command  cliproc.Commander // builds the streaming command; nil uses exec.Command
 	TempDir  string            // private (0700) parent of the empty run folder; "" uses os.TempDir()
+	LogPath  string            // opencode's log, read for why a run is silent; "" reads none
 }
 
 // DenyPermission denies every opencode tool: "*" first, then each known
@@ -199,7 +200,8 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	confine(cmd, dir)
 	cmd.Stdin = strings.NewReader(prompt(req))
 	return cliproc.Start(ctx, cliproc.Spec{Name: "opencode", Cmd: cmd, Parse: parse, Cleanup: func() { _ = os.RemoveAll(dir) },
-		Hint: i18n.T("Its model may be out of credit or rate-limited: run `opencode run \"hi\"` to see the error, and pick a model you can use with `opencode models`.")})
+		Diagnose: func(since time.Time) *provider.Error { return diagnose(d.LogPath, since) },
+		Hint:     i18n.T("Its model may be out of credit or rate-limited: run `opencode run \"hi\"` to see the error, and pick a model you can use with `opencode models`.")})
 }
 
 // event is one line of `opencode run --format json`. The shapes are pinned by

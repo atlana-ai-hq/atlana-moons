@@ -91,7 +91,7 @@ func (a *App) drivers() []provider.Driver {
 		&anthropicapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&grokcli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir},
 		&xaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
-		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir},
+		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir, LogPath: opencodecli.LogPath(a.Env.Getenv)},
 		&openaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&geminicli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
 		&geminiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},

@@ -117,3 +117,24 @@ func TestCancelSendsNoError(t *testing.T) {
 		}
 	}
 }
+
+// A Diagnose hook that finds the cause stops the CLI at once with it.
+func TestDiagnoseStopsEarly(t *testing.T) {
+	short(t, 40*time.Millisecond, time.Minute)
+	start := time.Now()
+	ch, err := Start(context.Background(), Spec{Name: "fakecli", Cmd: exec.Command("sh", "-c", "sleep 30"), Parse: lines,
+		Diagnose: func(time.Time) *provider.Error {
+			return &provider.Error{Code: provider.CodeQuotaExceeded, Message: "fakecli can't use m: Free usage limit reached."}
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	evs := collect(t, ch)
+	if time.Since(start) > 5*time.Second {
+		t.Fatalf("took %s", time.Since(start))
+	}
+	last := evs[len(evs)-1]
+	if last.Kind != provider.EventError || last.Err.Code != provider.CodeQuotaExceeded || !strings.Contains(last.Err.Message, "Free usage") {
+		t.Fatalf("last: %+v", last)
+	}
+}

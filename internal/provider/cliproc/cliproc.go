@@ -49,6 +49,10 @@ type Spec struct {
 	// Hint says what to check when the CLI gives no answer, e.g. its model
 	// and credit; "" uses a generic hint.
 	Hint string
+	// Diagnose, when set, looks outside stdout (a log file) for why the CLI
+	// is silent, counting only what happened since the run started. A
+	// non-nil error stops the CLI at once and ends the turn with it.
+	Diagnose func(since time.Time) *provider.Error
 }
 
 // activity records when the CLI last printed to stdout.
@@ -85,6 +89,7 @@ func Start(ctx context.Context, s Spec) (<-chan provider.Event, error) {
 	out := make(chan provider.Event, 64)
 	stopped := make(chan struct{})
 	var timedOut atomic.Bool
+	var diagnosed atomic.Pointer[provider.Error]
 	go func() {
 		select {
 		case <-ctx.Done():
@@ -116,7 +121,7 @@ func Start(ctx context.Context, s Spec) (<-chan provider.Event, error) {
 
 	act := &activity{r: stdout}
 	start := time.Now()
-	go watch(ctx, s, cmd, act, start, QuietAfter, FirstOutputLimit, &stderr, stopped, &timedOut, send)
+	go watch(ctx, s, cmd, act, start, QuietAfter, FirstOutputLimit, &stderr, stopped, &timedOut, &diagnosed, send)
 
 	go func() {
 		done := s.Parse(act, send)
@@ -126,6 +131,9 @@ func Start(ctx context.Context, s Spec) (<-chan provider.Event, error) {
 		cleanup(s)
 		switch {
 		case ctx.Err() != nil:
+		case diagnosed.Load() != nil:
+			d := diagnosed.Load()
+			send(ErrEvent(d.Code, d.Message))
 		case timedOut.Load():
 			send(ErrEvent(provider.CodeUnavailable, noAnswer(s, time.Since(start), stderr.String())))
 		case done:
@@ -148,7 +156,7 @@ func Start(ctx context.Context, s Spec) (<-chan provider.Event, error) {
 
 // watch tells the user when the CLI has been silent, and stops it when it
 // printed nothing at all within FirstOutputLimit.
-func watch(ctx context.Context, s Spec, cmd *exec.Cmd, act *activity, start time.Time, quiet, first time.Duration, stderr *Tail, stopped <-chan struct{}, timedOut *atomic.Bool, send func(provider.Event)) {
+func watch(ctx context.Context, s Spec, cmd *exec.Cmd, act *activity, start time.Time, quiet, first time.Duration, stderr *Tail, stopped <-chan struct{}, timedOut *atomic.Bool, diagnosed *atomic.Pointer[provider.Error], send func(provider.Event)) {
 	tick := quiet / 4
 	if tick <= 0 {
 		tick = time.Second
@@ -167,14 +175,16 @@ func watch(ctx context.Context, s Spec, cmd *exec.Cmd, act *activity, start time
 			if ns := act.last.Load(); ns != 0 {
 				last = time.Unix(0, ns)
 			}
+			if act.last.Load() == 0 && s.Diagnose != nil {
+				if d := s.Diagnose(start); d != nil {
+					diagnosed.Store(d)
+					stop(cmd, stopped)
+					return
+				}
+			}
 			if act.last.Load() == 0 && now.Sub(start) >= first {
 				timedOut.Store(true)
-				terminate(cmd)
-				select {
-				case <-stopped:
-				case <-time.After(KillGrace):
-					kill(cmd)
-				}
+				stop(cmd, stopped)
 				return
 			}
 			if now.Sub(last) >= quiet && now.Sub(warned) >= quiet {
@@ -186,6 +196,16 @@ func watch(ctx context.Context, s Spec, cmd *exec.Cmd, act *activity, start time
 				send(provider.Event{Kind: provider.EventWarning, Text: msg})
 			}
 		}
+	}
+}
+
+// stop ends the CLI: SIGTERM, then SIGKILL after KillGrace.
+func stop(cmd *exec.Cmd, stopped <-chan struct{}) {
+	terminate(cmd)
+	select {
+	case <-stopped:
+	case <-time.After(KillGrace):
+		kill(cmd)
 	}
 }
 
