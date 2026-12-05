@@ -2,25 +2,66 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
 	"path/filepath"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/config"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
+// list is a repeatable string flag (--task, --channel).
+type list []string
+
+func (l *list) String() string     { return strings.Join(*l, ",") }
+func (l *list) Set(v string) error { *l = append(*l, v); return nil }
+
 // newMoon is `moons new [--global]` (US-10): the setup wizard, full screen.
+// With a name, `moons new <name> --provider … --purpose … --task …` writes
+// the moon in one go, without the TUI (US-20; same flags as `atlana new moon`).
 func (a *App) newMoon(args []string) int {
 	fs := flag.NewFlagSet("new", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
 	global := fs.Bool("global", false, i18n.T("create the moon in the global folder instead of ./.moons"))
-	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
+	var ans tui.Answers
+	var tasks, channels list
+	fs.StringVar(&ans.Provider, "provider", "", i18n.T("claude, grok, opencode, openai, gemini or local"))
+	fs.StringVar(&ans.Auth, "auth", "subscription", i18n.T("subscription or api_key"))
+	fs.StringVar(&ans.Endpoint, "endpoint", "", i18n.T("the server URL, only for --provider local"))
+	fs.StringVar(&ans.Model, "model", "", i18n.T("the model; empty uses the provider's default"))
+	fs.StringVar(&ans.Purpose, "purpose", "", i18n.T("one line: what this moon is for"))
+	fs.Var(&tasks, "task", i18n.T("a task; repeat for more"))
+	fs.Var(&channels, "channel", i18n.T("a channel from moons.yaml; repeat for more"))
+	fs.IntVar(&ans.Budget, "budget", 0, i18n.T("max tokens per session; 0 means no limit"))
+	fs.IntVar(&ans.MaxTokens, "max-tokens", 0, i18n.T("the context window; 0 uses 100000"))
+	force := fs.Bool("force", false, i18n.T("replace an existing moon.yaml"))
+	asJSON := fs.Bool("json", false, i18n.T("print the result as JSON"))
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") { // `new <name> --flags`
+		ans.Name, args = args[0], args[1:]
+	}
+	if err := fs.Parse(args); err != nil {
+		return ExitInvalid
+	}
+	if ans.Name == "" && fs.NArg() == 1 {
+		ans.Name = fs.Arg(0)
+	} else if fs.NArg() > 0 {
+		return ExitInvalid
+	}
+	if ans.Name != "" {
+		ans.Tasks, ans.Channels = tasks, channels
+		return a.newMoonFromFlags(ans, *global, *force, *asJSON)
+	}
+	if fs.NFlag() > 0 && !(fs.NFlag() == 1 && *global) {
+		a.errorf(i18n.T("give the moon's name to create it from flags: moons new <name> --provider … --purpose … --task …"))
 		return ExitInvalid
 	}
 	cfg, ok := a.newMoonConfig(*global)
@@ -91,4 +132,72 @@ func (a *App) providerChoices() []tui.ProviderChoice {
 	// Local models need no login; the wizard asks for the endpoint (US-15).
 	return append(out, tui.ProviderChoice{Provider: "local", Auth: string(provider.ModeLocal), Connected: true,
 		Label: i18n.T("local · OpenAI-compatible server (local-api)")})
+}
+
+// newMoonFromFlags writes the moon the flags describe (US-20).
+func (a *App) newMoonFromFlags(ans tui.Answers, global, force, asJSON bool) int {
+	var problems []string
+	if !tui.ValidName(ans.Name) {
+		problems = append(problems, i18n.T("use 2-41 lowercase letters, digits and dashes, starting with a letter or digit"))
+	}
+	if ans.Provider == "" {
+		problems = append(problems, i18n.T("--provider is required"))
+	}
+	if strings.TrimSpace(ans.Purpose) == "" {
+		problems = append(problems, i18n.T("--purpose is required"))
+	}
+	if len(ans.Tasks) == 0 {
+		problems = append(problems, i18n.T("name at least one task with --task"))
+	}
+	if ans.Provider == "local" {
+		if _, err := localapi.Base(ans.Endpoint); err != nil {
+			problems = append(problems, err.Error())
+		}
+	} else if ans.Endpoint != "" {
+		problems = append(problems, i18n.T("--endpoint is only for --provider local"))
+	}
+	if ans.Auth != "subscription" && ans.Auth != "api_key" {
+		problems = append(problems, i18n.T("--auth is subscription or api_key"))
+	}
+	if ans.Budget < 0 || ans.MaxTokens < 0 {
+		problems = append(problems, i18n.T("token counts can't be negative"))
+	}
+	if len(problems) > 0 {
+		a.errorf(strings.Join(problems, "; "))
+		return ExitInvalid
+	}
+	cfg, ok := a.newMoonConfig(global)
+	if !ok {
+		return ExitError
+	}
+	path, err := moonspec.Write(cfg.Root, tui.BuildMoon(ans), cfg.Channels, force)
+	switch {
+	case errors.Is(err, moonspec.ErrExists):
+		a.errorf(i18n.Sprintf("%s already exists; add --force to replace it", path))
+		return ExitError
+	case err != nil:
+		a.errorf(err.Error())
+		return ExitInvalid
+	}
+	connected, hint := true, ""
+	if ans.Provider != "local" {
+		connected = false
+		for _, p := range a.providerChoices() {
+			if p.Provider == ans.Provider && p.Connected {
+				connected = true
+			}
+		}
+		if !connected {
+			hint = i18n.Sprintf("run `moons login %s` before using it", ans.Provider)
+		}
+	}
+	if asJSON {
+		json.NewEncoder(a.Stdout).Encode(map[string]any{"path": path, "provider_connected": connected})
+		return ExitOK
+	}
+	fmt.Fprintln(a.Stdout, i18n.Sprintf("wrote %s", path))
+	if hint != "" {
+		fmt.Fprintln(a.Stdout, hint)
+	}
+	return ExitOK
 }
