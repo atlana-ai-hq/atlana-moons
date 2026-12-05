@@ -113,6 +113,7 @@ type Usage struct {
 	CostUSD         float64
 	Estimated       bool   // the server sent no counts; In/Out are guesses (US-15)
 	Model           string // the model that ran it, when a moon has backups (US-22)
+	Backup          bool   // Model is a backup model, not the moon's own (US-22)
 	// Tried is the usage of the backup models that failed before Model
 	// answered, already counted in the totals above (US-22).
 	Tried []Usage

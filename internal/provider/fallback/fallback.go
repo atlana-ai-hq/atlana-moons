@@ -68,7 +68,7 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 				}
 			}
 			last := i == len(d.Entries)-1
-			perr := d.run(ctx, e, r, send)
+			perr := d.run(ctx, e, i > 0, r, send)
 			if perr == nil || ctx.Err() != nil {
 				return
 			}
@@ -97,7 +97,7 @@ type failure struct {
 // entry finished (or was cancelled), or the error it ended with; retry is
 // false once the reply has started (text, a tool call or a permission
 // question), because switching would repeat work the user has seen.
-func (d *Driver) run(ctx context.Context, e Entry, r provider.Request, send func(provider.Event) bool) *failure {
+func (d *Driver) run(ctx context.Context, e Entry, backup bool, r provider.Request, send func(provider.Event) bool) *failure {
 	ch, err := e.Driver.Stream(ctx, r)
 	if err != nil {
 		pe := asError(err)
@@ -112,7 +112,7 @@ func (d *Driver) run(ctx context.Context, e Entry, r provider.Request, send func
 		case provider.EventUsage:
 			if ev.Usage != nil {
 				u := *ev.Usage
-				u.Model = e.Label
+				u.Model, u.Backup = e.Label, backup
 				ev.Usage = &u
 			}
 		case provider.EventError:

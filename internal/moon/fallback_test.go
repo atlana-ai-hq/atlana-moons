@@ -35,6 +35,9 @@ func TestTurnWithFallbackRecordsModels(t *testing.T) {
 	for _, e := range ev {
 		warned = warned || (e.Kind == EventWarning && e.Text == "opencode free: no credit → trying local qwen")
 	}
+	if done := ev[len(ev)-1]; done.Usage == nil || !done.Usage.Backup || done.Usage.Model != "local qwen" {
+		t.Errorf("turn usage %+v: the TUI needs Backup and Model", done.Usage)
+	}
 	if !warned || ev[len(ev)-1].Text != "from backup" {
 		t.Fatalf("events %+v", ev)
 	}

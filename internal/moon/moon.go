@@ -552,6 +552,6 @@ func addUsage(sum *provider.Usage, u provider.Usage) *provider.Usage {
 	out.Cached += u.Cached
 	out.CostUSD += u.CostUSD
 	out.Estimated = out.Estimated || u.Estimated
-	out.Model = u.Model
+	out.Model, out.Backup = u.Model, u.Backup
 	return &out
 }
