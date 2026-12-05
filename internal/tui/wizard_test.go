@@ -50,6 +50,7 @@ func fill(w *Wizard, name string) {
 	enter(w)
 	enter(w) // claude
 	enter(w) // no model
+	enter(w) // no backup models
 	wtype(w, "Reviews UI changes.")
 	enter(w)
 	wtype(w, "Review diffs; Fix layout")
@@ -123,6 +124,7 @@ func TestWizardShowsDisconnectedProviders(t *testing.T) {
 	}
 	enter(w)
 	enter(w)
+	enter(w) // no backup models
 	wtype(w, "Checks logs.")
 	enter(w)
 	wtype(w, "Read logs")
@@ -196,6 +198,7 @@ func TestWizardSkipsChannelsWhenNoneAreDeclared(t *testing.T) {
 	enter(w)
 	enter(w)
 	enter(w)
+	enter(w) // no backup models
 	wtype(w, "Does x.")
 	enter(w)
 	wtype(w, "x")
@@ -219,7 +222,7 @@ func TestNewCommandInTheApp(t *testing.T) {
 	m = model(newFake("moon-a"))
 	WithNewMoon(cfg)(m)
 	command(m, "/new")
-	if m.wiz == nil || !strings.Contains(frame(m), "New moon · 1/8 Name") {
+	if m.wiz == nil || !strings.Contains(frame(m), "New moon · 1/9 Name") {
 		t.Fatalf("wizard not shown:\n%s", frame(m))
 	}
 	typeText(m, "moon-new")
@@ -252,5 +255,33 @@ func TestWizardTextIsTranslated(t *testing.T) {
 		if i18n.T(h) == h {
 			t.Errorf("step %d hint %q has no pt-BR entry", s, h)
 		}
+	}
+}
+
+func TestWizardBackupModels(t *testing.T) {
+	w := NewWizard(wizardConfig(t))
+	wtype(w, "moon-x")
+	enter(w)
+	enter(w) // the first provider
+	enter(w) // default model
+	if w.step != stepFallback {
+		t.Fatalf("step %d, want fallback", w.step)
+	}
+	wtype(w, "mistral/big")
+	enter(w)
+	if w.step != stepFallback || !strings.Contains(w.err, "unknown provider") {
+		t.Fatalf("bad backup accepted: step %d err %q", w.step, w.err)
+	}
+	for range "mistral/big" {
+		w.Key(press("backspace"))
+	}
+	wtype(w, "claude; opencode/ollama/qwen3:8b")
+	enter(w)
+	if w.step != stepPurpose {
+		t.Fatalf("step %d, want purpose (err %q)", w.step, w.err)
+	}
+	fb := w.Moon().Fallback
+	if len(fb) != 2 || fb[0].Provider != "claude" || fb[1].Provider != "opencode" || fb[1].Model != "ollama/qwen3:8b" {
+		t.Fatalf("fallback %+v", fb)
 	}
 }

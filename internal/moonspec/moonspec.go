@@ -63,10 +63,10 @@ type Moon struct {
 
 // Fallback is one backup model. An empty Provider means the moon's own.
 type Fallback struct {
-	Provider string `yaml:"provider" json:"provider,omitempty"`
-	Auth     string `yaml:"auth" json:"auth,omitempty"`
-	Model    string `yaml:"model" json:"model,omitempty"`
-	Endpoint string `yaml:"endpoint" json:"endpoint,omitempty"`
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+	Auth     string `yaml:"auth,omitempty" json:"auth,omitempty"`
+	Model    string `yaml:"model,omitempty" json:"model,omitempty"`
+	Endpoint string `yaml:"endpoint,omitempty" json:"endpoint,omitempty"`
 }
 
 // MaxFallbacks is how many backup models a moon may list.
@@ -721,4 +721,38 @@ func checkFallback(file string, m *Moon, raw any, res *Result) {
 
 func fallbackKey(provider, model, endpoint string) string {
 	return provider + "\x00" + model + "\x00" + endpoint
+}
+
+// ParseFallback reads backup models written as "provider" or
+// "provider/model" (the model may hold more slashes, e.g.
+// "opencode/ollama/qwen3:8b"), for `moons new --fallback` and the wizard.
+// A backup on the moon's provider keeps its auth and endpoint; another
+// provider uses its subscription login. A local backup needs a local moon
+// (it reuses the endpoint); otherwise set it in moon.yaml.
+func ParseFallback(specs []string, m Moon) ([]Fallback, error) {
+	var out []Fallback
+	for _, s := range specs {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		prov, model, _ := strings.Cut(s, "/")
+		if !slices.Contains(fallbackProviders, prov) {
+			return nil, fmt.Errorf("%s", i18n.Sprintf("backup model %q: unknown provider %q (write provider/model, e.g. opencode/ollama/qwen3:8b)", s, prov))
+		}
+		f := Fallback{Provider: prov, Model: model}
+		switch {
+		case prov == "local" && m.Provider != "local":
+			return nil, fmt.Errorf("%s", i18n.Sprintf("backup model %q: a local backup needs its endpoint; add it in moon.yaml under fallback", s))
+		case prov == "local":
+			f.Endpoint = m.Endpoint
+		case prov == m.Provider && m.Auth != "" && m.Auth != "subscription":
+			f.Auth = m.Auth
+		}
+		if len(out) == MaxFallbacks {
+			return nil, fmt.Errorf("%s", i18n.Sprintf("at most %d backup models", MaxFallbacks))
+		}
+		out = append(out, f)
+	}
+	return out, nil
 }

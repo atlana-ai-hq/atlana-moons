@@ -62,6 +62,8 @@ func TestNewFromFlagsErrorsWriteNothing(t *testing.T) {
 		"unknown provider":   {"m1", "--provider", "nope", "--purpose", "p", "--task", "t"},
 		"unknown channel":    append([]string{"m1", "--channel", "#nope"}, base...),
 		"negative budget":    append([]string{"m1", "--budget", "-1"}, base...),
+		"bad fallback":       append([]string{"m1", "--fallback", "mistral/big"}, base...),
+		"local fallback":     append([]string{"m1", "--fallback", "local/qwen"}, base...),
 		"flags without name": base,
 	}
 	for name, args := range cases {
@@ -119,5 +121,22 @@ func TestNewFromFlagsDisconnectedHint(t *testing.T) {
 	}
 	if !strings.Contains(out, "moons login grok") {
 		t.Fatalf("no login hint: %s", out)
+	}
+}
+
+func TestNewFromFlagsFallback(t *testing.T) {
+	env := flagsEnv(t)
+	args := []string{"new", "fb", "--provider", "opencode", "--purpose", "p", "--task", "t",
+		"--fallback", "opencode/ollama/qwen3:8b", "--fallback", "claude"}
+	if code, out, errOut := newRun(env, noTUI(t), args...); code != ExitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	got, _ := os.ReadFile(filepath.Join(env.Cwd, ".moons", "moons", "fb", "moon.yaml"))
+	want := "fallback:\n  - provider: opencode\n    model: ollama/qwen3:8b\n  - provider: claude\n"
+	if !strings.Contains(string(got), want) {
+		t.Fatalf("moon.yaml:\n%s", got)
+	}
+	if code, out, _ := newRun(env, noTUI(t), "validate"); code != ExitOK {
+		t.Fatalf("validate exit %d: %s", code, out)
 	}
 }

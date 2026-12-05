@@ -37,17 +37,18 @@ func File(root, name string) string { return filepath.Join(root, "moons", name, 
 // moonYAML is what Write puts in a file: only the fields that are set, in
 // the order the docs use (US-10).
 type moonYAML struct {
-	APIVersion string   `yaml:"apiVersion"`
-	Name       string   `yaml:"name"`
-	Provider   string   `yaml:"provider"`
-	Auth       string   `yaml:"auth,omitempty"`
-	Endpoint   string   `yaml:"endpoint,omitempty"`
-	Model      string   `yaml:"model,omitempty"`
-	Lead       bool     `yaml:"lead,omitempty"`
-	Context    ctxYAML  `yaml:"context"`
-	Goals      Goals    `yaml:"goals"`
-	Channels   []string `yaml:"channels,omitempty"`
-	Budget     *Budget  `yaml:"budget,omitempty"`
+	APIVersion string     `yaml:"apiVersion"`
+	Name       string     `yaml:"name"`
+	Provider   string     `yaml:"provider"`
+	Auth       string     `yaml:"auth,omitempty"`
+	Endpoint   string     `yaml:"endpoint,omitempty"`
+	Model      string     `yaml:"model,omitempty"`
+	Lead       bool       `yaml:"lead,omitempty"`
+	Context    ctxYAML    `yaml:"context"`
+	Goals      Goals      `yaml:"goals"`
+	Channels   []string   `yaml:"channels,omitempty"`
+	Budget     *Budget    `yaml:"budget,omitempty"`
+	Fallback   []Fallback `yaml:"fallback,omitempty"`
 }
 
 type ctxYAML struct {
@@ -60,7 +61,7 @@ func Marshal(m Moon) ([]byte, error) {
 	y := moonYAML{
 		APIVersion: APIVersion, Name: m.Name, Provider: m.Provider, Endpoint: m.Endpoint, Model: m.Model, Lead: m.Lead,
 		Context: ctxYAML{MaxTokens: m.Context.MaxTokens, CompactAt: m.Context.CompactAt},
-		Goals:   m.Goals, Channels: m.Channels,
+		Goals:   m.Goals, Channels: m.Channels, Fallback: m.Fallback,
 	}
 	if m.Auth != "" && m.Auth != "subscription" && m.Auth != "local" {
 		y.Auth = m.Auth
@@ -134,7 +135,10 @@ func Write(root string, m Moon, declared []string, overwrite bool) (string, erro
 		return "", err
 	}
 	var check Moon
-	if !decode(tmp.Name(), sch, &check, res) || len(res.Issues) > 0 {
+	extra := map[string]any{"fallback": nil}
+	ok := decodeExtra(tmp.Name(), sch, &check, res, extra)
+	checkFallback(tmp.Name(), &check, extra["fallback"], res)
+	if !ok || len(res.Issues) > 0 {
 		for i := range res.Issues {
 			res.Issues[i].File = file
 		}

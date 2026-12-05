@@ -34,6 +34,23 @@ A moon is a folder with a `moon.yaml`. Moons live in `./.moons/` (project) or `~
 
 See [examples/](examples/) for two complete moons.
 
+### Backup models
+
+When a moon's model is out of credit, rate-limited, logged out or not answering, moons can try backup models, in order, before the reply starts:
+
+```yaml
+provider: opencode
+model: opencode/deepseek-v4.1-flash-free
+fallback:
+  - model: ollama/qwen3:8b             # same provider, another model
+  - provider: claude                   # another provider, its default model
+  - provider: local                    # a local server
+    endpoint: http://localhost:11434
+    model: qwen3:8b
+```
+
+Each backup is tried once per turn, and the chat says why it switched. The moon's budget, tools and limits stay the same. The status bar shows the backup that answered, and `moons usage --by model` splits the tokens by model. At most 5 backups.
+
 ## Usage
 
 ```bash
@@ -51,7 +68,7 @@ go run ./cmd/moons --lang pt-BR login
 
 `moons login` exits 3 when no provider is connected.
 
-`moons new <name>` takes the same flags as `atlana new moon` and writes the same `moon.yaml`: `--provider`, `--purpose` and at least one `--task` are required; `--auth`, `--endpoint` (only for `local`), `--model`, `--channel`, `--budget`, `--max-tokens`, `--force`, `--global` and `--json` are optional. Nothing is written when an answer is wrong.
+`moons new <name>` takes the same flags as `atlana new moon` and writes the same `moon.yaml`: `--provider`, `--purpose` and at least one `--task` are required; `--auth`, `--endpoint` (only for `local`), `--model`, `--fallback provider[/model]` (repeat for more), `--channel`, `--budget`, `--max-tokens`, `--force`, `--global` and `--json` are optional. Nothing is written when an answer is wrong.
 
 ## In the TUI
 
