@@ -3,7 +3,7 @@
     {
       "file": "$CWD/bad/moons/x/moon.yaml",
       "field": "provider",
-      "message": "value must be one of 'claude', 'grok', 'opencode', 'openai', 'gemini', 'local'"
+      "message": "value must be one of 'claude', 'grok', 'opencode', 'openai', 'gemini', 'openrouter', 'local'"
     },
     {
       "file": "$CWD/bad/moons/x/moon.yaml",

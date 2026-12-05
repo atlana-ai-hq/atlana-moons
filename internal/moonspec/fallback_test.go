@@ -52,18 +52,18 @@ func TestFallbackInheritsLocalEndpointAndAPIKeyAuth(t *testing.T) {
 
 func TestFallbackErrors(t *testing.T) {
 	bad := map[string]string{
-		"provider: claude\nfallback: claude\n":                                      "must be a list",
-		"provider: claude\nfallback:\n  - gpt\n":                                    "is a map",
+		"provider: claude\nfallback: claude\n":                                      "want array",
+		"provider: claude\nfallback:\n  - gpt\n":                                    "want object",
 		"provider: claude\nfallback:\n  - provider: mistral\n":                      "fallback.0.provider",
 		"provider: claude\nfallback:\n  - provider: local\n":                        "fallback.0.endpoint",
-		"provider: claude\nfallback:\n  - provider: local\n    endpoint: x:1\n":     "http:// or https://",
+		"provider: claude\nfallback:\n  - provider: local\n    endpoint: x:1\n":     "does not match pattern",
 		"provider: claude\nfallback:\n  - provider: grok\n    endpoint: http://x\n": "only for `provider: local`",
 		"provider: claude\nfallback:\n  - provider: grok\n    auth: local\n":        "fallback.0.auth",
-		"provider: claude\nfallback:\n  - provider: grok\n    tools: x\n":           "unknown field",
-		"provider: claude\nfallback:\n  - model: 3\n":                               "must be a string",
+		"provider: claude\nfallback:\n  - provider: grok\n    tools: x\n":           "additional properties 'tools'",
+		"provider: claude\nfallback:\n  - model: 3\n":                               "want string",
 		"provider: claude\nmodel: m\nfallback:\n  - model: m\n":                     "same as the moon's own model",
 		"provider: claude\nfallback:\n  - model: a\n  - model: a\n":                 "same as fallback.0",
-		"provider: claude\nfallback:\n" + strings.Repeat("  - model: x\n", 0) + "  - model: a\n  - model: b\n  - model: c\n  - model: d\n  - model: e\n  - model: f\n": "at most 5",
+		"provider: claude\nfallback:\n" + strings.Repeat("  - model: x\n", 0) + "  - model: a\n  - model: b\n  - model: c\n  - model: d\n  - model: e\n  - model: f\n": "maxItems",
 	}
 	for extra, want := range bad {
 		l, issues := providerMoon(t, extra)

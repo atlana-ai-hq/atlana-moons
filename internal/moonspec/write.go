@@ -135,9 +135,8 @@ func Write(root string, m Moon, declared []string, overwrite bool) (string, erro
 		return "", err
 	}
 	var check Moon
-	extra := map[string]any{"fallback": nil}
-	ok := decodeExtra(tmp.Name(), sch, &check, res, extra)
-	checkFallback(tmp.Name(), &check, extra["fallback"], res)
+	ok := decode(tmp.Name(), sch, &check, res)
+	checkFallback(tmp.Name(), &check, res)
 	if !ok || len(res.Issues) > 0 {
 		for i := range res.Issues {
 			res.Issues[i].File = file
