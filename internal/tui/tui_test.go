@@ -216,3 +216,19 @@ func TestSwitchMoons(t *testing.T) {
 		t.Error("ctrl+n must open the next moon's chat")
 	}
 }
+
+// A long note (an MCP approval question) and a long error wrap, so their end
+// ("y = yes, n = no", the hint) is never cut off at the panel's edge.
+func TestLongNotesAndErrorsWrap(t *testing.T) {
+	a := newFake("moon-a-ui")
+	m := model(a)
+	m.Update(ev("moon-a-ui", moon.EventWarning, `Start MCP server probe ("touch" "/tmp/moons-mcp-probe")? y = yes, n = no`))
+	m.Update(MoonEventMsg{Event: moon.Event{Moon: "moon-a-ui", Kind: moon.EventError, Err: &provider.Error{Code: provider.CodeUnavailable,
+		Message: "opencode gave no answer in 2m0s and was stopped. Its model may be out of credit or rate-limited: run `opencode models`."}}})
+	out := strings.Join(strings.Fields(frame(m)), " ")
+	for _, want := range []string{"n = no", "run `opencode models`."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("%q was cut off:\n%s", want, frame(m))
+		}
+	}
+}

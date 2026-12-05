@@ -561,10 +561,10 @@ func (m *Model) refresh() {
 			b.WriteString(styleUser.Render(i18n.T("you")) + "\n" + wrap.Render(cleanText(e.text)) + "\n\n")
 		case roleMoon:
 			b.WriteString(styleMoon.Render(mo.Name()) + "\n" + m.markdown(e.text) + "\n\n")
-		case roleNote:
-			b.WriteString(styleNote.Render("· "+cleanText(e.text)) + "\n\n")
+		case roleNote: // wrapped, so a long approval question shows its y/n choices
+			b.WriteString(styleNote.Render(wrap.Render("· "+cleanText(e.text))) + "\n\n")
 		case roleError:
-			b.WriteString(styleError.Render("✗ "+cleanText(e.text)) + "\n\n")
+			b.WriteString(styleError.Render(wrap.Render("✗ "+cleanText(e.text))) + "\n\n")
 		case roleToolCall, roleToolResult:
 			b.WriteString(renderTool(e, w) + "\n\n")
 		}

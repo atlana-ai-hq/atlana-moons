@@ -46,6 +46,7 @@ func permEv(name string, p *provider.Permission) MoonEventMsg {
 func TestToolBlocksFrame(t *testing.T) {
 	a := newFake("moon-a-ui")
 	m := model(a)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24}) // tall enough for every block, the wrapped warning too
 	a.setState(moon.Running)
 	m.Update(ev("moon-a-ui", moon.EventTurnStart, "which agents?"))
 	m.Update(ev("moon-a-ui", moon.EventDelta, "Checking. "))

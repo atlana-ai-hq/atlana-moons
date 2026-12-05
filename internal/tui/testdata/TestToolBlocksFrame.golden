@@ -1,13 +1,17 @@
 ╭────────────────────────╮╭────────────────────────────────────────────────────╮
-│Moons                   ││Checking.                                           │
+│Moons                   ││which agents?                                       │
 │○ moon-a-ui             ││                                                    │
-│  claude                ││⚙ atlana/validate {"path": "packs"}                 │
+│  claude                ││moon-a-ui                                           │
+│                        ││Checking.                                           │
+│←/→ switch              ││                                                    │
+│ctrl+c quit             ││⚙ atlana/validate {"path": "packs"}                 │
 │                        ││                                                    │
-│←/→ switch              ││↳ atlana/validate result                            │
-│ctrl+c quit             ││packs/a: ok                                         │
+│                        ││↳ atlana/validate result                            │
+│                        ││packs/a: ok                                         │
 │                        ││packs/b: ok                                         │
 │                        ││                                                    │
 │                        ││· MCP server "broken" is not available (failed); the│
+│                        ││moon goes on without it                             │
 │                        ││                                                    │
 │                        ││moon-a-ui                                           │
 │                        ││All packs are valid.                                │
