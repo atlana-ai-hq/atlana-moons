@@ -72,8 +72,9 @@ type chunk struct {
 		} `json:"delta"`
 	} `json:"choices"`
 	Usage *struct {
-		Prompt     int `json:"prompt_tokens"`
-		Completion int `json:"completion_tokens"`
+		Prompt     int     `json:"prompt_tokens"`
+		Completion int     `json:"completion_tokens"`
+		Cost       float64 `json:"cost"` // OpenRouter reports the call's cost in USD
 		Details    struct {
 			Cached int `json:"cached_tokens"`
 		} `json:"prompt_tokens_details"`
@@ -90,6 +91,8 @@ type Call struct {
 	Key    string          // sent as a bearer token; "" sends none
 	Name   string          // the API's name for messages, e.g. "xai"
 	Model  string          // used when the request names none
+	// Headers are extra request headers (OpenRouter's app attribution).
+	Headers map[string]string
 	// NoUsage is called when the stream ended without usage (some local
 	// servers); it returns the usage to report. nil reports zeros.
 	NoUsage func(req provider.Request, reply string) provider.Usage
@@ -122,6 +125,9 @@ func (c Call) Stream(ctx context.Context, req provider.Request) (<-chan provider
 			}
 			r.Header.Set("Content-Type", "application/json")
 			r.Header.Set("Accept", "text/event-stream")
+			for k, v := range c.Headers {
+				r.Header.Set(k, v)
+			}
 		}
 		return r, err
 	})
@@ -164,7 +170,7 @@ func (c Call) Stream(ctx context.Context, req provider.Request) (<-chan provider
 				}
 			}
 			if u := ch.Usage; u != nil {
-				usage = &provider.Usage{In: u.Prompt, Out: u.Completion, Cached: u.Details.Cached}
+				usage = &provider.Usage{In: u.Prompt, Out: u.Completion, Cached: u.Details.Cached, CostUSD: u.Cost}
 			}
 			return true
 		})

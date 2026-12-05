@@ -339,6 +339,14 @@ func decodeExtra(file string, sch *jsonschema.Schema, out any, res *Result, extr
 		doc = map[string]any{}
 	}
 	if top, ok := doc.(map[string]any); ok {
+		// Providers moons knows before atlana's schema does (US-23) are
+		// checked as "openai" (an API-key provider) by the schema, then by
+		// checkProvider; the struct still gets the real name.
+		if sch == moonSch {
+			if p, _ := top["provider"].(string); slices.Contains(extraProviders, p) {
+				top["provider"] = "openai"
+			}
+		}
 		for k := range extra {
 			if v, has := top[k]; has {
 				extra[k] = v
@@ -609,6 +617,12 @@ func checkChannels(res *Result) {
 // checkProvider checks what the schema can't say clearly (US-15): a local
 // moon needs an endpoint and no auth; other providers take no endpoint.
 func checkProvider(file string, m *Moon, res *Result) {
+	if m.Provider == "openrouter" { // API key only (US-23)
+		if m.Auth != "" && m.Auth != "api_key" {
+			res.add(file, "auth", i18n.T("OpenRouter needs an API key: use `auth: api_key` or leave auth out"))
+		}
+		m.Auth = "api_key"
+	}
 	if m.Provider == "local" {
 		if m.Endpoint == "" {
 			res.add(file, "endpoint", i18n.T("a local moon needs `endpoint:`, the URL of an OpenAI-compatible server (for example http://localhost:11434)"))
@@ -629,9 +643,11 @@ func checkProvider(file string, m *Moon, res *Result) {
 
 var (
 	fallbackKeys      = []string{"provider", "auth", "model", "endpoint"}
-	fallbackProviders = []string{"claude", "grok", "opencode", "openai", "gemini", "local"}
-	fallbackAuths     = []string{"subscription", "api_key", "local"}
-	endpointRE        = regexp.MustCompile(`^https?://[^\s]+$`)
+	fallbackProviders = []string{"claude", "grok", "opencode", "openai", "gemini", "local", "openrouter"}
+	// extraProviders are known to moons but not yet to atlana's schema.
+	extraProviders = []string{"openrouter"}
+	fallbackAuths  = []string{"subscription", "api_key", "local"}
+	endpointRE     = regexp.MustCompile(`^https?://[^\s]+$`)
 )
 
 // checkFallback checks `fallback:` the way the schema checks the main
@@ -701,6 +717,12 @@ func checkFallback(file string, m *Moon, raw any, res *Result) {
 			}
 			if f.Auth == "" {
 				f.Auth = "subscription"
+				if f.Provider == "openrouter" {
+					f.Auth = "api_key"
+				}
+			}
+			if f.Provider == "openrouter" && f.Auth != "api_key" {
+				res.add(file, field+".auth", i18n.T("OpenRouter needs an API key: use `auth: api_key` or leave auth out"))
 			}
 			if !slices.Contains(fallbackAuths, f.Auth) || f.Auth == "local" {
 				res.add(file, field+".auth", i18n.Sprintf("unknown auth %q", f.Auth))
@@ -746,6 +768,8 @@ func ParseFallback(specs []string, m Moon) ([]Fallback, error) {
 			return nil, fmt.Errorf("%s", i18n.Sprintf("backup model %q: a local backup needs its endpoint; add it in moon.yaml under fallback", s))
 		case prov == "local":
 			f.Endpoint = m.Endpoint
+		case prov == "openrouter":
+			f.Auth = "api_key"
 		case prov == m.Provider && m.Auth != "" && m.Auth != "subscription":
 			f.Auth = m.Auth
 		}
