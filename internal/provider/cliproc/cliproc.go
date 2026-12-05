@@ -22,9 +22,11 @@ const KillGrace = 3 * time.Second
 // Silence limits for a CLI that prints nothing (a provider out of credit or
 // rate-limited, retrying quietly): a "still waiting" line every QuietAfter,
 // and a stop with an error when nothing at all came in FirstOutputLimit.
+// They are long because a CLI may run a local model that first loads into
+// memory; a known provider error is caught sooner by Spec.Diagnose.
 var (
-	QuietAfter       = 20 * time.Second
-	FirstOutputLimit = 2 * time.Minute
+	QuietAfter       = 60 * time.Second
+	FirstOutputLimit = 5 * time.Minute
 )
 
 // Runner runs a command and returns its standard output.
