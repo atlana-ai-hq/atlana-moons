@@ -261,35 +261,59 @@ func (w *Wizard) next() {
 	w.enter(w.step + 1)
 }
 
-// Moon is the moon the answers describe.
-func (w *Wizard) Moon() moonspec.Moon {
+// Answers is what a new moon is made from: the wizard's steps, or the
+// flags of `moons new <name>` (US-20). Both go through BuildMoon.
+type Answers struct {
+	Name, Provider, Auth, Endpoint, Model, Purpose string
+	Tasks, Channels                                []string
+	Budget, MaxTokens                              int // 0: no budget; default context window
+}
+
+// BuildMoon is the moon the answers describe.
+func BuildMoon(a Answers) moonspec.Moon {
 	m := moonspec.Moon{
-		APIVersion: moonspec.APIVersion, Name: w.text[stepName], Model: w.text[stepModel],
+		APIVersion: moonspec.APIVersion, Name: a.Name, Provider: a.Provider, Auth: a.Auth, Model: a.Model,
 		Context: moonspec.Context{MaxTokens: defaultMaxTokens},
-		Goals:   moonspec.Goals{Purpose: w.text[stepPurpose], Tasks: []string{}},
+		Goals:   moonspec.Goals{Purpose: a.Purpose, Tasks: []string{}},
 	}
-	if w.provider < len(w.providers) {
-		p := w.providers[w.provider]
-		m.Provider, m.Auth = p.Provider, p.Auth
-		if p.Provider == "local" { // a local moon has an endpoint and no auth
-			m.Auth, m.Endpoint = "", w.text[stepEndpoint]
-		}
+	if a.MaxTokens > 0 {
+		m.Context.MaxTokens = a.MaxTokens
 	}
-	for _, t := range strings.Split(w.text[stepTasks], ";") {
+	if a.Provider == "local" { // a local moon has an endpoint and no auth
+		m.Auth, m.Endpoint = "", a.Endpoint
+	}
+	for _, t := range a.Tasks {
 		if t = strings.TrimSpace(t); t != "" {
 			m.Goals.Tasks = append(m.Goals.Tasks, t)
 		}
 	}
-	for i, c := range w.cfg.Channels {
-		if w.channels[i] {
-			m.Channels = append(m.Channels, c)
-		}
-	}
-	if n, err := strconv.Atoi(strings.ReplaceAll(w.text[stepBudget], "_", "")); err == nil {
-		m.Budget.MaxTokensPerSession = n
+	m.Channels = append(m.Channels, a.Channels...)
+	if a.Budget > 0 {
+		m.Budget.MaxTokensPerSession = a.Budget
 	}
 	return m
 }
+
+// Moon is the moon the wizard's answers describe.
+func (w *Wizard) Moon() moonspec.Moon {
+	a := Answers{Name: w.text[stepName], Model: w.text[stepModel], Purpose: w.text[stepPurpose],
+		Endpoint: w.text[stepEndpoint], Tasks: strings.Split(w.text[stepTasks], ";")}
+	if w.provider < len(w.providers) {
+		a.Provider, a.Auth = w.providers[w.provider].Provider, w.providers[w.provider].Auth
+	}
+	for i, c := range w.cfg.Channels {
+		if w.channels[i] {
+			a.Channels = append(a.Channels, c)
+		}
+	}
+	if n, err := strconv.Atoi(strings.ReplaceAll(w.text[stepBudget], "_", "")); err == nil {
+		a.Budget = n
+	}
+	return BuildMoon(a)
+}
+
+// ValidName reports whether s can be a moon's name.
+func ValidName(s string) bool { return namePattern.MatchString(s) }
 
 func (w *Wizard) save(overwrite bool) {
 	write := w.cfg.Write
