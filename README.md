@@ -72,6 +72,8 @@ go run ./cmd/moons --lang pt-BR login
 
 `moons new <name>` takes the same flags as `atlana new moon` and writes the same `moon.yaml`: `--provider`, `--purpose` and at least one `--task` are required; `--auth`, `--endpoint` (only for `local`), `--model`, `--fallback provider[/model]` (repeat for more), `--channel`, `--budget`, `--max-tokens`, `--force`, `--global` and `--json` are optional. Nothing is written when an answer is wrong.
 
+If you use atlana, `atlana moons …` runs moons with the same arguments (atlana v0.1.14 or later), for example `atlana moons usage`.
+
 ## In the TUI
 
 | Key | Action |
