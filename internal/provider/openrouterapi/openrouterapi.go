@@ -27,7 +27,7 @@ const (
 
 // Attribution is what OpenRouter shows as the calling app.
 var Attribution = map[string]string{
-	"HTTP-Referer": "https://atlana-ai-hq.github.io/atlana-moons/",
+	"HTTP-Referer": "https://atlana-website.vercel.app/moons",
 	"X-Title":      "moons",
 }
 

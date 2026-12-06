@@ -20,7 +20,7 @@ Instructions for coding agents (and people) who edit this repository.
 - `internal/group`: groups (US-8): round-robin turns between moons, `group.json` + `transcript.jsonl`, close on RESOLVED, limits or the user; open groups come back paused after a restart.
 - `internal/tui/`: the Bubble Tea app (charm.land v2 libraries).
 - `internal/provider/`: the `Driver` contract; one subpackage per driver (`claudecli/`, …).
-- `site/`: the website (static HTML in the Atlana site's style). `.github/workflows/pages.yml` publishes it to GitHub Pages only once the repo is public.
+- `site/`: only redirect pages from the old GitHub Pages address to <https://atlana-website.vercel.app/moons>. The website lives in [atlana-website](https://github.com/atlana-ai-hq/atlana-website). Logo sources are in `assets/brand/`.
 
 ## Commands
 

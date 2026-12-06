@@ -67,7 +67,7 @@ func TestStreamSendsModelHeadersAndReadsCost(t *testing.T) {
 		if r.URL.Path != "/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer "+testKey {
 			t.Errorf("%s auth %q", r.URL.Path, r.Header.Get("Authorization"))
 		}
-		if r.Header.Get("X-Title") != "moons" || !strings.HasPrefix(r.Header.Get("HTTP-Referer"), "https://atlana-ai-hq.github.io/") {
+		if r.Header.Get("X-Title") != "moons" || !strings.HasPrefix(r.Header.Get("HTTP-Referer"), "https://atlana-website.vercel.app/") {
 			t.Errorf("attribution headers %v", r.Header)
 		}
 		var body struct {
