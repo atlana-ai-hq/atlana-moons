@@ -1,7 +1,7 @@
 name: pages
 
-# Publishes site/ to GitHub Pages. It does nothing while the repo is private:
-# the site would be public, and the code isn't yet.
+# Publishes site/ to GitHub Pages. site/ now only redirects the old address
+# to the moons page of the Atlana website (atlana-website.vercel.app/moons).
 on:
   push:
     branches: [main]

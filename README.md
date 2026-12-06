@@ -6,7 +6,7 @@
 
 > Status: **MVP** complete (US-1 to US-9). Tested live with Claude and Grok.
 
-[Website](https://atlana-ai-hq.github.io/atlana-moons/) · [Getting started](docs/getting-started.md) · [Manual test](docs/manual-test.md)
+[Website](https://atlana-website.vercel.app/moons) · [Getting started](docs/getting-started.md) · [Manual test](docs/manual-test.md)
 
 ## Providers
 
