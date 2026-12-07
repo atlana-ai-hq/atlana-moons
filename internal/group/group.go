@@ -517,6 +517,7 @@ func (m *Manager) run(ctx context.Context, g *group) {
 		g.info.Turns++
 		g.info.Usage.In += usage.In
 		g.info.Usage.Out += usage.Out
+		g.info.Usage.Cached += usage.Cached
 		g.info.Usage.CostUSD += usage.CostUSD
 		resolution, done := "", false
 		if err == nil {

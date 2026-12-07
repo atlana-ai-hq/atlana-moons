@@ -45,7 +45,7 @@ func (f *fake) Ask(ctx context.Context, prompt string, delta func(string)) (stri
 		r = f.replies[min(n, len(f.replies))-1]
 	}
 	delta(r)
-	return r, provider.Usage{In: 10, Out: 5}, nil
+	return r, provider.Usage{In: 10, Out: 5, Cached: 3}, nil
 }
 
 func manager(t *testing.T, dir string, members ...*fake) *Manager {
@@ -115,7 +115,7 @@ func TestRoundRobinAndTurnLimit(t *testing.T) {
 	if !strings.Contains(b.prompts[0], `from="a"`) || !strings.Contains(a.prompts[0], "Topic: naming") {
 		t.Errorf("prompts miss the topic or the earlier turn: %q / %q", a.prompts[0], b.prompts[0])
 	}
-	if got.Usage.In != 40 {
+	if got.Usage.In != 40 || got.Usage.Cached != 12 {
 		t.Errorf("usage %+v", got.Usage)
 	}
 
