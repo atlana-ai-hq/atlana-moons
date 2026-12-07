@@ -9,6 +9,25 @@
 
 [Website](https://atlana-website.vercel.app/moons) · [Getting started](docs/getting-started.md) · [Manual test](docs/manual-test.md)
 
+## Install
+
+**Binary.** Download the archive for your system from the [latest release](https://github.com/atlana-ai-hq/atlana-moons/releases/latest) (macOS, Linux and Windows; check it against `checksums.txt`), then put `moons` on your `PATH`:
+
+```sh
+# macOS on Apple silicon; swap darwin_arm64 for darwin_amd64, linux_amd64 or linux_arm64
+curl -fsSL https://github.com/atlana-ai-hq/atlana-moons/releases/latest/download/moons_0.1.0_darwin_arm64.tar.gz | tar xz
+sudo mv moons_0.1.0_darwin_arm64/moons /usr/local/bin/
+moons --version
+```
+
+**With Go** (1.27 or later):
+
+```sh
+go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest
+```
+
+You also need at least one provider: the official CLI of a subscription you already have (logged in), or an API key (see below). API keys are kept in your system keychain.
+
 ## Providers
 
 | Provider | Subscription (official CLI) | API key |
