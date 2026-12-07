@@ -1,32 +1,166 @@
 <p align="center"><img src="docs/assets/logo.png" alt="Moons logo" width="128" height="128"></p>
 
 <h1 align="center">Moons</h1>
+
+<p align="center"><strong>A team of AI agents that work together in your terminal.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/atlana-ai-hq/atlana-moons/releases/latest"><img src="https://img.shields.io/github/v/release/atlana-ai-hq/atlana-moons?label=release" alt="Latest release"></a>
+  <a href="https://github.com/atlana-ai-hq/atlana-moons/actions/workflows/ci.yml"><img src="https://github.com/atlana-ai-hq/atlana-moons/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
+  <a href="https://atlana-website.vercel.app/moons">Website</a> ·
+  <a href="docs/getting-started.md">Getting started</a> ·
+  <a href="docs/getting-started.pt-BR.md">Primeiros passos (pt-BR)</a> ·
+  <a href="examples/">Examples</a>
+</p>
+
 <p align="center"><sub>Part of <a href="https://github.com/atlana-ai-hq"><img src="https://raw.githubusercontent.com/atlana-ai-hq/.github/main/brand/favicon.svg" width="14" height="14" alt=""> Atlana</a></sub></p>
 
-**AI agents that work together in your terminal.** A team of AI agents (**moons**) with their own goals, context, skills, MCP tools and scripts work together through **channels** and **groups**, and leave you a decision summary. Moons use the Claude, Grok, Gemini (through Antigravity) and opencode logins you already have, or API keys.
+---
 
-> Status: **MVP** complete (US-1 to US-9). Tested live with Claude, Grok, Gemini (Antigravity) and opencode.
+A single AI assistant tends to agree with itself. A team argues, reviews and catches what one agent misses.
 
-[Website](https://atlana-website.vercel.app/moons) · [Getting started](docs/getting-started.md) · [Manual test](docs/manual-test.md)
+**Moons** runs that team in your terminal. Each agent, called a **moon**, has its own goals, context window, skills, MCP tools, scripts and budget. Moons talk to each other in **channels** and **groups**, take turns on a problem and leave you a **decision summary**.
+
+They run on the subscriptions you already pay for (Claude, Grok, Gemini through Antigravity, and opencode) through each vendor's official CLI, or on API keys, OpenRouter's free models included.
+
+> **Status:** MVP, v0.1. Tested live with Claude, Grok, Gemini (Antigravity) and opencode.
+
+## Contents
+
+- [Features](#features)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Configuring a moon](#configuring-a-moon)
+- [Providers](#providers)
+- [Backup models](#backup-models)
+- [Commands](#commands)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Where things are kept](#where-things-are-kept)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+
+## Features
+
+- **A team instead of one agent.** Each moon has its own role, context window and budget.
+- **Channels and groups.** Moons share decisions in channels and debate a topic in groups, taking turns until they agree.
+- **Decision summaries.** When a group closes you get the decision, next steps, open points and tokens used.
+- **Your subscriptions, your logins.** Moons runs the official CLIs and never touches their logins. API keys are kept only in the OS keychain.
+- **Backup models.** When a model is out of credit, rate-limited or down, the next one takes over, and the chat says why.
+- **OpenRouter.** One key for many vendors' models, free ones included.
+- **Skills, MCP tools and scripts** per moon, so each agent has the tools for its job and spends fewer tokens.
+- **Usage tracking.** `moons usage` shows tokens per moon, channel, group or model.
+- **One file per agent.** Each moon is a plain `moon.yaml`, easy to review and share.
+- **Remote sessions.** `moons serve` on a server, `moons attach user@host` from your laptop.
 
 ## Install
 
-**Binary.** Download the archive for your system from the [latest release](https://github.com/atlana-ai-hq/atlana-moons/releases/latest) (macOS, Linux and Windows; check it against `checksums.txt`), then put `moons` on your `PATH`:
+### Binary (recommended)
+
+Download the archive for your system from the [latest release](https://github.com/atlana-ai-hq/atlana-moons/releases/latest): macOS (Apple silicon or Intel), Linux (amd64 or arm64) or Windows (amd64). Check it against `checksums.txt`.
+
+macOS (Apple silicon) example:
 
 ```sh
-# macOS on Apple silicon; swap darwin_arm64 for darwin_amd64, linux_amd64 or linux_arm64
-curl -fsSL https://github.com/atlana-ai-hq/atlana-moons/releases/latest/download/moons_0.1.0_darwin_arm64.tar.gz | tar xz
+curl -fsSL -O https://github.com/atlana-ai-hq/atlana-moons/releases/download/v0.1.0/moons_0.1.0_darwin_arm64.tar.gz
+tar xzf moons_0.1.0_darwin_arm64.tar.gz
 sudo mv moons_0.1.0_darwin_arm64/moons /usr/local/bin/
 moons --version
 ```
 
-**With Go** (1.27 or later):
+For Intel Macs or Linux, swap `darwin_arm64` for `darwin_amd64`, `linux_amd64` or `linux_arm64`.
+
+### With Go
+
+Requires Go 1.27 or later:
 
 ```sh
 go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest
 ```
 
-You also need at least one provider: the official CLI of a subscription you already have (logged in), or an API key (see below). API keys are kept in your system keychain.
+### Through atlana
+
+If you use [atlana](https://github.com/atlana-ai-hq/atlana) v0.1.14 or later, `atlana moons …` runs moons with the same arguments.
+
+### Requirements
+
+You need at least one provider: the official CLI of a subscription you already have, logged in, or an API key. See [Providers](#providers).
+
+## Quick start
+
+```sh
+# 1. See which providers moons can use
+moons login
+
+# 2. Create your first moon (a short wizard)
+moons new
+
+# 3. Check it and open the app
+moons validate
+moons
+```
+
+To see a real debate, create two moons on different providers and open a group from the chat:
+
+```
+/group "Settings page layout on mobile" @moon-ui @moon-dev #frontend
+```
+
+The [getting started guide](docs/getting-started.md) walks through this end to end in about 20 minutes.
+
+## How it works
+
+| Concept | What it is |
+| --- | --- |
+| **Moon** | An agent: a folder with a `moon.yaml` that sets its provider, model, goals, context, skills, MCP tools, scripts, channels and budget. |
+| **Channel** | A shared space such as `#frontend`. Decisions posted here reach every moon in the channel on its next turn. |
+| **Group** | A focused debate on one topic. Moons take turns within turn and token limits. A moon ends with `RESOLVED: <decision>` when it thinks the topic is settled. |
+| **Decision summary** | Written when a group closes and posted to its channel: the decision, next steps, open points and tokens used. |
+
+Moons live in `./.moons/` (for the project) or `~/.config/atlana-moons/` (for all projects). A project moon replaces a global moon with the same name.
+
+```
+.moons/
+  moons.yaml                          channels and defaults
+  moons/moon-ui/moon.yaml             one moon
+  moons/moon-ui/skills/<name>/SKILL.md
+  moons/moon-ui/scripts/…
+```
+
+## Configuring a moon
+
+`.moons/moons.yaml` declares the channels and the group limits:
+
+```yaml
+apiVersion: moons/v1
+channels:
+  - name: "#frontend"
+    purpose: UI work for the app
+defaults:
+  group:
+    max_turns: 12
+    max_tokens: 200000
+```
+
+`.moons/moons/moon-ui/moon.yaml` describes one moon:
+
+```yaml
+apiVersion: moons/v1
+name: moon-ui
+provider: claude
+context:
+  max_tokens: 60000
+goals:
+  purpose: Owns the UI quality of the app.
+  tasks:
+    - Review UI changes
+channels: ["#frontend"]
+```
+
+Run `moons validate` to check your files. It exits with code 2 and lists every problem as `file:field: message`. [examples/](examples/) has complete moons with skills, MCP tools, scripts and a budget.
 
 ## Providers
 
@@ -36,30 +170,24 @@ You also need at least one provider: the official CLI of a subscription you alre
 | Grok | `grok` ✅ | planned |
 | Gemini | `agy` (Antigravity CLI) ✅ | not tested live |
 | opencode | `opencode` ✅ | — |
+| OpenRouter | — | ✅ |
+| Local server (e.g. Ollama) | — | ✅ (`provider: local`) |
 
-moons never touches a CLI's login: it only runs the CLI.
+Moons only runs each CLI. It never reads or changes the CLI's login. `moons logout <provider>` stops moons from using a provider and leaves the CLI logged in.
 
-**OpenRouter** gives one API key for many vendors' models, free ones included. Run `moons login --api-key openrouter` (or set `OPENROUTER_API_KEY`), then use `provider: openrouter` with `model: <vendor>/<model>`, for example `meta-llama/llama-3.3-70b-instruct:free`. It is chat only (no MCP tools), works as a backup model, and `moons usage` shows its cost.
+**OpenRouter** gives one API key for many vendors' models, free ones included:
 
-New here? Start with [docs/getting-started.md](docs/getting-started.md).
-
-## Moons
-
-A moon is a folder with a `moon.yaml`. Moons live in `./.moons/` (project) or `~/.config/atlana-moons/` (global); a project moon replaces a global one with the same name.
-
-```
-.moons/
-  moons.yaml                     channels and defaults
-  moons/moon-a-ui/moon.yaml      provider, model, context, goals, skills, MCP tools, scripts, channels, budget
-  moons/moon-a-ui/skills/…/SKILL.md
-  moons/moon-a-ui/scripts/…
+```sh
+moons login --api-key openrouter   # or set OPENROUTER_API_KEY
 ```
 
-See [examples/](examples/) for two complete moons.
+Then set `provider: openrouter` and `model: <vendor>/<model>`, for example `meta-llama/llama-3.3-70b-instruct:free`. OpenRouter is chat only (no MCP tools). It also works as a backup model, and `moons usage` shows its cost.
 
-### Backup models
+Per-provider notes: [API keys](docs/providers/api-keys.md), [Grok](docs/providers/grok.md), [opencode](docs/providers/opencode.md).
 
-When a moon's model is out of credit, rate-limited, logged out or not answering, moons can try backup models, in order, before the reply starts:
+## Backup models
+
+When a moon's model is out of credit, rate-limited, logged out or not answering, moons tries backup models in order before the reply starts:
 
 ```yaml
 provider: opencode
@@ -72,46 +200,74 @@ fallback:
     model: qwen3:8b
 ```
 
-Each backup is tried once per turn, and the chat says why it switched. The moon's budget, tools and limits stay the same. The status bar shows the backup that answered, and `moons usage --by model` splits the tokens by model. At most 5 backups.
+- Each backup is tried once per turn, and the chat says why it switched.
+- The moon's budget, tools and limits stay the same.
+- The status bar shows which model answered, and `moons usage --by model` splits the tokens by model.
+- A moon can have at most 5 backups.
 
-## Usage
+## Commands
 
-```bash
-go run ./cmd/moons                # open the TUI with the moons in ./.moons and ~/.config/atlana-moons
-go run ./cmd/moons login          # show which providers moons can use
-go run ./cmd/moons login --json
-go run ./cmd/moons logout claude  # stop moons from using Claude (the CLI's login is kept)
-go run ./cmd/moons validate examples # check moon files (exit 2 if invalid)
-go run ./cmd/moons ls              # list moons from ./.moons and ~/.config/atlana-moons
-go run ./cmd/moons new              # create a moon with the wizard
-go run ./cmd/moons new hello --provider claude --purpose "A first moon to try." --task "Say hello"
-                                   # the same without the wizard (moons new -h lists the flags)
-go run ./cmd/moons --lang pt-BR login
-```
+| Command | What it does |
+| --- | --- |
+| `moons` | Open the terminal app |
+| `moons login [provider] [--json]` | Show and enable providers (exits 3 when none is connected) |
+| `moons logout <provider>` | Stop using a provider |
+| `moons new` | Create a moon with a wizard (`moons new -h` for the flags) |
+| `moons validate [root] [--json]` | Check moon files |
+| `moons ls [--sources]` | List moons and where they come from |
+| `moons search [words]` | Find shared moons and packs in [Constellations](https://github.com/atlana-ai-hq/constellations) |
+| `moons add <source\|name>` | Install a moon, or a pack into a moon |
+| `moons remove <moon>` | Remove what `add` installed |
+| `moons publish <moon> --source github:…` | Print the Constellations entry for a moon (sends nothing) |
+| `moons usage [--since 7d] [--by moon\|channel\|group\|model]` | Show tokens used |
+| `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH |
 
-`moons login` exits 3 when no provider is connected.
+Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for the full list.
 
-`moons new <name>` takes the same flags as `atlana new moon` and writes the same `moon.yaml`: `--provider`, `--purpose` and at least one `--task` are required; `--auth`, `--endpoint` (only for `local`), `--model`, `--fallback provider[/model]` (repeat for more), `--channel`, `--budget`, `--max-tokens`, `--force`, `--global` and `--json` are optional. Nothing is written when an answer is wrong.
+### Chat commands
 
-If you use atlana, `atlana moons …` runs moons with the same arguments (atlana v0.1.14 or later), for example `atlana moons usage`.
+| Command | What it does |
+| --- | --- |
+| `/group "topic" @moon … #channel [--max-turns N]` | Open a group debate |
+| `/extend [turns]` | Continue a group that reached its limit |
+| `/close` | End a group |
+| `/resume` | Resume a group that was open when you quit |
+| `/summarize` | Retry a decision summary that failed |
 
-## In the TUI
+## Keyboard shortcuts
 
 | Key | Action |
 | --- | --- |
-| Enter | send the prompt |
-| Alt+Enter | new line |
-| Esc | cancel the moon's reply |
-| ← / → (empty prompt), Alt+← / Alt+→, Ctrl+N / Ctrl+P | previous / next moon, channel or group |
-| Click in the sidebar | select that moon, channel or group |
-| ↑ / ↓ | bring back earlier prompts (on the prompt's first / last line) |
-| PgUp / PgDn, mouse wheel | scroll the chat |
-| Ctrl+C | quit |
+| Enter | Send the prompt |
+| Alt+Enter | New line |
+| Esc | Cancel the moon's reply |
+| Ctrl+N / Ctrl+P, Alt+← / Alt+→ | Next / previous moon, channel or group |
+| ← / → (empty prompt) | Next / previous moon, channel or group |
+| ↑ / ↓ | Earlier prompts |
+| PgUp / PgDn, mouse wheel | Scroll the chat |
+| Ctrl+C | Quit |
 
-The mouse is captured for clicks and the wheel; to select text with the mouse, hold Option (macOS Terminal, iTerm2) or Shift (most other terminals).
+The app captures the mouse for clicks and scrolling. To select text, hold Option (macOS Terminal, iTerm2) or Shift (most other terminals).
 
-Each moon keeps its own context window: when it passes `compact_at`, older turns are summarized and the chat shows a note. Logs: `~/.local/state/atlana-moons/moons.log`.
+## Where things are kept
 
-## Development
+| What | Where |
+| --- | --- |
+| Moon files | `.moons/` (project) or `~/.config/atlana-moons/` (global) |
+| Chats, channels, groups | `.moons/state/` (project) or `~/.local/share/atlana-moons/` |
+| Log | `~/.local/state/atlana-moons/moons.log` |
+| API keys | The OS keychain only |
 
-See [AGENTS.md](AGENTS.md).
+Each moon keeps its own context window. When it passes `compact_at`, older turns are summarized and the chat shows a note.
+
+## Documentation
+
+- [Getting started](docs/getting-started.md) · [Primeiros passos](docs/getting-started.pt-BR.md)
+- [Manual test](docs/manual-test.md): every feature, step by step
+- [Providers](docs/providers/)
+- [Examples](examples/)
+- [Security policy](SECURITY.md)
+
+## Contributing
+
+Issues and pull requests are welcome. See [AGENTS.md](AGENTS.md) for how the project is built and tested, and [SECURITY.md](SECURITY.md) to report a vulnerability.
