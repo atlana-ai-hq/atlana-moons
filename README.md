@@ -26,7 +26,6 @@ A single AI assistant tends to agree with itself. A team argues, reviews and cat
 
 They run on the subscriptions you already pay for (Claude, Grok, Gemini through Antigravity, and opencode) through each vendor's official CLI, or on API keys, OpenRouter's free models included.
 
-> **Status:** MVP, v0.1. Tested live with Claude, Grok, Gemini (Antigravity) and opencode.
 
 ## Contents
 
