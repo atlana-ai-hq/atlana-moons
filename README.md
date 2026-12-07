@@ -1,6 +1,7 @@
 <p align="center"><img src="docs/assets/logo.png" alt="Moons logo" width="128" height="128"></p>
 
 <h1 align="center">Moons</h1>
+<p align="center"><sub>Part of <a href="https://github.com/atlana-ai-hq"><img src="https://raw.githubusercontent.com/atlana-ai-hq/.github/main/brand/favicon.svg" width="14" height="14" alt=""> Atlana</a></sub></p>
 
 **AI agents that work together in your terminal.** A team of AI agents (**moons**) with their own goals, context, skills, MCP tools and scripts work together through **channels** and **groups**, and leave you a decision summary. Moons use the Claude, Grok and opencode logins you already have, or API keys.
 
