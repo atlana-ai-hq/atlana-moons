@@ -223,7 +223,8 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 				return false
 			}
 			if u := c.UsageMetadata; u != nil {
-				usage = provider.Usage{In: u.Prompt, Out: u.Candidates + u.Thoughts, Cached: u.Cached}
+				// promptTokenCount includes cachedContentTokenCount; In is only the new input.
+				usage = provider.Usage{In: u.Prompt - u.Cached, Out: u.Candidates + u.Thoughts, Cached: u.Cached}
 			}
 			for _, cand := range c.Candidates {
 				for _, p := range cand.Content.Parts {

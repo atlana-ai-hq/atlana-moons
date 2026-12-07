@@ -23,6 +23,6 @@ func init() {
 		"backup model %q: unknown provider %q (write provider/model, e.g. opencode/ollama/qwen3:8b)":                 "modelo reserva %q: provedor desconhecido %q (escreva provider/model, ex. opencode/ollama/qwen3:8b)",
 		"backup model %q: a local backup needs its endpoint; add it in moon.yaml under fallback":                     "modelo reserva %q: um reserva local precisa do endpoint; adicione-o no moon.yaml em fallback",
 		"group rows by moon, channel, group or model":                                                                "agrupa as linhas por moon, canal, grupo ou modelo",
-		"MOON · MODEL\tIN\tOUT\tTOKENS\tCOST":                                                                        "MOON · MODELO\tENTRADA\tSAÍDA\tTOKENS\tCUSTO",
+		"MOON · MODEL\tIN\tCACHED\tOUT\tTOKENS\tCOST":                                                                "MOON · MODELO\tENTRADA\tCACHE\tSAÍDA\tTOKENS\tCUSTO",
 	})
 }

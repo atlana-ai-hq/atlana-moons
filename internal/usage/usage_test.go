@@ -25,7 +25,7 @@ func TestReportByMoon(t *testing.T) {
 	}
 	// moon-a: 2 turns (120+240) + group turn 25 + group summary 20+6 = 411
 	a := find(rows, "moon-a")
-	if a.In != 340 || a.Out != 71 || a.Records != 4 {
+	if a.In != 340 || a.Cached != 500 || a.Out != 71 || a.Records != 4 {
 		t.Errorf("moon-a %+v", a)
 	}
 	if a.CostKnown {

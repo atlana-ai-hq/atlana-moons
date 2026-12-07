@@ -1,2 +1,3 @@
-GROUP        IN  OUT  TOKENS  COST
-naming (g1)  40  10   50      —
+GROUP        IN  CACHED  OUT  TOKENS  COST
+naming (g1)  40  0       10   50      —
+CACHED is input the provider read from its cache; it is not in TOKENS.

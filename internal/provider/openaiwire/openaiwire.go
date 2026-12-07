@@ -170,7 +170,8 @@ func (c Call) Stream(ctx context.Context, req provider.Request) (<-chan provider
 				}
 			}
 			if u := ch.Usage; u != nil {
-				usage = &provider.Usage{In: u.Prompt, Out: u.Completion, Cached: u.Details.Cached, CostUSD: u.Cost}
+				// prompt_tokens includes cached_tokens; In is only the new input.
+				usage = &provider.Usage{In: u.Prompt - u.Details.Cached, Out: u.Completion, Cached: u.Details.Cached, CostUSD: u.Cost}
 			}
 			return true
 		})
