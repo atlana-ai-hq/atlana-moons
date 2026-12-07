@@ -9,7 +9,7 @@ func init() {
 		"--since must be a duration like 7d or 12h, or a date like 2026-11-30, not %q": "--since deve ser uma duração como 7d ou 12h, ou uma data como 2026-11-30, não %q",
 		"no token usage recorded yet":                                                  "nenhum uso de tokens registrado ainda",
 		"total":                                                                        "total",
-		"CACHED is input the provider read from its cache; it is not in TOKENS.":       "CACHE é a entrada que o provedor leu do cache dele; não entra em TOKENS.",
+		"CACHED is the part of IN the provider read from its cache.":                   "CACHE é a parte da ENTRADA que o provedor leu do cache dele.",
 		"A moon's row includes its group turns and channel summary refreshes.":         "A linha de um moon inclui seus turnos em grupos e as atualizações de resumo dos canais.",
 		"CHANNEL\tIN\tCACHED\tOUT\tTOKENS\tCOST":                                       "CANAL\tENTRADA\tCACHE\tSAÍDA\tTOKENS\tCUSTO",
 		"GROUP\tIN\tCACHED\tOUT\tTOKENS\tCOST":                                         "GRUPO\tENTRADA\tCACHE\tSAÍDA\tTOKENS\tCUSTO",

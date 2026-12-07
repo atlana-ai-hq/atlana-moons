@@ -2,5 +2,5 @@ MOON    IN   CACHED  OUT  TOKENS  COST
 moon-a  130  0       25   155     —
 moon-g  47   0       13   60      —
 total   177  0       38   215     —
-CACHED is input the provider read from its cache; it is not in TOKENS.
+CACHED is the part of IN the provider read from its cache.
 A moon's row includes its group turns and channel summary refreshes.

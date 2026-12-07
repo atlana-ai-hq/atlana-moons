@@ -37,7 +37,7 @@ type Row struct {
 	Name      string  `json:"name"`
 	Label     string  `json:"label,omitempty"` // a group's topic
 	In        int     `json:"in"`
-	Cached    int     `json:"cached"` // input read from the provider's cache, not in In
+	Cached    int     `json:"cached"` // the part of In read from the provider's cache
 	Out       int     `json:"out"`
 	CostUSD   float64 `json:"cost_usd"`
 	CostKnown bool    `json:"cost_known"`

@@ -88,7 +88,7 @@ func TestStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	text, u, perr, done := collect(ch)
-	if text != "Hi there" || perr != nil || !done || u == nil || u.In != 12 || u.Out != 8 || u.Cached != 8 {
+	if text != "Hi there" || perr != nil || !done || u == nil || u.In != 20 || u.Out != 8 || u.Cached != 8 {
 		t.Fatalf("%q %+v %v %v", text, u, perr, done)
 	}
 	contents := got["contents"].([]any)

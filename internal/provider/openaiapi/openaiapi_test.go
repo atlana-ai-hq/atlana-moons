@@ -122,7 +122,7 @@ func TestStream(t *testing.T) {
 	if r.text != "Hi there" || !r.done || len(r.errors) > 0 {
 		t.Fatalf("%+v", r)
 	}
-	if u := r.usage; u.In != 12 || u.Out != 5 || u.Cached != 8 {
+	if u := r.usage; u.In != 20 || u.Out != 5 || u.Cached != 8 {
 		t.Errorf("usage %+v", u)
 	}
 	msgs := body["messages"].([]any)

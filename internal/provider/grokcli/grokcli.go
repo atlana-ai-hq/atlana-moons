@@ -108,9 +108,10 @@ type envelope struct {
 	Result  string          `json:"result"`
 	Cost    float64         `json:"total_cost_usd"`
 	Usage   *struct {
-		Input  int `json:"input_tokens"`
-		Cached int `json:"cache_read_input_tokens"`
-		Output int `json:"output_tokens"`
+		Input   int `json:"input_tokens"`
+		Cached  int `json:"cache_read_input_tokens"`
+		Created int `json:"cache_creation_input_tokens"`
+		Output  int `json:"output_tokens"`
 	} `json:"usage"`
 }
 
@@ -203,9 +204,10 @@ type message struct {
 		Text string `json:"text"`
 	} `json:"content"`
 	Usage *struct {
-		Input  int `json:"input_tokens"`
-		Cached int `json:"cache_read_input_tokens"`
-		Output int `json:"output_tokens"`
+		Input   int `json:"input_tokens"`
+		Cached  int `json:"cache_read_input_tokens"`
+		Created int `json:"cache_creation_input_tokens"`
+		Output  int `json:"output_tokens"`
 	} `json:"usage"`
 }
 
@@ -249,7 +251,8 @@ func parse(r io.Reader, send func(provider.Event)) bool {
 				// came (grok without --include-partial-messages).
 				if env.Usage != nil && !dec.Stopped {
 					whole = true
-					wholeUsage = provider.Usage{In: env.Usage.Input, Cached: env.Usage.Cached, Out: env.Usage.Output}
+					// input_tokens leaves out the cache; In counts all the input.
+					wholeUsage = provider.Usage{In: env.Usage.Input + env.Usage.Cached + env.Usage.Created, Cached: env.Usage.Cached, Out: env.Usage.Output}
 				}
 				continue
 			}
@@ -265,7 +268,7 @@ func parse(r io.Reader, send func(provider.Event)) bool {
 				}
 			}
 			if m.Usage != nil {
-				wholeUsage.In += m.Usage.Input
+				wholeUsage.In += m.Usage.Input + m.Usage.Cached + m.Usage.Created
 				wholeUsage.Cached += m.Usage.Cached
 				wholeUsage.Out += m.Usage.Output
 			}

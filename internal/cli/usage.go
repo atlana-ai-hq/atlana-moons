@@ -65,7 +65,7 @@ func (a *App) usageReport(args []string) int {
 		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%d\t%s\n", i18n.T("total"), total.In, total.Cached, total.Out, total.Tokens(), cost(total))
 	}
 	tw.Flush()
-	fmt.Fprintln(a.Stdout, i18n.T("CACHED is input the provider read from its cache; it is not in TOKENS."))
+	fmt.Fprintln(a.Stdout, i18n.T("CACHED is the part of IN the provider read from its cache."))
 	if by == usage.ByMoon {
 		fmt.Fprintln(a.Stdout, i18n.T("A moon's row includes its group turns and channel summary refreshes."))
 	}
