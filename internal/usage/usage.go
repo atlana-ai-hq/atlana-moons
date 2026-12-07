@@ -194,18 +194,35 @@ func read(dir string, topics map[string]string) ([]entry, error) {
 
 // group.json and transcript.jsonl, read here without importing package group.
 type groupFile struct {
-	ID       string      `json:"id"`
-	Topic    string      `json:"topic"`
-	Members  []string    `json:"members"`
-	OpenedAt time.Time   `json:"opened_at"`
-	ClosedAt *time.Time  `json:"closed_at"`
-	Usage    store.Usage `json:"usage"`
+	ID       string     `json:"id"`
+	Topic    string     `json:"topic"`
+	Members  []string   `json:"members"`
+	OpenedAt time.Time  `json:"opened_at"`
+	ClosedAt *time.Time `json:"closed_at"`
+	Usage    groupUsage `json:"usage"`
 }
 
 type turnLine struct {
-	TS    time.Time   `json:"ts"`
-	From  string      `json:"from"`
-	Usage store.Usage `json:"usage"`
+	TS    time.Time  `json:"ts"`
+	From  string     `json:"from"`
+	Usage groupUsage `json:"usage"`
+}
+
+// groupUsage is a usage record as package group writes it: provider.Usage
+// with no JSON tags ("In", "CostUSD"). The field names match those keys
+// case-insensitively; cost_usd is also read, as store.Usage writes it.
+type groupUsage struct {
+	In, Out, Cached int
+	CostUSD         float64
+	CostSnake       float64 `json:"cost_usd"`
+}
+
+func (g groupUsage) store() store.Usage {
+	cost := g.CostUSD
+	if cost == 0 {
+		cost = g.CostSnake
+	}
+	return store.Usage{In: g.In, Out: g.Out, Cached: g.Cached, CostUSD: cost}
 }
 
 // readGroup charges each turn to its moon and to the group. What the group
@@ -226,17 +243,20 @@ func readGroup(dir string, topics map[string]string) ([]entry, error) {
 	err = lines(filepath.Join(dir, "transcript.jsonl"), func(b []byte) {
 		var t turnLine
 		if json.Unmarshal(b, &t) == nil {
-			es = append(es, entry{ts: t.TS, moon: t.From, group: g.ID, u: t.Usage})
-			turns.In += t.Usage.In
-			turns.Cached += t.Usage.Cached
-			turns.Out += t.Usage.Out
-			turns.CostUSD += t.Usage.CostUSD
+			u := t.Usage.store()
+			es = append(es, entry{ts: t.TS, moon: t.From, group: g.ID, u: u})
+			turns.In += u.In
+			turns.Cached += u.Cached
+			turns.Out += u.Out
+			turns.CostUSD += u.CostUSD
 		}
 	})
 	if err != nil {
 		return nil, err
 	}
-	if rest := (store.Usage{In: g.Usage.In - turns.In, Cached: g.Usage.Cached - turns.Cached, Out: g.Usage.Out - turns.Out, CostUSD: g.Usage.CostUSD - turns.CostUSD}); rest.In > 0 || rest.Out > 0 || rest.Cached > 0 {
+	total := g.Usage.store()
+	rest := store.Usage{In: total.In - turns.In, Cached: max(total.Cached-turns.Cached, 0), Out: total.Out - turns.Out, CostUSD: max(total.CostUSD-turns.CostUSD, 0)}
+	if rest.In > 0 || rest.Out > 0 || rest.Cached > 0 {
 		ts := g.OpenedAt
 		if g.ClosedAt != nil {
 			ts = *g.ClosedAt
