@@ -54,16 +54,18 @@ func (a *App) usageReport(args []string) int {
 		if r.Label != "" {
 			name = cell(r.Label) + " (" + cell(r.Name) + ")"
 		}
-		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%s\n", name, r.In, r.Out, r.Tokens(), cost(r))
+		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%d\t%s\n", name, r.In, r.Cached, r.Out, r.Tokens(), cost(r))
 		total.In += r.In
+		total.Cached += r.Cached
 		total.Out += r.Out
 		total.CostUSD += r.CostUSD
 		total.CostKnown = total.CostKnown && r.CostKnown
 	}
 	if len(rows) > 1 {
-		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%s\n", i18n.T("total"), total.In, total.Out, total.Tokens(), cost(total))
+		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%d\t%s\n", i18n.T("total"), total.In, total.Cached, total.Out, total.Tokens(), cost(total))
 	}
 	tw.Flush()
+	fmt.Fprintln(a.Stdout, i18n.T("CACHED is input the provider read from its cache; it is not in TOKENS."))
 	if by == usage.ByMoon {
 		fmt.Fprintln(a.Stdout, i18n.T("A moon's row includes its group turns and channel summary refreshes."))
 	}
@@ -74,13 +76,13 @@ func (a *App) usageReport(args []string) int {
 func usageHeader(by usage.By) string {
 	switch by {
 	case usage.ByChannel:
-		return i18n.T("CHANNEL\tIN\tOUT\tTOKENS\tCOST")
+		return i18n.T("CHANNEL\tIN\tCACHED\tOUT\tTOKENS\tCOST")
 	case usage.ByGroup:
-		return i18n.T("GROUP\tIN\tOUT\tTOKENS\tCOST")
+		return i18n.T("GROUP\tIN\tCACHED\tOUT\tTOKENS\tCOST")
 	case usage.ByModel:
-		return i18n.T("MOON · MODEL\tIN\tOUT\tTOKENS\tCOST")
+		return i18n.T("MOON · MODEL\tIN\tCACHED\tOUT\tTOKENS\tCOST")
 	default:
-		return i18n.T("MOON\tIN\tOUT\tTOKENS\tCOST")
+		return i18n.T("MOON\tIN\tCACHED\tOUT\tTOKENS\tCOST")
 	}
 }
 

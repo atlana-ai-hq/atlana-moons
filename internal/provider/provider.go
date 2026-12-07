@@ -107,7 +107,8 @@ type Permission struct {
 	Done <-chan struct{}
 }
 
-// Usage is the token count of one call.
+// Usage is the token count of one call. In is new input only: input the
+// provider read from its cache is in Cached, not in In.
 type Usage struct {
 	In, Out, Cached int
 	CostUSD         float64

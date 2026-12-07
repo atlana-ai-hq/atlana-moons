@@ -37,6 +37,7 @@ type Row struct {
 	Name      string  `json:"name"`
 	Label     string  `json:"label,omitempty"` // a group's topic
 	In        int     `json:"in"`
+	Cached    int     `json:"cached"` // input read from the provider's cache, not in In
 	Out       int     `json:"out"`
 	CostUSD   float64 `json:"cost_usd"`
 	CostKnown bool    `json:"cost_known"`
@@ -111,6 +112,7 @@ func Report(dirs []string, by By, since time.Time) ([]Row, error) {
 			rows[key] = r
 		}
 		r.In += e.u.In
+		r.Cached += e.u.Cached
 		r.Out += e.u.Out
 		r.CostUSD += e.u.CostUSD
 		r.CostKnown = r.CostKnown && e.u.CostUSD > 0
@@ -226,6 +228,7 @@ func readGroup(dir string, topics map[string]string) ([]entry, error) {
 		if json.Unmarshal(b, &t) == nil {
 			es = append(es, entry{ts: t.TS, moon: t.From, group: g.ID, u: t.Usage})
 			turns.In += t.Usage.In
+			turns.Cached += t.Usage.Cached
 			turns.Out += t.Usage.Out
 			turns.CostUSD += t.Usage.CostUSD
 		}
@@ -233,7 +236,7 @@ func readGroup(dir string, topics map[string]string) ([]entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	if rest := (store.Usage{In: g.Usage.In - turns.In, Out: g.Usage.Out - turns.Out, CostUSD: g.Usage.CostUSD - turns.CostUSD}); rest.In > 0 || rest.Out > 0 {
+	if rest := (store.Usage{In: g.Usage.In - turns.In, Cached: g.Usage.Cached - turns.Cached, Out: g.Usage.Out - turns.Out, CostUSD: g.Usage.CostUSD - turns.CostUSD}); rest.In > 0 || rest.Out > 0 || rest.Cached > 0 {
 		ts := g.OpenedAt
 		if g.ClosedAt != nil {
 			ts = *g.ClosedAt
