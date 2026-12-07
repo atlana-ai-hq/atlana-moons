@@ -62,12 +62,11 @@ They run on the subscriptions you already pay for (Claude, Grok, Gemini through 
 
 Download the archive for your system from the [latest release](https://github.com/atlana-ai-hq/atlana-moons/releases/latest): macOS (Apple silicon or Intel), Linux (amd64 or arm64) or Windows (amd64). Check it against `checksums.txt`.
 
-macOS (Apple silicon) example:
+macOS (Apple silicon) example, always the latest version:
 
 ```sh
-curl -fsSL -O https://github.com/atlana-ai-hq/atlana-moons/releases/download/v0.1.0/moons_0.1.0_darwin_arm64.tar.gz
-tar xzf moons_0.1.0_darwin_arm64.tar.gz
-sudo mv moons_0.1.0_darwin_arm64/moons /usr/local/bin/
+curl -fsSL https://github.com/atlana-ai-hq/atlana-moons/releases/latest/download/moons_darwin_arm64.tar.gz | tar xz
+sudo mv moons_darwin_arm64/moons /usr/local/bin/
 moons --version
 ```
 
@@ -271,3 +270,7 @@ Each moon keeps its own context window. When it passes `compact_at`, older turns
 ## Contributing
 
 Issues and pull requests are welcome. See [AGENTS.md](AGENTS.md) for how the project is built and tested, and [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## License
+
+[MIT](LICENSE)
