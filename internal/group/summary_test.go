@@ -30,7 +30,7 @@ func summaryManager(t *testing.T, fail *bool) (*Manager, *[]post, *sync.Mutex) {
 		if !strings.Contains(SummaryPrompt(info, turns), "use X") {
 			return "", provider.Usage{}, errors.New("prompt lacks the transcript")
 		}
-		return "Decision: use X\nNext steps:\n- do it\nOpen points:\n- none", provider.Usage{In: 50, Out: 10}, nil
+		return "Decision: use X\nNext steps:\n- do it\nOpen points:\n- none", provider.Usage{In: 50, Out: 10, Cached: 7}, nil
 	}
 	m.Post = func(ch, id, text string) error {
 		mu.Lock()
@@ -64,6 +64,9 @@ func TestSummaryPostedOnClose(t *testing.T) {
 	got := waitSummary(t, m, info.ID)
 	if got.SummaryPending || !strings.Contains(got.Summary, "Decision: use X") || !strings.Contains(got.Summary, "Tokens used: 90 (2 turns)") {
 		t.Fatalf("summary: %+v", got)
+	}
+	if got.Usage.Cached != 3+3+7 {
+		t.Errorf("cached: want the turns' and the summary's, got %+v", got.Usage)
 	}
 	mu.Lock()
 	defer mu.Unlock()

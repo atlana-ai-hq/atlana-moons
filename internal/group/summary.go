@@ -43,6 +43,7 @@ func (m *Manager) SummarizeGroup(ctx context.Context, id string) error {
 	m.mu.Lock()
 	g.info.Usage.In += usage.In
 	g.info.Usage.Out += usage.Out
+	g.info.Usage.Cached += usage.Cached
 	g.info.Usage.CostUSD += usage.CostUSD
 	if err == nil {
 		total := g.info.Usage.In + g.info.Usage.Out
