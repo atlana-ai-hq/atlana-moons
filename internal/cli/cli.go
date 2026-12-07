@@ -27,6 +27,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/anthropicapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/claudecli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/cliproc"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/codexcli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/geminiapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/geminicli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/grokcli"
@@ -93,6 +94,7 @@ func (a *App) drivers() []provider.Driver {
 		&grokcli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir},
 		&xaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&opencodecli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir, LogPath: opencodecli.LogPath(a.Env.Getenv)},
+		&codexcli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command, TempDir: runDir},
 		&openaiapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&openrouterapi.Driver{Keys: a.Env.Keys, HTTP: a.Env.HTTP},
 		&geminicli.Driver{LookPath: a.Env.LookPath, Run: run, Command: command},
@@ -319,6 +321,9 @@ func (a *App) table(sts []provider.Status) {
 		details := st.Hint
 		if st.Connected() {
 			details = strings.Join(strings.Fields(st.Driver+" "+st.Version+" "+st.Plan), " ")
+			if st.Hint != "" { // a limit of a working driver, e.g. no streaming
+				details += " (" + st.Hint + ")"
+			}
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", st.Provider, i18n.T(string(st.Mode)), i18n.T(string(st.State)), details)
 	}

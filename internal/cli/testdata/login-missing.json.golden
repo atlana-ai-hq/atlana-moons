@@ -36,6 +36,13 @@
   },
   {
     "provider": "openai",
+    "driver": "codex-cli",
+    "mode": "subscription",
+    "state": "not_installed",
+    "hint": "install the Codex CLI (codex), or use an API key"
+  },
+  {
+    "provider": "openai",
     "driver": "openai-api",
     "mode": "api_key",
     "state": "error",
