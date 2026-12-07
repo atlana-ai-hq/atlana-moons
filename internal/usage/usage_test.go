@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -113,5 +114,41 @@ func TestCostShownWhenKnown(t *testing.T) {
 	rows, _ := Report([]string{dir}, ByMoon, time.Time{})
 	if len(rows) != 1 || !rows[0].CostKnown || rows[0].CostUSD != 0.75 {
 		t.Errorf("rows %+v", rows)
+	}
+}
+
+// TestGroupRealKeys reads a group as package group writes it: provider.Usage
+// without JSON tags ("In", "CostUSD"). Turn costs must reach the moons, and
+// the summary keeps only what the turns did not use.
+func TestGroupRealKeys(t *testing.T) {
+	dir := t.TempDir()
+	g := filepath.Join(dir, "groups", "g9")
+	if err := os.MkdirAll(g, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	group := `{"v":1,"id":"g9","topic":"t","members":["a","b"],"opened_at":"2026-12-01T10:00:00Z","closed_at":"2026-12-01T10:05:00Z",` +
+		`"usage":{"In":300,"Out":30,"Cached":0,"CostUSD":0.03}}`
+	turns := `{"ts":"2026-12-01T10:01:00Z","from":"a","usage":{"In":100,"Out":10,"Cached":5,"CostUSD":0.01}}` + "\n" +
+		`{"ts":"2026-12-01T10:02:00Z","from":"b","usage":{"In":100,"Out":10,"Cached":0,"CostUSD":0.01}}` + "\n"
+	if err := os.WriteFile(filepath.Join(g, "group.json"), []byte(group), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(g, "transcript.jsonl"), []byte(turns), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := Report([]string{dir}, ByMoon, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Row{}
+	for _, r := range rows {
+		got[r.Name] = r
+	}
+	a, b := got["a"], got["b"]
+	if a.In != 200 || a.Out != 20 || a.Cached != 5 || !a.CostKnown || math.Abs(a.CostUSD-0.02) > 1e-9 || a.Records != 2 {
+		t.Errorf("a = %+v", a)
+	}
+	if b.In != 100 || !b.CostKnown || math.Abs(b.CostUSD-0.01) > 1e-9 {
+		t.Errorf("b = %+v", b)
 	}
 }
