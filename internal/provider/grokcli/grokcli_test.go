@@ -176,7 +176,7 @@ func TestStreamNormal(t *testing.T) {
 
 func TestStreamWholeMessage(t *testing.T) {
 	r := run(t, helper(t, "testdata/whole.jsonl", nil))
-	if r.text != "Whole reply." || !r.done || r.usage == nil || r.usage.Out != 3 {
+	if r.text != "Whole reply." || !r.done || r.usage == nil || r.usage.Out != 3 || r.usage.In != 30 || r.usage.Cached != 20 {
 		t.Fatalf("%+v %+v", r, r.usage)
 	}
 }
