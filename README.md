@@ -3,9 +3,9 @@
 <h1 align="center">Moons</h1>
 <p align="center"><sub>Part of <a href="https://github.com/atlana-ai-hq"><img src="https://raw.githubusercontent.com/atlana-ai-hq/.github/main/brand/favicon.svg" width="14" height="14" alt=""> Atlana</a></sub></p>
 
-**AI agents that work together in your terminal.** A team of AI agents (**moons**) with their own goals, context, skills, MCP tools and scripts work together through **channels** and **groups**, and leave you a decision summary. Moons use the Claude, Grok and opencode logins you already have, or API keys.
+**AI agents that work together in your terminal.** A team of AI agents (**moons**) with their own goals, context, skills, MCP tools and scripts work together through **channels** and **groups**, and leave you a decision summary. Moons use the Claude, Grok, Gemini (through Antigravity) and opencode logins you already have, or API keys.
 
-> Status: **MVP** complete (US-1 to US-9). Tested live with Claude and Grok.
+> Status: **MVP** complete (US-1 to US-9). Tested live with Claude, Grok, Gemini (Antigravity) and opencode.
 
 [Website](https://atlana-website.vercel.app/moons) · [Getting started](docs/getting-started.md) · [Manual test](docs/manual-test.md)
 
@@ -14,8 +14,9 @@
 | Provider | Subscription (official CLI) | API key |
 | --- | --- | --- |
 | Claude | `claude` ✅ | planned |
-| Grok | planned | planned |
-| opencode | planned | — |
+| Grok | `grok` ✅ | planned |
+| Gemini | `agy` (Antigravity CLI) ✅ | not tested live |
+| opencode | `opencode` ✅ | — |
 
 moons never touches a CLI's login: it only runs the CLI.
 
