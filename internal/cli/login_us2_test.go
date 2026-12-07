@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// allCLIsEnv fakes a system with claude, grok and opencode installed; opencode
+// allCLIsEnv fakes a system with claude, grok, opencode and codex installed; opencode
 // is logged in when opencodeLoggedIn is true.
 func allCLIsEnv(t *testing.T, opencodeLoggedIn bool) Env {
 	t.Helper()
@@ -25,6 +25,10 @@ func allCLIsEnv(t *testing.T, opencodeLoggedIn bool) Env {
 				return []byte(`{"loggedIn":true,"subscriptionType":"pro"}`), nil
 			case "/fake/bin/grok --version":
 				return []byte("grok 1.0.97 (945b2101f8a1) [stable]\n"), nil
+			case "/fake/bin/codex --version":
+				return []byte("codex-cli 0.174.0\n"), nil
+			case "/fake/bin/codex login status":
+				return []byte("Logged in using ChatGPT\n"), nil
 			case "/fake/bin/opencode --version":
 				return []byte("1.18.31\n"), nil
 			case "/fake/bin/opencode providers list":
