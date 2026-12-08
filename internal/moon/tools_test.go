@@ -370,3 +370,40 @@ func TestBriefNeedsApprovalAndFailsOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestModelWithoutToolsFallsBackToRecall(t *testing.T) {
+	old := runRecall
+	defer func() { runRecall = old }()
+	recalls := 0
+	runRecall = func(context.Context, provider.MCPServer, string) (string, error) {
+		recalls++
+		return "[1:2] we picked teal", nil
+	}
+	s := spec(100000)
+	s.Memory = &moonspec.Memory{Mode: "isolated"}
+	d := &fakeDriver{reply: func(_ int, r provider.Request) ([]provider.Event, bool) {
+		if len(r.MCP) > 0 {
+			return []provider.Event{{Kind: provider.EventError, Err: &provider.Error{Code: provider.CodeToolsUnsupported, Message: "gemma does not support tools"}}}, false
+		}
+		return text("teal"), false
+	}}
+	m := newMoon(t, s, d, nil)
+	m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(context.Context, scripts.Request) (bool, error) { return true, nil }}
+	for i := 0; i < 2; i++ {
+		if err := m.Send(context.Background(), "which colour?"); err != nil {
+			t.Fatal(err)
+		}
+		evs := until(t, m, EventTurnDone)
+		if last := evs[len(evs)-1]; last.Text != "teal" {
+			t.Fatalf("turn %d: %+v", i, last)
+		}
+		waitState(t, m, Idle)
+	}
+	// Turn 1: tools rejected, then recall; turn 2: recall straight away.
+	if len(d.reqs) != 3 || len(d.reqs[0].MCP) == 0 || len(d.reqs[1].MCP) != 0 || len(d.reqs[2].MCP) != 0 || recalls != 2 {
+		t.Fatalf("reqs=%d recalls=%d", len(d.reqs), recalls)
+	}
+	if !strings.Contains(d.reqs[2].System, "we picked teal") {
+		t.Errorf("recall missing: %q", d.reqs[2].System)
+	}
+}
