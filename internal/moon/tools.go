@@ -3,6 +3,7 @@ package moon
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -20,6 +21,11 @@ import (
 // calls get no tools.
 func (m *Moon) toolSet(ctx context.Context) (servers []provider.MCPServer, allowed []string, note string) {
 	spec := m.spec
+	// The memory block adds the scoped Basalto server; it goes through the
+	// same approval gate as the servers listed in tools.mcp.
+	if mem, ok := spec.MemoryServer(); ok {
+		spec.Tools.MCP = append(slices.Clone(spec.Tools.MCP), mem)
+	}
 	if len(spec.Tools.MCP) == 0 {
 		return nil, nil, ""
 	}

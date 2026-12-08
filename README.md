@@ -36,6 +36,7 @@ They run on the subscriptions you already pay for (Claude, Grok, Gemini through 
 - [Configuring a moon](#configuring-a-moon)
 - [Providers](#providers)
 - [Backup models](#backup-models)
+- [Session memory](#session-memory)
 - [Commands](#commands)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Where things are kept](#where-things-are-kept)
@@ -202,6 +203,23 @@ fallback:
 - The moon's budget, tools and limits stay the same.
 - The status bar shows which model answered, and `moons usage --by model` splits the tokens by model.
 - A moon can have at most 5 backups.
+
+## Session memory
+
+With [Basalto](https://github.com/atlana-ai-hq/atlana-basalto) installed, a moon can search past sessions through a scoped, read-only MCP server:
+
+```yaml
+memory:
+  mode: isolated        # shared | isolated | off (omitted = off)
+  namespace: moon-ui    # optional, only with isolated; default moon:<name>
+  read_from: [shared]   # extra namespaces it may read
+  retention_days: 30    # used by `basalto import moons` and `basalto purge`
+```
+
+- moons starts `basalto mcp --write <namespace> --read <namespace>[,read_from...]`. It goes through the same approval as other MCP servers, and the moon can't widen the scope.
+- `isolated` writes to its own namespace and reads nothing else unless it's listed in `read_from`. `shared` writes to `shared`, the namespace IDEs use.
+- `off`, or no `memory` block, starts no server, and `basalto import moons` skips the moon.
+- `shared` can't be an isolated namespace, and a moon with memory can't name another server `basalto`.
 
 ## Commands
 

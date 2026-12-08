@@ -33,6 +33,7 @@ func init() {
 		"global":                                 "global",
 		"project":                                "projeto",
 		"server name %q must not contain \"__\"": "o nome do servidor %q não pode conter \"__\"",
+		"server name %q is taken by the memory block":                    "o nome de servidor %q já é usado pelo bloco memory",
 		"allow entry %q must be one tool name, without commas or spaces": "a entrada de allow %q precisa ser um único nome de ferramenta, sem vírgulas nem espaços",
 		"path":    "caminho",
 		"valid":   "válido",

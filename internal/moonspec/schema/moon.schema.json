@@ -90,6 +90,30 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {"max_tokens_per_session": {"type": "integer", "minimum": 0}}
+    },
+    "memory": {
+      "description": "Basalto session memory (atlana-basalto). Omitted means off: no memory MCP server starts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {"enum": ["shared", "isolated", "off"]},
+        "namespace": {
+          "description": "Only with mode isolated; default moon:<name>. shared is reserved.",
+          "type": "string",
+          "pattern": "^(moon:)?[a-z0-9][a-z0-9_-]{0,63}$",
+          "not": {"const": "shared"}
+        },
+        "read_from": {
+          "description": "Extra namespaces this moon may read.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^(moon:)?[a-z0-9][a-z0-9_-]{0,63}$"}
+        },
+        "retention_days": {"type": "integer", "minimum": 1}
+      },
+      "if": {"required": ["namespace"]},
+      "then": {"properties": {"mode": {"const": "isolated"}}}
     }
   }
 }
