@@ -50,6 +50,17 @@ type Driver interface {
 	Stream(ctx context.Context, req Request) (<-chan Event, error)
 }
 
+// MCPPasser is implemented by drivers that hand Request.MCP to the model, so
+// it can call the servers' tools. Drivers without it are chat-only: Moons
+// gives their moons memory by recall instead (basalto US-8).
+type MCPPasser interface{ PassesMCP() bool }
+
+// PassesMCP reports whether d gives MCP servers to its model.
+func PassesMCP(d Driver) bool {
+	p, ok := d.(MCPPasser)
+	return ok && p.PassesMCP()
+}
+
 // Message is one turn of the conversation sent to the provider.
 type Message struct {
 	Role string `json:"role"` // "user" or "assistant"

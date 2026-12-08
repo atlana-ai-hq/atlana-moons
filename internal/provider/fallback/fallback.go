@@ -27,6 +27,10 @@ type Driver struct {
 func (d *Driver) ID() string       { return d.Entries[0].Driver.ID() }
 func (d *Driver) Provider() string { return d.Entries[0].Driver.Provider() }
 
+// PassesMCP follows the moon's own model; a chat-only backup that answers
+// instead simply has no tools that turn.
+func (d *Driver) PassesMCP() bool { return provider.PassesMCP(d.Entries[0].Driver) }
+
 // Check reports the main model's driver.
 func (d *Driver) Check(ctx context.Context) (provider.Status, error) {
 	return d.Entries[0].Driver.Check(ctx)

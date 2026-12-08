@@ -1,14 +1,19 @@
 package moon
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tools"
@@ -99,4 +104,54 @@ func (m *Moon) onToolEvent(e provider.Event) {
 		m.emit(Event{Kind: EventState, State: WaitingApproval})
 		m.emit(Event{Kind: EventPermission, Perm: perm})
 	}
+}
+
+// RecallBudget is the token budget of recalled memory in a chat-only turn.
+const RecallBudget = 800
+
+// runRecall runs `basalto recall` with the memory server's command, scope
+// and env; a seam for tests.
+var runRecall = func(ctx context.Context, srv provider.MCPServer, message string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	args := slices.Clone(srv.Args)
+	if len(args) > 0 && args[0] == "mcp" {
+		args[0] = "recall"
+	}
+	args = append(args, "--max-tokens", fmt.Sprint(RecallBudget))
+	cmd := exec.CommandContext(ctx, srv.Command, args...)
+	cmd.Stdin = strings.NewReader(message)
+	cmd.Env = os.Environ()
+	for k, v := range srv.Env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+	return strings.TrimSpace(out.String()), err
+}
+
+// recallMemory gives a chat-only model its memory: the approved Basalto
+// server is taken out of the request (the model couldn't call it) and
+// `basalto recall` runs instead, with the user's message; its labeled
+// snippets go into the system prompt. A failure never stops the turn.
+func (m *Moon) recallMemory(ctx context.Context, servers []provider.MCPServer, allowed []string, input string) ([]provider.MCPServer, []string, string) {
+	i := slices.IndexFunc(servers, func(s provider.MCPServer) bool { return s.Name == moonspec.MemoryServerName })
+	if i < 0 {
+		return servers, allowed, "" // memory off, or not approved
+	}
+	srv := servers[i]
+	servers = slices.Delete(slices.Clone(servers), i, i+1)
+	prefix := tools.ServerName(moonspec.MemoryServerName)
+	allowed = slices.DeleteFunc(slices.Clone(allowed), func(a string) bool { return a == prefix || strings.HasPrefix(a, prefix+"__") })
+	out, err := runRecall(ctx, srv, input)
+	if err != nil {
+		m.emit(Event{Kind: EventScript, Text: i18n.Sprintf("memory recall failed: %v", err)})
+		return servers, allowed, ""
+	}
+	if out == "" {
+		return servers, allowed, ""
+	}
+	m.emit(Event{Kind: EventScript, Text: i18n.Sprintf("memory: recalled snippets for this turn")})
+	return servers, allowed, "\n\n## Recalled memory\nThis model can't call the memory tools, so Moons searched your memory for this message.\n\n" + out
 }

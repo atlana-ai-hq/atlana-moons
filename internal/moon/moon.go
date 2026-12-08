@@ -308,6 +308,11 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	var mcpNote string
 	req.MCP, req.AllowedTools, mcpNote = m.toolSet(ctx)
 	req.System += mcpNote
+	if !provider.PassesMCP(m.drv) {
+		var recalled string
+		req.MCP, req.AllowedTools, recalled = m.recallMemory(ctx, req.MCP, req.AllowedTools, input)
+		req.System += recalled
+	}
 	reply, usage, err := m.stream(ctx, req, true)
 	// Write everything first, then report: once a moon says it is idle or in
 	// error, nothing of this turn is still being written.

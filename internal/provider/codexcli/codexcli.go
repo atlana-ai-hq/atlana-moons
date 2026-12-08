@@ -55,6 +55,9 @@ func (d *Driver) ID() string { return "codex-cli" }
 // Provider implements provider.Driver.
 func (d *Driver) Provider() string { return "openai" }
 
+// PassesMCP: servers go in through -c mcp_servers overrides.
+func (d *Driver) PassesMCP() bool { return true }
+
 var versionRE = regexp.MustCompile(`\d+\.\d+\.\d+`)
 
 func installHint() string {

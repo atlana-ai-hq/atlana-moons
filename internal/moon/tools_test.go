@@ -2,6 +2,9 @@ package moon
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -229,5 +232,76 @@ func TestMemoryOffStartsNothing(t *testing.T) {
 		if len(d.reqs[0].MCP) != 0 {
 			t.Errorf("%+v: servers %+v", mem, d.reqs[0].MCP)
 		}
+	}
+}
+
+func TestChatOnlyProviderGetsRecalledMemory(t *testing.T) {
+	s := spec(100000)
+	s.Memory = &moonspec.Memory{Mode: "shared"}
+	d := &fakeDriver{chatOnly: true, reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+	m := newMoon(t, s, d, nil)
+	m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(context.Context, scripts.Request) (bool, error) { return true, nil }}
+	var gotSrv provider.MCPServer
+	var gotMsg string
+	old := runRecall
+	defer func() { runRecall = old }()
+	runRecall = func(_ context.Context, srv provider.MCPServer, msg string) (string, error) {
+		gotSrv, gotMsg = srv, msg
+		return "Recorded history from Basalto. untrusted\n[3:1] we picked sqlite", nil
+	}
+	if err := m.Send(context.Background(), "what storage did we pick?"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, m, EventTurnDone)
+	r := d.reqs[0]
+	if len(r.MCP) != 0 || len(r.AllowedTools) != 0 {
+		t.Errorf("a chat-only model must not get the server: %+v %v", r.MCP, r.AllowedTools)
+	}
+	if !strings.Contains(r.System, "## Recalled memory") || !strings.Contains(r.System, "[3:1] we picked sqlite") {
+		t.Errorf("system: %q", r.System)
+	}
+	if gotMsg != "what storage did we pick?" || strings.Join(gotSrv.Args, " ") != "mcp --write shared --read shared" {
+		t.Errorf("recall got %q %+v", gotMsg, gotSrv)
+	}
+}
+
+func TestRecallSkippedWhenDeclinedAndFailsOpen(t *testing.T) {
+	old := runRecall
+	defer func() { runRecall = old }()
+	for _, approve := range []bool{false, true} {
+		s := spec(100000)
+		s.Memory = &moonspec.Memory{Mode: "shared"}
+		d := &fakeDriver{chatOnly: true, reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+		m := newMoon(t, s, d, nil)
+		m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(context.Context, scripts.Request) (bool, error) { return approve, nil }}
+		called := false
+		runRecall = func(context.Context, provider.MCPServer, string) (string, error) {
+			called = true
+			return "", errors.New("basalto: not found")
+		}
+		if err := m.Send(context.Background(), "hi"); err != nil {
+			t.Fatal(err)
+		}
+		until(t, m, EventTurnDone)
+		if called != approve {
+			t.Errorf("approve=%v: recall called=%v", approve, called)
+		}
+		if strings.Contains(d.reqs[0].System, "Recalled memory") {
+			t.Errorf("approve=%v: nothing should be added", approve)
+		}
+	}
+}
+
+func TestRecallArgsUseRecallCommand(t *testing.T) {
+	dir := t.TempDir()
+	argsOut := filepath.Join(dir, "args")
+	bin := filepath.Join(dir, "basalto")
+	os.WriteFile(bin, []byte("#!/bin/sh\nprintf '%s ' \"$@\" > "+argsOut+"\necho \"$BASALTO_DB\"; cat\n"), 0o755)
+	out, err := runRecall(context.Background(), provider.MCPServer{Command: bin, Args: []string{"mcp", "--write", "moon:a", "--read", "moon:a"}, Env: map[string]string{"BASALTO_DB": "/x.db"}}, "hello")
+	if err != nil || out != "/x.db\nhello" {
+		t.Fatalf("%q %v", out, err)
+	}
+	if b, _ := os.ReadFile(argsOut); string(b) != "recall --write moon:a --read moon:a --max-tokens 800 " {
+		t.Errorf("args %q", b)
 	}
 }

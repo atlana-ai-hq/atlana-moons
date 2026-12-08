@@ -55,6 +55,8 @@ Commands:
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens used per moon, channel or group
+  memory [--root dir] [--json]
+                              each moon's Basalto memory and how its model reads it
   help                        show this help
 
 Flags:
@@ -87,6 +89,8 @@ Comandos:
                               remove o que o add instalou
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens usados por moon, canal ou grupo
+  memory [--root dir] [--json]
+                              a memória Basalto de cada moon e como o modelo a lê
   help                        mostra esta ajuda
 
 Flags:
