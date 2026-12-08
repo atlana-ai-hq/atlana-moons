@@ -220,6 +220,8 @@ memory:
 - `isolated` writes to its own namespace and reads nothing else unless it's listed in `read_from`. `shared` writes to `shared`, the namespace IDEs use.
 - `off`, or no `memory` block, starts no server, and `basalto import moons` skips the moon.
 - `shared` can't be an isolated namespace, and a moon with memory can't name another server `basalto`.
+- **Every provider gets memory.** Claude and Codex pass the server to the model, which calls `search` and `read` itself. The chat-only providers (API keys, local models, OpenRouter, opencode, agy and Grok CLIs) can't call tools. For them, Moons runs `basalto recall` with your message before each turn and adds the matching snippets, up to 800 tokens and labeled untrusted, to the system prompt. It uses the same approval and scope. A failure never stops the turn.
+- `moons memory` shows each moon's mode, what it writes and reads, and how its model reads memory (`tools`, `recall` or `-`).
 
 ## Commands
 
@@ -236,6 +238,7 @@ memory:
 | `moons remove <moon>` | Remove what `add` installed |
 | `moons publish <moon> --source github:…` | Print the Constellations entry for a moon (sends nothing) |
 | `moons usage [--since 7d] [--by moon\|channel\|group\|model]` | Show tokens used |
+| `moons memory [--json]` | Show each moon's Basalto memory and how its model reads it |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH |
 
 Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for the full list.

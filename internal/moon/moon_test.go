@@ -14,10 +14,13 @@ import (
 
 // fakeDriver replies with a script per call and records the requests.
 type fakeDriver struct {
-	mu    sync.Mutex
-	reqs  []provider.Request
-	reply func(n int, req provider.Request) ([]provider.Event, bool) // events, hang after them
+	mu       sync.Mutex
+	reqs     []provider.Request
+	reply    func(n int, req provider.Request) ([]provider.Event, bool) // events, hang after them
+	chatOnly bool                                                       // a driver that doesn't pass MCP servers to its model
 }
+
+func (f *fakeDriver) PassesMCP() bool { return !f.chatOnly }
 
 func (f *fakeDriver) ID() string       { return "fake" }
 func (f *fakeDriver) Provider() string { return "fake" }

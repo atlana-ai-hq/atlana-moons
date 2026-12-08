@@ -171,6 +171,8 @@ func (a *App) Run(args []string) int {
 		return a.remove(rest[1:])
 	case "usage":
 		return a.usageReport(rest[1:])
+	case "memory":
+		return a.memory(rest[1:])
 	case "permission-mcp": // internal: claude starts it for approvals
 		return a.permissionMCP(rest[1:])
 	case "help":
@@ -212,6 +214,8 @@ Commands:
                               remove what add installed
   usage [--since 7d] [--by moon|channel|group] [--json]
                               tokens used per moon, channel or group
+  memory [--root dir] [--json]
+                              each moon's Basalto memory and how its model reads it
   help                        show this help
 
 Flags:

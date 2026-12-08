@@ -40,6 +40,9 @@ func (d *Driver) ID() string { return "claude-cli" }
 // Provider implements provider.Driver.
 func (d *Driver) Provider() string { return "claude" }
 
+// PassesMCP: servers go in through --mcp-config.
+func (d *Driver) PassesMCP() bool { return true }
+
 var versionRE = regexp.MustCompile(`\d+\.\d+\.\d+`)
 
 // authStatus is the part of `claude auth status` we read. Account details
