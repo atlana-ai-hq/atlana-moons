@@ -120,6 +120,9 @@ type Moon struct {
 	extra     func(ctx context.Context, moon string) (TurnContext, error)
 	afterTurn func(moon, reply string) error
 	pending   int // permission requests not answered yet
+
+	brief        string // the session's brief (US-9), built once per session
+	briefSession string
 }
 
 // New creates a moon and restores its context from the store.
@@ -308,6 +311,7 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	var mcpNote string
 	req.MCP, req.AllowedTools, mcpNote = m.toolSet(ctx)
 	req.System += mcpNote
+	req.System += m.sessionBrief(ctx, req.MCP)
 	if !provider.PassesMCP(m.drv) {
 		var recalled string
 		req.MCP, req.AllowedTools, recalled = m.recallMemory(ctx, req.MCP, req.AllowedTools, input)

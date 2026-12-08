@@ -305,3 +305,65 @@ func TestRecallArgsUseRecallCommand(t *testing.T) {
 		t.Errorf("args %q", b)
 	}
 }
+
+func TestSharedMemoryGetsBriefOncePerSession(t *testing.T) {
+	oldB, oldR := runBrief, runRecall
+	defer func() { runBrief, runRecall = oldB, oldR }()
+	runRecall = func(context.Context, provider.MCPServer, string) (string, error) { return "", nil }
+	for _, mode := range []string{"shared", "isolated"} {
+		s := spec(100000)
+		s.Memory = &moonspec.Memory{Mode: mode}
+		d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+		m := newMoon(t, s, d, nil)
+		m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(context.Context, scripts.Request) (bool, error) { return true, nil }}
+		calls := 0
+		var gotArgs string
+		runBrief = func(_ context.Context, srv provider.MCPServer) (string, error) {
+			calls++
+			gotArgs = strings.Join(srv.Args, " ")
+			return "Recorded history from Basalto.\nLast decisions:\n- [2:4] 2026-12-08 we picked sqlite", nil
+		}
+		for i := 0; i < 2; i++ {
+			if err := m.Send(context.Background(), "hi"); err != nil {
+				t.Fatal(err)
+			}
+			until(t, m, EventTurnDone)
+			waitState(t, m, Idle)
+		}
+		if mode == "isolated" {
+			if calls != 0 || strings.Contains(d.reqs[0].System, "Brief of recent work") {
+				t.Errorf("isolated moons get no brief yet: calls=%d", calls)
+			}
+			continue
+		}
+		if calls != 1 || gotArgs != "mcp --write shared --read shared" {
+			t.Errorf("brief must run once per session in scope: calls=%d args=%q", calls, gotArgs)
+		}
+		for i, r := range d.reqs {
+			if !strings.Contains(r.System, "## Brief of recent work") || !strings.Contains(r.System, "[2:4] 2026-12-08 we picked sqlite") {
+				t.Errorf("turn %d system: %q", i, r.System)
+			}
+		}
+	}
+}
+
+func TestBriefNeedsApprovalAndFailsOpen(t *testing.T) {
+	old := runBrief
+	defer func() { runBrief = old }()
+	for _, approve := range []bool{false, true} {
+		s := spec(100000)
+		s.Memory = &moonspec.Memory{Mode: "shared"}
+		d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+		m := newMoon(t, s, d, nil)
+		m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(context.Context, scripts.Request) (bool, error) { return approve, nil }}
+		called := false
+		runBrief = func(context.Context, provider.MCPServer) (string, error) { called = true; return "", errors.New("no basalto") }
+		if err := m.Send(context.Background(), "hi"); err != nil {
+			t.Fatal(err)
+		}
+		until(t, m, EventTurnDone)
+		if called != approve || strings.Contains(d.reqs[0].System, "Brief of recent work") {
+			t.Errorf("approve=%v: called=%v system=%q", approve, called, d.reqs[0].System)
+		}
+	}
+}

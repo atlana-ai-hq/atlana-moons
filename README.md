@@ -221,6 +221,7 @@ memory:
 - `off`, or no `memory` block, starts no server, and `basalto import moons` skips the moon.
 - `shared` can't be an isolated namespace, and a moon with memory can't name another server `basalto`.
 - **Every provider gets memory.** Claude and Codex pass the server to the model, which calls `search` and `read` itself. The chat-only providers (API keys, local models, OpenRouter, opencode, agy and Grok CLIs) can't call tools. For them, Moons runs `basalto recall` with your message before each turn and adds the matching snippets, up to 800 tokens and labeled untrusted, to the system prompt. It uses the same approval and scope. A failure never stops the turn.
+- **Brief:** a moon with `mode: shared` gets a short brief of recent work in its system prompt: last decisions, recent errors and sessions, up to 600 tokens. It comes from `basalto brief`, runs once per session and needs basalto ≥ v0.1.2. Isolated moons don't get one yet.
 - `moons memory` shows each moon's mode, what it writes and reads, and how its model reads memory (`tools`, `recall` or `-`).
 
 ## Commands

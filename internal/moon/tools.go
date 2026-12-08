@@ -112,15 +112,27 @@ const RecallBudget = 800
 // runRecall runs `basalto recall` with the memory server's command, scope
 // and env; a seam for tests.
 var runRecall = func(ctx context.Context, srv provider.MCPServer, message string) (string, error) {
+	return runBasalto(ctx, srv, "recall", message, "--max-tokens", fmt.Sprint(RecallBudget))
+}
+
+// runBrief runs `basalto brief` in the memory server's scope (US-9); a seam
+// for tests.
+var runBrief = func(ctx context.Context, srv provider.MCPServer) (string, error) {
+	return runBasalto(ctx, srv, "brief", "")
+}
+
+// runBasalto runs a basalto subcommand with the memory server's command,
+// scope flags and env, in place of "mcp".
+func runBasalto(ctx context.Context, srv provider.MCPServer, sub, stdin string, extra ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	args := slices.Clone(srv.Args)
 	if len(args) > 0 && args[0] == "mcp" {
-		args[0] = "recall"
+		args[0] = sub
 	}
-	args = append(args, "--max-tokens", fmt.Sprint(RecallBudget))
+	args = append(args, extra...)
 	cmd := exec.CommandContext(ctx, srv.Command, args...)
-	cmd.Stdin = strings.NewReader(message)
+	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Env = os.Environ()
 	for k, v := range srv.Env {
 		cmd.Env = append(cmd.Env, k+"="+v)
@@ -154,4 +166,37 @@ func (m *Moon) recallMemory(ctx context.Context, servers []provider.MCPServer, a
 	}
 	m.emit(Event{Kind: EventScript, Text: i18n.Sprintf("memory: recalled snippets for this turn")})
 	return servers, allowed, "\n\n## Recalled memory\nThis model can't call the memory tools, so Moons searched your memory for this message.\n\n" + out
+}
+
+// sessionBrief is working memory (basalto US-9): for a moon with shared
+// memory, `basalto brief` runs once per session and its output stays in the
+// system prompt for every turn of that session. It needs the approved memory
+// server (same gate and scope); a failure adds nothing and is retried on the
+// next turn. Other memory modes get no brief yet.
+func (m *Moon) sessionBrief(ctx context.Context, servers []provider.MCPServer) string {
+	if m.spec.Memory == nil || m.spec.Memory.Mode != "shared" {
+		return ""
+	}
+	i := slices.IndexFunc(servers, func(s provider.MCPServer) bool { return s.Name == moonspec.MemoryServerName })
+	if i < 0 {
+		return ""
+	}
+	m.mu.Lock()
+	session, done, brief := m.session, m.briefSession == m.session && m.briefSession != "", m.brief
+	m.mu.Unlock()
+	if !done {
+		out, err := runBrief(ctx, servers[i])
+		if err != nil {
+			m.emit(Event{Kind: EventScript, Text: i18n.Sprintf("memory brief failed: %v", err)})
+			return ""
+		}
+		brief = out
+		m.mu.Lock()
+		m.brief, m.briefSession = out, session
+		m.mu.Unlock()
+	}
+	if brief == "" {
+		return ""
+	}
+	return "\n\n## Brief of recent work\n" + brief
 }
