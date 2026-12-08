@@ -2,7 +2,8 @@
 // OpenAI-compatible chat API (Ollama, LM Studio, llama.cpp, vLLM) at the
 // moon's `endpoint:` (US-15). No login: a key is sent only if LOCAL_API_KEY
 // is set. Plain http is allowed only for loopback and private addresses.
-// Chat-only, like the API-key drivers: no MCP tools.
+// MCP tools go to the model through the API's tool calling (basalto US-13);
+// a model that rejects tools makes the moon fall back to recall.
 //
 // US-19: an endpoint comes from moon.yaml, which may be untrusted (an
 // installed moon). The transcript and LOCAL_API_KEY go only to a local
@@ -331,5 +332,13 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 		}
 		model = models[0]
 	}
-	return openaiwire.Call{Client: d.client(), URL: base + "/chat/completions", Key: d.key(), Name: "local", Model: model, NoUsage: Estimate}.Stream(ctx, req)
+	call := openaiwire.Call{Client: d.client(), URL: base + "/chat/completions", Key: d.key(), Name: "local", Model: model, NoUsage: Estimate}
+	if len(req.MCP) > 0 {
+		return call.StreamWithTools(ctx, req)
+	}
+	return call.Stream(ctx, req)
 }
+
+// PassesMCP implements provider.MCPPasser: the model gets the MCP tools
+// through tool calling (basalto US-13).
+func (d *Driver) PassesMCP() bool { return true }

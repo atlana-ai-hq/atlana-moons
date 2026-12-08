@@ -31,7 +31,7 @@ func TestMemoryStatus(t *testing.T) {
 	want := map[string]string{
 		"cl":  "shared shared shared tools",
 		"off": "off   -",
-		"loc": "isolated moon:loc moon:loc,shared recall",
+		"loc": "isolated moon:loc moon:loc,shared tools",
 	}
 	for k, v := range want {
 		if got[k] != v {

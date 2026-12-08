@@ -4,7 +4,10 @@
 // never read, copy or refresh its credentials.
 package provider
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // Mode is how a provider is reached.
 type Mode string
@@ -159,6 +162,9 @@ const (
 	CodeKeychainUnavailable Code = "keychain_unavailable"
 	CodeStoreWriteFailed    Code = "store_write_failed"
 	CodeUnsupportedMode     Code = "unsupported_mode"
+	// CodeToolsUnsupported: the model rejects tool calls (basalto US-13);
+	// the moon falls back to recall.
+	CodeToolsUnsupported Code = "tools_unsupported"
 )
 
 // Error is a provider error with a code from the taxonomy.
@@ -168,3 +174,9 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return string(e.Code) + ": " + e.Message }
+
+// IsCode reports whether err is a provider error with code c.
+func IsCode(err error, c Code) bool {
+	var pe *Error
+	return errors.As(err, &pe) && pe.Code == c
+}
