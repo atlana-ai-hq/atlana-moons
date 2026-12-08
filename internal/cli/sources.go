@@ -44,10 +44,10 @@ func (a *App) atlanaValidate(dir string) (bool, error) {
 	if a.Env.LookPath == nil || a.Env.Run == nil {
 		return false, nil
 	}
-	if _, err := a.Env.LookPath("atlana"); err != nil {
+	if _, err := a.Env.LookPath("station"); err != nil {
 		return false, nil
 	}
-	out, err := a.Env.Run(context.Background(), "atlana", "validate", dir)
+	out, err := a.Env.Run(context.Background(), "station", "validate", dir)
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
 		if msg == "" {

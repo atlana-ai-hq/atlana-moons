@@ -10,7 +10,7 @@ goals:
 tools:
   mcp:
     - server: atlana
-      command: atlana
+      command: station
       args: [mcp]
       allow: [validate, status]
 channels:

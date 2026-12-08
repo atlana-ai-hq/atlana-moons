@@ -15,7 +15,7 @@ func packMoon(t *testing.T, tools string) string {
 			"skills:\n  - packs/tools/skills/greet\n" + tools,
 		"packs/tools/atlana.yaml":           "apiVersion: atlana/v1\nkind: Pack\nname: tools\n",
 		"packs/tools/skills/greet/SKILL.md": "---\nname: greet\ndescription: Says hello to the user politely.\n---\n# Greet\n",
-		"packs/tools/mcp.json":              `{"mcpServers":{"atlana":{"command":"atlana","args":["mcp"],"env":{"A":"pack","B":"pack"}}}}`,
+		"packs/tools/mcp.json":              `{"mcpServers":{"atlana":{"command":"station","args":["mcp"],"env":{"A":"pack","B":"pack"}}}}`,
 	}
 	for name, body := range files {
 		p := filepath.Join(dir, name)
@@ -34,7 +34,7 @@ func TestMCPServerFromAPack(t *testing.T) {
 		t.Fatalf("issues: %v", issues)
 	}
 	srv := l.Moon.Tools.MCP[0]
-	if srv.Command != "atlana" || strings.Join(srv.Args, " ") != "mcp" || srv.Env["A"] != "pack" || srv.Env["B"] != "moon" || srv.Allow[0] != "validate" {
+	if srv.Command != "station" || strings.Join(srv.Args, " ") != "mcp" || srv.Env["A"] != "pack" || srv.Env["B"] != "moon" || srv.Allow[0] != "validate" {
 		t.Errorf("server %+v", srv)
 	}
 }

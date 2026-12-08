@@ -292,7 +292,7 @@ func TestInstallPack(t *testing.T) {
 	g := newGitHub(t, tarball(t,
 		file{name: "atlana-0123/packs/tools/atlana.yaml", body: "apiVersion: atlana/v1\nkind: Pack\nname: tools\nversion: 0.1.0\nmodules:\n  skills: [greet]\n  mcp: [atlana]\n"},
 		file{name: "atlana-0123/packs/tools/skills/greet/SKILL.md", body: "---\nname: greet\ndescription: Says hello to the user politely.\n---\n# Greet\n"},
-		file{name: "atlana-0123/packs/tools/mcp.json", body: `{"mcpServers":{"atlana":{"command":"atlana","args":["mcp"]}}}`},
+		file{name: "atlana-0123/packs/tools/mcp.json", body: `{"mcpServers":{"atlana":{"command":"station","args":["mcp"]}}}`},
 	))
 	f, err := fetch(t, g, "github:acme/moons//packs/tools@main")
 	if err != nil {

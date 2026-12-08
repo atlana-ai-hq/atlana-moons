@@ -16,7 +16,7 @@ import (
 func toolsReq() provider.Request {
 	r := req
 	r.MCP = []provider.MCPServer{
-		{Name: "atlana", Command: "atlana", Args: []string{"mcp"}},
+		{Name: "atlana", Command: "station", Args: []string{"mcp"}},
 		{Name: "broken", Command: "/nonexistent/broken-mcp", Env: map[string]string{"A": "1"}},
 	}
 	r.AllowedTools = []string{"mcp__atlana__doctor", "mcp__broken"}
@@ -65,7 +65,7 @@ func TestStreamTools(t *testing.T) {
 	if runtime.GOOS != "windows" && mode != 0o600 {
 		t.Errorf("MCP config mode %v, want 0600", mode)
 	}
-	if len(cfg.Servers) != 2 || cfg.Servers["atlana"].Command != "atlana" || cfg.Servers["broken"].Env["A"] != "1" {
+	if len(cfg.Servers) != 2 || cfg.Servers["atlana"].Command != "station" || cfg.Servers["broken"].Env["A"] != "1" {
 		t.Errorf("MCP config %+v", cfg)
 	}
 	if left, _ := os.ReadDir(tmp); len(left) != 0 {

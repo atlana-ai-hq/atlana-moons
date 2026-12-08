@@ -226,7 +226,7 @@ func packTar(t *testing.T) []byte {
 	return gz(t, map[string]string{
 		"packs/tools/atlana.yaml":           packYAML,
 		"packs/tools/skills/greet/SKILL.md": "---\nname: greet\ndescription: Says hello to the user politely.\n---\n# Greet\n",
-		"packs/tools/mcp.json":              `{"mcpServers":{"atlana":{"command":"atlana","args":["mcp"]}}}`,
+		"packs/tools/mcp.json":              `{"mcpServers":{"atlana":{"command":"station","args":["mcp"]}}}`,
 	})
 }
 
@@ -237,7 +237,7 @@ func TestAddPackIntoAMoon(t *testing.T) {
 	var validated []string
 	env.LookPath = func(name string) (string, error) { return "/bin/" + name, nil }
 	env.Run = func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if name == "atlana" {
+		if name == "station" {
 			validated = append(validated, strings.Join(args, " "))
 			return []byte("ok"), nil
 		}
@@ -247,11 +247,11 @@ func TestAddPackIntoAMoon(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s %s", code, out, errOut)
 	}
-	if !strings.Contains(errOut, "MCP server commands") || !strings.Contains(errOut, "tools/atlana: atlana mcp") {
+	if !strings.Contains(errOut, "MCP server commands") || !strings.Contains(errOut, "tools/atlana: station mcp") {
 		t.Errorf("the MCP commands aren't shown: %q", errOut)
 	}
 	if len(validated) != 1 || !strings.HasPrefix(validated[0], "validate ") {
-		t.Errorf("atlana validate not run: %v", validated)
+		t.Errorf("station validate not run: %v", validated)
 	}
 	if !strings.Contains(out, "installed pack tools into moon-a") || !strings.Contains(out, "pack: tools") {
 		t.Errorf("stdout %q", out)
