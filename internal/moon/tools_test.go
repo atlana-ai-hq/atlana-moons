@@ -357,7 +357,10 @@ func TestBriefNeedsApprovalAndFailsOpen(t *testing.T) {
 		m := newMoon(t, s, d, nil)
 		m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(context.Context, scripts.Request) (bool, error) { return approve, nil }}
 		called := false
-		runBrief = func(context.Context, provider.MCPServer) (string, error) { called = true; return "", errors.New("no basalto") }
+		runBrief = func(context.Context, provider.MCPServer) (string, error) {
+			called = true
+			return "", errors.New("no basalto")
+		}
 		if err := m.Send(context.Background(), "hi"); err != nil {
 			t.Fatal(err)
 		}
