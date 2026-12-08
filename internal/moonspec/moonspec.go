@@ -57,6 +57,52 @@ type Moon struct {
 	// Fallback lists backup models tried in order when the model fails
 	// with an error another model can fix (US-22).
 	Fallback []Fallback `yaml:"fallback" json:"fallback,omitempty"`
+	// Memory turns on Basalto session memory (atlana-basalto); nil means off.
+	Memory *Memory `yaml:"memory" json:"memory,omitempty"`
+}
+
+// Memory is a moon's Basalto memory: where it writes and what it may read.
+type Memory struct {
+	Mode          string   `yaml:"mode" json:"mode"`
+	Namespace     string   `yaml:"namespace" json:"namespace,omitempty"`
+	ReadFrom      []string `yaml:"read_from" json:"read_from,omitempty"`
+	RetentionDays int      `yaml:"retention_days" json:"retention_days,omitempty"`
+}
+
+// MemoryServerName is the MCP server name of a moon's Basalto memory.
+const MemoryServerName = "basalto"
+
+// SharedNamespace is Basalto's namespace common to IDEs and shared moons.
+const SharedNamespace = "shared"
+
+// MemoryServer translates the memory block into the scoped Basalto MCP
+// server: `basalto mcp --write <ns> --read <ns>[,read_from...]`. The scope
+// is fixed per process, so the moon can't widen it. ok is false when memory
+// is off or omitted: then no server starts.
+func (m Moon) MemoryServer() (srv MCPServer, ok bool) {
+	if m.Memory == nil {
+		return MCPServer{}, false
+	}
+	var ns string
+	switch m.Memory.Mode {
+	case "shared":
+		ns = SharedNamespace
+	case "isolated":
+		ns = "moon:" + m.Name
+		if m.Memory.Namespace != "" {
+			ns = m.Memory.Namespace
+		}
+	default:
+		return MCPServer{}, false
+	}
+	read := []string{ns}
+	for _, r := range m.Memory.ReadFrom {
+		if r != ns && !slices.Contains(read, r) {
+			read = append(read, r)
+		}
+	}
+	return MCPServer{Server: MemoryServerName, Command: "basalto",
+		Args: []string{"mcp", "--write", ns, "--read", strings.Join(read, ",")}}, true
 }
 
 // Fallback is one backup model. An empty Provider means the moon's own.
@@ -442,6 +488,13 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 		}
 		for _, msg := range validateSkill(p) {
 			res.add(file, field, msg)
+		}
+	}
+	if _, on := m.MemoryServer(); on {
+		for i, srv := range m.Tools.MCP {
+			if srv.Server == MemoryServerName {
+				res.add(file, fmt.Sprintf("tools.mcp.%d.server", i), i18n.Sprintf("server name %q is taken by the memory block", srv.Server))
+			}
 		}
 	}
 	for i := range m.Tools.MCP {

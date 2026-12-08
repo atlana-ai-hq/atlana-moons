@@ -184,3 +184,50 @@ func TestNoMCPGateStartsNoServer(t *testing.T) {
 		t.Errorf("servers passed without a gate: %+v", d.reqs[0])
 	}
 }
+
+func TestMemoryStartsScopedBasaltoAfterApproval(t *testing.T) {
+	s := spec(100000)
+	s.Memory = &moonspec.Memory{Mode: "isolated", ReadFrom: []string{"shared"}}
+	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+	m := newMoon(t, s, d, nil)
+	var asked []string
+	m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(_ context.Context, r scripts.Request) (bool, error) {
+		asked = append(asked, r.MCP.Server)
+		return true, nil
+	}}
+	if err := m.Send(context.Background(), "hi"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, m, EventTurnDone)
+	r := d.reqs[0]
+	want := "mcp --write moon:" + s.Name + " --read moon:" + s.Name + ",shared"
+	if len(r.MCP) != 1 || r.MCP[0].Name != "basalto" || r.MCP[0].Command != "basalto" || strings.Join(r.MCP[0].Args, " ") != want {
+		t.Fatalf("MCP %+v", r.MCP)
+	}
+	if !reflect.DeepEqual(asked, []string{"basalto"}) {
+		t.Errorf("memory server must go through the gate: %v", asked)
+	}
+	if len(m.spec.Tools.MCP) != 0 {
+		t.Errorf("the moon's spec was changed: %+v", m.spec.Tools.MCP)
+	}
+}
+
+func TestMemoryOffStartsNothing(t *testing.T) {
+	for _, mem := range []*moonspec.Memory{nil, {Mode: "off"}} {
+		s := spec(100000)
+		s.Memory = mem
+		d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
+		m := newMoon(t, s, d, nil)
+		m.mcp = &scripts.MCPGate{Moon: s.Name, Approvals: memApprovals{}, Approve: func(context.Context, scripts.Request) (bool, error) {
+			t.Error("nothing should ask for approval")
+			return true, nil
+		}}
+		if err := m.Send(context.Background(), "hi"); err != nil {
+			t.Fatal(err)
+		}
+		until(t, m, EventTurnDone)
+		if len(d.reqs[0].MCP) != 0 {
+			t.Errorf("%+v: servers %+v", mem, d.reqs[0].MCP)
+		}
+	}
+}
