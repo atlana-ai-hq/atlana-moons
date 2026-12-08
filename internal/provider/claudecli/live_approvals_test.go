@@ -16,7 +16,7 @@ import (
 // only validate, and asks for status: the call must come to us as a
 // permission request, and after we allow it, its result must come back.
 func TestLiveApproval(t *testing.T) {
-	atlana, err := exec.LookPath("atlana")
+	atlana, err := exec.LookPath("station")
 	if err != nil {
 		t.Skip("atlana not installed")
 	}

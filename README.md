@@ -80,9 +80,9 @@ Requires Go 1.27 or later:
 go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest
 ```
 
-### Through atlana
+### Through Atlana Station
 
-If you use [atlana](https://github.com/atlana-ai-hq/atlana) v0.1.14 or later, `atlana moons …` runs moons with the same arguments.
+If you use [Atlana Station](https://github.com/atlana-ai-hq/atlana-station) (`station`) v0.1.14 or later, `station moons …` runs moons with the same arguments.
 
 ### Requirements
 

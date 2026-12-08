@@ -16,7 +16,7 @@ import (
 
 func TestTurnPassesOnlyAllowedTools(t *testing.T) {
 	s := spec(100000)
-	s.Tools.MCP = []moonspec.MCPServer{{Server: "atlana", Command: "atlana", Args: []string{"mcp"}, Allow: []string{"validate"}}}
+	s.Tools.MCP = []moonspec.MCPServer{{Server: "atlana", Command: "station", Args: []string{"mcp"}, Allow: []string{"validate"}}}
 	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) { return text("ok"), false }}
 	m := newMoon(t, s, d, nil)
 	m.mcp = &scripts.MCPGate{Moon: s.Name, Approve: func(context.Context, scripts.Request) (bool, error) { return true, nil }}

@@ -31,7 +31,7 @@ jobs:
           ATLANA_VERSION: 0.1.17
         run: |
           set -euo pipefail
-          base=https://raw.githubusercontent.com/atlana-ai-hq/atlana/v${ATLANA_VERSION}/spec/schemas
+          base=https://raw.githubusercontent.com/atlana-ai-hq/atlana-station/v${ATLANA_VERSION}/spec/schemas
           curl -fsSL "$base/moon.schema.json" | diff -u - internal/moonspec/schema/moon.schema.json
           curl -fsSL "$base/constellations.schema.json" | diff -u - internal/constellations/constellations.schema.json
       - name: staticcheck

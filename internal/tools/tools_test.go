@@ -18,20 +18,20 @@ func TestBuild(t *testing.T) {
 		{name: "no tools"},
 		{
 			name:    "allow list",
-			mcp:     []moonspec.MCPServer{{Server: "atlana", Command: "atlana", Args: []string{"mcp"}, Allow: []string{"validate", "status"}}},
+			mcp:     []moonspec.MCPServer{{Server: "atlana", Command: "station", Args: []string{"mcp"}, Allow: []string{"validate", "status"}}},
 			servers: []string{"atlana"},
 			allowed: []string{"mcp__atlana__validate", "mcp__atlana__status"},
 		},
 		{
 			name:    "empty allow means every tool",
-			mcp:     []moonspec.MCPServer{{Server: "atlana", Command: "atlana"}},
+			mcp:     []moonspec.MCPServer{{Server: "atlana", Command: "station"}},
 			servers: []string{"atlana"},
 			allowed: []string{"mcp__atlana"},
 		},
 		{
 			name: "only listed servers, in order",
 			mcp: []moonspec.MCPServer{
-				{Server: "atlana", Command: "atlana", Allow: []string{"doctor"}},
+				{Server: "atlana", Command: "station", Allow: []string{"doctor"}},
 				{Server: "docs", Command: "docs-mcp"},
 			},
 			servers: []string{"atlana", "docs"},
@@ -40,8 +40,8 @@ func TestBuild(t *testing.T) {
 		{
 			name: "duplicates merge",
 			mcp: []moonspec.MCPServer{
-				{Server: "atlana", Command: "atlana", Allow: []string{"doctor"}},
-				{Server: "atlana", Command: "atlana", Allow: []string{"doctor", "scan"}},
+				{Server: "atlana", Command: "station", Allow: []string{"doctor"}},
+				{Server: "atlana", Command: "station", Allow: []string{"doctor", "scan"}},
 			},
 			servers: []string{"atlana"},
 			allowed: []string{"mcp__atlana__doctor", "mcp__atlana__scan"},
@@ -49,8 +49,8 @@ func TestBuild(t *testing.T) {
 		{
 			name: "an empty allow wins over a list",
 			mcp: []moonspec.MCPServer{
-				{Server: "atlana", Command: "atlana", Allow: []string{"doctor"}},
-				{Server: "atlana", Command: "atlana"},
+				{Server: "atlana", Command: "station", Allow: []string{"doctor"}},
+				{Server: "atlana", Command: "station"},
 			},
 			servers: []string{"atlana"},
 			allowed: []string{"mcp__atlana"},
@@ -75,10 +75,10 @@ func TestBuild(t *testing.T) {
 
 func TestBuildCopiesServer(t *testing.T) {
 	spec := moonspec.Moon{Tools: moonspec.Tools{MCP: []moonspec.MCPServer{{
-		Server: "atlana", Command: "atlana", Args: []string{"mcp"}, Env: map[string]string{"A": "1"},
+		Server: "atlana", Command: "station", Args: []string{"mcp"}, Env: map[string]string{"A": "1"},
 	}}}}
 	s := Build(spec)
-	want := provider.MCPServer{Name: "atlana", Command: "atlana", Args: []string{"mcp"}, Env: map[string]string{"A": "1"}}
+	want := provider.MCPServer{Name: "atlana", Command: "station", Args: []string{"mcp"}, Env: map[string]string{"A": "1"}}
 	if !reflect.DeepEqual(s.Servers[0], want) {
 		t.Fatalf("server = %+v, want %+v", s.Servers[0], want)
 	}
