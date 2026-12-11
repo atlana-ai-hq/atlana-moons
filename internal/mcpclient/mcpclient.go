@@ -36,9 +36,11 @@ type Client struct {
 	next int
 }
 
-// Start runs the server with its command, args and env, and initializes it.
-func Start(ctx context.Context, srv provider.MCPServer) (*Client, error) {
+// Start runs the server in dir ("" is the app's folder) with its command, args
+// and env, and initializes it.
+func Start(ctx context.Context, srv provider.MCPServer, dir string) (*Client, error) {
 	cmd := exec.Command(srv.Command, srv.Args...)
+	cmd.Dir = dir
 	cmd.Env = os.Environ()
 	for k, v := range srv.Env {
 		cmd.Env = append(cmd.Env, k+"="+v)

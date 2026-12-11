@@ -173,6 +173,8 @@ func (a *App) Run(args []string) int {
 		return a.usageReport(rest[1:])
 	case "memory":
 		return a.memory(rest[1:])
+	case "roles":
+		return a.roles(rest[1:])
 	case "permission-mcp": // internal: claude starts it for approvals
 		return a.permissionMCP(rest[1:])
 	case "help":
@@ -216,6 +218,10 @@ Commands:
                               tokens used per moon, channel or group
   memory [--root dir] [--json]
                               each moon's Basalto memory and how its model reads it
+  roles assign <moon> --stream <id>
+                              give a worker its own git worktree for a stream
+  roles release <moon>        remove a worker's worktree and keep its branch
+  roles status [--json]       show which worker is in which worktree
   help                        show this help
 
 Flags:

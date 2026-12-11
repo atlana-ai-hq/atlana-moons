@@ -39,8 +39,8 @@ type Gate struct {
 	Enforced bool
 	// Root is the project root; "" denies every checked path.
 	Root string
-	// Worktree is the worker's assigned git worktree; "" means none. US-26
-	// sets it.
+	// Worktree is the project folder in the worker's git worktree (US-26); ""
+	// means none.
 	Worktree string
 }
 
@@ -49,9 +49,15 @@ func For(m moonspec.Moon, root string) Gate {
 	return Gate{Role: m.EffectiveRole(), Enforced: m.RoleEnforced(), Root: root}
 }
 
+// limited reports whether the moon may use only what is marked read_only: any
+// enforced role, except a worker that has its worktree.
+func (g Gate) limited() bool {
+	return g.Enforced && (g.Role != moonspec.RoleWorker || g.Worktree == "")
+}
+
 // CheckScript reports whether the moon may run s.
 func (g Gate) CheckScript(s moonspec.Script) error {
-	if !g.Enforced || s.ReadOnly {
+	if !g.limited() || s.ReadOnly {
 		return nil
 	}
 	return denied(i18n.Sprintf("a %s moon can't run script %s: it isn't marked read_only", g.Role, s.Name))
@@ -60,17 +66,17 @@ func (g Gate) CheckScript(s moonspec.Script) error {
 // CheckTool reports whether the moon may call tool of srv. The allow list is
 // checked elsewhere.
 func (g Gate) CheckTool(srv moonspec.MCPServer, tool string) error {
-	if !g.Enforced || slices.Contains(srv.ReadOnly, tool) {
+	if !g.limited() || slices.Contains(srv.ReadOnly, tool) {
 		return nil
 	}
 	return denied(i18n.Sprintf("a %s moon can't use tool %s: it isn't marked read_only", g.Role, tool))
 }
 
 // Tools returns the tools of srv the moon may call without asking, as an
-// allow list. With an enforced role it is never empty when err is nil: an
-// empty list would mean every tool.
+// allow list. For a limited moon it is never empty when err is nil: an empty
+// list would mean every tool.
 func (g Gate) Tools(srv moonspec.MCPServer) ([]string, error) {
-	if !g.Enforced {
+	if !g.limited() {
 		return srv.Allow, nil
 	}
 	var out []string
