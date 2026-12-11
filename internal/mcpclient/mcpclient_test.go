@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -45,6 +46,11 @@ func fakeServer() {
 		case "tools/list":
 			result = map[string]any{"tools": []any{map[string]any{"name": "search", "description": "find", "inputSchema": map[string]any{"type": "object"}}}}
 		case "tools/call":
+			if r.Params.Name == "where" {
+				wd, _ := os.Getwd()
+				result = map[string]any{"content": []any{map[string]any{"type": "text", "text": wd}}}
+				break
+			}
 			if r.Params.Name == "boom" {
 				result = map[string]any{"content": []any{map[string]any{"type": "text", "text": "bad query"}}, "isError": true}
 				break
@@ -58,9 +64,13 @@ func fakeServer() {
 
 func TestClient(t *testing.T) {
 	exe, _ := os.Executable()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	c, err := Start(ctx, provider.MCPServer{Command: exe, Env: map[string]string{"FAKE_MCP": "1", "BASALTO_DB": "/x.db"}})
+	c, err := Start(ctx, provider.MCPServer{Command: exe, Env: map[string]string{"FAKE_MCP": "1", "BASALTO_DB": "/x.db"}}, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,13 +83,16 @@ func TestClient(t *testing.T) {
 	if err != nil || out != "found teal in /x.db" {
 		t.Fatalf("%q %v", out, err)
 	}
+	if out, _ := c.Call(ctx, "where", nil); out != dir {
+		t.Errorf("server runs in %q, want %q", out, dir)
+	}
 	if out, _ := c.Call(ctx, "boom", nil); out != "error: bad query" {
 		t.Errorf("tool error: %q", out)
 	}
 }
 
 func TestStartFailsForMissingCommand(t *testing.T) {
-	if _, err := Start(context.Background(), provider.MCPServer{Command: "/nonexistent/basalto"}); err == nil {
+	if _, err := Start(context.Background(), provider.MCPServer{Command: "/nonexistent/basalto"}, ""); err == nil {
 		t.Fatal("want error")
 	}
 }
