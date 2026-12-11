@@ -96,6 +96,62 @@ From its next turn, the moon's scripts and MCP servers run in that folder, with 
 
 A worktree keeps work apart; it isn't a sandbox. A script or MCP server that uses an absolute path can still change files elsewhere.
 
+### Hand out a plan's streams
+
+With an [Atlana](https://github.com/atlana-ai-hq/atlana-station) plan (layout version 2) and one `role: orchestrator` moon, moons can assign the streams for you, in dependency order:
+
+```bash
+moons roles distribute --dry-run   # who would get what
+moons roles distribute             # each ready stream goes to a free worker
+moons roles status                 # and why each other stream waits
+moons roles done moon-a-ui         # its branch is merged: free the worker
+```
+
+moons looks for the plan in `$ATLANA_PLAN_DIR`, the `.atlana/plan` pointer, `.plan/`, then `../<project>-plan/`. No model decides the order, and no turn starts by itself: send each worker a message. Its prompt already has the stream's part of the plan, which goes to its provider like the rest of the prompt.
+
+A stream can start once the streams it depends on are merged, because a new worktree starts from the finished work. Merge the worker's branch into your current branch and run `roles done`, or let `roles integrate` check and merge it (next section). Streams whose tasks are all ticked in the plan also count as done. A dependency moons can't read blocks the stream, and `status` shows the text.
+
+### Check and merge a finished stream
+
+When a worker has committed its work, the orchestrator's model can compare it with the plan's spec:
+
+```bash
+moons roles integrate moon-a-ui   # check the stream, then merge it on moons/integrate
+git diff HEAD...moons/integrate   # review it
+git merge moons/integrate         # when you're happy with it
+```
+
+moons first merges the stream with the finished work, without touching your files, and reads the spec files the plan links for that stream (its `**Spec:**` lines, or the story's `## Spec` list). The orchestrator's model then answers pass or fail for each file. If all pass, the merge goes on the local branch `moons/integrate`, the worker is free, and new worktrees start from that branch plus your own commits. Nothing is ever pushed.
+
+Anything else is a fail: a conflict, a missing spec, an unclear answer, a known secret in the changes, or more than 200 KB to read. Then no branch changes, the worker keeps the stream, and `moons roles status` shows why. Fix it and run the command again, or merge the branch yourself and use `roles done`.
+
+- **A pass is a second opinion, not proof.** The model can be wrong, and it doesn't run your tests. Run them on `moons/integrate` before you merge it.
+- Each check costs tokens (see `moons usage`) and sends the changes and the spec files to the orchestrator's provider.
+- It needs git 2.38 or newer. Run it with your usual branch checked out, because that branch is merged in too.
+- If you squash `moons/integrate` into your branch, delete it afterwards with `git branch -D moons/integrate`.
+
+### Let a watcher stop leaks
+
+Add a moon with `role: watcher` and moons checks the others while they work. Fixed rules do the checking, not a model, so it costs no tokens. You can still chat with the watcher moon like any other.
+
+| Rule | Looks for | What happens |
+| --- | --- | --- |
+| `secret_leak` | API keys, tokens and private keys of known kinds | alert, and the moon is paused; a doubtful match only alerts |
+| `dangerous_cmd` | commands that delete, overwrite or force-push, in tool calls | alert |
+| `test_fail` | failed tests in the output of tools and scripts | alert |
+| `token_burn` | 80% of the moon's budget, or 500,000 tokens in one turn without a budget | alert |
+
+Alerts show in the moon's chat, in `moons roles status` and in `.moons/state/roles/alerts.jsonl`. They say what was found, never the secret.
+
+```bash
+moons pause moon-a-ui     # stop a moon yourself, also from another terminal
+moons resume moon-a-ui    # the only way a pause ends
+```
+
+A paused moon's reply is cancelled, and it starts no turn, not even after a restart. If your message or a script's output holds a secret, it is caught before it goes to the provider and taken out of the moon's log. A secret in a tool's result or in a reply may already be with the provider: **replace that key**.
+
+The rules know common kinds of secrets, so they miss others. They don't check what you post in a channel or what memory brings back. A tool that needs no approval may already have run when its alert shows. A pause isn't a sandbox either: a script you approved could remove it.
+
 [docs/manual-test.md](manual-test.md) checks every feature step by step. [examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
 
 ## 3. Talk to each moon

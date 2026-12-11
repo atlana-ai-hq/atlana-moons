@@ -96,7 +96,63 @@ A partir do próximo turno, os scripts e servidores MCP do moon rodam nessa past
 
 Um worktree separa o trabalho; não é um sandbox. Um script ou servidor MCP que usa um caminho absoluto ainda pode alterar arquivos em outro lugar.
 
+### Distribua os streams de um plano
+
+Com um plano do [Atlana](https://github.com/atlana-ai-hq/atlana-station) (layout versão 2) e um moon com `role: orchestrator`, o moons atribui os streams por você, na ordem das dependências:
+
+```bash
+moons roles distribute --dry-run   # quem receberia o quê
+moons roles distribute             # cada stream pronto vai para um worker livre
+moons roles status                 # e por que os outros streams esperam
+moons roles done moon-a-ui         # o branch foi mesclado: libera o worker
+```
+
+O moons procura o plano em `$ATLANA_PLAN_DIR`, no ponteiro `.atlana/plan`, em `.plan/` e depois em `../<projeto>-plan/`. Nenhum modelo decide a ordem e nenhum turno começa sozinho: mande uma mensagem a cada worker. O prompt dele já traz a parte do plano sobre o stream, que vai para o provedor como o resto do prompt.
+
+Um stream pode começar quando os streams de que ele depende foram mesclados, porque um worktree novo parte do trabalho concluído. Mescle o branch do worker no seu branch atual e rode `roles done`, ou deixe o `roles integrate` conferir e mesclar (próxima seção). Streams com todas as tarefas marcadas no plano também contam como concluídos. Uma dependência que o moons não consegue ler bloqueia o stream, e o `status` mostra o texto.
+
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
+### Confira e mescle um stream pronto
+
+Quando um worker já fez commit do trabalho, o modelo do orquestrador pode compará-lo com a spec do plano:
+
+```bash
+moons roles integrate moon-a-ui   # confere o stream e mescla em moons/integrate
+git diff HEAD...moons/integrate   # revise
+git merge moons/integrate         # quando estiver satisfeito
+```
+
+Primeiro o moons mescla o stream com o trabalho concluído, sem mexer nos seus arquivos, e lê as specs que o plano aponta para o stream (as linhas `**Spec:**`, ou a lista `## Spec` da história). Depois o modelo do orquestrador responde se passa ou não em cada arquivo. Se passar em todos, a mesclagem vai para o branch local `moons/integrate`, o worker fica livre, e worktrees novos partem desse branch mais os seus commits. Nada é enviado ao remoto.
+
+Qualquer outra coisa é uma falha: um conflito, uma spec que falta, uma resposta que não é clara, um segredo conhecido nas mudanças ou mais de 200 KB para ler. Nesse caso nenhum branch muda, o worker continua com o stream e `moons roles status` mostra o motivo. Corrija e rode o comando de novo, ou mescle o branch você mesmo e use `roles done`.
+
+- **Passar é uma segunda opinião, não uma prova.** O modelo pode errar e não roda os seus testes. Rode-os em `moons/integrate` antes de mesclar.
+- Cada conferência gasta tokens (veja `moons usage`) e envia as mudanças e as specs ao provedor do orquestrador.
+- É preciso git 2.38 ou mais novo. Rode com o seu branch de sempre ativo, porque ele também entra na mesclagem.
+- Se você fizer squash de `moons/integrate` no seu branch, apague-o depois com `git branch -D moons/integrate`.
+
+### Deixe um watcher barrar vazamentos
+
+Adicione um moon com `role: watcher` e o moons verifica os outros enquanto trabalham. Quem verifica são regras fixas, não um modelo, então não gasta tokens. Você ainda pode conversar com o watcher como com qualquer outro moon.
+
+| Regra | O que procura | O que acontece |
+| --- | --- | --- |
+| `secret_leak` | chaves de API, tokens e chaves privadas de tipos conhecidos | alerta, e o moon é pausado; na dúvida, só alerta |
+| `dangerous_cmd` | comandos que apagam, sobrescrevem ou forçam push, em chamadas de ferramentas | alerta |
+| `test_fail` | testes que falharam na saída de ferramentas e scripts | alerta |
+| `token_burn` | 80% do orçamento do moon, ou 500.000 tokens em um turno sem orçamento | alerta |
+
+Os alertas aparecem no chat do moon, em `moons roles status` e em `.moons/state/roles/alerts.jsonl`. Eles dizem o que foi encontrado, nunca o segredo.
+
+```bash
+moons pause moon-a-ui     # pare um moon você mesmo, também de outro terminal
+moons resume moon-a-ui    # o único jeito de terminar uma pausa
+```
+
+A resposta de um moon pausado é cancelada, e ele não começa nenhum turno, nem depois de reiniciar. Se a sua mensagem ou a saída de um script tiver um segredo, ele é pego antes de ir para o provedor e retirado do log do moon. Um segredo no resultado de uma ferramenta ou em uma resposta pode já estar com o provedor: **troque essa chave**.
+
+As regras conhecem os tipos comuns de segredo, então deixam passar outros. Elas não verificam o que você posta em um canal nem o que a memória traz. Uma ferramenta que não precisa de aprovação pode já ter rodado quando o alerta aparece. A pausa também não é um sandbox: um script que você aprovou poderia removê-la.
+
 
 ## 3. Converse com cada moon
 

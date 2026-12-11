@@ -175,6 +175,10 @@ func (a *App) Run(args []string) int {
 		return a.memory(rest[1:])
 	case "roles":
 		return a.roles(rest[1:])
+	case "pause":
+		return a.pause(rest[1:], false)
+	case "resume":
+		return a.pause(rest[1:], true)
 	case "permission-mcp": // internal: claude starts it for approvals
 		return a.permissionMCP(rest[1:])
 	case "help":
@@ -220,8 +224,15 @@ Commands:
                               each moon's Basalto memory and how its model reads it
   roles assign <moon> --stream <id>
                               give a worker its own git worktree for a stream
+  roles distribute [--dry-run]
+                              give the plan's ready streams to the free workers
+  roles integrate <moon>      check a worker's stream against the spec and merge it
+                              on the local branch moons/integrate
+  roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
-  roles status [--json]       show which worker is in which worktree
+  roles status [--json]       show the streams and who works on them, pauses and alerts
+  pause <moon>                stop a moon now; it starts no turn until you resume it
+  resume <moon>               let a paused moon go on
   help                        show this help
 
 Flags:

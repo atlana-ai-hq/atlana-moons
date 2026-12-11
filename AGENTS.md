@@ -16,6 +16,9 @@ Instructions for coding agents (and people) who edit this repository.
 - `examples/`: example moons; they must pass `moons validate examples`.
 - `internal/role/`: what a moon may do by its `role` (US-25): only scripts and MCP tools marked `read_only`, once the file sets a role. A worker with a worktree is free of that limit.
 - `internal/worktree/`: `moons roles`: one git worktree per worker (US-26), in `.moons/state/worktrees`. Records in the project aren't trusted; git must know the worktree.
+- `internal/plan/`: reads an Atlana plan folder (layout v2), never writes to it (US-27). A dependency it can't read blocks the stream.
+- `internal/orchestrator/`: gives ready streams to free workers (US-27), and checks a finished one against the plan's specs before it goes on `moons/integrate` (US-29; any doubt is a fail, and nothing pushes). Only finished streams are stored (`roles/queue.json`); the rest is worked out from the plan and the worktrees.
+- `internal/watch/`: the watcher's rules and alerts (US-28), used by `internal/moon/watch.go` on live turns. An alert never quotes the text it found. Only a known secret shape pauses a moon (`pause.json`).
 - `internal/store/`: what the app writes per moon (`log.jsonl`, `state.json`), 0600/0700.
 - `internal/moon/`: the moon actor (context window, compaction, turns).
 - `internal/bus/`: channels (membership, `channels/<name>.jsonl`, rolling summaries fed to members as untrusted content).
