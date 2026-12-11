@@ -31,6 +31,16 @@ func (d *Driver) Provider() string { return d.Entries[0].Driver.Provider() }
 // instead simply has no tools that turn.
 func (d *Driver) PassesMCP() bool { return provider.PassesMCP(d.Entries[0].Driver) }
 
+// LimitsTools needs every model to: any of them may get the request.
+func (d *Driver) LimitsTools() bool {
+	for _, e := range d.Entries {
+		if !provider.LimitsTools(e.Driver) {
+			return false
+		}
+	}
+	return true
+}
+
 // Check reports the main model's driver.
 func (d *Driver) Check(ctx context.Context) (provider.Status, error) {
 	return d.Entries[0].Driver.Check(ctx)

@@ -85,6 +85,10 @@ func (m Moon) EffectiveRole() Role {
 	return m.Role
 }
 
+// RoleEnforced reports whether the role limits what the moon may do: only
+// when the file sets one, so moons written before roles keep working (US-25).
+func (m Moon) RoleEnforced() bool { return m.Role != "" }
+
 // Memory is a moon's Basalto memory: where it writes and what it may read.
 type Memory struct {
 	Mode          string   `yaml:"mode" json:"mode"`
@@ -168,6 +172,9 @@ type MCPServer struct {
 	Args  []string          `yaml:"args" json:"args,omitempty"`
 	Env   map[string]string `yaml:"env" json:"env,omitempty"`
 	Allow []string          `yaml:"allow" json:"allow,omitempty"`
+	// ReadOnly names the tools that change nothing (US-25). It is the
+	// author's word, not checked; a tool left out counts as writing.
+	ReadOnly []string `yaml:"read_only" json:"read_only,omitempty"`
 }
 
 // Script is a declared token-saving script.
@@ -177,6 +184,8 @@ type Script struct {
 	When           string `yaml:"when" json:"when,omitempty"`
 	TimeoutS       int    `yaml:"timeout_s" json:"timeout_s"`
 	MaxOutputBytes int    `yaml:"max_output_bytes" json:"max_output_bytes"`
+	// ReadOnly says the script changes nothing (US-25), as MCPServer.ReadOnly.
+	ReadOnly bool `yaml:"read_only" json:"read_only,omitempty"`
 }
 
 // Budget limits a moon's token use; 0 means unlimited.
@@ -537,6 +546,11 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 		// comma or space in an allow entry could grant other tools.
 		if strings.Contains(srv.Server, "__") {
 			res.add(file, fmt.Sprintf("tools.mcp.%d.server", i), i18n.Sprintf("server name %q must not contain \"__\"", srv.Server))
+		}
+		for j, a := range srv.ReadOnly {
+			if !validAllowEntry(a) {
+				res.add(file, fmt.Sprintf("tools.mcp.%d.read_only.%d", i, j), i18n.Sprintf("read_only entry %q must be one tool name, without commas or spaces", a))
+			}
 		}
 		for j, a := range srv.Allow {
 			if !validAllowEntry(a) {

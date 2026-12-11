@@ -14,6 +14,7 @@ tools:
       command: station
       args: [mcp]
       allow: [validate, status]
+      read_only: [validate, status]
 channels:
   - "#frontend"
 budget:

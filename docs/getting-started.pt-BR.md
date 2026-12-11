@@ -62,7 +62,25 @@ moons validate   # sai com código 2 e lista cada problema como arquivo:campo: m
 moons ls
 ```
 
-Um moon também pode definir `role:` (papel) como `worker` (o padrão), `orchestrator` ou `watcher`. O `moons validate` confere o valor e o `moons ls` mostra; o moons ainda não limita o que um moon pode fazer pelo papel.
+Um moon também pode definir `role:` (papel) como `worker` (o padrão), `orchestrator` ou `watcher`. O `moons validate` confere o valor e o `moons ls` mostra.
+
+Quando o arquivo define um papel, o moon só pode usar os scripts e as ferramentas MCP marcados como sem alterações; o resto é recusado com `role_denied`, e você não consegue aprovar. Os workers vão poder mais quando puderem ter o próprio worktree do git. Um moon sem `role:` não tem limites.
+
+```yaml
+role: watcher
+scripts:
+  - name: lint-ui
+    run: scripts/lint-ui.sh
+    read_only: true
+tools:
+  mcp:
+    - server: atlana
+      command: station
+      args: [mcp]
+      read_only: [validate, status]
+```
+
+O moons não consegue conferir a marca: ele confia no que o arquivo diz. Com o Codex, um moon com papel não recebe servidores MCP além da memória, porque não dá para dizer ao Codex quais ferramentas deixar de fora.
 
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
 

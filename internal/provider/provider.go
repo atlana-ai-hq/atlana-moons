@@ -64,6 +64,19 @@ func PassesMCP(d Driver) bool {
 	return ok && p.PassesMCP()
 }
 
+// ToolLimiter is implemented by drivers that pass MCP servers and make sure
+// the model runs only Request.AllowedTools, or asks first (US-25).
+type ToolLimiter interface{ LimitsTools() bool }
+
+// LimitsTools reports whether a tool outside Request.AllowedTools can't run
+// unasked through d. A chat-only driver calls no tools, so it does.
+func LimitsTools(d Driver) bool {
+	if l, ok := d.(ToolLimiter); ok {
+		return l.LimitsTools()
+	}
+	return !PassesMCP(d)
+}
+
 // Message is one turn of the conversation sent to the provider.
 type Message struct {
 	Role string `json:"role"` // "user" or "assistant"

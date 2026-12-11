@@ -1,3 +1,3 @@
-NAME    SOURCE                      ROLE    PROVIDER  STATUS
-moon-a  project (overrides global)  worker  claude    valid
-moon-g  global                      worker  claude    valid
+NAME    SOURCE                      ROLE                   PROVIDER  STATUS
+moon-a  project (overrides global)  worker (not enforced)  claude    valid
+moon-g  global                      worker (not enforced)  claude    valid

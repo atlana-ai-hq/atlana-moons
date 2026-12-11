@@ -65,7 +65,8 @@
               "pack": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
               "args": {"type": "array", "items": {"type": "string"}},
               "env": {"type": "object", "additionalProperties": {"type": "string"}},
-              "allow": {"type": "array", "items": {"type": "string", "minLength": 1}}
+              "allow": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "read_only": {"type": "array", "items": {"type": "string", "minLength": 1}}
             }
           }
         }
@@ -82,7 +83,8 @@
           "run": {"type": "string", "minLength": 1},
           "when": {"type": "string"},
           "timeout_s": {"type": "integer", "minimum": 1, "maximum": 300, "default": 60},
-          "max_output_bytes": {"type": "integer", "minimum": 256, "maximum": 65536, "default": 16384}
+          "max_output_bytes": {"type": "integer", "minimum": 256, "maximum": 65536, "default": 16384},
+          "read_only": {"type": "boolean", "default": false}
         }
       }
     },

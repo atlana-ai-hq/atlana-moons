@@ -78,6 +78,9 @@ func MCPHash(srv moonspec.MCPServer, packJSON []byte) string {
 	for _, a := range srv.Allow {
 		field("allow", a)
 	}
+	for _, t := range srv.ReadOnly { // none: the hash from before US-25
+		field("read_only", t)
+	}
 	field("pack", srv.Pack)
 	if srv.Pack != "" {
 		field("mcp.json", string(packJSON))
