@@ -96,6 +96,21 @@ A partir do próximo turno, os scripts e servidores MCP do moon rodam nessa past
 
 Um worktree separa o trabalho; não é um sandbox. Um script ou servidor MCP que usa um caminho absoluto ainda pode alterar arquivos em outro lugar.
 
+### Distribua os streams de um plano
+
+Com um plano do [Atlana](https://github.com/atlana-ai-hq/atlana-station) (layout versão 2) e um moon com `role: orchestrator`, o moons atribui os streams por você, na ordem das dependências:
+
+```bash
+moons roles distribute --dry-run   # quem receberia o quê
+moons roles distribute             # cada stream pronto vai para um worker livre
+moons roles status                 # e por que os outros streams esperam
+moons roles done moon-a-ui         # o branch foi mesclado: libera o worker
+```
+
+O moons procura o plano em `$ATLANA_PLAN_DIR`, no ponteiro `.atlana/plan`, em `.plan/` e depois em `../<projeto>-plan/`. Nenhum modelo decide a ordem e nenhum turno começa sozinho: mande uma mensagem a cada worker. O prompt dele já traz a parte do plano sobre o stream, que vai para o provedor como o resto do prompt.
+
+Um stream pode começar quando os streams de que ele depende foram mesclados, porque um worktree novo parte do seu commit atual. Mescle o branch do worker no seu branch atual e rode `roles done`. Streams com todas as tarefas marcadas no plano também contam como concluídos. Uma dependência que o moons não consegue ler bloqueia o stream, e o `status` mostra o texto.
+
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
 
 ## 3. Converse com cada moon

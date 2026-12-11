@@ -163,9 +163,12 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		m, err := moon.New(moon.Config{
 			Spec: l.Moon, Driver: d, Store: st, Scripts: gate, MCP: a.mcpGate(l, approvals.Approve),
 			Context: channels.Context, AfterTurn: channels.AfterTurn,
-			Worktree: func(ctx context.Context) (string, string, error) {
-				t, _, err := a.worktrees().Active(ctx, l.Moon.Name)
-				return t.Dir, t.Branch, err
+			Worktree: func(ctx context.Context) (moon.Worktree, error) {
+				t, ok, err := a.worktrees().Active(ctx, l.Moon.Name)
+				if !ok || err != nil {
+					return moon.Worktree{}, err
+				}
+				return moon.Worktree{Dir: t.Dir, Branch: t.Branch, Brief: a.brief(log, t.StreamID)}, nil
 			},
 		})
 		if err != nil {
