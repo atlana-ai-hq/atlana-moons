@@ -74,7 +74,7 @@ For Intel Macs or Linux, swap `darwin_arm64` for `darwin_amd64`, `linux_amd64` o
 
 ### With Go
 
-Requires Go 1.27 or later:
+Requires Go 1.27.5 or later:
 
 ```sh
 go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest
