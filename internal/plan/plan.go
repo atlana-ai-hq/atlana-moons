@@ -210,15 +210,87 @@ func (p *Plan) Brief(s Stream) (string, error) {
 	return out, nil
 }
 
+// Spec is a file of the plan that says how a stream must be built.
+type Spec struct {
+	File  string // relative to the plan folder
+	Label string // the link's text; it may name a section
+	Text  string
+}
+
+// Specs returns the files linked on the "Spec" lines of the stream's files,
+// or those of its story when it has none. A link that can't be read is an
+// error.
+func (p *Plan) Specs(s Stream) ([]Spec, error) {
+	root, err := os.OpenRoot(p.Root)
+	if err != nil {
+		return nil, &Error{err.Error()}
+	}
+	defer root.Close()
+	var out []Spec
+	add := func(file, text string) error {
+		for _, l := range specLinkRe.FindAllStringSubmatch(text, -1) {
+			target, _, _ := strings.Cut(l[2], "#")
+			if target == "" || strings.Contains(target, "://") {
+				continue
+			}
+			name := path.Join(path.Dir(file), target)
+			if i := slices.IndexFunc(out, func(o Spec) bool { return o.File == name }); i >= 0 {
+				if !strings.Contains(out[i].Label, l[1]) {
+					out[i].Label += "; " + l[1]
+				}
+				continue
+			}
+			b, err := read(root, name)
+			if err != nil {
+				return &Error{i18n.Sprintf("%s links to a spec that can't be read: %v", file, err)}
+			}
+			out = append(out, Spec{File: name, Label: l[1], Text: string(b)})
+		}
+		return nil
+	}
+	err = walk(root, s.Ref, func(f string) error {
+		b, err := read(root, f)
+		if err != nil {
+			return err
+		}
+		for _, m := range specLineRe.FindAllStringSubmatch(string(b), -1) {
+			if err := add(f, m[1]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err == nil && len(out) == 0 {
+		story := path.Dir(path.Dir(s.Ref)) + "/README.md"
+		var b []byte
+		if b, err = read(root, story); err == nil {
+			if _, rest, ok := strings.Cut("\n"+string(b), "\n## Spec\n"); ok {
+				rest, _, _ = strings.Cut(rest, "\n## ")
+				err = add(story, rest)
+			}
+		}
+	}
+	if err != nil {
+		var pe *Error
+		if errors.As(err, &pe) {
+			return nil, pe
+		}
+		return nil, &Error{err.Error()}
+	}
+	return out, nil
+}
+
 var (
-	dependsRe = regexp.MustCompile(`(?m)^\*\*Depends on:\*\*[ \t]*(.*)$`)
-	linkRe    = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
-	noneRe    = regexp.MustCompile(`^None\b`)
-	noteRe    = regexp.MustCompile(`\s*\([^()]*\)`)
-	relatedRe = regexp.MustCompile(`^RELATED TO\s|\(RELATED TO\)`)
-	storyRe   = regexp.MustCompile(`^(?:BLOCKED BY |NEXT after )?US-(\d+)(?: streams? (\d+)(?:\s*[–-]\s*(\d+))?)?$`)
-	streamRe  = regexp.MustCompile(`^(?:BLOCKED BY |NEXT after )?[Ss]treams? (\d+)(?:\s*[–-]\s*(\d+))?$`)
-	taskRe    = regexp.MustCompile(`(?m)^\s*- \[([ xX])\]`)
+	specLineRe = regexp.MustCompile(`(?m)^\*\*Spec:\*\*[ \t]*(.*)$`)
+	specLinkRe = regexp.MustCompile(`\[([^\]]*)\]\(([^)\s]*)\)`)
+	dependsRe  = regexp.MustCompile(`(?m)^\*\*Depends on:\*\*[ \t]*(.*)$`)
+	linkRe     = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	noneRe     = regexp.MustCompile(`^None\b`)
+	noteRe     = regexp.MustCompile(`\s*\([^()]*\)`)
+	relatedRe  = regexp.MustCompile(`^RELATED TO\s|\(RELATED TO\)`)
+	storyRe    = regexp.MustCompile(`^(?:BLOCKED BY |NEXT after )?US-(\d+)(?: streams? (\d+)(?:\s*[–-]\s*(\d+))?)?$`)
+	streamRe   = regexp.MustCompile(`^(?:BLOCKED BY |NEXT after )?[Ss]treams? (\d+)(?:\s*[–-]\s*(\d+))?$`)
+	taskRe     = regexp.MustCompile(`(?m)^\s*- \[([ xX])\]`)
 )
 
 // dependencies reads the "Depends on" line of a story or stream README.

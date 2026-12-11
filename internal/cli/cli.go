@@ -226,6 +226,8 @@ Commands:
                               give a worker its own git worktree for a stream
   roles distribute [--dry-run]
                               give the plan's ready streams to the free workers
+  roles integrate <moon>      check a worker's stream against the spec and merge it
+                              on the local branch moons/integrate
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
   roles status [--json]       show the streams and who works on them, pauses and alerts
