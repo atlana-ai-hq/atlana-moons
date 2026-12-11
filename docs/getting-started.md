@@ -96,6 +96,21 @@ From its next turn, the moon's scripts and MCP servers run in that folder, with 
 
 A worktree keeps work apart; it isn't a sandbox. A script or MCP server that uses an absolute path can still change files elsewhere.
 
+### Hand out a plan's streams
+
+With an [Atlana](https://github.com/atlana-ai-hq/atlana-station) plan (layout version 2) and one `role: orchestrator` moon, moons can assign the streams for you, in dependency order:
+
+```bash
+moons roles distribute --dry-run   # who would get what
+moons roles distribute             # each ready stream goes to a free worker
+moons roles status                 # and why each other stream waits
+moons roles done moon-a-ui         # its branch is merged: free the worker
+```
+
+moons looks for the plan in `$ATLANA_PLAN_DIR`, the `.atlana/plan` pointer, `.plan/`, then `../<project>-plan/`. No model decides the order, and no turn starts by itself: send each worker a message. Its prompt already has the stream's part of the plan, which goes to its provider like the rest of the prompt.
+
+A stream can start once the streams it depends on are merged, because a new worktree starts from your current commit. Merge the worker's branch into your current branch, then run `roles done`. Streams whose tasks are all ticked in the plan also count as done. A dependency moons can't read blocks the stream, and `status` shows the text.
+
 [docs/manual-test.md](manual-test.md) checks every feature step by step. [examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
 
 ## 3. Talk to each moon

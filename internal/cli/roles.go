@@ -5,10 +5,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/orchestrator"
+	"github.com/atlana-ai-hq/atlana-moons/internal/plan"
 	"github.com/atlana-ai-hq/atlana-moons/internal/worktree"
 )
 
@@ -16,7 +20,7 @@ func (a *App) worktrees() *worktree.Manager {
 	return &worktree.Manager{Root: a.Env.Cwd, LookPath: a.Env.LookPath, Run: a.Env.Run}
 }
 
-// roles is `moons roles assign|release|status` (US-26): which worker works in
+// roles is `moons roles assign|distribute|done|release|status` (US-26, US-27): which worker works in
 // which git worktree. A running session sees a change on the moon's next turn.
 func (a *App) roles(args []string) int {
 	if len(args) > 0 {
@@ -25,11 +29,15 @@ func (a *App) roles(args []string) int {
 			return a.rolesAssign(args[1:])
 		case "release":
 			return a.rolesRelease(args[1:])
+		case "distribute":
+			return a.rolesDistribute(args[1:])
+		case "done":
+			return a.rolesDone(args[1:])
 		case "status":
 			return a.rolesStatus(args[1:])
 		}
 	}
-	a.errorf(i18n.T("usage: moons roles assign <moon> --stream <id> | release <moon> | status [--json]"))
+	a.errorf(i18n.T("usage: moons roles assign <moon> --stream <id> | distribute [--dry-run] | done <moon> | release <moon> | status [--json]"))
 	return ExitInvalid
 }
 
@@ -85,6 +93,133 @@ func (a *App) rolesRelease(args []string) int {
 	return ExitOK
 }
 
+// rolesDone is `moons roles done <moon>` (US-27).
+func (a *App) rolesDone(args []string) int {
+	if len(args) != 1 || args[0] == "" || args[0][0] == '-' {
+		a.errorf(i18n.T("usage: moons roles done <moon>"))
+		return ExitInvalid
+	}
+	t, err := a.engine().Done(context.Background(), args[0])
+	if err != nil {
+		return a.worktreeError(err)
+	}
+	fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s is done; %s is free", t.StreamID, t.Moon))
+	return ExitOK
+}
+
+// rolesDistribute is `moons roles distribute [--dry-run]` (US-27): it gives
+// the plan's ready streams to the free workers. It starts no turn.
+func (a *App) rolesDistribute(args []string) int {
+	fs := flag.NewFlagSet("roles distribute", flag.ContinueOnError)
+	fs.SetOutput(a.Stderr)
+	dry := fs.Bool("dry-run", false, i18n.T("only show who would get what"))
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
+		a.errorf(i18n.T("usage: moons roles distribute [--dry-run]"))
+		return ExitInvalid
+	}
+	orchestrators, workers, ok := a.roleNames()
+	if !ok {
+		return ExitError
+	}
+	if len(orchestrators) != 1 {
+		a.errorf(i18n.Sprintf("a project needs exactly one valid moon with `role: orchestrator` to distribute streams; it has %d", len(orchestrators)))
+		return ExitInvalid
+	}
+	p, err := a.plan()
+	if err == nil && p == nil {
+		err = &plan.Error{Message: i18n.T("no plan found; point .atlana/plan at its folder")}
+	}
+	if err != nil {
+		a.errorf(err.Error())
+		return ExitError
+	}
+	jobs, given, err := a.engine().Distribute(context.Background(), p, workers, *dry)
+	for _, j := range given {
+		if *dry {
+			fmt.Fprintln(a.Stdout, i18n.Sprintf("%s would get stream %s: %s", j.Worker, j.ID, j.Title))
+		} else {
+			fmt.Fprintln(a.Stdout, i18n.Sprintf("%s got stream %s: %s (branch %s)", j.Worker, j.ID, j.Title, j.Branch))
+		}
+	}
+	if err != nil {
+		return a.worktreeError(err)
+	}
+	a.pending(jobs)
+	if len(given) == 0 {
+		fmt.Fprintln(a.Stdout, i18n.T("nothing was assigned"))
+	} else if !*dry {
+		fmt.Fprintln(a.Stdout, i18n.T("send each of these workers a message to start; the stream's plan is in its prompt"))
+	}
+	return ExitOK
+}
+
+// pending explains the streams nobody works on.
+func (a *App) pending(jobs []orchestrator.Job) {
+	for _, j := range jobs {
+		switch j.Status {
+		case orchestrator.Queued:
+			fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s is ready and waits for a free worker (no_free_worker)", j.ID))
+		case orchestrator.Waiting:
+			fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s waits for %s", j.ID, strings.Join(j.WaitsFor, ", ")))
+		case orchestrator.Blocked:
+			fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s is blocked: moons can't read its dependency: %s", j.ID, j.Reason))
+		}
+	}
+}
+
+func (a *App) engine() *orchestrator.Engine {
+	return &orchestrator.Engine{Root: a.Env.Cwd, Trees: a.worktrees()}
+}
+
+// plan loads the project's plan; nil when it has none.
+func (a *App) plan() (*plan.Plan, error) {
+	dir := plan.Find(a.Env.Cwd, a.Env.Getenv)
+	if dir == "" {
+		return nil, nil
+	}
+	return plan.Load(dir)
+}
+
+// brief is what the plan says about a stream, for its worker's prompt; "" when
+// the plan doesn't have it.
+func (a *App) brief(log *slog.Logger, stream string) string {
+	p, err := a.plan()
+	if err == nil && p != nil {
+		if s, ok := p.Stream(stream); ok {
+			var b string
+			if b, err = p.Brief(s); err == nil {
+				return b
+			}
+		}
+	}
+	if err != nil {
+		log.Warn("plan", "stream", stream, "err", err.Error())
+	}
+	return ""
+}
+
+// roleNames returns the valid moons that set the role, by role.
+func (a *App) roleNames() (orchestrators, workers []string, ok bool) {
+	res, ok := a.load(a.roots(""))
+	if !ok {
+		return nil, nil, false
+	}
+	for _, l := range res.Moons {
+		if !l.Valid || !l.Moon.RoleEnforced() {
+			continue
+		}
+		switch l.Moon.EffectiveRole() {
+		case moonspec.RoleOrchestrator:
+			orchestrators = append(orchestrators, l.Moon.Name)
+		case moonspec.RoleWorker:
+			workers = append(workers, l.Moon.Name)
+		}
+	}
+	return orchestrators, workers, true
+}
+
+// rolesStatus is `moons roles status [--json]`: the streams that aren't done
+// and who works on them.
 func (a *App) rolesStatus(args []string) int {
 	fs := flag.NewFlagSet("roles status", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
@@ -93,41 +228,67 @@ func (a *App) rolesStatus(args []string) int {
 		a.errorf(i18n.T("usage: moons roles status [--json]"))
 		return ExitInvalid
 	}
-	type row struct {
-		Moon   string `json:"moon"`
-		Stream string `json:"stream_id"`
-		Branch string `json:"branch"`
-		Path   string `json:"path"`
-		Error  string `json:"error,omitempty"`
+	orchestrators, _, ok := a.roleNames()
+	if !ok {
+		return ExitError
 	}
-	rows := []row{}
-	for _, t := range a.worktrees().List() {
-		r := row{Moon: t.Moon, Stream: t.StreamID, Branch: t.Branch, Path: t.Path}
-		if _, _, err := a.worktrees().Active(context.Background(), t.Moon); err != nil {
-			r.Error = err.Error()
+	p, perr := a.plan() // a broken plan must not hide the worktrees
+	jobs, err := a.engine().Jobs(p)
+	if err != nil {
+		a.errorf(err.Error())
+		return ExitError
+	}
+	type row struct {
+		orchestrator.Job
+		Error string `json:"error,omitempty"`
+	}
+	rows, done := []row{}, 0
+	for _, j := range jobs {
+		if j.Status == orchestrator.Done {
+			done++
+			continue
+		}
+		r := row{Job: j}
+		if j.Worker != "" {
+			if _, _, err := a.worktrees().Active(context.Background(), j.Worker); err != nil {
+				r.Error = err.Error()
+			}
 		}
 		rows = append(rows, r)
 	}
+	code := ExitOK
+	if perr != nil {
+		a.errorf(perr.Error())
+		code = ExitError
+	}
 	if *asJSON {
-		a.printJSON(rows)
-		return ExitOK
+		name := ""
+		if len(orchestrators) == 1 {
+			name = orchestrators[0]
+		}
+		a.printJSON(map[string]any{"orchestrator": name, "jobs": rows, "done": done})
+		return code
 	}
 	if len(rows) == 0 {
 		fmt.Fprintln(a.Stdout, i18n.T("no worker has a worktree; give one with `moons roles assign <moon> --stream <id>`"))
-		return ExitOK
+	} else {
+		tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(tw, i18n.T("STREAM\tSTATUS\tWORKER\tBRANCH\tWORKTREE"))
+		for _, r := range rows {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.ID, i18n.T(string(r.Status)), dash(r.Worker), dash(r.Branch), dash(r.Path))
+		}
+		tw.Flush()
+		a.pending(jobs)
 	}
-	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, i18n.T("MOON\tSTREAM\tBRANCH\tWORKTREE"))
-	for _, r := range rows {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Moon, r.Stream, r.Branch, r.Path)
+	if done > 0 {
+		fmt.Fprintln(a.Stdout, i18n.Sprintf("%d stream(s) done", done))
 	}
-	tw.Flush()
 	for _, r := range rows {
 		if r.Error != "" {
 			a.errorf(r.Error)
 		}
 	}
-	return ExitOK
+	return code
 }
 
 func (a *App) worktreeError(err error) int {

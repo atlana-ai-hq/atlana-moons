@@ -59,8 +59,11 @@ Commands:
                               each moon's Basalto memory and how its model reads it
   roles assign <moon> --stream <id>
                               give a worker its own git worktree for a stream
+  roles distribute [--dry-run]
+                              give the plan's ready streams to the free workers
+  roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
-  roles status [--json]       show which worker is in which worktree
+  roles status [--json]       show the streams and who works on them
   help                        show this help
 
 Flags:
@@ -97,8 +100,11 @@ Comandos:
                               a memória Basalto de cada moon e como o modelo a lê
   roles assign <moon> --stream <id>
                               dá a um worker um worktree git próprio para um stream
+  roles distribute [--dry-run]
+                              dá os streams prontos do plano aos workers livres
+  roles done <moon>           libera um worker cujo stream já foi mesclado
   roles release <moon>        remove o worktree de um worker e mantém o branch
-  roles status [--json]       mostra qual worker está em qual worktree
+  roles status [--json]       mostra os streams e quem trabalha neles
   help                        mostra esta ajuda
 
 Flags:

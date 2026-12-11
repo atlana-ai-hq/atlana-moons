@@ -32,6 +32,7 @@ const (
 	CodeConflict     = "worktree_conflict"
 	CodeMissing      = "worktree_missing"
 	CodeRemoveFailed = "worktree_remove_failed"
+	CodeNotMerged    = "worktree_not_merged"
 )
 
 // Error is a failure with a stable code.
@@ -53,6 +54,7 @@ type Assignment struct {
 	StreamID  string    `json:"stream_id"`
 	Path      string    `json:"path"` // informative: never read back
 	Branch    string    `json:"branch"`
+	Base      string    `json:"base,omitempty"` // the commit the work starts from (US-27)
 	CreatedAt time.Time `json:"created_at"`
 	Status    string    `json:"status"`
 	// Dir is the project folder inside the worktree: Path, or a folder below
@@ -115,6 +117,9 @@ func (m *Manager) Add(ctx context.Context, moon, stream string) (Assignment, err
 	}
 	a := Assignment{V: 1, ID: "wt_" + hex.EncodeToString(rnd[:]), Moon: moon, StreamID: stream, Branch: branch, CreatedAt: now().UTC(), Status: Active}
 	a.Path = m.path(a.ID)
+	if a.Base, err = m.git(ctx, m.Root, "rev-parse", "--verify", "HEAD^{commit}"); err != nil {
+		return Assignment{}, wrap(CodeCreateFailed, err)
+	}
 	a.Dir = filepath.Join(a.Path, filepath.FromSlash(prefix))
 	// Keep the worktrees out of the main checkout's `git status`.
 	if err := store.ReplaceFile(m.state(), "worktrees/.gitignore", []byte("*\n")); err != nil {
@@ -122,6 +127,11 @@ func (m *Manager) Add(ctx context.Context, moon, stream string) (Assignment, err
 	}
 	_, err = m.git(ctx, m.Root, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	isNew := err != nil
+	if !isNew { // work that isn't in the main checkout yet counts as this stream's
+		if base, err := m.git(ctx, m.Root, "merge-base", "HEAD", "refs/heads/"+branch); err == nil {
+			a.Base = base
+		}
+	}
 	args := []string{"worktree", "add", a.Path, branch}
 	if isNew {
 		args = []string{"worktree", "add", "-b", branch, a.Path, "HEAD"}
@@ -166,6 +176,33 @@ func (m *Manager) Active(ctx context.Context, moon string) (a Assignment, ok boo
 	}
 	a.Dir = filepath.Join(a.Path, filepath.FromSlash(prefix))
 	return a, true, nil
+}
+
+// Finish ends moon's assignment once its work is in the main checkout's
+// current branch, where the next worktrees start (US-27). It refuses when the
+// branch has no commits of its own, or they aren't merged.
+func (m *Manager) Finish(ctx context.Context, moon string) (Assignment, error) {
+	a, ok, err := m.Active(ctx, moon)
+	if err != nil {
+		return a, err
+	}
+	if !ok {
+		return a, &Error{CodeMissing, i18n.Sprintf("%s has no worktree", moon)}
+	}
+	if head, err := m.git(ctx, a.Path, "symbolic-ref", "--quiet", "HEAD"); err != nil || head != "refs/heads/"+a.Branch {
+		return a, &Error{CodeNotMerged, i18n.Sprintf("%s isn't on branch %s, so its work may be elsewhere", a.Path, a.Branch)}
+	}
+	tip, err := m.git(ctx, m.Root, "rev-parse", "--verify", "refs/heads/"+a.Branch)
+	if err != nil {
+		return a, wrap(CodeNotMerged, err)
+	}
+	if tip == a.Base {
+		return a, &Error{CodeNotMerged, i18n.Sprintf("branch %s has no commits yet", a.Branch)}
+	}
+	if _, err := m.git(ctx, m.Root, "merge-base", "--is-ancestor", tip, "HEAD"); err != nil {
+		return a, &Error{CodeNotMerged, i18n.Sprintf("branch %s isn't merged into the project's current branch. If you squashed or rebased it, tick its tasks in the plan and run `moons roles release %s`", a.Branch, moon)}
+	}
+	return m.Remove(ctx, moon)
 }
 
 // Remove ends moon's assignment: it removes the worktree and keeps the

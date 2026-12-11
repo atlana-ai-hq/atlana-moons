@@ -77,9 +77,9 @@ type Config struct {
 	// MCP decides which of the moon's MCP servers may start on a turn
 	// (US-19); nil starts none.
 	MCP *scripts.MCPGate
-	// Worktree returns the folder and branch a worker works in (US-26), or ""
-	// when it has none; asked on each turn. nil means none.
-	Worktree func(ctx context.Context) (dir, branch string, err error)
+	// Worktree returns where a worker works (US-26); asked on each turn. nil
+	// means nowhere.
+	Worktree func(ctx context.Context) (Worktree, error)
 
 	// Context, when set, adds to each turn: System is appended to the system
 	// prompt, Messages go right before the user input, and Usage (for
@@ -89,6 +89,12 @@ type Config struct {
 	// AfterTurn, when set, gets each completed reply (for example to post
 	// to channels). An error is shown as a warning.
 	AfterTurn func(moon, reply string) error
+}
+
+// Worktree is a worker's place of work. Without a Dir it has none.
+type Worktree struct {
+	Dir, Branch string
+	Brief       string // what the plan says about its stream (US-27), if anything
 }
 
 // TurnContext is extra context for one turn (see Config.Context).
@@ -112,7 +118,7 @@ type Moon struct {
 	mcp    *scripts.MCPGate
 	meter  *budget.Meter
 	role   role.Gate // what the moon's role allows (US-25); changed only by a turn
-	tree   func(ctx context.Context) (dir, branch string, err error)
+	tree   func(ctx context.Context) (Worktree, error)
 
 	mu      sync.Mutex
 	state   State
@@ -546,22 +552,26 @@ func (m *Moon) useWorktree(ctx context.Context) string {
 	if m.tree == nil || !m.role.Enforced || m.role.Role != moonspec.RoleWorker {
 		return ""
 	}
-	dir, branch, err := m.tree(ctx)
+	w, err := m.tree(ctx)
 	if err != nil {
-		dir = ""
+		w = Worktree{}
 		m.emit(Event{Kind: EventWarning, Text: err.Error()})
 	}
-	m.role.Worktree = dir
+	m.role.Worktree = w.Dir
 	if m.gate != nil {
 		m.gate.Runner.Root = m.role.Root
 		if wd, err := m.role.WorkingDir(); err == nil {
 			m.gate.Runner.Root = wd
 		}
 	}
-	if dir == "" {
+	if w.Dir == "" {
 		return ""
 	}
-	return fmt.Sprintf("\n## Worktree\nYour scripts and MCP servers run in your own git worktree, %s, on branch %s. Change files only there.\n", dir, branch)
+	note := fmt.Sprintf("\n## Worktree\nYour scripts and MCP servers run in your own git worktree, %s, on branch %s. Change files only there.\n", w.Dir, w.Branch)
+	if w.Brief != "" {
+		note += "\n## Your stream\nYou are assigned this part of the project's plan. Work only on its tasks. The plan folder isn't in your worktree.\n\n" + w.Brief
+	}
+	return note
 }
 
 // runScripts runs the matching declared scripts and returns the prompt for

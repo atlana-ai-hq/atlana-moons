@@ -34,9 +34,11 @@ func TestWorkerWorksInItsWorktree(t *testing.T) {
 		dir, fail := "", error(nil)
 		d := okDriver(true)
 		m, err := New(Config{Spec: s, Driver: d, Store: store.New(t.TempDir()),
-			Scripts:  &scripts.Gate{Moon: s.Name, Scripts: s.Scripts, Approve: yes, Runner: scripts.Runner{Root: root, MoonDir: moonDir}},
-			MCP:      &scripts.MCPGate{Moon: s.Name, Approve: yes},
-			Worktree: func(context.Context) (string, string, error) { return dir, "moons/stream-s", fail }})
+			Scripts: &scripts.Gate{Moon: s.Name, Scripts: s.Scripts, Approve: yes, Runner: scripts.Runner{Root: root, MoonDir: moonDir}},
+			MCP:     &scripts.MCPGate{Moon: s.Name, Approve: yes},
+			Worktree: func(context.Context) (Worktree, error) {
+				return Worktree{Dir: dir, Branch: "moons/stream-s", Brief: "PLAN-TEXT"}, fail
+			}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +61,7 @@ func TestWorkerWorksInItsWorktree(t *testing.T) {
 			t.Errorf("%q with a worktree: root %v, worktree %v", r, exists(root), exists(tree))
 		}
 		last := d.reqs[len(d.reqs)-1]
-		if (last.Dir == tree) != worker || (len(last.MCP) == 1) != (worker || r == "") || strings.Contains(last.System, "moons/stream-s") != worker {
+		if (last.Dir == tree) != worker || (len(last.MCP) == 1) != (worker || r == "") || strings.Contains(last.System, "moons/stream-s") != worker || strings.Contains(last.System, "PLAN-TEXT") != worker {
 			t.Errorf("%q request: dir %q, servers %v", r, last.Dir, last.MCP)
 		}
 		// The worktree is gone: back to read_only, in the project.
@@ -81,7 +83,7 @@ func TestWorktreeNeedsAProviderThatLimitsTools(t *testing.T) {
 	d := okDriver(false)
 	m, err := New(Config{Spec: s, Driver: d, Store: store.New(t.TempDir()),
 		MCP:      &scripts.MCPGate{Moon: s.Name, Approve: func(context.Context, scripts.Request) (bool, error) { return true, nil }},
-		Worktree: func(context.Context) (string, string, error) { return t.TempDir(), "b", nil }})
+		Worktree: func(context.Context) (Worktree, error) { return Worktree{Dir: t.TempDir(), Branch: "b"}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
