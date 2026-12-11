@@ -1,0 +1,2 @@
+$CWD/bad/moons/x/moon.yaml:role: invalid role: use worker, orchestrator or watcher, or leave it out for worker
+1 error(s)

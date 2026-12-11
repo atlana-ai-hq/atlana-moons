@@ -1,0 +1,5 @@
+NAME    SOURCE                      ROLE          PROVIDER  STATUS
+moon-a  project (overrides global)  worker        claude    valid
+moon-g  global                      worker        claude    valid
+moon-o  project                     orchestrator  claude    valid
+moon-w  project                     watcher       claude    valid
