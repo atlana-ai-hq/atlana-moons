@@ -169,6 +169,7 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 		cleanup = func() { appr.close(); rm() }
 	}
 	cmd := command(path, streamArgs(req, mcpConfig, tool)...)
+	cmd.Dir = req.Dir // claude starts the MCP servers in its own folder
 	cmd.Stdin = strings.NewReader(prompt(req.Messages))
 	var stderr tail
 	cmd.Stderr = &stderr

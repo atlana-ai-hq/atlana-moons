@@ -19,8 +19,8 @@ import (
 const MaxToolRounds = 6
 
 // startMCP starts a request's MCP servers; a seam for tests.
-var startMCP = func(ctx context.Context, srv provider.MCPServer) (mcpServer, error) {
-	return mcpclient.Start(ctx, srv)
+var startMCP = func(ctx context.Context, srv provider.MCPServer, dir string) (mcpServer, error) {
+	return mcpclient.Start(ctx, srv, dir)
 }
 
 type mcpServer interface {
@@ -68,7 +68,7 @@ func (c Call) StreamWithTools(ctx context.Context, req provider.Request) (<-chan
 		}
 	}
 	for _, m := range req.MCP {
-		s, err := startMCP(ctx, m)
+		s, err := startMCP(ctx, m, req.Dir)
 		if err != nil {
 			closeAll()
 			return nil, &provider.Error{Code: provider.CodeUnavailable, Message: i18n.Sprintf("MCP server %s: %v", m.Name, err)}

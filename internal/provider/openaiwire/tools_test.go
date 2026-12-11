@@ -53,7 +53,7 @@ func TestStreamWithToolsLoop(t *testing.T) {
 	fm := &fakeMCP{}
 	old := startMCP
 	defer func() { startMCP = old }()
-	startMCP = func(context.Context, provider.MCPServer) (mcpServer, error) { return fm, nil }
+	startMCP = func(context.Context, provider.MCPServer, string) (mcpServer, error) { return fm, nil }
 	var bodies []map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var b map[string]any
@@ -97,7 +97,7 @@ func TestStreamWithToolsLoop(t *testing.T) {
 func TestStreamWithToolsUnsupported(t *testing.T) {
 	old := startMCP
 	defer func() { startMCP = old }()
-	startMCP = func(context.Context, provider.MCPServer) (mcpServer, error) { return &fakeMCP{}, nil }
+	startMCP = func(context.Context, provider.MCPServer, string) (mcpServer, error) { return &fakeMCP{}, nil }
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		w.Write([]byte(`{"error":{"message":"registry.ollama.ai/library/gemma:2b does not support tools"}}`))

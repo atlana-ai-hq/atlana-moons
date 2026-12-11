@@ -131,3 +131,15 @@ func TestWorkingDir(t *testing.T) {
 		}
 	}
 }
+
+// Only a worker is freed by a worktree.
+func TestWorktreeFreesOnlyTheWorker(t *testing.T) {
+	for r, free := range map[moonspec.Role]bool{moonspec.RoleWorker: true, moonspec.RoleOrchestrator: false, moonspec.RoleWatcher: false} {
+		g := Gate{Role: r, Enforced: true, Root: "/p", Worktree: "/p/tree"}
+		srv := moonspec.MCPServer{Server: "s", Allow: []string{"a"}}
+		_, err := g.Tools(srv)
+		if (g.CheckScript(moonspec.Script{Name: "w"}) == nil) != free || (g.CheckTool(srv, "a") == nil) != free || (err == nil) != free {
+			t.Errorf("%s: want free %v", r, free)
+		}
+	}
+}

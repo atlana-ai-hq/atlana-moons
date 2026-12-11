@@ -163,6 +163,10 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		m, err := moon.New(moon.Config{
 			Spec: l.Moon, Driver: d, Store: st, Scripts: gate, MCP: a.mcpGate(l, approvals.Approve),
 			Context: channels.Context, AfterTurn: channels.AfterTurn,
+			Worktree: func(ctx context.Context) (string, string, error) {
+				t, _, err := a.worktrees().Active(ctx, l.Moon.Name)
+				return t.Dir, t.Branch, err
+			},
 		})
 		if err != nil {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: %v", l.Moon.Name, err))

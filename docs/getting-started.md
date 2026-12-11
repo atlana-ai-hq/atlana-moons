@@ -64,7 +64,7 @@ moons ls
 
 A moon can also set `role:` to `worker` (the default), `orchestrator` or `watcher`. `moons validate` checks it and `moons ls` shows it.
 
-Once the file sets a role, the moon may use only the scripts and MCP tools marked as changing nothing; everything else is refused with `role_denied`, and you can't approve it. Workers will get more once they can have their own git worktree. A moon without `role:` isn't limited.
+Once the file sets a role, the moon may use only the scripts and MCP tools marked as changing nothing; everything else is refused with `role_denied`, and you can't approve it. The exception is a worker with its own git worktree (below). A moon without `role:` isn't limited.
 
 ```yaml
 role: watcher
@@ -81,6 +81,20 @@ tools:
 ```
 
 moons can't check the mark: it trusts what the file says. With Codex, a moon with a role gets no MCP servers except its memory, because Codex can't be told which tools to leave out.
+
+### Give a worker its own worktree
+
+A `role: worker` moon can change files only in a git worktree of its own, so workers on different streams don't touch each other's files or yours:
+
+```bash
+moons roles assign moon-a-ui --stream settings-page   # new branch moons/stream-settings-page
+moons roles status
+moons roles release moon-a-ui                         # removes the worktree, keeps the branch
+```
+
+From its next turn, the moon's scripts and MCP servers run in that folder, with the usual approvals. The worktree starts from your last commit, so changes you haven't committed aren't in it. `release` refuses while there is uncommitted work, but it does delete files that git ignores. Wait for the moon's reply to finish before you release it. Assigning the same stream again continues its branch.
+
+A worktree keeps work apart; it isn't a sandbox. A script or MCP server that uses an absolute path can still change files elsewhere.
 
 [docs/manual-test.md](manual-test.md) checks every feature step by step. [examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
 
