@@ -18,6 +18,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/role"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
@@ -107,6 +108,7 @@ type Moon struct {
 	gate   *scripts.Gate
 	mcp    *scripts.MCPGate
 	meter  *budget.Meter
+	role   role.Gate // what the moon's role allows (US-25)
 
 	mu      sync.Mutex
 	state   State
@@ -132,6 +134,10 @@ func New(cfg Config) (*Moon, error) {
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
 		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts, mcp: cfg.MCP,
 		extra: cfg.Context, afterTurn: cfg.AfterTurn,
+		role: role.For(cfg.Spec, ""),
+	}
+	if m.gate != nil {
+		m.gate.Check = m.role.CheckScript
 	}
 	if m.now == nil {
 		m.now = time.Now
