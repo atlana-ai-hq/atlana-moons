@@ -58,6 +58,9 @@ func (d *Driver) Provider() string { return "openai" }
 // PassesMCP: servers go in through -c mcp_servers overrides.
 func (d *Driver) PassesMCP() bool { return true }
 
+// LimitsTools: codex gets whole servers, without Request.AllowedTools.
+func (d *Driver) LimitsTools() bool { return false }
+
 var versionRE = regexp.MustCompile(`\d+\.\d+\.\d+`)
 
 func installHint() string {

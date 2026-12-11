@@ -114,3 +114,17 @@ func TestShowEnvValue(t *testing.T) {
 		}
 	}
 }
+
+// Marking tools read_only asks again; a server without marks keeps the hash
+// it was approved with before US-25.
+func TestMCPHashReadOnly(t *testing.T) {
+	a := moonspec.MCPServer{Server: "s", Command: "c", Allow: []string{"get"}}
+	b := a
+	b.ReadOnly = []string{"get"}
+	if MCPHash(a, nil) == MCPHash(b, nil) {
+		t.Error("the mark isn't in the hash")
+	}
+	if got := MCPHash(a, nil); got != "sha256:0a37de2df5f7a0c3cef9c0f7c132baf4a9fba90f9f2c1d06904c5b62b3ae6651" {
+		t.Errorf("the hash of a server without marks changed: %s", got)
+	}
+}

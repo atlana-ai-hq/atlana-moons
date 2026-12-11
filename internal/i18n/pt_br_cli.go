@@ -57,6 +57,10 @@ Commands:
                               tokens used per moon, channel or group
   memory [--root dir] [--json]
                               each moon's Basalto memory and how its model reads it
+  roles assign <moon> --stream <id>
+                              give a worker its own git worktree for a stream
+  roles release <moon>        remove a worker's worktree and keep its branch
+  roles status [--json]       show which worker is in which worktree
   help                        show this help
 
 Flags:
@@ -91,6 +95,10 @@ Comandos:
                               tokens usados por moon, canal ou grupo
   memory [--root dir] [--json]
                               a memória Basalto de cada moon e como o modelo a lê
+  roles assign <moon> --stream <id>
+                              dá a um worker um worktree git próprio para um stream
+  roles release <moon>        remove o worktree de um worker e mantém o branch
+  roles status [--json]       mostra qual worker está em qual worktree
   help                        mostra esta ajuda
 
 Flags:

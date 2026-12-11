@@ -64,6 +64,20 @@ func PassesMCP(d Driver) bool {
 	return ok && p.PassesMCP()
 }
 
+// ToolLimiter is implemented by drivers that pass MCP servers and make sure
+// the model runs only Request.AllowedTools, or asks first (US-25). They must
+// also start the servers in Request.Dir (US-26).
+type ToolLimiter interface{ LimitsTools() bool }
+
+// LimitsTools reports whether a tool outside Request.AllowedTools can't run
+// unasked through d. A chat-only driver calls no tools, so it does.
+func LimitsTools(d Driver) bool {
+	if l, ok := d.(ToolLimiter); ok {
+		return l.LimitsTools()
+	}
+	return !PassesMCP(d)
+}
+
 // Message is one turn of the conversation sent to the provider.
 type Message struct {
 	Role string `json:"role"` // "user" or "assistant"
@@ -86,6 +100,7 @@ type Request struct {
 	MCP          []MCPServer
 	AllowedTools []string
 	MaxOutput    int
+	Dir          string // where the MCP servers run (US-26); "" is the app's own folder
 	ResumeID     string // provider session id, when the CLI supports resuming
 	// Budget, when set, is checked before a backup model is tried (US-22):
 	// an error stops the turn instead of spending more tokens.

@@ -16,5 +16,6 @@ scripts:
     run: scripts/lint-ui.sh
     when: before asking the model about lint errors
     timeout_s: 60
+    read_only: true
 channels:
   - "#frontend"

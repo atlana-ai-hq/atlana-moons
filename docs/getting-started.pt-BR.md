@@ -62,7 +62,39 @@ moons validate   # sai com código 2 e lista cada problema como arquivo:campo: m
 moons ls
 ```
 
-Um moon também pode definir `role:` (papel) como `worker` (o padrão), `orchestrator` ou `watcher`. O `moons validate` confere o valor e o `moons ls` mostra; o moons ainda não limita o que um moon pode fazer pelo papel.
+Um moon também pode definir `role:` (papel) como `worker` (o padrão), `orchestrator` ou `watcher`. O `moons validate` confere o valor e o `moons ls` mostra.
+
+Quando o arquivo define um papel, o moon só pode usar os scripts e as ferramentas MCP marcados como sem alterações; o resto é recusado com `role_denied`, e você não consegue aprovar. A exceção é um worker com o próprio worktree do git (abaixo). Um moon sem `role:` não tem limites.
+
+```yaml
+role: watcher
+scripts:
+  - name: lint-ui
+    run: scripts/lint-ui.sh
+    read_only: true
+tools:
+  mcp:
+    - server: atlana
+      command: station
+      args: [mcp]
+      read_only: [validate, status]
+```
+
+O moons não consegue conferir a marca: ele confia no que o arquivo diz. Com o Codex, um moon com papel não recebe servidores MCP além da memória, porque não dá para dizer ao Codex quais ferramentas deixar de fora.
+
+### Dê a um worker o próprio worktree
+
+Um moon com `role: worker` só pode alterar arquivos em um worktree do git só dele, para que workers em streams diferentes não mexam nos arquivos uns dos outros nem nos seus:
+
+```bash
+moons roles assign moon-a-ui --stream settings-page   # novo branch moons/stream-settings-page
+moons roles status
+moons roles release moon-a-ui                         # remove o worktree e mantém o branch
+```
+
+A partir do próximo turno, os scripts e servidores MCP do moon rodam nessa pasta, com as aprovações de sempre. O worktree parte do seu último commit, então o que você ainda não commitou não está nele. O `release` é recusado enquanto houver trabalho sem commit, mas apaga os arquivos que o git ignora. Espere a resposta do moon terminar antes de liberar. Atribuir o mesmo stream de novo continua o branch dele.
+
+Um worktree separa o trabalho; não é um sandbox. Um script ou servidor MCP que usa um caminho absoluto ainda pode alterar arquivos em outro lugar.
 
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
 

@@ -14,6 +14,8 @@ Instructions for coding agents (and people) who edit this repository.
 - `internal/config/`: the global settings file (never secrets).
 - `internal/moonspec/`: loads and validates `moon.yaml` and `moons.yaml` (schemas in `schema/`, embedded); project roots override global ones by name. `skill.go` is a small port of Atlana's SKILL.md checks: keep them in step.
 - `examples/`: example moons; they must pass `moons validate examples`.
+- `internal/role/`: what a moon may do by its `role` (US-25): only scripts and MCP tools marked `read_only`, once the file sets a role. A worker with a worktree is free of that limit.
+- `internal/worktree/`: `moons roles`: one git worktree per worker (US-26), in `.moons/state/worktrees`. Records in the project aren't trusted; git must know the worktree.
 - `internal/store/`: what the app writes per moon (`log.jsonl`, `state.json`), 0600/0700.
 - `internal/moon/`: the moon actor (context window, compaction, turns).
 - `internal/bus/`: channels (membership, `channels/<name>.jsonl`, rolling summaries fed to members as untrusted content).
