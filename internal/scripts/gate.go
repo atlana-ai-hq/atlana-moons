@@ -54,6 +54,9 @@ type Gate struct {
 	Runner    Runner
 	Approvals Approvals
 	Approve   Approver // nil declines every unapproved script
+	// Check, when set, can refuse a script before anyone is asked (US-25: the
+	// moon's role). An approval never overrides it.
+	Check func(Script) error
 	// StateDir, when inside the moon folder, is left out of the hash.
 	StateDir string
 
@@ -217,6 +220,12 @@ func (g *Gate) Run(ctx context.Context, input string) []Ran {
 		}
 		if ctx.Err() != nil {
 			break
+		}
+		if g.Check != nil {
+			if err := g.Check(s); err != nil {
+				out = append(out, Ran{Script: s, Declined: true, Note: err.Error()})
+				continue
+			}
 		}
 		hash, ok, note := g.approved(ctx, s)
 		if !ok {

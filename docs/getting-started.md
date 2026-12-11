@@ -62,7 +62,25 @@ moons validate   # exit 2 lists every problem as file:field: message
 moons ls
 ```
 
-A moon can also set `role:` to `worker` (the default), `orchestrator` or `watcher`. `moons validate` checks it and `moons ls` shows it; moons doesn't limit what a moon can do by role yet.
+A moon can also set `role:` to `worker` (the default), `orchestrator` or `watcher`. `moons validate` checks it and `moons ls` shows it.
+
+Once the file sets a role, the moon may use only the scripts and MCP tools marked as changing nothing; everything else is refused with `role_denied`, and you can't approve it. Workers will get more once they can have their own git worktree. A moon without `role:` isn't limited.
+
+```yaml
+role: watcher
+scripts:
+  - name: lint-ui
+    run: scripts/lint-ui.sh
+    read_only: true
+tools:
+  mcp:
+    - server: atlana
+      command: station
+      args: [mcp]
+      read_only: [validate, status]
+```
+
+moons can't check the mark: it trusts what the file says. With Codex, a moon with a role gets no MCP servers except its memory, because Codex can't be told which tools to leave out.
 
 [docs/manual-test.md](manual-test.md) checks every feature step by step. [examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
 

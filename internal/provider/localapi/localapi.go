@@ -342,3 +342,6 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 // PassesMCP implements provider.MCPPasser: the model gets the MCP tools
 // through tool calling (basalto US-13).
 func (d *Driver) PassesMCP() bool { return true }
+
+// LimitsTools: only the allowed tools are offered to the model.
+func (d *Driver) LimitsTools() bool { return true }

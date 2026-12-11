@@ -15,7 +15,9 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/role"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
+	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tools"
 )
 
@@ -26,13 +28,15 @@ import (
 // calls get no tools.
 func (m *Moon) toolSet(ctx context.Context) (servers []provider.MCPServer, allowed []string, note string) {
 	spec := m.spec
+	var b strings.Builder
+	spec.Tools.MCP = m.roleServers(&b)
 	// The memory block adds the scoped Basalto server; it goes through the
 	// same approval gate as the servers listed in tools.mcp.
 	if mem, ok := spec.MemoryServer(); ok {
 		spec.Tools.MCP = append(slices.Clone(spec.Tools.MCP), mem)
 	}
 	if len(spec.Tools.MCP) == 0 {
-		return nil, nil, ""
+		return nil, nil, b.String()
 	}
 	var declined []scripts.MCPDeclined
 	if m.mcp == nil {
@@ -43,7 +47,7 @@ func (m *Moon) toolSet(ctx context.Context) (servers []provider.MCPServer, allow
 	} else {
 		spec.Tools.MCP, declined = m.mcp.Filter(ctx, spec.Tools.MCP)
 	}
-	var b strings.Builder
+	spec.Tools.MCP = m.roleAllow(spec.Tools.MCP)
 	seen := map[string]bool{}
 	for _, d := range declined {
 		if seen[d.Server] {
@@ -52,12 +56,106 @@ func (m *Moon) toolSet(ctx context.Context) (servers []provider.MCPServer, allow
 		seen[d.Server] = true
 		m.emit(Event{Kind: EventScript, Text: i18n.Sprintf("MCP server %s not started: %s", d.Server, d.Note)})
 		if b.Len() == 0 {
-			b.WriteString("\n\n## Unavailable tools\n")
+			b.WriteString(unavailable)
 		}
 		fmt.Fprintf(&b, "- MCP server %q was not started this turn (%s); its tools are unavailable.\n", d.Server, d.Note)
 	}
 	s := tools.Build(spec)
 	return s.Servers, s.Allowed, b.String()
+}
+
+// unavailable starts the system prompt's list of missing tools.
+const unavailable = "\n\n## Unavailable tools\n"
+
+// roleServers returns the moon's listed servers that its role lets it use,
+// before anyone is asked to approve or start them, and notes the others.
+// The memory block's server isn't among them.
+func (m *Moon) roleServers(b *strings.Builder) []moonspec.MCPServer {
+	if !m.role.Enforced {
+		return m.spec.Tools.MCP
+	}
+	limits := provider.LimitsTools(m.drv)
+	usable, first := map[string]bool{}, map[string]error{}
+	for _, s := range m.spec.Tools.MCP {
+		_, err := m.role.Tools(s)
+		if s.Server == moonspec.MemoryServerName && m.memoryOn() {
+			// Validation refuses this name; never let it pass as the memory.
+			_, err = m.role.Tools(moonspec.MCPServer{Server: s.Server})
+		}
+		if err == nil && !limits {
+			err = &role.DeniedError{Message: i18n.Sprintf("a %s moon can't use MCP server %s: its provider can't limit which tools the model calls", m.role.Role, s.Server)}
+		}
+		if err == nil {
+			usable[s.Server] = true
+		} else if first[s.Server] == nil {
+			first[s.Server] = err
+		}
+	}
+	// A server listed twice is approved as a whole, so it is kept whole here;
+	// roleAllow narrows each entry afterwards.
+	var out []moonspec.MCPServer
+	for _, s := range m.spec.Tools.MCP {
+		if usable[s.Server] {
+			out = append(out, s)
+			continue
+		}
+		if err := first[s.Server]; err != nil {
+			first[s.Server] = nil // once per server
+			m.denied(err)
+			if b.Len() == 0 {
+				b.WriteString(unavailable)
+			}
+			fmt.Fprintf(b, "- MCP server %q was not started this turn (%v); its tools are unavailable.\n", s.Server, err)
+		}
+	}
+	return out
+}
+
+// roleAllow narrows the approved servers to the tools the role allows. It runs
+// after the approval, which is about the servers as the file defines them.
+func (m *Moon) roleAllow(servers []moonspec.MCPServer) []moonspec.MCPServer {
+	if !m.role.Enforced {
+		return servers
+	}
+	var out []moonspec.MCPServer
+	for _, s := range servers {
+		if s.Server != moonspec.MemoryServerName || !m.memoryOn() {
+			allow, err := m.role.Tools(s)
+			if err != nil {
+				continue // another entry of the same server is usable
+			}
+			s.Allow = allow
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func (m *Moon) memoryOn() bool {
+	_, on := m.spec.MemoryServer()
+	return on
+}
+
+// checkTool is the role check of a tool the provider asks permission for, by
+// its full name ("mcp__<server>__<tool>").
+func (m *Moon) checkTool(name string) error {
+	if !m.role.Enforced || m.memoryOn() && strings.HasPrefix(name, tools.ToolName(moonspec.MemoryServerName, "")) {
+		return nil
+	}
+	for _, s := range m.spec.Tools.MCP {
+		for _, t := range s.ReadOnly {
+			if tools.ToolName(s.Server, t) == name {
+				return nil
+			}
+		}
+	}
+	return m.role.CheckTool(moonspec.MCPServer{}, name)
+}
+
+// denied shows and logs an action the moon's role refused.
+func (m *Moon) denied(err error) {
+	m.record(store.RoleSystem, err.Error(), nil)
+	m.emit(Event{Kind: EventWarning, Text: err.Error()})
 }
 
 // onToolEvent reports tool calls, tool results, provider warnings (such as an
@@ -80,6 +178,13 @@ func (m *Moon) onToolEvent(e provider.Event) {
 			return
 		}
 		orig := e.Perm
+		if err := m.checkTool(orig.Tool); err != nil { // the user isn't asked
+			if orig.Reply != nil {
+				orig.Reply(false)
+			}
+			m.denied(err)
+			return
+		}
 		var once sync.Once
 		perm := &provider.Permission{Tool: orig.Tool, Summary: orig.Summary, Done: orig.Done}
 		perm.Reply = func(allow bool) {

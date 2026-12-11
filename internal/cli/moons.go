@@ -128,6 +128,7 @@ func (a *App) ls(args []string) int {
 		Name      string `json:"name"`
 		Source    string `json:"source"`
 		Role      string `json:"role"`
+		Enforced  bool   `json:"role_enforced"`
 		Provider  string `json:"provider"`
 		Status    string `json:"status"`
 		Dir       string `json:"dir"`
@@ -139,7 +140,7 @@ func (a *App) ls(args []string) int {
 		if !m.Valid {
 			st = "invalid"
 		}
-		rows = append(rows, row{m.Moon.Name, string(m.Source), string(m.Moon.EffectiveRole()), m.Moon.Provider, st, m.Dir, m.Overrides})
+		rows = append(rows, row{m.Moon.Name, string(m.Source), string(m.Moon.EffectiveRole()), m.Moon.RoleEnforced(), m.Moon.Provider, st, m.Dir, m.Overrides})
 	}
 	if *asJSON {
 		a.printJSON(rows)
@@ -156,7 +157,11 @@ func (a *App) ls(args []string) int {
 		if r.Overrides != "" {
 			src = i18n.Sprintf("%s (overrides global)", src)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.Name, src, r.Role, r.Provider, i18n.T(r.Status))
+		role := r.Role
+		if !r.Enforced {
+			role = i18n.Sprintf("%s (not enforced)", role)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.Name, src, role, r.Provider, i18n.T(r.Status))
 	}
 	tw.Flush()
 	if !res.OK() {
