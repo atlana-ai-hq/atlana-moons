@@ -63,7 +63,9 @@ Commands:
                               give the plan's ready streams to the free workers
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
-  roles status [--json]       show the streams and who works on them
+  roles status [--json]       show the streams and who works on them, pauses and alerts
+  pause <moon>                stop a moon now; it starts no turn until you resume it
+  resume <moon>               let a paused moon go on
   help                        show this help
 
 Flags:
@@ -104,7 +106,9 @@ Comandos:
                               dá os streams prontos do plano aos workers livres
   roles done <moon>           libera um worker cujo stream já foi mesclado
   roles release <moon>        remove o worktree de um worker e mantém o branch
-  roles status [--json]       mostra os streams e quem trabalha neles
+  roles status [--json]       mostra os streams e quem trabalha neles, pausas e alertas
+  pause <moon>                para um moon agora; ele não começa turnos até você retomar
+  resume <moon>               deixa um moon pausado continuar
   help                        mostra esta ajuda
 
 Flags:

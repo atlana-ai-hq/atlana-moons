@@ -111,6 +111,28 @@ moons looks for the plan in `$ATLANA_PLAN_DIR`, the `.atlana/plan` pointer, `.pl
 
 A stream can start once the streams it depends on are merged, because a new worktree starts from your current commit. Merge the worker's branch into your current branch, then run `roles done`. Streams whose tasks are all ticked in the plan also count as done. A dependency moons can't read blocks the stream, and `status` shows the text.
 
+### Let a watcher stop leaks
+
+Add a moon with `role: watcher` and moons checks the others while they work. Fixed rules do the checking, not a model, so it costs no tokens. You can still chat with the watcher moon like any other.
+
+| Rule | Looks for | What happens |
+| --- | --- | --- |
+| `secret_leak` | API keys, tokens and private keys of known kinds | alert, and the moon is paused; a doubtful match only alerts |
+| `dangerous_cmd` | commands that delete, overwrite or force-push, in tool calls | alert |
+| `test_fail` | failed tests in the output of tools and scripts | alert |
+| `token_burn` | 80% of the moon's budget, or 500,000 tokens in one turn without a budget | alert |
+
+Alerts show in the moon's chat, in `moons roles status` and in `.moons/state/roles/alerts.jsonl`. They say what was found, never the secret.
+
+```bash
+moons pause moon-a-ui     # stop a moon yourself, also from another terminal
+moons resume moon-a-ui    # the only way a pause ends
+```
+
+A paused moon's reply is cancelled, and it starts no turn, not even after a restart. If your message or a script's output holds a secret, it is caught before it goes to the provider and taken out of the moon's log. A secret in a tool's result or in a reply may already be with the provider: **replace that key**.
+
+The rules know common kinds of secrets, so they miss others. They don't check what you post in a channel or what memory brings back. A tool that needs no approval may already have run when its alert shows. A pause isn't a sandbox either: a script you approved could remove it.
+
 [docs/manual-test.md](manual-test.md) checks every feature step by step. [examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
 
 ## 3. Talk to each moon

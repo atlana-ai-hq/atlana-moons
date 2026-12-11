@@ -21,6 +21,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/role"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
+	"github.com/atlana-ai-hq/atlana-moons/internal/watch"
 )
 
 // State of a moon.
@@ -81,6 +82,10 @@ type Config struct {
 	// means nowhere.
 	Worktree func(ctx context.Context) (Worktree, error)
 
+	// Alerts is the state folder the watcher's alerts go to (US-28); "" when
+	// nothing watches this moon.
+	Alerts string
+
 	// Context, when set, adds to each turn: System is appended to the system
 	// prompt, Messages go right before the user input, and Usage (for
 	// example a channel summary refresh) is charged to this moon. An error
@@ -133,6 +138,14 @@ type Moon struct {
 	afterTurn func(moon, reply string) error
 	pending   int // permission requests not answered yet
 
+	alerts     string // see Config.Alerts
+	seen       map[watch.Hit]bool
+	turnTokens int
+	burned     int    // the budget limit token_burn was reported for
+	held       string // why the moon is paused, when pause.json couldn't be written
+	guards     map[int]context.CancelFunc
+	guardID    int
+
 	brief        string // the session's brief (US-9), built once per session
 	briefSession string
 	noTools      bool // the model rejected tool calls: recall instead (basalto US-13)
@@ -144,7 +157,7 @@ func New(cfg Config) (*Moon, error) {
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
 		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts, mcp: cfg.MCP,
 		extra: cfg.Context, afterTurn: cfg.AfterTurn,
-		role: role.For(cfg.Spec, ""), tree: cfg.Worktree,
+		role: role.For(cfg.Spec, ""), tree: cfg.Worktree, alerts: cfg.Alerts,
 	}
 	if m.gate != nil {
 		m.role.Root = m.gate.Runner.Root
@@ -229,11 +242,15 @@ func (m *Moon) setState(s State) {
 	m.emit(Event{Kind: EventState, State: s})
 }
 
-// Send starts a turn with the user's text. It returns ErrBusy while a turn runs.
+// Send starts a turn with the user's text. It returns ErrBusy while a turn
+// runs, and an error while the moon is paused (US-28).
 func (m *Moon) Send(ctx context.Context, text string) error {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil
+	}
+	if err := m.paused(); err != nil {
+		return err
 	}
 	m.mu.Lock()
 	if m.state == Running || m.state == WaitingApproval {
@@ -306,10 +323,23 @@ func (m *Moon) messages(input string) []provider.Message {
 
 func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string) {
 	defer cancel()
-	system := SystemPrompt(m.spec)
+	ctx, unguard := m.Guard(ctx)
+	defer unguard()
+	m.newWatch()
+	input = m.watch(watch.Message, i18n.T("your message"), input)
 	m.emit(Event{Kind: EventTurnStart, Text: input})
 	m.record(store.RoleUser, input, nil)
+	reply, usage, err := m.ask(ctx, input)
+	reply = m.watch(watch.Reply, i18n.T("its reply"), reply)
+	m.finish(ctx, input, reply, usage, err)
+}
 
+// ask builds the request for input and runs it.
+func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, error) {
+	if ctx.Err() != nil { // a secret in the message: nothing is sent
+		return "", nil, ctx.Err()
+	}
+	system := SystemPrompt(m.spec)
 	m.mu.Lock()
 	over := m.contextTokens(system)+estimate(input) > int(m.spec.Context.CompactAt*float64(m.spec.Context.MaxTokens))
 	m.mu.Unlock()
@@ -319,6 +349,9 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 
 	treeNote := m.useWorktree(ctx)
 	prompt := m.runScripts(ctx, input)
+	if ctx.Err() != nil {
+		return "", nil, ctx.Err()
+	}
 	tc := m.turnContext(ctx)
 	m.mu.Lock()
 	req := provider.Request{Model: m.spec.Model, System: system + treeNote + tc.System, Messages: m.messages(prompt), Dir: m.role.Worktree}
@@ -353,6 +386,11 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 		req.System += recalled
 		reply, usage, err = m.stream(ctx, req, true)
 	}
+	return reply, usage, err
+}
+
+// finish records the turn and reports how it ended.
+func (m *Moon) finish(ctx context.Context, input, reply string, usage *provider.Usage, err error) {
 	// Write everything first, then report: once a moon says it is idle or in
 	// error, nothing of this turn is still being written.
 	var final Event
@@ -439,6 +477,7 @@ func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (str
 			m.usage.CostUSD += e.Usage.CostUSD
 			m.mu.Unlock()
 			m.meter.Add(*e.Usage)
+			m.watchTokens(e.Usage.In + e.Usage.Out)
 		case provider.EventToolCall, provider.EventToolResult, provider.EventPermissionRequest, provider.EventWarning:
 			m.onToolEvent(e)
 		case provider.EventError:
@@ -585,7 +624,7 @@ func (m *Moon) runScripts(ctx context.Context, input string) string {
 	if len(rans) == 0 {
 		return input
 	}
-	block := scripts.Block(rans)
+	block := m.watch(watch.Result, i18n.T("a script's output"), scripts.Block(rans))
 	m.record(store.RoleScript, block, nil)
 	for _, r := range rans {
 		m.emit(Event{Kind: EventScript, Text: scriptNote(r)})

@@ -112,6 +112,28 @@ O moons procura o plano em `$ATLANA_PLAN_DIR`, no ponteiro `.atlana/plan`, em `.
 Um stream pode começar quando os streams de que ele depende foram mesclados, porque um worktree novo parte do seu commit atual. Mescle o branch do worker no seu branch atual e rode `roles done`. Streams com todas as tarefas marcadas no plano também contam como concluídos. Uma dependência que o moons não consegue ler bloqueia o stream, e o `status` mostra o texto.
 
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
+### Deixe um watcher barrar vazamentos
+
+Adicione um moon com `role: watcher` e o moons verifica os outros enquanto trabalham. Quem verifica são regras fixas, não um modelo, então não gasta tokens. Você ainda pode conversar com o watcher como com qualquer outro moon.
+
+| Regra | O que procura | O que acontece |
+| --- | --- | --- |
+| `secret_leak` | chaves de API, tokens e chaves privadas de tipos conhecidos | alerta, e o moon é pausado; na dúvida, só alerta |
+| `dangerous_cmd` | comandos que apagam, sobrescrevem ou forçam push, em chamadas de ferramentas | alerta |
+| `test_fail` | testes que falharam na saída de ferramentas e scripts | alerta |
+| `token_burn` | 80% do orçamento do moon, ou 500.000 tokens em um turno sem orçamento | alerta |
+
+Os alertas aparecem no chat do moon, em `moons roles status` e em `.moons/state/roles/alerts.jsonl`. Eles dizem o que foi encontrado, nunca o segredo.
+
+```bash
+moons pause moon-a-ui     # pare um moon você mesmo, também de outro terminal
+moons resume moon-a-ui    # o único jeito de terminar uma pausa
+```
+
+A resposta de um moon pausado é cancelada, e ele não começa nenhum turno, nem depois de reiniciar. Se a sua mensagem ou a saída de um script tiver um segredo, ele é pego antes de ir para o provedor e retirado do log do moon. Um segredo no resultado de uma ferramenta ou em uma resposta pode já estar com o provedor: **troque essa chave**.
+
+As regras conhecem os tipos comuns de segredo, então deixam passar outros. Elas não verificam o que você posta em um canal nem o que a memória traz. Uma ferramenta que não precisa de aprovação pode já ter rodado quando o alerta aparece. A pausa também não é um sandbox: um script que você aprovou poderia removê-la.
+
 
 ## 3. Converse com cada moon
 

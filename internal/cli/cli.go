@@ -175,6 +175,10 @@ func (a *App) Run(args []string) int {
 		return a.memory(rest[1:])
 	case "roles":
 		return a.roles(rest[1:])
+	case "pause":
+		return a.pause(rest[1:], false)
+	case "resume":
+		return a.pause(rest[1:], true)
 	case "permission-mcp": // internal: claude starts it for approvals
 		return a.permissionMCP(rest[1:])
 	case "help":
@@ -224,7 +228,9 @@ Commands:
                               give the plan's ready streams to the free workers
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
-  roles status [--json]       show the streams and who works on them
+  roles status [--json]       show the streams and who works on them, pauses and alerts
+  pause <moon>                stop a moon now; it starts no turn until you resume it
+  resume <moon>               let a paused moon go on
   help                        show this help
 
 Flags:
