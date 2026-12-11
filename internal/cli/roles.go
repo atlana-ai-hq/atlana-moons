@@ -20,7 +20,7 @@ func (a *App) worktrees() *worktree.Manager {
 	return &worktree.Manager{Root: a.Env.Cwd, LookPath: a.Env.LookPath, Run: a.Env.Run}
 }
 
-// roles is `moons roles assign|distribute|done|release|status` (US-26, US-27): which worker works in
+// roles is `moons roles assign|distribute|integrate|done|release|status` (US-26, US-27, US-29): which worker works in
 // which git worktree. A running session sees a change on the moon's next turn.
 func (a *App) roles(args []string) int {
 	if len(args) > 0 {
@@ -31,13 +31,15 @@ func (a *App) roles(args []string) int {
 			return a.rolesRelease(args[1:])
 		case "distribute":
 			return a.rolesDistribute(args[1:])
+		case "integrate":
+			return a.rolesIntegrate(args[1:])
 		case "done":
 			return a.rolesDone(args[1:])
 		case "status":
 			return a.rolesStatus(args[1:])
 		}
 	}
-	a.errorf(i18n.T("usage: moons roles assign <moon> --stream <id> | distribute [--dry-run] | done <moon> | release <moon> | status [--json]"))
+	a.errorf(i18n.T("usage: moons roles assign <moon> --stream <id> | distribute [--dry-run] | integrate <moon> | done <moon> | release <moon> | status [--json]"))
 	return ExitInvalid
 }
 
@@ -157,6 +159,10 @@ func (a *App) rolesDistribute(args []string) int {
 func (a *App) pending(jobs []orchestrator.Job) {
 	for _, j := range jobs {
 		switch j.Status {
+		case orchestrator.Assigned:
+			if j.Report != nil && j.Report.Status != orchestrator.Pass {
+				fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s failed its check on %s: %s", j.ID, j.Report.CheckedAt.Local().Format("2006-01-02 15:04"), j.Report.Reason))
+			}
 		case orchestrator.Queued:
 			fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s is ready and waits for a free worker (no_free_worker)", j.ID))
 		case orchestrator.Waiting:

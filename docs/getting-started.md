@@ -109,7 +109,26 @@ moons roles done moon-a-ui         # its branch is merged: free the worker
 
 moons looks for the plan in `$ATLANA_PLAN_DIR`, the `.atlana/plan` pointer, `.plan/`, then `../<project>-plan/`. No model decides the order, and no turn starts by itself: send each worker a message. Its prompt already has the stream's part of the plan, which goes to its provider like the rest of the prompt.
 
-A stream can start once the streams it depends on are merged, because a new worktree starts from your current commit. Merge the worker's branch into your current branch, then run `roles done`. Streams whose tasks are all ticked in the plan also count as done. A dependency moons can't read blocks the stream, and `status` shows the text.
+A stream can start once the streams it depends on are merged, because a new worktree starts from the finished work. Merge the worker's branch into your current branch and run `roles done`, or let `roles integrate` check and merge it (next section). Streams whose tasks are all ticked in the plan also count as done. A dependency moons can't read blocks the stream, and `status` shows the text.
+
+### Check and merge a finished stream
+
+When a worker has committed its work, the orchestrator's model can compare it with the plan's spec:
+
+```bash
+moons roles integrate moon-a-ui   # check the stream, then merge it on moons/integrate
+git diff HEAD...moons/integrate   # review it
+git merge moons/integrate         # when you're happy with it
+```
+
+moons first merges the stream with the finished work, without touching your files, and reads the spec files the plan links for that stream (its `**Spec:**` lines, or the story's `## Spec` list). The orchestrator's model then answers pass or fail for each file. If all pass, the merge goes on the local branch `moons/integrate`, the worker is free, and new worktrees start from that branch plus your own commits. Nothing is ever pushed.
+
+Anything else is a fail: a conflict, a missing spec, an unclear answer, a known secret in the changes, or more than 200 KB to read. Then no branch changes, the worker keeps the stream, and `moons roles status` shows why. Fix it and run the command again, or merge the branch yourself and use `roles done`.
+
+- **A pass is a second opinion, not proof.** The model can be wrong, and it doesn't run your tests. Run them on `moons/integrate` before you merge it.
+- Each check costs tokens (see `moons usage`) and sends the changes and the spec files to the orchestrator's provider.
+- It needs git 2.38 or newer. Run it with your usual branch checked out, because that branch is merged in too.
+- If you squash `moons/integrate` into your branch, delete it afterwards with `git branch -D moons/integrate`.
 
 ### Let a watcher stop leaks
 
