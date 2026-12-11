@@ -13,6 +13,7 @@
     "endpoint": {"type": "string", "pattern": "^https?://[^\\s]+$"},
     "model": {"type": "string"},
     "lead": {"type": "boolean"},
+    "role": {"enum": ["worker", "orchestrator", "watcher"], "default": "worker"},
     "fallback": {
       "type": "array",
       "maxItems": 5,

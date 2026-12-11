@@ -19,5 +19,8 @@
   "moons": [
     "moon-x"
   ],
-  "ok": false
+  "ok": false,
+  "roles": {
+    "moon-x": "worker"
+  }
 }

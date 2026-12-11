@@ -1,0 +1,13 @@
+apiVersion: moons/v1
+name: moon-c-lead
+provider: claude
+role: orchestrator
+context:
+  max_tokens: 120000
+goals:
+  purpose: Reads the plan and hands work to the other moons.
+  tasks:
+    - Keep track of which work is ready
+    - Check finished work against the tech spec
+channels:
+  - "#frontend"

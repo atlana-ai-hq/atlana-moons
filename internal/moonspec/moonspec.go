@@ -45,8 +45,11 @@ type Moon struct {
 	Auth       string `yaml:"auth" json:"auth"`
 	Model      string `yaml:"model" json:"model,omitempty"`
 	// Endpoint is the OpenAI-compatible server of a `provider: local` moon (US-15).
-	Endpoint string   `yaml:"endpoint" json:"endpoint,omitempty"`
-	Lead     bool     `yaml:"lead" json:"lead,omitempty"`
+	Endpoint string `yaml:"endpoint" json:"endpoint,omitempty"`
+	Lead     bool   `yaml:"lead" json:"lead,omitempty"`
+	// Role is the moon's job as written in the file; read it through
+	// EffectiveRole, which applies the default. It doesn't depend on Lead.
+	Role     Role     `yaml:"role" json:"role,omitempty"`
 	Context  Context  `yaml:"context" json:"context"`
 	Goals    Goals    `yaml:"goals" json:"goals"`
 	Skills   []string `yaml:"skills" json:"skills,omitempty"`
@@ -59,6 +62,27 @@ type Moon struct {
 	Fallback []Fallback `yaml:"fallback" json:"fallback,omitempty"`
 	// Memory turns on Basalto session memory (atlana-basalto); nil means off.
 	Memory *Memory `yaml:"memory" json:"memory,omitempty"`
+}
+
+// Role is what a moon is for (US-24).
+type Role string
+
+const (
+	RoleWorker       Role = "worker"
+	RoleOrchestrator Role = "orchestrator"
+	RoleWatcher      Role = "watcher"
+)
+
+// CodeInvalidRole marks the issue for a role outside the enum.
+const CodeInvalidRole = "invalid_role"
+
+// EffectiveRole is the moon's role, worker when the file sets none. An
+// invalid role comes back as written, never as worker.
+func (m Moon) EffectiveRole() Role {
+	if m.Role == "" {
+		return RoleWorker
+	}
+	return m.Role
 }
 
 // Memory is a moon's Basalto memory: where it writes and what it may read.
@@ -241,6 +265,7 @@ type Loaded struct {
 type Issue struct {
 	File    string `json:"file"`
 	Field   string `json:"field,omitempty"`
+	Code    string `json:"code,omitempty"` // stable id, for issues that have one
 	Message string `json:"message"`
 }
 
@@ -391,6 +416,11 @@ func decode(file string, sch *jsonschema.Schema, out any, res *Result) bool {
 		var ve *jsonschema.ValidationError
 		if errors.As(err, &ve) {
 			for _, leaf := range leaves(ve) {
+				if sch == moonSch && slices.Equal(leaf.InstanceLocation, []string{"role"}) {
+					res.Issues = append(res.Issues, Issue{File: file, Field: "role", Code: CodeInvalidRole,
+						Message: i18n.T("invalid role: use worker, orchestrator or watcher, or leave it out for worker")})
+					continue
+				}
 				res.add(file, strings.Join(leaf.InstanceLocation, "."), leaf.ErrorKind.LocalizedString(printer))
 			}
 		} else {
