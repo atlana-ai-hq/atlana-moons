@@ -232,6 +232,11 @@ func (a *App) rolesStatus(args []string) int {
 	if !ok {
 		return ExitError
 	}
+	res, ok := a.load(a.roots(""))
+	if !ok {
+		return ExitError
+	}
+	paused, alerts, aerr := a.watched(res.Moons)
 	p, perr := a.plan() // a broken plan must not hide the worktrees
 	jobs, err := a.engine().Jobs(p)
 	if err != nil {
@@ -257,16 +262,18 @@ func (a *App) rolesStatus(args []string) int {
 		rows = append(rows, r)
 	}
 	code := ExitOK
-	if perr != nil {
-		a.errorf(perr.Error())
-		code = ExitError
+	for _, err := range []error{perr, aerr} {
+		if err != nil {
+			a.errorf(err.Error())
+			code = ExitError
+		}
 	}
 	if *asJSON {
 		name := ""
 		if len(orchestrators) == 1 {
 			name = orchestrators[0]
 		}
-		a.printJSON(map[string]any{"orchestrator": name, "jobs": rows, "done": done})
+		a.printJSON(map[string]any{"orchestrator": name, "jobs": rows, "done": done, "paused": paused, "alerts": alerts})
 		return code
 	}
 	if len(rows) == 0 {
@@ -283,6 +290,7 @@ func (a *App) rolesStatus(args []string) int {
 	if done > 0 {
 		fmt.Fprintln(a.Stdout, i18n.Sprintf("%d stream(s) done", done))
 	}
+	a.printWatched(paused, alerts)
 	for _, r := range rows {
 		if r.Error != "" {
 			a.errorf(r.Error)

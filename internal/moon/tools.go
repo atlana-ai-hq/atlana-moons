@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/watch"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -168,8 +169,10 @@ func (m *Moon) denied(err error) {
 func (m *Moon) onToolEvent(e provider.Event) {
 	switch e.Kind {
 	case provider.EventToolCall:
+		m.watch(watch.Call, i18n.Sprintf("a call to %s", e.Tool.Name), e.Tool.Input)
 		m.emit(Event{Kind: EventToolCall, Tool: e.Tool})
 	case provider.EventToolResult:
+		m.watch(watch.Result, i18n.Sprintf("the result of %s", e.Tool.Name), e.Tool.Output)
 		m.emit(Event{Kind: EventToolResult, Tool: e.Tool})
 	case provider.EventWarning:
 		m.emit(Event{Kind: EventWarning, Text: e.Text})
@@ -185,6 +188,7 @@ func (m *Moon) onToolEvent(e provider.Event) {
 			m.denied(err)
 			return
 		}
+		m.watchPermission(orig)
 		var once sync.Once
 		perm := &provider.Permission{Tool: orig.Tool, Summary: orig.Summary, Done: orig.Done}
 		perm.Reply = func(allow bool) {
