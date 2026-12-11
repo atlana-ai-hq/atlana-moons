@@ -127,6 +127,10 @@ func TestServe(t *testing.T) {
 	if di, _ := os.Stat(filepath.Dir(path)); di.Mode().Perm() != 0o700 {
 		t.Errorf("folder mode %v", di.Mode())
 	}
+	// The socket accepts connections a moment before serve prints its message.
+	for i := 0; i < 300 && !strings.Contains(s.out.String(), "serving 1 moons"); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
 	if !strings.Contains(s.out.String(), "serving 1 moons") {
 		t.Errorf("stdout %q", s.out.String())
 	}
