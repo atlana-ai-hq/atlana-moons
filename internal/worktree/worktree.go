@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -85,7 +86,7 @@ func (m *Manager) path(id string) string { return filepath.Join(m.state(), "work
 func Branch(stream string) string { return "moons/stream-" + stream }
 
 // Add gives moon a worktree for stream, on the stream's branch: a new one
-// from the current commit, or the one an earlier assignment left.
+// from the finished work (see start), or the one an earlier assignment left.
 func (m *Manager) Add(ctx context.Context, moon, stream string) (Assignment, error) {
 	if !streamRe.MatchString(stream) {
 		return Assignment{}, &Error{CodeCreateFailed, i18n.Sprintf("stream id %q must be lowercase letters, digits and dashes", stream)}
@@ -117,9 +118,11 @@ func (m *Manager) Add(ctx context.Context, moon, stream string) (Assignment, err
 	}
 	a := Assignment{V: 1, ID: "wt_" + hex.EncodeToString(rnd[:]), Moon: moon, StreamID: stream, Branch: branch, CreatedAt: now().UTC(), Status: Active}
 	a.Path = m.path(a.ID)
-	if a.Base, err = m.git(ctx, m.Root, "rev-parse", "--verify", "HEAD^{commit}"); err != nil {
+	start, err := m.start(ctx)
+	if err != nil {
 		return Assignment{}, wrap(CodeCreateFailed, err)
 	}
+	a.Base = start
 	a.Dir = filepath.Join(a.Path, filepath.FromSlash(prefix))
 	// Keep the worktrees out of the main checkout's `git status`.
 	if err := store.ReplaceFile(m.state(), "worktrees/.gitignore", []byte("*\n")); err != nil {
@@ -127,14 +130,14 @@ func (m *Manager) Add(ctx context.Context, moon, stream string) (Assignment, err
 	}
 	_, err = m.git(ctx, m.Root, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	isNew := err != nil
-	if !isNew { // work that isn't in the main checkout yet counts as this stream's
-		if base, err := m.git(ctx, m.Root, "merge-base", "HEAD", "refs/heads/"+branch); err == nil {
+	if !isNew { // work that isn't merged yet counts as this stream's
+		if base, err := m.git(ctx, m.Root, "merge-base", start, "refs/heads/"+branch); err == nil {
 			a.Base = base
 		}
 	}
 	args := []string{"worktree", "add", a.Path, branch}
 	if isNew {
-		args = []string{"worktree", "add", "-b", branch, a.Path, "HEAD"}
+		args = []string{"worktree", "add", "-b", branch, a.Path, start}
 	}
 	if _, err := m.git(ctx, m.Root, args...); err != nil {
 		return Assignment{}, wrap(CodeCreateFailed, err)
@@ -179,27 +182,16 @@ func (m *Manager) Active(ctx context.Context, moon string) (a Assignment, ok boo
 }
 
 // Finish ends moon's assignment once its work is in the main checkout's
-// current branch, where the next worktrees start (US-27). It refuses when the
-// branch has no commits of its own, or they aren't merged.
+// current branch or on the integration branch, where the next worktrees start
+// (US-27, US-29). It refuses when the branch has no commits of its own, or
+// they aren't merged.
 func (m *Manager) Finish(ctx context.Context, moon string) (Assignment, error) {
-	a, ok, err := m.Active(ctx, moon)
+	a, tip, err := m.ready(ctx, moon)
 	if err != nil {
 		return a, err
 	}
-	if !ok {
-		return a, &Error{CodeMissing, i18n.Sprintf("%s has no worktree", moon)}
-	}
-	if head, err := m.git(ctx, a.Path, "symbolic-ref", "--quiet", "HEAD"); err != nil || head != "refs/heads/"+a.Branch {
-		return a, &Error{CodeNotMerged, i18n.Sprintf("%s isn't on branch %s, so its work may be elsewhere", a.Path, a.Branch)}
-	}
-	tip, err := m.git(ctx, m.Root, "rev-parse", "--verify", "refs/heads/"+a.Branch)
-	if err != nil {
-		return a, wrap(CodeNotMerged, err)
-	}
-	if tip == a.Base {
-		return a, &Error{CodeNotMerged, i18n.Sprintf("branch %s has no commits yet", a.Branch)}
-	}
-	if _, err := m.git(ctx, m.Root, "merge-base", "--is-ancestor", tip, "HEAD"); err != nil {
+	done := m.integration(ctx)
+	if !m.ancestor(ctx, tip, "HEAD") && (done == "" || !m.ancestor(ctx, tip, done)) {
 		return a, &Error{CodeNotMerged, i18n.Sprintf("branch %s isn't merged into the project's current branch. If you squashed or rebased it, tick its tasks in the plan and run `moons roles release %s`", a.Branch, moon)}
 	}
 	return m.Remove(ctx, moon)
@@ -343,11 +335,17 @@ func (m *Manager) git(ctx context.Context, dir string, args ...string) (string, 
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		if msg := strings.TrimSpace(string(exit.Stderr)); msg != "" {
-			err = errors.New(msg)
+			err = fmt.Errorf("%s%w", msg, quiet{exit})
 		}
 	}
 	return strings.TrimRight(string(out), "\r\n"), err
 }
+
+// quiet keeps an exit error reachable by errors.As without its text.
+type quiet struct{ *exec.ExitError }
+
+func (quiet) Error() string   { return "" }
+func (q quiet) Unwrap() error { return q.ExitError }
 
 // wrap gives err a code, unless it has one.
 func wrap(code string, err error) error {

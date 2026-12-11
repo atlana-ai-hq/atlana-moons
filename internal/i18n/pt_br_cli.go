@@ -61,6 +61,8 @@ Commands:
                               give a worker its own git worktree for a stream
   roles distribute [--dry-run]
                               give the plan's ready streams to the free workers
+  roles integrate <moon>      check a worker's stream against the spec and merge it
+                              on the local branch moons/integrate
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
   roles status [--json]       show the streams and who works on them, pauses and alerts
@@ -104,6 +106,8 @@ Comandos:
                               dá a um worker um worktree git próprio para um stream
   roles distribute [--dry-run]
                               dá os streams prontos do plano aos workers livres
+  roles integrate <moon>      confere o stream de um worker com a spec e mescla
+                              no branch local moons/integrate
   roles done <moon>           libera um worker cujo stream já foi mesclado
   roles release <moon>        remove o worktree de um worker e mantém o branch
   roles status [--json]       mostra os streams e quem trabalha neles, pausas e alertas

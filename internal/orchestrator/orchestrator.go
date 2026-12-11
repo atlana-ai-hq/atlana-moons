@@ -44,6 +44,7 @@ type Job struct {
 	Worktree  string   `json:"worktree_id,omitempty"`
 	Branch    string   `json:"branch,omitempty"`
 	Path      string   `json:"path,omitempty"`
+	Report    *Report  `json:"report,omitempty"` // the last check, of an assigned job (US-29)
 }
 
 // Engine works on the project at Root.
@@ -68,6 +69,13 @@ type doneJob struct {
 }
 
 func (e *Engine) state() string { return filepath.Join(e.Root, ".moons", "state") }
+
+func (e *Engine) now() time.Time {
+	if e.Now != nil {
+		return e.Now().UTC()
+	}
+	return time.Now().UTC()
+}
 
 func (e *Engine) load() (queue, error) {
 	q := queue{V: 1}
@@ -109,6 +117,7 @@ func (e *Engine) Jobs(p *plan.Plan) ([]Job, error) {
 	}
 	var out []Job
 	assign := func(j *Job, t worktree.Assignment) {
+		j.Report = e.LastReport(t.StreamID)
 		j.Status, j.Worker, j.Worktree, j.Branch, j.Path = Assigned, t.Moon, t.ID, t.Branch, t.Path
 	}
 	if p != nil {
@@ -190,13 +199,9 @@ func (e *Engine) Done(ctx context.Context, worker string) (worktree.Assignment, 
 	if err != nil {
 		return t, err
 	}
-	now := time.Now
-	if e.Now != nil {
-		now = e.Now
-	}
 	q.V = 1
 	q.Jobs = slices.DeleteFunc(q.Jobs, func(j doneJob) bool { return j.ID == t.StreamID })
-	q.Jobs = append(q.Jobs, doneJob{ID: t.StreamID, Status: Done, Worker: worker, UpdatedAt: now().UTC()})
+	q.Jobs = append(q.Jobs, doneJob{ID: t.StreamID, Status: Done, Worker: worker, UpdatedAt: e.now()})
 	b, err := json.MarshalIndent(q, "", "  ")
 	if err == nil {
 		err = store.ReplaceFile(e.state(), queueFile, append(b, '\n'))

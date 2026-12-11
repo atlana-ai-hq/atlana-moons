@@ -109,9 +109,28 @@ moons roles done moon-a-ui         # o branch foi mesclado: libera o worker
 
 O moons procura o plano em `$ATLANA_PLAN_DIR`, no ponteiro `.atlana/plan`, em `.plan/` e depois em `../<projeto>-plan/`. Nenhum modelo decide a ordem e nenhum turno começa sozinho: mande uma mensagem a cada worker. O prompt dele já traz a parte do plano sobre o stream, que vai para o provedor como o resto do prompt.
 
-Um stream pode começar quando os streams de que ele depende foram mesclados, porque um worktree novo parte do seu commit atual. Mescle o branch do worker no seu branch atual e rode `roles done`. Streams com todas as tarefas marcadas no plano também contam como concluídos. Uma dependência que o moons não consegue ler bloqueia o stream, e o `status` mostra o texto.
+Um stream pode começar quando os streams de que ele depende foram mesclados, porque um worktree novo parte do trabalho concluído. Mescle o branch do worker no seu branch atual e rode `roles done`, ou deixe o `roles integrate` conferir e mesclar (próxima seção). Streams com todas as tarefas marcadas no plano também contam como concluídos. Uma dependência que o moons não consegue ler bloqueia o stream, e o `status` mostra o texto.
 
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
+### Confira e mescle um stream pronto
+
+Quando um worker já fez commit do trabalho, o modelo do orquestrador pode compará-lo com a spec do plano:
+
+```bash
+moons roles integrate moon-a-ui   # confere o stream e mescla em moons/integrate
+git diff HEAD...moons/integrate   # revise
+git merge moons/integrate         # quando estiver satisfeito
+```
+
+Primeiro o moons mescla o stream com o trabalho concluído, sem mexer nos seus arquivos, e lê as specs que o plano aponta para o stream (as linhas `**Spec:**`, ou a lista `## Spec` da história). Depois o modelo do orquestrador responde se passa ou não em cada arquivo. Se passar em todos, a mesclagem vai para o branch local `moons/integrate`, o worker fica livre, e worktrees novos partem desse branch mais os seus commits. Nada é enviado ao remoto.
+
+Qualquer outra coisa é uma falha: um conflito, uma spec que falta, uma resposta que não é clara, um segredo conhecido nas mudanças ou mais de 200 KB para ler. Nesse caso nenhum branch muda, o worker continua com o stream e `moons roles status` mostra o motivo. Corrija e rode o comando de novo, ou mescle o branch você mesmo e use `roles done`.
+
+- **Passar é uma segunda opinião, não uma prova.** O modelo pode errar e não roda os seus testes. Rode-os em `moons/integrate` antes de mesclar.
+- Cada conferência gasta tokens (veja `moons usage`) e envia as mudanças e as specs ao provedor do orquestrador.
+- É preciso git 2.38 ou mais novo. Rode com o seu branch de sempre ativo, porque ele também entra na mesclagem.
+- Se você fizer squash de `moons/integrate` no seu branch, apague-o depois com `git branch -D moons/integrate`.
+
 ### Deixe um watcher barrar vazamentos
 
 Adicione um moon com `role: watcher` e o moons verifica os outros enquanto trabalham. Quem verifica são regras fixas, não um modelo, então não gasta tokens. Você ainda pode conversar com o watcher como com qualquer outro moon.
