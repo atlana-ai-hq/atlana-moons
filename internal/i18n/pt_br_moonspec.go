@@ -27,7 +27,7 @@ func init() {
 		"%d error(s)":                                              "%d erro(s)",
 		"project moons folder (default ./.moons)":                  "pasta de moons do projeto (padrão ./.moons)",
 		"no moons found (create .moons/moons/<name>/moon.yaml)":    "nenhum moon encontrado (crie .moons/moons/<nome>/moon.yaml)",
-		"NAME\tSOURCE\tPROVIDER\tSTATUS":                           "NOME\tORIGEM\tPROVEDOR\tESTADO",
+		"NAME\tSOURCE\tROLE\tPROVIDER\tSTATUS":                     "NOME\tORIGEM\tPAPEL\tPROVEDOR\tESTADO",
 		"%s (overrides global)":                                    "%s (substitui o global)",
 		"some moons are invalid; run `moons validate` for details": "alguns moons são inválidos; rode `moons validate` para ver os detalhes",
 		"global":                                 "global",

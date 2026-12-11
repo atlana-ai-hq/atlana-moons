@@ -2,6 +2,7 @@
   {
     "name": "moon-a",
     "source": "project",
+    "role": "worker",
     "provider": "claude",
     "status": "valid",
     "dir": "$CWD/.moons/moons/moon-a",
@@ -10,6 +11,7 @@
   {
     "name": "moon-g",
     "source": "global",
+    "role": "worker",
     "provider": "claude",
     "status": "valid",
     "dir": "$GLOBAL/moons/moon-g"

@@ -1,0 +1,5 @@
+ok: 4 moon(s) valid
+  moon-a (worker, claude, project)
+  moon-g (worker, claude, global)
+  moon-o (orchestrator, claude, project)
+  moon-w (watcher, claude, project)

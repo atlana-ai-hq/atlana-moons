@@ -1,0 +1,16 @@
+{
+  "issues": [],
+  "moons": [
+    "moon-a",
+    "moon-g",
+    "moon-o",
+    "moon-w"
+  ],
+  "ok": true,
+  "roles": {
+    "moon-a": "worker",
+    "moon-g": "worker",
+    "moon-o": "orchestrator",
+    "moon-w": "watcher"
+  }
+}

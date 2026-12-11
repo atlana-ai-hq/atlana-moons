@@ -190,8 +190,18 @@ func TestMissingRootIsSkipped(t *testing.T) {
 
 func TestExamplesAreValid(t *testing.T) {
 	res := load(t, Root{filepath.Join("..", "..", "examples"), SourcePath})
-	if !res.OK() || len(res.Moons) != 2 {
+	if !res.OK() {
 		t.Errorf("examples/: %v", res.Issues)
+	}
+	// One moon per role, plus one that leaves the role out.
+	want := map[string]Role{"moon-a-ui": RoleWorker, "moon-b-dev": RoleWorker, "moon-c-lead": RoleOrchestrator, "moon-d-watch": RoleWatcher}
+	if len(res.Moons) != len(want) {
+		t.Errorf("examples/ has %d moons, want %d", len(res.Moons), len(want))
+	}
+	for _, m := range res.Moons {
+		if got := m.Moon.EffectiveRole(); got != want[m.Moon.Name] {
+			t.Errorf("%s: role %q, want %q", m.Moon.Name, got, want[m.Moon.Name])
+		}
 	}
 }
 

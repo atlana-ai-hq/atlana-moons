@@ -90,3 +90,34 @@ func TestLs(t *testing.T) {
 		t.Errorf("empty ls: %q", out)
 	}
 }
+
+func TestRolesInValidateAndLs(t *testing.T) {
+	env := moonsEnv(t)
+	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{
+		"moons/moon-o/moon.yaml": moonFile("moon-o", "m") + "role: orchestrator\n",
+		"moons/moon-w/moon.yaml": moonFile("moon-w", "m") + "role: watcher\n",
+	})
+	code, out, _ := run(env, "validate")
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	golden(t, "validate-roles", clean(env, out))
+	_, js, _ := run(env, "validate", "--json")
+	golden(t, "validate-roles.json", clean(env, js))
+	_, out, _ = run(env, "ls")
+	golden(t, "ls-roles", clean(env, out))
+}
+
+func TestValidateInvalidRole(t *testing.T) {
+	env := moonsEnv(t)
+	put(t, filepath.Join(env.Cwd, "bad"), map[string]string{
+		"moons/x/moon.yaml": moonFile("moon-x", "m") + "role: boss\n",
+	})
+	code, out, _ := run(env, "validate", "bad")
+	if code != ExitInvalid {
+		t.Fatalf("exit %d, want %d", code, ExitInvalid)
+	}
+	golden(t, "validate-invalid-role", clean(env, out))
+	_, js, _ := run(env, "validate", "--json", "bad")
+	golden(t, "validate-invalid-role.json", clean(env, js))
+}

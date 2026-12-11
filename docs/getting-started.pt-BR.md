@@ -62,6 +62,8 @@ moons validate   # sai com código 2 e lista cada problema como arquivo:campo: m
 moons ls
 ```
 
+Um moon também pode definir `role:` (papel) como `worker` (o padrão), `orchestrator` ou `watcher`. O `moons validate` confere o valor e o `moons ls` mostra; o moons ainda não limita o que um moon pode fazer pelo papel.
+
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
 
 ## 3. Converse com cada moon

@@ -1,0 +1,13 @@
+apiVersion: moons/v1
+name: moon-d-watch
+provider: claude
+role: watcher
+context:
+  max_tokens: 60000
+goals:
+  purpose: Watches the other moons for trouble.
+  tasks:
+    - Report leaked secrets and dangerous commands
+    - Report failing tests and high token use
+channels:
+  - "#frontend"
