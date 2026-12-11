@@ -241,6 +241,7 @@ memory:
 | `moons usage [--since 7d] [--by moon\|channel\|group\|model]` | Show tokens used |
 | `moons memory [--json]` | Show each moon's Basalto memory and how its model reads it |
 | `moons roles assign <moon> --stream <id>` | Give a worker its own git worktree (`roles status`, `roles release <moon>`) |
+| `moons roles distribute [--dry-run]` | Give a plan's ready streams to the free workers (`roles done <moon>` when one is merged) |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH |
 
 Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for the full list.
