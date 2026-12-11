@@ -74,9 +74,12 @@ func (m *Moon) EndBudget() {
 }
 
 // CheckBudget returns a budget_exceeded error when the moon must not make
-// another model call. Work done outside the moon's own turns (group turns,
+// another model call, or that it is paused (US-28). Work done outside the moon's own turns (group turns,
 // US-13) checks it first.
 func (m *Moon) CheckBudget() error {
+	if err := m.paused(); err != nil {
+		return err
+	}
 	if err := m.meter.Check(); err != nil {
 		return err
 	}
@@ -101,5 +104,6 @@ func (m *Moon) Charge(u provider.Usage) {
 	m.usage.CostUSD += u.CostUSD
 	m.mu.Unlock()
 	m.meter.Add(u)
+	m.watchTokens(u.In + u.Out)
 	m.saveState()
 }

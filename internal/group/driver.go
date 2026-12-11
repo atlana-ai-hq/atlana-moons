@@ -26,6 +26,13 @@ type Budget interface {
 	Charge(u provider.Usage)
 }
 
+// Watched is a Budget that can also stop its moon and check what it says
+// (*moon.Moon, US-28).
+type Watched interface {
+	Guard(ctx context.Context) (context.Context, context.CancelFunc)
+	WatchReply(text string) string
+}
+
 // Name implements Member.
 func (d DriverMember) Name() string { return d.Spec.Name }
 
@@ -40,7 +47,14 @@ func (d DriverMember) Ask(ctx context.Context, prompt string, delta func(string)
 		}
 		defer func() { d.Budget.Charge(usage) }()
 	}
-	return d.ask(ctx, prompt, delta)
+	w, ok := d.Budget.(Watched)
+	if !ok {
+		return d.ask(ctx, prompt, delta)
+	}
+	ctx, done := w.Guard(ctx)
+	defer done()
+	text, usage, err = d.ask(ctx, prompt, delta)
+	return w.WatchReply(text), usage, err
 }
 
 func (d DriverMember) ask(ctx context.Context, prompt string, delta func(string)) (string, provider.Usage, error) {
