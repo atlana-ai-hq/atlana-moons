@@ -66,7 +66,11 @@ func TestUserApprovalsRejectBadMAC(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := f.Scripts["x"]
-			r.MAC = "00" + r.MAC[2:]
+			c := "0"
+			if r.MAC[0] == '0' { // the MAC is random: always change it
+				c = "1"
+			}
+			r.MAC = c + r.MAC[1:]
 			f.Scripts["x"] = r
 			b, _ = json.Marshal(f)
 			if err := os.WriteFile(lock, b, 0o600); err != nil {
