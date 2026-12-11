@@ -59,7 +59,7 @@ func (a *App) validate(args []string) int {
 		return ExitError
 	}
 	if *asJSON {
-		a.printJSON(map[string]any{"ok": res.OK(), "moons": names(res), "issues": orEmpty(res.Issues)})
+		a.printJSON(map[string]any{"ok": res.OK(), "moons": names(res), "roles": roles(res), "issues": orEmpty(res.Issues)})
 	} else {
 		for _, is := range res.Issues {
 			fmt.Fprintln(a.Stdout, is.String())
@@ -67,7 +67,7 @@ func (a *App) validate(args []string) int {
 		if res.OK() {
 			fmt.Fprintln(a.Stdout, i18n.Sprintf("ok: %d moon(s) valid", len(res.Moons)))
 			for _, m := range res.Moons {
-				fmt.Fprintf(a.Stdout, "  %s (%s, %s)\n", m.Moon.Name, m.Moon.Provider, i18n.T(string(m.Source)))
+				fmt.Fprintf(a.Stdout, "  %s (%s, %s, %s)\n", m.Moon.Name, m.Moon.EffectiveRole(), m.Moon.Provider, i18n.T(string(m.Source)))
 			}
 		} else {
 			fmt.Fprintln(a.Stdout, i18n.Sprintf("%d error(s)", len(res.Issues)))
@@ -83,6 +83,15 @@ func names(res *moonspec.Result) []string {
 	out := []string{}
 	for _, m := range res.Moons {
 		out = append(out, m.Moon.Name)
+	}
+	return out
+}
+
+// roles maps each moon's name to its role.
+func roles(res *moonspec.Result) map[string]moonspec.Role {
+	out := map[string]moonspec.Role{}
+	for _, m := range res.Moons {
+		out[m.Moon.Name] = m.Moon.EffectiveRole()
 	}
 	return out
 }
@@ -118,6 +127,7 @@ func (a *App) ls(args []string) int {
 	type row struct {
 		Name      string `json:"name"`
 		Source    string `json:"source"`
+		Role      string `json:"role"`
 		Provider  string `json:"provider"`
 		Status    string `json:"status"`
 		Dir       string `json:"dir"`
@@ -129,7 +139,7 @@ func (a *App) ls(args []string) int {
 		if !m.Valid {
 			st = "invalid"
 		}
-		rows = append(rows, row{m.Moon.Name, string(m.Source), m.Moon.Provider, st, m.Dir, m.Overrides})
+		rows = append(rows, row{m.Moon.Name, string(m.Source), string(m.Moon.EffectiveRole()), m.Moon.Provider, st, m.Dir, m.Overrides})
 	}
 	if *asJSON {
 		a.printJSON(rows)
@@ -140,13 +150,13 @@ func (a *App) ls(args []string) int {
 		return ExitOK
 	}
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, i18n.T("NAME\tSOURCE\tPROVIDER\tSTATUS"))
+	fmt.Fprintln(tw, i18n.T("NAME\tSOURCE\tROLE\tPROVIDER\tSTATUS"))
 	for _, r := range rows {
 		src := i18n.T(r.Source)
 		if r.Overrides != "" {
 			src = i18n.Sprintf("%s (overrides global)", src)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Name, src, r.Provider, i18n.T(r.Status))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.Name, src, r.Role, r.Provider, i18n.T(r.Status))
 	}
 	tw.Flush()
 	if !res.OK() {

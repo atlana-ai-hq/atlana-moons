@@ -62,6 +62,8 @@ moons validate   # exit 2 lists every problem as file:field: message
 moons ls
 ```
 
+A moon can also set `role:` to `worker` (the default), `orchestrator` or `watcher`. `moons validate` checks it and `moons ls` shows it; moons doesn't limit what a moon can do by role yet.
+
 [docs/manual-test.md](manual-test.md) checks every feature step by step. [examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
 
 ## 3. Talk to each moon
