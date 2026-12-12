@@ -182,3 +182,19 @@ func TestNewFromFlagsRole(t *testing.T) {
 		t.Fatalf("no --role wrote a role: %s\n%s", out, b)
 	}
 }
+
+// The second shared case with atlana: --role gives the same bytes as
+// testdata/new-moon/hello-worker.yaml there.
+func TestNewFromFlagsRoleGolden(t *testing.T) {
+	env := flagsEnv(t)
+	args := append([]string{"new"}, goldenArgs...)
+	args[1] = "hello-worker"
+	if code, _, e := newRun(env, noTUI(t), append(args, "--role", "worker")...); code != ExitOK {
+		t.Fatal(e)
+	}
+	got, _ := os.ReadFile(filepath.Join(env.Cwd, ".moons", "moons", "hello-worker", "moon.yaml"))
+	want, _ := os.ReadFile(filepath.Join("testdata", "new-moon", "hello-worker.yaml"))
+	if string(got) != string(want) {
+		t.Fatalf("moon.yaml differs from the golden file:\n%s\nwant:\n%s", got, want)
+	}
+}
