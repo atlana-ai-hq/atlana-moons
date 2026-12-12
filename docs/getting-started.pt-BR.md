@@ -62,7 +62,7 @@ moons validate   # sai com código 2 e lista cada problema como arquivo:campo: m
 moons ls
 ```
 
-Um moon também pode definir `role:` (papel) como `worker` (o padrão), `orchestrator` ou `watcher`. O `moons validate` confere o valor e o `moons ls` mostra.
+Um moon também pode definir `role:` (papel) como `worker` (o padrão), `orchestrator` ou `watcher`. O `moons validate` confere o valor e o `moons ls` mostra. O assistente do `moons new` pergunta o papel (worker, a menos que você escolha outro), e `moons new <nome> --role <papel>` define pela linha de comando.
 
 Quando o arquivo define um papel, o moon só pode usar os scripts e as ferramentas MCP marcados como sem alterações; o resto é recusado com `role_denied`, e você não consegue aprovar. A exceção é um worker com o próprio worktree do git (abaixo). Um moon sem `role:` não tem limites.
 

@@ -1,6 +1,7 @@
 apiVersion: moons/v1
 name: moon-a-ui
 provider: claude
+role: worker
 context:
   max_tokens: 60000
   compact_at: 0.8
