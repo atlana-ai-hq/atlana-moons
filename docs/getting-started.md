@@ -62,7 +62,7 @@ moons validate   # exit 2 lists every problem as file:field: message
 moons ls
 ```
 
-A moon can also set `role:` to `worker` (the default), `orchestrator` or `watcher`. `moons validate` checks it and `moons ls` shows it.
+A moon can also set `role:` to `worker` (the default), `orchestrator` or `watcher`. `moons validate` checks it and `moons ls` shows it. The `moons new` wizard asks for it (worker unless you choose otherwise), and `moons new <name> --role <role>` sets it from the command line.
 
 Once the file sets a role, the moon may use only the scripts and MCP tools marked as changing nothing; everything else is refused with `role_denied`, and you can't approve it. The exception is a worker with its own git worktree (below). A moon without `role:` isn't limited.
 

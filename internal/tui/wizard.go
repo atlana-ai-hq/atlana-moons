@@ -52,11 +52,24 @@ const (
 	stepModel
 	stepFallback // optional backup models (US-22)
 	stepPurpose
+	stepRole // US-31
 	stepTasks
 	stepChannels
 	stepBudget
 	stepReview
 )
+
+// roleChoices are the role step's options (US-31). Worker comes first: it is
+// the default, and what a moon without a role is treated as.
+var roleChoices = []struct {
+	role        moonspec.Role
+	label, help string
+}{
+	{moonspec.RoleWorker, "worker", "does the work; writes only in its own worktree"},
+	{moonspec.RoleOrchestrator, "orchestrator", "hands out streams and checks the results"},
+	{moonspec.RoleWatcher, "watcher", "watches the other moons and pauses one that leaks a secret"},
+	{"", "no role", "no limits, as before roles"},
+}
 
 // defaultMaxTokens is the context window a new moon starts with.
 const defaultMaxTokens = 100000
@@ -71,6 +84,7 @@ type Wizard struct {
 	step      wizStep
 	text      map[wizStep]string // answers to text steps, kept when going back
 	provider  int
+	role      int // index in roleChoices; 0, worker, by default
 	channels  map[int]bool
 	sel       int // picker cursor
 	in        textinput.Model
@@ -142,6 +156,8 @@ func (w *Wizard) enter(s wizStep) {
 		w.sel = w.provider
 	case stepChannels:
 		w.sel = 0
+	case stepRole:
+		w.sel = w.role
 	}
 	if w.isText(s) {
 		w.in.SetValue(w.text[s])
@@ -180,10 +196,13 @@ func (w *Wizard) Key(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	switch w.step {
-	case stepProvider, stepChannels:
+	case stepProvider, stepChannels, stepRole:
 		n := len(w.providers)
-		if w.step == stepChannels {
+		switch w.step {
+		case stepChannels:
 			n = len(w.cfg.Channels)
+		case stepRole:
+			n = len(roleChoices)
 		}
 		switch k {
 		case "up":
@@ -260,6 +279,8 @@ func (w *Wizard) next() {
 			return
 		}
 		w.provider = w.sel
+	case stepRole:
+		w.role = w.sel
 	case stepReview:
 		w.save(false)
 		return
@@ -271,6 +292,7 @@ func (w *Wizard) next() {
 // flags of `moons new <name>` (US-20). Both go through BuildMoon.
 type Answers struct {
 	Name, Provider, Auth, Endpoint, Model, Purpose string
+	Role                                           string // "" for no role (US-31)
 	Tasks, Channels                                []string
 	Fallback                                       []string // "provider" or "provider/model" (US-22)
 	Budget, MaxTokens                              int      // 0: no budget; default context window
@@ -297,6 +319,7 @@ func BuildMoon(a Answers) moonspec.Moon {
 			m.Goals.Tasks = append(m.Goals.Tasks, t)
 		}
 	}
+	m.Role = moonspec.Role(a.Role)
 	m.Channels = append(m.Channels, a.Channels...)
 	if a.Budget > 0 {
 		m.Budget.MaxTokensPerSession = a.Budget
@@ -310,7 +333,7 @@ func BuildMoon(a Answers) moonspec.Moon {
 func (w *Wizard) Moon() moonspec.Moon {
 	a := Answers{Name: w.text[stepName], Model: w.text[stepModel], Purpose: w.text[stepPurpose],
 		Endpoint: w.text[stepEndpoint], Tasks: strings.Split(w.text[stepTasks], ";"),
-		Fallback: strings.Split(w.text[stepFallback], ";")}
+		Fallback: strings.Split(w.text[stepFallback], ";"), Role: string(roleChoices[w.role].role)}
 	if w.provider < len(w.providers) {
 		a.Provider, a.Auth = w.providers[w.provider].Provider, w.providers[w.provider].Auth
 	}
@@ -356,6 +379,7 @@ var stepTitles = map[wizStep]string{
 	stepModel:    "Model",
 	stepFallback: "Backup models",
 	stepPurpose:  "Purpose",
+	stepRole:     "Role",
 	stepTasks:    "Tasks",
 	stepChannels: "Channels",
 	stepBudget:   "Budget",
@@ -368,6 +392,7 @@ var stepHelp = map[wizStep]string{
 	stepModel:    "leave empty to use the provider's default",
 	stepFallback: "optional, tried when the model fails: provider/model separated by ;, e.g. opencode/ollama/qwen3:8b; claude",
 	stepPurpose:  "one line: what this moon is for",
+	stepRole:     "a role limits the moon to its job; ↑/↓ to choose",
 	stepTasks:    "what it does, separated by ;",
 	stepBudget:   "max tokens per session; empty means no limit",
 	stepChannels: "Space picks; none is fine",
@@ -408,6 +433,12 @@ func (w *Wizard) Lines(width int) []string {
 		}
 	case stepChannels:
 		out = append(out, pickerRows(w.cfg.Channels, w.sel, true, w.channels, width)...)
+	case stepRole:
+		opts := make([]string, len(roleChoices))
+		for i, c := range roleChoices {
+			opts[i] = i18n.T(c.label) + "  " + i18n.T(c.help)
+		}
+		out = append(out, pickerRows(opts, w.sel, false, nil, width)...)
 	case stepReview:
 		b, _ := moonspec.Marshal(w.Moon())
 		for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {

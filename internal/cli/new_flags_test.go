@@ -154,3 +154,31 @@ func TestNewFromFlagsOpenRouter(t *testing.T) {
 		t.Fatalf("validate exit %d: %s", code, out)
 	}
 }
+
+// US-31: --role sets the role; a bad one writes nothing.
+func TestNewFromFlagsRole(t *testing.T) {
+	env := flagsEnv(t)
+	code, out, e := newRun(env, noTUI(t), "new", "w1", "--json", "--provider", "claude", "--purpose", "p", "--task", "t", "--role", "watcher")
+	if code != ExitOK || !strings.Contains(out, `"role":"watcher"`) {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	var res struct{ Path string }
+	_ = json.Unmarshal([]byte(out), &res)
+	if b, _ := os.ReadFile(res.Path); !strings.Contains(string(b), "role: watcher") {
+		t.Fatalf("file:\n%s", b)
+	}
+	if code, o, e := run(env, "validate"); code != ExitOK {
+		t.Fatalf("validate: %s%s", o, e)
+	}
+	code, _, e = newRun(env, noTUI(t), "new", "w2", "--provider", "claude", "--purpose", "p", "--task", "t", "--role", "boss")
+	if code != ExitInvalid || !strings.Contains(e, "invalid_role") {
+		t.Fatalf("bad role: %d %s", code, e)
+	}
+	if _, err := os.Stat(filepath.Join(env.Cwd, ".moons", "moons", "w2")); err == nil {
+		t.Fatal("a bad role wrote a moon")
+	}
+	code, out, _ = newRun(env, noTUI(t), "new", "w3", "--provider", "claude", "--purpose", "p", "--task", "t")
+	if b, _ := os.ReadFile(filepath.Join(env.Cwd, ".moons", "moons", "w3", "moon.yaml")); code != ExitOK || strings.Contains(string(b), "role:") {
+		t.Fatalf("no --role wrote a role: %s\n%s", out, b)
+	}
+}
