@@ -67,6 +67,14 @@ func (a *App) confirm(q string) bool {
 	return ans == "y" || ans == "yes" || ans == "s" || ans == "sim"
 }
 
+// orDash is s, or "-" when it is empty.
+func orDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}
+
 func orUnknown(s string) string {
 	if s == "" {
 		return i18n.T("an unknown author")
@@ -120,9 +128,9 @@ func (a *App) search(args []string) int {
 		return ExitOK
 	}
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, i18n.T("NAME\tKIND\tDESCRIPTION\tTAGS\tCATALOGUE"))
+	fmt.Fprintln(tw, i18n.T("NAME\tKIND\tROLE\tDESCRIPTION\tTAGS\tCATALOGUE"))
 	for _, f := range found {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", cell(f.Name), cell(f.Kind), cell(f.Description), cell(strings.Join(f.Tags, ",")), cell(f.Label()))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", cell(f.Name), cell(f.Kind), cell(orDash(f.Role)), cell(f.Description), cell(strings.Join(f.Tags, ",")), cell(f.Label()))
 	}
 	tw.Flush()
 	fmt.Fprintln(a.Stdout, i18n.T("Install one with `moons add <name>` (packs: `moons add <name> --to <moon>`; a name in several catalogues: owner/repo/name)."))
