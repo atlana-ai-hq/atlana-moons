@@ -39,6 +39,7 @@ func (a *App) newMoon(args []string) int {
 	fs.StringVar(&ans.Endpoint, "endpoint", "", i18n.T("the server URL, only for --provider local"))
 	fs.StringVar(&ans.Model, "model", "", i18n.T("the model; empty uses the provider's default"))
 	fs.StringVar(&ans.Purpose, "purpose", "", i18n.T("one line: what this moon is for"))
+	fs.StringVar(&ans.Role, "role", "", i18n.T("worker, orchestrator or watcher; empty sets no role"))
 	fs.Var(&tasks, "task", i18n.T("a task; repeat for more"))
 	fs.Var(&channels, "channel", i18n.T("a channel from moons.yaml; repeat for more"))
 	var fallbacks list
@@ -161,6 +162,11 @@ func (a *App) newMoonFromFlags(ans tui.Answers, global, force, asJSON bool) int 
 	if ans.Auth != "subscription" && ans.Auth != "api_key" {
 		problems = append(problems, i18n.T("--auth is subscription or api_key"))
 	}
+	switch moonspec.Role(ans.Role) {
+	case "", moonspec.RoleWorker, moonspec.RoleOrchestrator, moonspec.RoleWatcher:
+	default:
+		problems = append(problems, i18n.Sprintf("%s: --role is worker, orchestrator or watcher", moonspec.CodeInvalidRole))
+	}
 	if ans.Budget < 0 || ans.MaxTokens < 0 {
 		problems = append(problems, i18n.T("token counts can't be negative"))
 	}
@@ -199,7 +205,7 @@ func (a *App) newMoonFromFlags(ans tui.Answers, global, force, asJSON bool) int 
 		}
 	}
 	if asJSON {
-		json.NewEncoder(a.Stdout).Encode(map[string]any{"path": path, "provider_connected": connected})
+		json.NewEncoder(a.Stdout).Encode(map[string]any{"path": path, "provider_connected": connected, "role": ans.Role})
 		return ExitOK
 	}
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("wrote %s", path))

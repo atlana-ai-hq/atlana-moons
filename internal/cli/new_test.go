@@ -51,7 +51,7 @@ func TestNewWritesAMoonThatValidates(t *testing.T) {
 	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{"moons.yaml": "apiVersion: moons/v1\nchannels:\n  - name: \"#frontend\"\n"})
 
 	var seen tea.Model
-	keys := answer("moon-new", "enter", "enter", "enter", "enter", "Writes docs.", "enter", "Draft docs", "enter", "enter", "enter", "enter")
+	keys := answer("moon-new", "enter", "enter", "enter", "enter", "Writes docs.", "enter", "enter", "Draft docs", "enter", "enter", "enter", "enter")
 	code, out, errOut := newRun(env, func(m tea.Model) error { seen = m; return keys(m) }, "new")
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s %s", code, out, errOut)
@@ -79,13 +79,13 @@ func TestNewCancelledAndGlobal(t *testing.T) {
 	if code != ExitError || !strings.Contains(out, "No moon was created.") {
 		t.Errorf("cancel: %d %q", code, out)
 	}
-	code, out, _ = newRun(env, answer("moon-g", "enter", "enter", "enter", "enter", "Global.", "enter", "Help", "enter", "enter", "enter"), "new", "--global")
+	code, out, _ = newRun(env, answer("moon-g", "enter", "enter", "enter", "enter", "Global.", "enter", "enter", "Help", "enter", "enter", "enter"), "new", "--global")
 	if code != ExitOK || !strings.Contains(out, filepath.Join(env.GlobalDir, "moons", "moon-g")) || !strings.Contains(out, "install Claude Code") {
 		t.Errorf("global, claude missing: %d %q", code, out)
 	}
 	env2 := claudeEnv(t, "logged-out")
 	env2.GlobalDir, env2.Cwd = filepath.Join(t.TempDir(), "global"), t.TempDir()
-	code, out, _ = newRun(env2, answer("moon-l", "enter", "enter", "enter", "enter", "Logs.", "enter", "Read", "enter", "enter", "enter"), "new")
+	code, out, _ = newRun(env2, answer("moon-l", "enter", "enter", "enter", "enter", "Logs.", "enter", "enter", "Read", "enter", "enter", "enter"), "new")
 	if code != ExitOK || !strings.Contains(out, "run `moons login claude`") {
 		t.Errorf("logged out: %d %q", code, out)
 	}

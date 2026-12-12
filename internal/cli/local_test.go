@@ -63,7 +63,7 @@ func TestNewLocalMoon(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		keys = append(keys, "backspace")
 	}
-	keys = append(keys, srv.URL, "enter", "llama3.2:3b", "enter", "enter", "Runs locally.", "enter", "Chat", "enter", "enter", "enter")
+	keys = append(keys, srv.URL, "enter", "llama3.2:3b", "enter", "enter", "Runs locally.", "enter", "enter", "Chat", "enter", "enter", "enter")
 	code, out, errOut := newRun(env, answer(keys...), "new")
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s %s", code, out, errOut)
