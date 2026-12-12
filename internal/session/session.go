@@ -38,6 +38,9 @@ func Options(ctx context.Context, s Session) []tui.Option {
 	if h := s.Attached(); h != "" {
 		opts = append(opts, tui.WithAttached(h))
 	}
+	if r, ok := s.(interface{ RoleState() tui.Roles }); ok && r.RoleState() != nil {
+		opts = append(opts, tui.WithRoles(r.RoleState()))
+	}
 	return opts
 }
 
@@ -49,9 +52,13 @@ type Local struct {
 	GroupLimits  group.Limits
 	ScriptAsk    *tui.ScriptApprovals
 	Report       tui.UsageReport
+	Roles        tui.Roles // nil: no role badges or /pause (US-30)
 	// Stop runs on Close (cancel turns, close logs); may be nil.
 	Stop func()
 }
+
+// RoleState returns the role badges' source; nil turns them off.
+func (l *Local) RoleState() tui.Roles { return l.Roles }
 
 // Moons implements Session.
 func (l *Local) Moons() []tui.Moon { return l.MoonList }

@@ -4,12 +4,12 @@
 │  claude                ││                                                    │
 │                        ││                                                    │
 │←/→ switch              ││                                                    │
-│ctrl+c quit             ││› /approve  open the group a moon proposed          │
+│ctrl+c quit             ││› /alerts [moon]  show the watcher's latest alerts  │
+│                        ││  /approve  open the group a moon proposed          │
 │                        ││  /budget <tokens>|end  raise the token budget (or… │
 │                        ││  /channel <#name>  open a channel                  │
 │                        ││  /close  close the group                           │
 │                        ││  /detach  leave the server running and close this… │
-│                        ││  /edit  change a proposed group before opening it  │
 │                        ││↑/↓ choose · Enter pick · Tab fill · Esc close      │
 │                        │╰────────────────────────────────────────────────────╯
 │                        │╭────────────────────────────────────────────────────╮

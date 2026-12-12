@@ -123,13 +123,15 @@ func init() {
 		go func() { _ = g.SummarizeGroup(ctx, id) }() // the result arrives as a group event
 		return nil
 	})
-	registerCommand("resume", "/resume", func(m *Model, args []string) error {
-		id, err := m.groupArg(args, 0)
-		if err != nil {
-			return err
-		}
-		return m.grp.Resume(m.ctx, id)
-	})
+}
+
+// resumeGroup is /resume in a group view; elsewhere /resume is for moons (US-30).
+func resumeGroup(m *Model, args []string) error {
+	id, err := m.groupArg(args, 0)
+	if err != nil {
+		return err
+	}
+	return m.grp.Resume(m.ctx, id)
 }
 
 // groupArg returns the selected group, checking the argument count.
