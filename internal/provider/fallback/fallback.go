@@ -5,6 +5,7 @@ package fallback
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
@@ -39,6 +40,17 @@ func (d *Driver) LimitsTools() bool {
 		}
 	}
 	return true
+}
+
+// Capabilities are the access levels every model supports: any of them may
+// get the request (US-37).
+func (d *Driver) Capabilities() []string {
+	out := provider.Capabilities(d.Entries[0].Driver)
+	for _, e := range d.Entries[1:] {
+		can := provider.Capabilities(e.Driver)
+		out = slices.DeleteFunc(slices.Clone(out), func(l string) bool { return !slices.Contains(can, l) })
+	}
+	return out
 }
 
 // Check reports the main model's driver.

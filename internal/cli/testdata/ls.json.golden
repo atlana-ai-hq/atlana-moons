@@ -4,6 +4,7 @@
     "source": "project",
     "role": "worker",
     "role_enforced": false,
+    "access": "",
     "provider": "claude",
     "status": "valid",
     "dir": "$CWD/.moons/moons/moon-a",
@@ -14,6 +15,7 @@
     "source": "global",
     "role": "worker",
     "role_enforced": false,
+    "access": "",
     "provider": "claude",
     "status": "valid",
     "dir": "$GLOBAL/moons/moon-g"

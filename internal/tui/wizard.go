@@ -8,6 +8,7 @@ package tui
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
 )
 
@@ -52,7 +54,8 @@ const (
 	stepModel
 	stepFallback // optional backup models (US-22)
 	stepPurpose
-	stepRole // US-31
+	stepRole   // US-31
+	stepAccess // US-37; only when the provider can do some access
 	stepTasks
 	stepChannels
 	stepBudget
@@ -71,6 +74,18 @@ var roleChoices = []struct {
 	{"", "no role", "no limits, as before roles"},
 }
 
+// accessChoices are the access step's options (US-37), in the order shown.
+// The step lists only those the provider and the role allow; ask is the
+// default when allowed, else none.
+var accessChoices = []struct {
+	access, label, help string
+}{
+	{provider.AccessRead, "read", "reads files in its folder; changes nothing"},
+	{provider.AccessAsk, "ask", "may edit files and run commands, asking you first each time"},
+	{provider.AccessWrite, "write", "edits files in its worktree without asking; commands are still asked"},
+	{"", "none", "chat and MCP tools only, as before"},
+}
+
 // defaultMaxTokens is the context window a new moon starts with.
 const defaultMaxTokens = 100000
 
@@ -84,7 +99,8 @@ type Wizard struct {
 	step      wizStep
 	text      map[wizStep]string // answers to text steps, kept when going back
 	provider  int
-	role      int // index in roleChoices; 0, worker, by default
+	role      int    // index in roleChoices; 0, worker, by default
+	access    string // the access step's answer; "ask" until chosen
 	channels  map[int]bool
 	sel       int // picker cursor
 	in        textinput.Model
@@ -100,7 +116,7 @@ type Wizard struct {
 
 // NewWizard starts the wizard. It checks the providers once, now.
 func NewWizard(cfg NewMoonConfig) *Wizard {
-	w := &Wizard{cfg: cfg, text: map[wizStep]string{}, channels: map[int]bool{}, in: textinput.New()}
+	w := &Wizard{cfg: cfg, text: map[wizStep]string{}, channels: map[int]bool{}, in: textinput.New(), access: provider.AccessAsk}
 	if cfg.Providers != nil {
 		w.providers = cfg.Providers()
 	}
@@ -134,8 +150,44 @@ func (w *Wizard) shown(s wizStep) bool {
 		return w.local()
 	case stepChannels:
 		return len(w.cfg.Channels) > 0
+	case stepAccess:
+		return len(w.accessOptions()) > 1
 	}
 	return true
+}
+
+// accessOptions are the accessChoices the chosen provider and role allow,
+// as indexes; "none" is always last.
+func (w *Wizard) accessOptions() []int {
+	var can []string
+	if w.provider < len(w.providers) {
+		p := w.providers[w.provider]
+		can = provider.AccessLevels(p.Provider, provider.Mode(p.Auth))
+	}
+	limited := roleChoices[w.role].role == moonspec.RoleWatcher || roleChoices[w.role].role == moonspec.RoleOrchestrator
+	var out []int
+	for i, c := range accessChoices {
+		switch {
+		case c.access == "":
+		case !slices.Contains(can, c.access):
+			continue
+		case limited && c.access != provider.AccessRead:
+			continue
+		}
+		out = append(out, i)
+	}
+	return out
+}
+
+// chosenAccess is the access answer if the provider and role still allow
+// it, else none.
+func (w *Wizard) chosenAccess() string {
+	for _, i := range w.accessOptions() {
+		if accessChoices[i].access == w.access {
+			return w.access
+		}
+	}
+	return ""
 }
 
 // enter shows step s, restoring its earlier answer.
@@ -158,6 +210,14 @@ func (w *Wizard) enter(s wizStep) {
 		w.sel = 0
 	case stepRole:
 		w.sel = w.role
+	case stepAccess:
+		opts, want := w.accessOptions(), w.chosenAccess()
+		w.sel = len(opts) - 1
+		for j, i := range opts {
+			if accessChoices[i].access == want {
+				w.sel = j
+			}
+		}
 	}
 	if w.isText(s) {
 		w.in.SetValue(w.text[s])
@@ -196,13 +256,15 @@ func (w *Wizard) Key(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	switch w.step {
-	case stepProvider, stepChannels, stepRole:
+	case stepProvider, stepChannels, stepRole, stepAccess:
 		n := len(w.providers)
 		switch w.step {
 		case stepChannels:
 			n = len(w.cfg.Channels)
 		case stepRole:
 			n = len(roleChoices)
+		case stepAccess:
+			n = len(w.accessOptions())
 		}
 		switch k {
 		case "up":
@@ -281,6 +343,8 @@ func (w *Wizard) next() {
 		w.provider = w.sel
 	case stepRole:
 		w.role = w.sel
+	case stepAccess:
+		w.access = accessChoices[w.accessOptions()[w.sel]].access
 	case stepReview:
 		w.save(false)
 		return
@@ -293,6 +357,7 @@ func (w *Wizard) next() {
 type Answers struct {
 	Name, Provider, Auth, Endpoint, Model, Purpose string
 	Role                                           string // "" for no role (US-31)
+	Access                                         string // "" for none (US-37)
 	Tasks, Channels                                []string
 	Fallback                                       []string // "provider" or "provider/model" (US-22)
 	Budget, MaxTokens                              int      // 0: no budget; default context window
@@ -320,6 +385,7 @@ func BuildMoon(a Answers) moonspec.Moon {
 		}
 	}
 	m.Role = moonspec.Role(a.Role)
+	m.Access = a.Access
 	m.Channels = append(m.Channels, a.Channels...)
 	if a.Budget > 0 {
 		m.Budget.MaxTokensPerSession = a.Budget
@@ -333,7 +399,7 @@ func BuildMoon(a Answers) moonspec.Moon {
 func (w *Wizard) Moon() moonspec.Moon {
 	a := Answers{Name: w.text[stepName], Model: w.text[stepModel], Purpose: w.text[stepPurpose],
 		Endpoint: w.text[stepEndpoint], Tasks: strings.Split(w.text[stepTasks], ";"),
-		Fallback: strings.Split(w.text[stepFallback], ";"), Role: string(roleChoices[w.role].role)}
+		Fallback: strings.Split(w.text[stepFallback], ";"), Role: string(roleChoices[w.role].role), Access: w.chosenAccess()}
 	if w.provider < len(w.providers) {
 		a.Provider, a.Auth = w.providers[w.provider].Provider, w.providers[w.provider].Auth
 	}
@@ -380,6 +446,7 @@ var stepTitles = map[wizStep]string{
 	stepFallback: "Backup models",
 	stepPurpose:  "Purpose",
 	stepRole:     "Role",
+	stepAccess:   "Access",
 	stepTasks:    "Tasks",
 	stepChannels: "Channels",
 	stepBudget:   "Budget",
@@ -393,6 +460,7 @@ var stepHelp = map[wizStep]string{
 	stepFallback: "optional, tried when the model fails: provider/model separated by ;, e.g. opencode/ollama/qwen3:8b; claude",
 	stepPurpose:  "one line: what this moon is for",
 	stepRole:     "a role limits the moon to its job; ↑/↓ to choose",
+	stepAccess:   "what may it change? ↑/↓ to choose",
 	stepTasks:    "what it does, separated by ;",
 	stepBudget:   "max tokens per session; empty means no limit",
 	stepChannels: "Space picks; none is fine",
@@ -437,6 +505,12 @@ func (w *Wizard) Lines(width int) []string {
 		opts := make([]string, len(roleChoices))
 		for i, c := range roleChoices {
 			opts[i] = i18n.T(c.label) + "  " + i18n.T(c.help)
+		}
+		out = append(out, pickerRows(opts, w.sel, false, nil, width)...)
+	case stepAccess:
+		var opts []string
+		for _, i := range w.accessOptions() {
+			opts = append(opts, i18n.T(accessChoices[i].label)+"  "+i18n.T(accessChoices[i].help))
 		}
 		out = append(out, pickerRows(opts, w.sel, false, nil, width)...)
 	case stepReview:
