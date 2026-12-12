@@ -54,6 +54,7 @@ type Entry struct {
 	Description string   `json:"description"`
 	Tags        []string `json:"tags,omitempty"`
 	Author      string   `json:"author,omitempty"`
+	Role        string   `json:"role,omitempty"` // moons only (US-32)
 }
 
 // Catalogue is constellations.json.

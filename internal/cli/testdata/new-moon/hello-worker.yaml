@@ -1,0 +1,13 @@
+apiVersion: moons/v1
+name: hello-worker
+provider: claude
+role: worker
+context:
+  max_tokens: 100000
+goals:
+  purpose: A first moon to try.
+  tasks:
+    - Say hello
+    - Explain what a moon can do
+budget:
+  max_tokens_per_session: 100000

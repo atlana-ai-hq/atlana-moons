@@ -19,8 +19,11 @@
           "source": {"type": "string", "pattern": "^(github:|\\./)"},
           "description": {"type": "string", "minLength": 1, "maxLength": 300},
           "tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}, "maxItems": 10},
-          "author": {"type": "string", "maxLength": 80}
-        }
+          "author": {"type": "string", "maxLength": 80},
+          "role": {"enum": ["worker", "orchestrator", "watcher"]}
+        },
+        "if": {"properties": {"kind": {"const": "pack"}}},
+        "then": {"not": {"required": ["role"]}}
       }
     }
   }
