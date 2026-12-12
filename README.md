@@ -235,7 +235,7 @@ memory:
 | `moons validate [root] [--json]` | Check moon files |
 | `moons ls [--sources]` | List moons and where they come from |
 | `moons search [words]` | Find shared moons and packs in [Constellations](https://github.com/atlana-ai-hq/constellations) |
-| `moons add <source\|name>` | Install a moon, or a pack into a moon |
+| `moons add <source\|name>` | Install a moon, or a pack into a moon; it names the moon's role, and `--role` sets one |
 | `moons remove <moon>` | Remove what `add` installed |
 | `moons publish <moon> --source github:…` | Print the Constellations entry for a moon (sends nothing) |
 | `moons usage [--since 7d] [--by moon\|channel\|group\|model]` | Show tokens used |

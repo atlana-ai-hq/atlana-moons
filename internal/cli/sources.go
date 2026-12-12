@@ -67,6 +67,7 @@ func (a *App) add(args []string) int {
 	force := fs.Bool("force", false, i18n.T("replace what is already installed"))
 	yes := fs.Bool("yes", false, i18n.T("install a Constellations entry without asking"))
 	refresh := fs.Bool("refresh", false, i18n.T("download the Constellations catalogue again"))
+	role := fs.String("role", "", i18n.T("set this role in the installed moon: worker, orchestrator or watcher"))
 	src, rest := splitFirst(args)
 	if err := fs.Parse(rest); err != nil || src == "" || fs.NArg() > 0 {
 		a.errorf(i18n.T("usage: moons add <source|name> [--to moon] [--global] [--force] [--yes]"))
@@ -115,6 +116,16 @@ func (a *App) add(args []string) int {
 		}
 		ref = r
 	}
+	switch moonspec.Role(*role) {
+	case "", moonspec.RoleWorker, moonspec.RoleOrchestrator, moonspec.RoleWatcher:
+	default:
+		a.errorf(i18n.Sprintf("%s: --role is worker, orchestrator or watcher", moonspec.CodeInvalidRole))
+		return ExitInvalid
+	}
+	if *role != "" && *to != "" {
+		a.errorf(i18n.T("--role is for moons; a pack takes the role of the moon it is added to"))
+		return ExitInvalid
+	}
 	var declared []string
 	for _, c := range res.Settings.Channels {
 		declared = append(declared, c.Name)
@@ -146,9 +157,22 @@ func (a *App) add(args []string) int {
 			fmt.Fprintln(a.Stderr, "  "+cell(c))
 		}
 	}
+	kind := ""
+	if entry != nil {
+		kind = cell(entry.Kind)
+	}
+	if *to == "" { // US-32: say what each moon may do before it is installed
+		if *role != "" {
+			if err := sources.SetRole(f, moonspec.Role(*role)); err != nil {
+				a.errorf(err.Error())
+				return ExitInvalid
+			}
+		}
+		kind = a.showRoles(sources.MoonRoles(f), kind)
+	}
 	if entry != nil {
 		f.Constellation, f.Catalogue = entry.Name, entry.Catalogue
-		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted; its scripts and MCP servers will ask before they run. [y/N] ", cell(entry.Name), cell(entry.Kind), cell(orUnknown(entry.Author)), ref.String(), short, cell(entry.Label()))) {
+		if !*yes && !a.confirm(i18n.Sprintf("Install %s (%s) by %s from %s at %s, listed in %s? Its content is untrusted; its scripts and MCP servers will ask before they run. [y/N] ", cell(entry.Name), kind, cell(orUnknown(entry.Author)), ref.String(), short, cell(entry.Label()))) {
 			fmt.Fprintln(a.Stdout, i18n.T("Nothing was installed."))
 			return ExitOK
 		}
@@ -295,4 +319,25 @@ func (a *App) lsSources(asJSON bool) int {
 	}
 	tw.Flush()
 	return ExitOK
+}
+
+// showRoles tells the role of each moon about to be installed, warning about
+// one that sets none, and returns kind with the role when there is one moon.
+func (a *App) showRoles(roles []sources.MoonRole, kind string) string {
+	for _, r := range roles {
+		if r.Role == "" {
+			fmt.Fprintln(a.Stderr, i18n.Sprintf("%s sets no role, so nothing limits what it can do; add --role to set one", cell(r.Name)))
+		}
+	}
+	if len(roles) == 1 && roles[0].Role != "" {
+		return i18n.Sprintf("%s, role %s", kind, cell(roles[0].Role))
+	}
+	if len(roles) > 1 {
+		for _, r := range roles {
+			if r.Role != "" {
+				fmt.Fprintln(a.Stderr, i18n.Sprintf("%s: role %s", cell(r.Name), cell(r.Role)))
+			}
+		}
+	}
+	return kind
 }
