@@ -33,7 +33,7 @@ func TestEveryCommandIsDescribed(t *testing.T) {
 }
 
 func TestMatches(t *testing.T) {
-	if got := matches("")[0]; got != "approve" {
+	if got := matches("")[0]; got != "alerts" { // alphabetical
 		t.Errorf("no filter starts with %q", got)
 	}
 	if got := matches("gr"); len(got) == 0 || got[0] != "group" {

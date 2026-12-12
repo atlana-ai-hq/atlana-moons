@@ -1,7 +1,8 @@
-New moon · 9/9 Review
+New moon · 10/10 Review
   apiVersion: moons/v1
   name: moon-ui
   provider: claude
+  role: worker
   context:
     max_tokens: 100000
   goals:

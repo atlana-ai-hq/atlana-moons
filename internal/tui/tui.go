@@ -16,6 +16,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/glamour/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
@@ -106,6 +107,10 @@ type Model struct {
 	groupLimits group.Limits
 	groupIDs    []string
 	gviews      map[string]*groupView
+
+	roles       Roles               // nil: no role badges or /pause (US-30)
+	roleInfo    map[string]RoleInfo // the last poll
+	resumeAsked string              // the watcher-paused moon /resume warned about
 }
 
 // Option changes a new Model.
@@ -171,6 +176,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.grp != nil {
 		cmds = append(cmds, listenGroups(m.grp))
 	}
+	cmds = append(cmds, m.pollRoles(0))
 	return tea.Batch(cmds...)
 }
 
@@ -237,6 +243,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case GroupEventMsg:
 		return m, m.onGroupEvent(msg.Event)
+
+	case rolesMsg:
+		return m, m.onRoles(msg)
 
 	case frameMsg:
 		m.ticking = false
@@ -611,9 +620,9 @@ func (m *Model) sidebar(h int) string {
 		if i == m.sel {
 			name = styleSel.Render(name)
 		}
-		line := stateLabel(mo.State()) + " " + name + badge
+		line := m.moonMark(mo) + " " + name + badge
 		b.WriteString(line + "\n")
-		b.WriteString(styleFaint.Render("  "+mo.Spec().Provider) + "\n")
+		b.WriteString(styleFaint.Render("  "+m.roleLine(mo)) + "\n")
 	}
 	b.WriteString(m.channelSidebar())
 	b.WriteString(m.groupSidebar())
@@ -649,10 +658,15 @@ func (m *Model) baseStatus() string {
 	if c := m.chats[mo.Name()]; c != nil && c.backup != "" {
 		prov += " · " + i18n.Sprintf("%s (fallback)", c.backup)
 	}
+	state := i18n.T(string(mo.State()))
+	if p := m.pauseStatus(mo.Name()); p != "" && mo.State() != moon.Running {
+		state = p
+	}
 	s := fmt.Sprintf(" %s · %s · %s · %s",
-		mo.Name(), prov, i18n.T(string(mo.State())),
+		mo.Name(), prov, state,
 		i18n.Sprintf("tokens %d in / %d out", u.In, u.Out)) + budgetMeter(mo)
-	return styleStatus.Width(m.width).Render(s)
+	// One line: a long pause reason or name is cut, not wrapped.
+	return styleStatus.Width(m.width).Render(ansi.Truncate(s, m.width, "…"))
 }
 
 // Render returns the screen as a string (the View content).

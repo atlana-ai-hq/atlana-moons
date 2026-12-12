@@ -1,0 +1,20 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││12-11 10:13  moon-w  test_fail  failing tests in    │
+│○ moon-a                ││reply (alerted)                                     │
+│  claude · worker       ││12-11 10:15  moon-w  test_fail  failing tests in    │
+│○ moon-w                ││reply (alerted)                                     │
+│  claude · watcher      ││12-11 10:17  moon-w  test_fail  failing tests in    │
+│○ moon-c                ││reply (alerted)                                     │
+│  claude                ││12-11 10:19  moon-w  test_fail  failing tests in    │
+│                        ││reply (alerted)                                     │
+│←/→ switch              ││12-11 10:21  moon-w  test_fail  failing tests in    │
+│ctrl+c quit             ││reply (alerted)                                     │
+│                        ││12-11 10:23  moon-w  test_fail  failing tests in    │
+│                        ││reply (alerted)                                     │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ moon-a · claude · idle · tokens 120 in / 34 out                                
