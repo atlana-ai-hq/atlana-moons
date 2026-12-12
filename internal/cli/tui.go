@@ -143,6 +143,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	members := map[string]group.Member{}
 	approvals := tui.NewScriptApprovals()
 	alerts, _ := a.alertsDir(res.Moons)
+	roles := &appRoles{a: a, stores: map[string]*store.Store{}, alerts: alerts}
 	for _, l := range res.Moons {
 		if !l.Valid {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: invalid moon file (run `moons validate`)", l.Moon.Name))
@@ -182,6 +183,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 			continue
 		}
 		moons = append(moons, m)
+		roles.stores[l.Moon.Name] = st
 		members[l.Moon.Name] = group.DriverMember{Spec: l.Moon, Driver: d, System: moon.SystemPrompt(l.Moon), Budget: m}
 	}
 	// Groups live next to the channels; ones left open by the last run come
@@ -208,7 +210,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
 	return &session.Local{
-		MoonList: moons, Bus: channels, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
+		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
 	}, true
 }
