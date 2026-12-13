@@ -237,6 +237,7 @@ func TestReject(t *testing.T) {
 		t.Errorf("log %+v", log)
 	}
 	// While working, nothing waits.
+	r.settleFor(settleWait) // the report comes a moment before the turn ends
 	if err := r.Send(context.Background(), "go on"); err != nil {
 		t.Fatal(err)
 	}
