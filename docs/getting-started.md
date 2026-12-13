@@ -136,6 +136,8 @@ A stream can start once the streams it depends on are merged, because a new work
 
 ### Check and merge a finished stream
 
+> **Deprecated:** `roles integrate` and the `moons/integrate` branch go away in the release after v0.3.0. Accept work by approving a task instead: `/approve` in the app, or `moons tasks approve <id>` (see [Delegate a task](#delegate-a-task)).
+
 When a worker has committed its work, the orchestrator's model can compare it with the plan's spec:
 
 ```bash

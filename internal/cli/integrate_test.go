@@ -103,3 +103,18 @@ func TestRolesIntegrate(t *testing.T) {
 		t.Errorf("%+v %v", recs, err)
 	}
 }
+
+// US-46: integrate warns on stderr and keeps stdout and its exit codes.
+func TestRolesIntegrateDeprecated(t *testing.T) {
+	var out, errb bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &errb, Env: Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: exec.LookPath, Run: SystemRunner}}
+	if code := a.Run([]string{"roles", "integrate"}); code != ExitInvalid {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(errb.String(), "`roles integrate` is deprecated") || !strings.Contains(errb.String(), "/approve") {
+		t.Errorf("stderr %q", errb.String())
+	}
+	if out.Len() != 0 {
+		t.Errorf("stdout %q", out.String())
+	}
+}
