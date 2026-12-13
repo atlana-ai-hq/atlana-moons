@@ -248,6 +248,8 @@ Com o plano aprovado, o orquestrador delega um passo de cada vez:
 - Um passo rejeitado ou com falha duas vezes para a meta: o orquestrador pergunta o que fazer, e `/resume <id da meta>` deixa continuar.
 - Quando todos os passos tiverem merge, a meta está concluída e o orquestrador avisa.
 
+Quando nenhum moon serve para um passo, o orquestrador pode propor um novo, worker ou watcher: nome, provedor, propósito, tarefas e acesso aparecem no chat dele. `/approve` abre o assistente do `/new` na revisão, já preenchido, e o Enter escreve `.moons/moons/<nome>/moon.yaml`; `/edit` abre no primeiro passo; `/reject <texto>`, ou sair do assistente, recusa. Um nome já usado abre o assistente no nome. Só você cria um orquestrador. No `moons attach`, `/approve` escreve o moon como proposto, no servidor.
+
 
 Em qualquer moon, digite:
 

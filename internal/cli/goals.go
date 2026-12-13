@@ -108,6 +108,7 @@ func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Qu
 	g.planner.Store, g.planner.Queue, g.planner.Moon = a.goalsDir(), queue, g.name
 	g.planner.Templates, g.planner.Known = g.templates, g.known
 	g.planner.Start, g.planner.Task, g.planner.Notify = g.startTask, g.taskInfo, g.notify
+	g.planner.Exists, g.planner.WriteMoon = g.exists, g.writeMoon
 	ln, err := orchmcp.Listen("", g.planner.Handle)
 	if err != nil {
 		log.Warn("orchestrator tools", "err", err.Error())
@@ -308,7 +309,10 @@ func (g *appGoals) Answer(ctx context.Context, id, answer, note string, steps []
 }
 
 func planAsk(a goal.Ask) tui.GoalAsk {
-	out := tui.GoalAsk{ID: a.ID, Kind: a.Kind, Goal: a.Goal, Moon: a.Moon, Changed: a.Changed, Done: a.Done, Note: a.Note}
+	out := tui.GoalAsk{ID: a.ID, Kind: a.Kind, Goal: a.Goal, Moon: a.Moon, Changed: a.Changed, Clash: a.Clash, Done: a.Done, Note: a.Note}
+	if p := a.Proposal; p != nil {
+		out.Proposal = &tui.MoonProposal{Name: p.Name, Provider: p.Provider, Purpose: p.Purpose, Tasks: p.Tasks, Access: p.Access, Role: p.Role}
+	}
 	for _, s := range a.Steps {
 		out.Steps = append(out.Steps, tui.PlanStep{N: s.N, Title: s.Title, Template: s.Template, Prompt: s.Prompt})
 	}
@@ -334,6 +338,35 @@ func (g *appGoals) templates() ([]goal.Template, error) {
 		out = append(out, goal.Template{Name: l.Moon.Name, Role: string(l.Moon.EffectiveRole()), Access: access, Provider: l.Moon.Provider, Purpose: l.Moon.Goals.Purpose})
 	}
 	return out, nil
+}
+
+// exists says whether a moon named name is in the project or global roots.
+func (g *appGoals) exists(name string) bool {
+	res, err := moonspec.Load(g.a.roots(""))
+	if err != nil {
+		return false
+	}
+	_, ok := res.Find(name)
+	return ok
+}
+
+// writeMoon writes a proposed moon as it is, in the project (US-44), the
+// way the /new wizard does.
+func (g *appGoals) writeMoon(p goal.MoonProposal) (string, error) {
+	if g.exists(p.Name) {
+		return "", i18n.Errorf("a moon named %s exists already; /edit to pick another name", p.Name)
+	}
+	cfg, ok := g.a.newMoonConfig(false)
+	if !ok {
+		return "", errors.New(i18n.T("the moon files don't load; run `moons validate`"))
+	}
+	a := tui.Answers{Name: p.Name, Provider: p.Provider, Purpose: p.Purpose, Tasks: p.Tasks, Role: p.Role, Access: p.Access}
+	for _, c := range cfg.Providers() { // its auth: the connected choice first
+		if c.Provider == p.Provider && (a.Auth == "" || c.Connected) {
+			a.Auth = c.Auth
+		}
+	}
+	return moonspec.Write(cfg.Root, tui.BuildMoon(a), cfg.Channels, false)
 }
 
 // known says whether a step may use the moon named name.

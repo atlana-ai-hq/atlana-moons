@@ -43,8 +43,11 @@ type Ask struct {
 	Moon    string `json:"moon"`              // the orchestrator
 	Steps   []Step `json:"steps"`             // a plan's steps; a delegation's one step
 	Changed bool   `json:"changed,omitempty"` // a delegation that isn't the plan's step as it was
-	Done    bool   `json:"done,omitempty"`
-	Note    string `json:"note,omitempty"` // for the orchestrator's chat: what happened
+	// A proposed moon (US-44), and whether a moon has its name already.
+	Proposal *MoonProposal `json:"proposal,omitempty"`
+	Clash    bool          `json:"clash,omitempty"`
+	Done     bool          `json:"done,omitempty"`
+	Note     string        `json:"note,omitempty"` // for the orchestrator's chat: what happened
 }
 
 // TaskInfo is what task_status returns.
@@ -71,6 +74,10 @@ type Planner struct {
 	Task func(id string) (TaskInfo, error)
 	// Notify gives the orchestrator a turn, once it is free.
 	Notify func(text string)
+	// Exists says whether a moon named name exists (US-44).
+	Exists func(name string) bool
+	// WriteMoon writes a proposed moon as it is (US-44).
+	WriteMoon func(MoonProposal) (string, error)
 
 	mu      sync.Mutex
 	request string
@@ -157,6 +164,8 @@ func (p *Planner) Handle(ctx context.Context, r orchmcp.Request) orchmcp.Result 
 		return p.delegate(ctx, r.Input)
 	case orchmcp.ToolTaskStatus:
 		return p.taskStatus(r.Input)
+	case orchmcp.ToolProposeMoon:
+		return p.proposeMoon(ctx, r.Input)
 	}
 	return orchmcp.Errorf("unknown_tool", "unknown tool %q", r.Tool)
 }
@@ -262,6 +271,8 @@ func (p *Planner) Answer(ctx context.Context, id string, ans approve.Answer, not
 	switch w.ask.Kind {
 	case KindDelegate:
 		return p.answerDelegate(ctx, w, ans, note)
+	case KindMoon:
+		return p.answerMoon(w, ans, note)
 	default:
 		return p.answerPlan(w, ans, note, steps)
 	}

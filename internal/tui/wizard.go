@@ -617,3 +617,31 @@ func (m *Model) overlayLines(w int) []string {
 	}
 	return m.paletteLines(w)
 }
+
+// Prefill puts a's answers in the wizard (US-44) and shows the review, or
+// the name step when at is "name" (with why, if any, as its error). The
+// provider is the first choice of a.Provider, connected first.
+func (w *Wizard) Prefill(a Answers, at, why string) {
+	w.text[stepName], w.text[stepPurpose], w.text[stepTasks] = a.Name, a.Purpose, strings.Join(a.Tasks, "; ")
+	best := -1
+	for i, p := range w.providers {
+		if p.Provider == a.Provider && (best < 0 || p.Connected && !w.providers[best].Connected) {
+			best = i
+		}
+	}
+	if best >= 0 {
+		w.provider = best
+	}
+	for i, r := range roleChoices {
+		if string(r.role) == a.Role {
+			w.role = i
+		}
+	}
+	w.access = a.Access
+	if at == "name" {
+		w.enter(stepName)
+		w.err = why
+		return
+	}
+	w.enter(stepReview)
+}
