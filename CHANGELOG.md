@@ -6,6 +6,7 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### New
 
+- **Plans run on tasks** (US-47). `/distribute` in the app, or `moons roles distribute` through `moons serve`, starts each ready stream of an Atlana plan as a task of a free worker, with its part of the plan as the prompt. Approving the task finishes the stream; no `roles done`. The `serve`/`attach` protocol is now v7: upgrade both ends together.
 - **`moons tasks`** (US-48) lists delegated tasks, with `--all` and `--json`. `show <id>` and `log <id>` print a task's prompt, report, commits and chat. `prune` removes ended tasks older than 30 days. With `moons serve` running, `approve`, `reject`, `cancel`, `discard` and `resume` answer a task from a shell.
 
 ### Deprecated

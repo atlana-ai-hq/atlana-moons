@@ -78,6 +78,7 @@ func (t *appTasks) pump() {
 				why = u.Report.Err
 			}
 			t.goals.onTask(u.Task, why, false)
+			t.onStreamTask(u.Task)
 		}
 		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
 		if u.Run != nil {

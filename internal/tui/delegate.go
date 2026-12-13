@@ -17,6 +17,13 @@ import (
 )
 
 // Delegator starts and follows delegated tasks.
+// Distributor starts the plan's ready streams as tasks (US-47). The app's
+// Delegator implements it; text says what was started, or would be with
+// dry set.
+type Distributor interface {
+	Distribute(ctx context.Context, dry bool) (text string, err error)
+}
+
 type Delegator interface {
 	// Delegate starts a task of the moon named name on prompt, typed in
 	// chat. The task runs the prompt as its first turn. note, when not
