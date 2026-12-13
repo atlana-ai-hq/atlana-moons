@@ -44,6 +44,11 @@ func TestAccessFlags(t *testing.T) {
 			t.Errorf("%q: -C %q (project %q, in project: %v)", c.access, dir, want, c.inProject)
 		}
 		joined := strings.Join(args, " ")
+		tmpOff := strings.Contains(joined, "-c sandbox_workspace_write.exclude_tmpdir_env_var=true") &&
+			strings.Contains(joined, "-c sandbox_workspace_write.exclude_slash_tmp=true")
+		if want := c.access == provider.AccessWrite; tmpOff != want {
+			t.Errorf("%q: $TMPDIR and /tmp excluded %v, want %v: %v", c.access, tmpOff, want, args)
+		}
 		for _, never := range []string{"dangerously", "bypass", "approval_policy", "danger-full-access"} {
 			if strings.Contains(joined, never) {
 				t.Errorf("%q: never loosen codex beyond its sandbox (%s): %v", c.access, never, args)

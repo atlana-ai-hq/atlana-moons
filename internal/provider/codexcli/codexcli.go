@@ -15,8 +15,9 @@
 //     session behind; it runs in an empty folder (`-C`). `codex exec` rejects
 //     approval requests on its own, so nothing runs that would need one.
 //     With `access` (US-37) it runs in the moon's folder instead: read keeps
-//     `-s read-only`, write uses `-s workspace-write` (writes stay inside
-//     the folder). There is no ask: nothing can prompt.
+//     `-s read-only`, write uses `-s workspace-write` without its default
+//     $TMPDIR and /tmp roots, so writes stay inside the folder. There is no
+//     ask: nothing can prompt.
 //   - MCP servers go in through `-c mcp_servers.<name>.…` overrides; Codex's
 //     own config and approvals still apply to them.
 //   - `codex login status` spends no tokens; Check uses its exit code (it
@@ -126,6 +127,12 @@ func streamArgs(req provider.Request, dir string) []string {
 		sandbox = "workspace-write"
 	}
 	args := []string{"exec", "--json", "--skip-git-repo-check", "--ephemeral", "-s", sandbox, "-C", dir}
+	if req.Access == provider.AccessWrite {
+		// workspace-write also lets codex write to $TMPDIR and /tmp; keep
+		// writes in dir (checked live, codex-cli 0.174.0).
+		args = append(args, "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+			"-c", "sandbox_workspace_write.exclude_slash_tmp=true")
+	}
 	if req.Model != "" {
 		args = append(args, "-m", req.Model)
 	}
