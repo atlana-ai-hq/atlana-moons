@@ -140,7 +140,6 @@ func (a *App) rolesDistribute(args []string) int {
 		return a.distributeServe(p, workers)
 	}
 	e := a.engine()
-	e.Tasks = a.tasksDir().List
 	jobs, given, err := e.Distribute(context.Background(), p, workers, true)
 	if err != nil {
 		return a.worktreeError(err)
@@ -192,7 +191,9 @@ func pendingText(jobs []orchestrator.Job) string {
 }
 
 func (a *App) engine() *orchestrator.Engine {
-	return &orchestrator.Engine{Root: a.Env.Cwd, Trees: a.worktrees()}
+	// Every command sees the streams' tasks (US-47), not only queue.json,
+	// which the app writes a moment after an approval.
+	return &orchestrator.Engine{Root: a.Env.Cwd, Trees: a.worktrees(), Tasks: a.tasksDir().List}
 }
 
 // plan loads the project's plan; nil when it has none.
