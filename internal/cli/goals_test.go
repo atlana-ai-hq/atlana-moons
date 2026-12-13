@@ -8,12 +8,14 @@ import (
 	"encoding/json"
 	"log/slog"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
 	"github.com/atlana-ai-hq/atlana-moons/internal/goal"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchmcp"
@@ -113,15 +115,15 @@ func TestGoalThroughTheApp(t *testing.T) {
 		for range dev.Events() {
 		}
 	}()
-	waitPlan := func() tui.PlanAsk {
+	waitPlan := func() tui.GoalAsk {
 		t.Helper()
 		select {
-		case p := <-g.PlanUpdates():
+		case p := <-g.AskUpdates():
 			return p
 		case <-time.After(5 * time.Second):
 			t.Fatal("no plan")
 		}
-		return tui.PlanAsk{}
+		return tui.GoalAsk{}
 	}
 	waitReply := func() string {
 		t.Helper()
@@ -139,10 +141,10 @@ func TestGoalThroughTheApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := waitPlan()
-	if p.Moon != "moon-lead" || len(p.Steps) != 2 || p.Steps[1].N != 2 || len(g.Plans()) != 1 {
+	if p.Moon != "moon-lead" || len(p.Steps) != 2 || p.Steps[1].N != 2 || len(g.Asks()) != 1 {
 		t.Fatalf("plan %+v", p)
 	}
-	if err := g.AnswerPlan(context.Background(), p.ID, tui.PlanNo, "one step is enough", nil); err != nil {
+	if err := g.Answer(context.Background(), p.ID, tui.PlanNo, "one step is enough", nil); err != nil {
 		t.Fatal(err)
 	}
 	reply := waitReply()
@@ -162,7 +164,7 @@ func TestGoalThroughTheApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	p = waitPlan()
-	if err := g.AnswerPlan(context.Background(), p.ID, tui.PlanYes, "", nil); err != nil {
+	if err := g.Answer(context.Background(), p.ID, tui.PlanYes, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if reply := waitReply(); !strings.Contains(reply, `"answer":"yes"`) || !strings.Contains(reply, p.Goal) {
@@ -234,5 +236,205 @@ func TestOrchestratorMCPCommand(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), `[\"list_templates\"]`) {
 		t.Errorf("out %s", stdout.String())
+	}
+}
+
+// stepping is an orchestrator that runs a two-step goal through its tools:
+// it proposes the plan and delegates step 1; on moons' turn after a merge
+// it delegates step 2 with a prompt from the report; on the last it says
+// the goal is done. Other moons just answer.
+type stepping struct {
+	mu    sync.Mutex
+	goal  string
+	calls []string // tool results, in order
+}
+
+func (*stepping) ID() string       { return "stepping" }
+func (*stepping) Provider() string { return "claude" }
+func (*stepping) PassesMCP() bool  { return true }
+func (*stepping) LimitsTools() bool {
+	return true
+}
+func (*stepping) Check(context.Context) (provider.Status, error) {
+	return provider.Status{Provider: "claude", State: provider.StateConnected}, nil
+}
+
+func (p *stepping) call(socket, tool string, in any) string {
+	b, _ := json.Marshal(in)
+	res := orchmcp.Forward(socket, orchmcp.Request{Tool: tool, Input: b})
+	p.mu.Lock()
+	p.calls = append(p.calls, tool+" "+res.Text)
+	p.mu.Unlock()
+	return res.Text
+}
+
+func (p *stepping) Stream(_ context.Context, req provider.Request) (<-chan provider.Event, error) {
+	reply := "ok"
+	input := req.Messages[len(req.Messages)-1].Text
+	for _, s := range req.MCP {
+		if s.Name != orchmcp.Server {
+			continue
+		}
+		socket := s.Args[slices.Index(s.Args, "--socket")+1]
+		switch {
+		case strings.HasPrefix(input, "moons: step 1 ") && strings.Contains(input, "approved and merged"):
+			report := input[strings.Index(input, "<report>")+len("<report>\n"):]
+			report = report[:strings.Index(report, "\n</report>")]
+			reply = p.call(socket, orchmcp.ToolDelegate, map[string]any{"goal_id": p.goal, "step": 2, "prompt": "test what the last step did: " + report})
+		case strings.Contains(input, "every step of the goal is done"):
+			reply = "the goal is done"
+		case !strings.HasPrefix(input, "moons: "):
+			plan := p.call(socket, orchmcp.ToolProposePlan, map[string]any{"steps": []goal.Step{
+				{Title: "Write the page", Template: "dev", Prompt: "build login.html"},
+				{Title: "Test it", Template: "dev", Prompt: "add a test"},
+			}})
+			var out goal.Plan
+			_ = json.Unmarshal([]byte(plan), &out)
+			p.mu.Lock()
+			p.goal = out.Goal
+			p.mu.Unlock()
+			reply = p.call(socket, orchmcp.ToolDelegate, map[string]any{"goal_id": out.Goal, "step": 1})
+		}
+	}
+	ch := make(chan provider.Event, 2)
+	ch <- provider.Event{Kind: provider.EventTextDelta, Text: reply}
+	ch <- provider.Event{Kind: provider.EventDone}
+	close(ch)
+	return ch, nil
+}
+
+// US-43 through the app, with real worktrees: the orchestrator delegates
+// step 1; the user approves it, then the task's merge; the orchestrator
+// gets the report and delegates step 2; /approve-rest and the merge end
+// the goal.
+func TestGoalDelegatesThroughTheApp(t *testing.T) {
+	ta := newTaskApp(t)
+	put(t, ta.env.Cwd+"/.moons", map[string]string{"moons/lead/moon.yaml": moonFile("moon-lead", "sonnet") + "role: orchestrator\n"})
+	for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "lead"}} {
+		if out, err := exec.Command("git", append([]string{"-C", ta.env.Cwd}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	was := notifyPoll
+	notifyPoll = 5 * time.Millisecond
+	t.Cleanup(func() { notifyPoll = was })
+	drv := &stepping{}
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: ta.env, Drivers: []provider.Driver{drv}}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	defer s.Close()
+	go func() {
+		for r := range s.Approvals().Requests() {
+			r.Reply <- true
+		}
+	}()
+	g, d := s.GoalState(), s.Delegator()
+	var lead tui.Moon
+	for _, m := range s.Moons() {
+		if m.Name() == "moon-lead" {
+			lead = m
+		}
+		drainMoon(m)
+	}
+	ctx := context.Background()
+	ask := func(kind string) tui.GoalAsk {
+		t.Helper()
+		timeout := time.After(10 * time.Second)
+		for {
+			select {
+			case a := <-g.AskUpdates():
+				if !a.Done && a.Kind == kind {
+					return a
+				}
+			case <-timeout:
+				t.Fatalf("no %s ask", kind)
+			}
+		}
+	}
+	// merge waits for task id's merge approval, then approves it.
+	merge := func(id string) {
+		t.Helper()
+		timeout := time.After(10 * time.Second)
+		for {
+			select {
+			case u := <-d.Updates():
+				if u.ID == id && u.Pending {
+					if u.Chat != "moon-lead" {
+						t.Errorf("reports go to %q", u.Chat)
+					}
+					if _, err := d.Approve(ctx, id, ""); err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
+			case <-timeout:
+				t.Fatalf("%s didn't report", id)
+			}
+		}
+	}
+	stepTask := func(goalID string, n int) string {
+		t.Helper()
+		gl, err := a.goalsDir().Get(goalID)
+		if err != nil || len(gl.Steps) < n || gl.Steps[n-1].TaskID == "" {
+			t.Fatalf("step %d: %+v %v", n, gl, err)
+		}
+		return gl.Steps[n-1].TaskID
+	}
+
+	if err := lead.Send(ctx, "add a login page"); err != nil {
+		t.Fatal(err)
+	}
+	plan := ask(tui.AskPlan)
+	if err := g.Answer(ctx, plan.ID, tui.PlanYes, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	step := ask(tui.AskDelegate)
+	if step.Goal != plan.Goal || step.Steps[0].N != 1 || step.Steps[0].Template != "dev" {
+		t.Fatalf("delegation %+v", step)
+	}
+	if err := g.Answer(ctx, step.ID, tui.PlanYes, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	t1 := stepTask(plan.Goal, 1)
+	tk, err := a.tasksDir().Load(t1)
+	if err != nil || tk.Parent.Kind != "goal" || tk.Parent.ID != plan.Goal || tk.Parent.Chat != "moon-lead" || tk.Prompt != "build login.html" {
+		t.Fatalf("task %+v %v", tk, err)
+	}
+	merge(t1)
+
+	// The orchestrator read the report and asks for step 2 with it.
+	step = ask(tui.AskDelegate)
+	if step.Steps[0].N != 2 || !step.Changed || !strings.HasPrefix(step.Steps[0].Prompt, "test what the last step did: ok") {
+		t.Fatalf("delegation %+v", step)
+	}
+	if err := g.Answer(ctx, step.ID, tui.PlanRest, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	merge(stepTask(plan.Goal, 2))
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		gl, _ := a.goalsDir().Get(plan.Goal)
+		drv.mu.Lock()
+		last := drv.calls
+		drv.mu.Unlock()
+		if gl.Status == goal.Done && len(last) == 3 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("goal %+v calls %v", gl, last)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	log, _ := approve.Log(a.tasksDir().Dir)
+	var kinds []string
+	for _, l := range log {
+		kinds = append(kinds, string(l.Kind))
+	}
+	if strings.Join(kinds, ",") != "plan,delegate,merge,delegate,plan_rest,merge" {
+		t.Errorf("log %v", kinds)
 	}
 }

@@ -166,7 +166,7 @@ func TestApprovePlan(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(r.dir, "goals")); !os.IsNotExist(err) {
 		t.Fatal("a goal was stored before the answer")
 	}
-	if err := r.p.Answer(a.ID, approve.Yes, "looks good", nil); err != nil {
+	if err := r.p.Answer(context.Background(), a.ID, approve.Yes, "looks good", nil); err != nil {
 		t.Fatal(err)
 	}
 	plan, _ := result(t, out)
@@ -181,7 +181,7 @@ func TestApprovePlan(t *testing.T) {
 		t.Errorf("done %+v", done)
 	}
 	var e *approve.Error
-	if err := r.p.Answer(a.ID, approve.Yes, "", nil); !errors.As(err, &e) || e.Code != approve.CodeGone {
+	if err := r.p.Answer(context.Background(), a.ID, approve.Yes, "", nil); !errors.As(err, &e) || e.Code != approve.CodeGone {
 		t.Errorf("second answer: %v", err)
 	}
 	log, _ := approve.Log(r.dir)
@@ -195,11 +195,11 @@ func TestEditPlan(t *testing.T) {
 	out := r.propose(context.Background(), steps(2))
 	a := r.asked(t)
 	bad := []Step{{Title: "x", Template: "moon-zz", Prompt: "y"}}
-	if err := r.p.Answer(a.ID, approve.Edit, "", bad); err == nil || len(r.p.Waiting()) != 1 {
+	if err := r.p.Answer(context.Background(), a.ID, approve.Edit, "", bad); err == nil || len(r.p.Waiting()) != 1 {
 		t.Fatalf("a bad edit: %v", err)
 	}
 	edited := []Step{{Title: "only one", Template: "moon-dev", Prompt: "do all of it"}}
-	if err := r.p.Answer(a.ID, approve.Edit, "", edited); err != nil {
+	if err := r.p.Answer(context.Background(), a.ID, approve.Edit, "", edited); err != nil {
 		t.Fatal(err)
 	}
 	plan, _ := result(t, out)
@@ -215,10 +215,10 @@ func TestRejectPlan(t *testing.T) {
 	r := newRig(t)
 	out := r.propose(context.Background(), steps(2))
 	a := r.asked(t)
-	if err := r.p.Answer(a.ID, approve.No, " ", nil); err == nil {
+	if err := r.p.Answer(context.Background(), a.ID, approve.No, " ", nil); err == nil {
 		t.Fatal("a rejection without a reason")
 	}
-	if err := r.p.Answer(a.ID, approve.No, "split step 2", nil); err != nil {
+	if err := r.p.Answer(context.Background(), a.ID, approve.No, "split step 2", nil); err != nil {
 		t.Fatal(err)
 	}
 	plan, _ := result(t, out)
@@ -230,7 +230,7 @@ func TestRejectPlan(t *testing.T) {
 	}
 }
 
-func TestInvalidPlanAsksNobody(t *testing.T) {
+func TestInvalidGoalAsksNobody(t *testing.T) {
 	r := newRig(t)
 	for _, st := range [][]Step{nil, steps(31), {{Title: "x", Template: "moon-lead", Prompt: "y"}}} {
 		_, res := result(t, r.propose(context.Background(), st))
@@ -264,7 +264,7 @@ func TestPlanWithdrawn(t *testing.T) {
 	if len(r.queue.Pending()) != 0 || len(r.p.Waiting()) != 0 {
 		t.Error("the plan still waits")
 	}
-	if err := r.p.Answer(a.ID, approve.Yes, "", nil); err == nil {
+	if err := r.p.Answer(context.Background(), a.ID, approve.Yes, "", nil); err == nil {
 		t.Error("a withdrawn plan was answered")
 	}
 }

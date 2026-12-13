@@ -70,8 +70,7 @@ func init() {
 	})
 	registerCommand("edit", "/edit", func(m *Model, args []string) error {
 		if a, ok := m.planTarget(); ok {
-			m.editPlan(a)
-			return nil
+			return m.editPlan(a)
 		}
 		if _, ok := m.mergeTarget(); ok {
 			return i18n.New("/edit changes a group proposal; to change a task's work, /reject it with what to change")

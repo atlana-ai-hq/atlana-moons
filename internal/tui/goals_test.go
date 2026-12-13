@@ -14,27 +14,33 @@ type fakeGoals struct {
 	name    string
 	err     error // from Orchestrator
 	ansErr  error // from AnswerPlan
-	plans   []PlanAsk
-	updates chan PlanAsk
+	plans   []GoalAsk
+	updates chan GoalAsk
 	answers []string
 	steps   []PlanStep
+	resumed []string
+}
+
+func (g *fakeGoals) Resume(id string) error {
+	g.resumed = append(g.resumed, id)
+	return nil
 }
 
 func (g *fakeGoals) Orchestrator() (string, error) { return g.name, g.err }
-func (g *fakeGoals) Plans() []PlanAsk              { return g.plans }
-func (g *fakeGoals) PlanUpdates() <-chan PlanAsk {
+func (g *fakeGoals) Asks() []GoalAsk               { return g.plans }
+func (g *fakeGoals) AskUpdates() <-chan GoalAsk {
 	if g.updates == nil {
-		g.updates = make(chan PlanAsk, 16)
+		g.updates = make(chan GoalAsk, 16)
 	}
 	return g.updates
 }
-func (g *fakeGoals) AnswerPlan(_ context.Context, id, answer, note string, steps []PlanStep) error {
+func (g *fakeGoals) Answer(_ context.Context, id, answer, note string, steps []PlanStep) error {
 	g.answers = append(g.answers, strings.TrimSpace(answer+" "+id+" "+note))
 	g.steps = steps
 	return g.ansErr
 }
 
-var aPlan = PlanAsk{ID: "ap_1", Goal: "g_0123456789ab", Moon: "moon-lead", Steps: []PlanStep{
+var aPlan = GoalAsk{ID: "ap_1", Goal: "g_0123456789ab", Moon: "moon-lead", Steps: []PlanStep{
 	{N: 1, Title: "Write the page", Template: "moon-dev", Prompt: "Build login.html with a form.\nKeep it small."},
 	{N: 2, Title: "Test it", Template: "moon-dev", Prompt: "Add a test for the form"},
 }}
@@ -91,7 +97,7 @@ func TestPlanShownAndApproved(t *testing.T) {
 	if got := entriesText(m.chats["moon-dev"]); !strings.Contains(got, "plan approved: goal g_0123456789ab is stored, and moon-lead goes on") {
 		t.Errorf("chat %q", got)
 	}
-	m.Update(planUpdateMsg{PlanAsk{ID: "ap_1", Moon: "moon-lead", Done: true}})
+	m.Update(planUpdateMsg{GoalAsk{ID: "ap_1", Moon: "moon-lead", Done: true}})
 	run("/approve")
 	if len(g.answers) != 1 || !strings.Contains(entriesText(m.chats["moon-dev"]), "nothing to approve") {
 		t.Errorf("answers %v", g.answers)
@@ -99,7 +105,7 @@ func TestPlanShownAndApproved(t *testing.T) {
 }
 
 func TestPlanRejected(t *testing.T) {
-	g := &fakeGoals{name: "moon-lead", plans: []PlanAsk{aPlan}} // waiting already (attach)
+	g := &fakeGoals{name: "moon-lead", plans: []GoalAsk{aPlan}} // waiting already (attach)
 	m, _, run := goalsModel(g, nil)
 	if got := entriesText(m.chats["moon-lead"]); !strings.Contains(got, "moon-lead proposes a plan of 2 steps") {
 		t.Fatalf("chat %q", got)
@@ -151,7 +157,7 @@ func TestPlanEdited(t *testing.T) {
 		t.Errorf("chat %q", got)
 	}
 	// Once answered, what's typed there goes to the moon again.
-	m.Update(planUpdateMsg{PlanAsk{ID: "ap_1", Moon: "moon-lead", Done: true}})
+	m.Update(planUpdateMsg{GoalAsk{ID: "ap_1", Moon: "moon-lead", Done: true}})
 	send("thanks")
 	if len(lead.sent) != 1 {
 		t.Errorf("sent %v", lead.sent)
@@ -196,5 +202,59 @@ func TestParsePlan(t *testing.T) {
 		if _, err := parsePlan(bad); err == nil {
 			t.Errorf("%q parsed", bad)
 		}
+	}
+}
+
+var aStep = GoalAsk{ID: "ap_2", Kind: AskDelegate, Goal: "g_0123456789ab", Moon: "moon-lead", Changed: true, Steps: []PlanStep{
+	{N: 2, Title: "Test it", Template: "moon-dev", Prompt: "Test the form in login.html"},
+}}
+
+// US-43: a delegation shows in the orchestrator's chat; /edit is refused,
+// /approve-rest answers rest, notes only show.
+func TestDelegationShown(t *testing.T) {
+	g := &fakeGoals{name: "moon-lead"}
+	m, _, run := goalsModel(g, nil)
+	run("/approve-rest")
+	if !strings.Contains(entriesText(m.chats["moon-dev"]), "no delegation waits") {
+		t.Fatalf("chat %q", entriesText(m.chats["moon-dev"]))
+	}
+	m.Update(planUpdateMsg{aStep})
+	got := entriesText(m.chats["moon-lead"])
+	for _, want := range []string{"moon-lead asks to delegate step 2 of goal g_0123456789ab to @moon-dev: Test it (changed from the plan)", "Test the form in login.html", "/approve-rest also approves"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("chat lacks %q:\n%s", want, got)
+		}
+	}
+	m.SelectMoon("moon-lead")
+	run("/edit")
+	if len(g.answers) != 0 || !strings.Contains(entriesText(m.chats["moon-lead"]), "to change a delegation, /reject it") {
+		t.Fatalf("edit: %v", g.answers)
+	}
+	run("/approve-rest go on")
+	if strings.Join(g.answers, ",") != "rest ap_2 go on" {
+		t.Fatalf("answers %v", g.answers)
+	}
+	if !strings.Contains(entriesText(m.chats["moon-lead"]), "step approved, with the rest of goal g_0123456789ab; moon-lead goes on") {
+		t.Errorf("chat %q", entriesText(m.chats["moon-lead"]))
+	}
+	m.Update(planUpdateMsg{GoalAsk{ID: "ap_2", Kind: AskDelegate, Moon: "moon-lead", Done: true}})
+	m.Update(planUpdateMsg{GoalAsk{Kind: "note", Moon: "moon-lead", Done: true, Note: "goal g_0123456789ab is done: all 2 steps are approved"}})
+	if !strings.Contains(entriesText(m.chats["moon-lead"]), "is done: all 2 steps") || len(m.plans) != 0 {
+		t.Errorf("note: %d waiting", len(m.plans))
+	}
+
+	m.Update(planUpdateMsg{aStep})
+	run("/reject not yet")
+	if g.answers[1] != "no ap_2 not yet" || !strings.Contains(entriesText(m.chats["moon-lead"]), "step rejected; moon-lead has what you said") {
+		t.Errorf("answers %v", g.answers)
+	}
+}
+
+func TestResumeGoal(t *testing.T) {
+	g := &fakeGoals{name: "moon-lead"}
+	m, _, run := goalsModel(g, nil)
+	run("/resume g_0123456789ab")
+	if strings.Join(g.resumed, ",") != "g_0123456789ab" || !strings.Contains(entriesText(m.chats["moon-dev"]), "goal g_0123456789ab goes on") {
+		t.Errorf("resumed %v", g.resumed)
 	}
 }

@@ -241,6 +241,13 @@ An orchestrator splits a goal into tasks for you. Create one with `moons new` an
 - With `--auto-approve` the plan is approved at once. Every answer is logged in `approvals.jsonl`.
 - No orchestrator, or one that can't call tools: `/goal` says how to fix it.
 
+Once the plan is approved, the orchestrator delegates it one step at a time:
+
+- Each step asks you first, in its chat: the step, the moon and the prompt, marked "changed from the plan" when it differs. `/approve` starts the task in its own worktree; `/approve-rest` also approves the goal's later steps (each is still logged); `/reject <text>` sends it back with what to change.
+- The task's reports come to the orchestrator's chat, and you approve or reject its merge as usual. Once it is merged (or it failed, or you cancelled it), the orchestrator gets the report, marked as untrusted, and writes the next step from it. It may change a step or add one: you see each change before it starts.
+- A step rejected or failed twice stops the goal: the orchestrator asks you what to do, and `/resume <goal id>` lets it go on.
+- When every step is merged, the goal is done and the orchestrator tells you.
+
 
 From any moon, type:
 

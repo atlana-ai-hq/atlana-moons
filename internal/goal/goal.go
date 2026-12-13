@@ -50,6 +50,7 @@ type Step struct {
 	Prompt   string     `json:"prompt"`
 	Status   StepStatus `json:"status,omitempty"`
 	TaskID   string     `json:"task_id,omitempty"`
+	Failures int        `json:"failures,omitempty"` // rejected or failed (US-43); 2 stop the goal
 }
 
 // Goal is goal.json.
@@ -88,24 +89,33 @@ func Check(steps []Step, known func(name string) error) ([]Step, error) {
 	}
 	out := make([]Step, len(steps))
 	for i, s := range steps {
-		s.N, s.Status, s.TaskID = i+1, Planned, ""
-		s.Title, s.Template, s.Prompt = strings.TrimSpace(s.Title), strings.TrimPrefix(strings.TrimSpace(s.Template), "@"), strings.TrimSpace(s.Prompt)
-		switch {
-		case s.Title == "":
-			return nil, &Error{CodeInvalidPlan, i18n.Sprintf("step %d has no title", s.N)}
-		case s.Prompt == "":
-			return nil, &Error{CodeInvalidPlan, i18n.Sprintf("step %d has no prompt", s.N)}
-		case s.Template == "":
-			return nil, &Error{CodeInvalidPlan, i18n.Sprintf("step %d names no template", s.N)}
-		}
-		if known != nil {
-			if err := known(s.Template); err != nil {
-				return nil, &Error{CodeUnknownMoon, i18n.Sprintf("step %d: %v", s.N, err)}
-			}
+		s.N, s.Status, s.TaskID, s.Failures = i+1, Planned, "", 0
+		s, err := CheckStep(s, known)
+		if err != nil {
+			return nil, err
 		}
 		out[i] = s
 	}
 	return out, nil
+}
+
+// CheckStep checks one step, numbered as it is, and trims it.
+func CheckStep(s Step, known func(name string) error) (Step, error) {
+	s.Title, s.Template, s.Prompt = strings.TrimSpace(s.Title), strings.TrimPrefix(strings.TrimSpace(s.Template), "@"), strings.TrimSpace(s.Prompt)
+	switch {
+	case s.Title == "":
+		return s, &Error{CodeInvalidPlan, i18n.Sprintf("step %d has no title", s.N)}
+	case s.Prompt == "":
+		return s, &Error{CodeInvalidPlan, i18n.Sprintf("step %d has no prompt", s.N)}
+	case s.Template == "":
+		return s, &Error{CodeInvalidPlan, i18n.Sprintf("step %d names no template", s.N)}
+	}
+	if known != nil {
+		if err := known(s.Template); err != nil {
+			return s, &Error{CodeUnknownMoon, i18n.Sprintf("step %d: %v", s.N, err)}
+		}
+	}
+	return s, nil
 }
 
 // Store keeps goals in Dir/goals (Dir is the project's .moons/state).
