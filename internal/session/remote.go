@@ -75,6 +75,11 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 		return nil, err
 	}
 	w, err := r.c.read()
+	// The server registers a client before it takes the snapshot, so an
+	// event may come before the welcome; the snapshot already has it.
+	for skipped := 0; err == nil && w.V == Version && w.Type != TypeWelcome && w.Type != TypeRefused && w.ID == "" && skipped < 4096; skipped++ {
+		w, err = r.c.read()
+	}
 	if err != nil {
 		rw.Close()
 		if errors.Is(err, io.EOF) {
