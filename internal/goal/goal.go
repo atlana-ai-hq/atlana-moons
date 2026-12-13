@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
@@ -62,6 +63,54 @@ type Goal struct {
 	Steps        []Step `json:"steps"`
 	ApproveRest  bool   `json:"approve_rest,omitempty"`
 	Status       Status `json:"status"`
+	// Budget is the most tokens the goal's tasks may use together (US-49);
+	// 0 means none. Spent is each task's tokens so far.
+	Budget     int            `json:"budget,omitempty"`
+	Spent      map[string]int `json:"spent,omitempty"`
+	StopReason string         `json:"stop_reason,omitempty"` // "budget", or "" after failures
+}
+
+// StopBudget is the StopReason of a goal that reached its budget.
+const StopBudget = "budget"
+
+// Used is the tokens the goal's tasks used together.
+func (g Goal) Used() int {
+	n := 0
+	for _, t := range g.Spent {
+		n += t
+	}
+	return n
+}
+
+// OverBudget reports whether the goal used all of its budget.
+func (g Goal) OverBudget() bool { return g.Budget > 0 && g.Used() >= g.Budget }
+
+// ParseTokens reads a token count as people write it: 200000, 200k, 1.5M.
+func ParseTokens(s string) (int, error) {
+	t := strings.ToLower(strings.TrimSpace(s))
+	mult := 1.0
+	switch {
+	case strings.HasSuffix(t, "k"):
+		mult, t = 1e3, strings.TrimSuffix(t, "k")
+	case strings.HasSuffix(t, "m"):
+		mult, t = 1e6, strings.TrimSuffix(t, "m")
+	}
+	f, err := strconv.ParseFloat(t, 64)
+	if err != nil || f <= 0 || f*mult < 1000 || f*mult > 1e12 || (mult == 1 && f != float64(int(f))) {
+		return 0, i18n.Errorf("%q isn't a token count: write one like 200000, 200k or 1.5M (at least 1000)", s)
+	}
+	return int(f * mult), nil
+}
+
+// FormatTokens writes n as people read it: 1.5M, 200k, 900.
+func FormatTokens(n int) string {
+	switch {
+	case n >= 1e6:
+		return strings.TrimSuffix(strings.TrimSuffix(fmt.Sprintf("%.2f", float64(n)/1e6), "0"), ".0") + "M"
+	case n >= 1e3:
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1e3), ".0") + "k"
+	}
+	return strconv.Itoa(n)
 }
 
 // MaxRequest bounds the request kept in goal.json.

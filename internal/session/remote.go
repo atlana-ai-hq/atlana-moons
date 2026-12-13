@@ -474,8 +474,12 @@ func (g remoteGoals) Asks() []tui.GoalAsk {
 
 func (g remoteGoals) AskUpdates() <-chan tui.GoalAsk { return g.r.pupdates }
 
-func (g remoteGoals) Resume(id string) error {
-	return g.r.call(ReqGoalResume, GoalResumeReq{ID: id}, nil)
+func (g remoteGoals) Resume(id string, budget int) error {
+	return g.r.call(ReqGoalResume, GoalResumeReq{ID: id, Budget: budget}, nil)
+}
+
+func (g remoteGoals) SetBudget(tokens int) error {
+	return g.r.call(ReqGoalBudget, GoalBudgetReq{Tokens: tokens}, nil)
 }
 
 func (g remoteGoals) Answer(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {

@@ -27,7 +27,7 @@ No seu projeto:
   moons/moon-dev/moon.yaml
 ```
 
-`.moons/moons.yaml` declara um canal e os limites dos grupos:
+`.moons/moons.yaml` declara um canal, os limites dos grupos e os limites do trabalho delegado:
 
 ```yaml
 apiVersion: moons/v1
@@ -38,6 +38,9 @@ defaults:
   group:
     max_turns: 12
     max_tokens: 200000
+tasks:
+  max_running: 3        # tarefas trabalhando ao mesmo tempo; omita para não limitar
+  goal_budget: 500000   # tokens que as tarefas de uma meta podem usar; /goal --budget substitui
 ```
 
 `.moons/moons/moon-ui/moon.yaml`:
@@ -211,6 +214,7 @@ Acompanhe suas tarefas:
 - `/cancel [tarefa]` para uma tarefa: o que ela mudou até ali vai para um commit `wip` e o branch fica. `/discard [tarefa]` depois apaga o branch, a worktree e o chat. No chat de uma tarefa você pode deixar a tarefa de fora.
 - Quando você sai, as tarefas abertas param; o próximo `moons` as traz de volta pausadas, com os chats. `/resume` no chat de uma tarefa (ou `moons resume <id>`) a deixa continuar.
 - Um terminal conectado ao `moons serve` vê as mesmas tarefas e também pode delegar.
+- `tasks.max_running` no `moons.yaml` limita as tarefas trabalhando ao mesmo tempo. Acima dele, `/delegate` e o orquestrador recebem `too_many_tasks`, e `/distribute` inicia até o limite: os outros streams esperam. Uma tarefa que relatou ou está pausada não conta.
 
 Aprove ou recuse uma tarefa pronta:
 
@@ -272,6 +276,7 @@ Com o plano aprovado, o orquestrador delega um passo de cada vez:
 - Cada passo pede sua aprovação antes, no chat dele: o passo, o moon e o prompt, marcado "mudou em relação ao plano" quando for diferente. `/approve` inicia a tarefa na própria worktree; `/approve-rest` também aprova os próximos passos da meta (cada um continua registrado); `/reject <texto>` devolve com o que mudar.
 - Os relatórios da tarefa chegam ao chat do orquestrador, e você aprova ou rejeita o merge como sempre. Depois do merge (ou se ela falhar, ou você a cancelar), o orquestrador recebe o relatório, marcado como não confiável, e escreve o próximo passo a partir dele. Ele pode mudar um passo ou acrescentar um: você vê cada mudança antes de começar.
 - Um passo rejeitado ou com falha duas vezes para a meta: o orquestrador pergunta o que fazer, e `/resume <id da meta>` deixa continuar.
+- Uma meta pode ter um orçamento de tokens: `/goal --budget 200k <texto>`, ou `tasks.goal_budget` no `moons.yaml` para todas. Quando as tarefas dela o usam, a meta para: uma tarefa em andamento termina o turno e relata, e nenhum passo novo começa. `/resume <id da meta> --budget 400k` dá mais. `moons tasks show <tarefa>` mostra os tokens e o orçamento da meta.
 - Quando todos os passos tiverem merge, a meta está concluída e o orquestrador avisa.
 
 Quando nenhum moon serve para um passo, o orquestrador pode propor um novo, worker ou watcher: nome, provedor, propósito, tarefas e acesso aparecem no chat dele. `/approve` abre o assistente do `/new` na revisão, já preenchido, e o Enter escreve `.moons/moons/<nome>/moon.yaml`; `/edit` abre no primeiro passo; `/reject <texto>`, ou sair do assistente, recusa. Um nome já usado abre o assistente no nome. Só você cria um orquestrador. No `moons attach`, `/approve` escreve o moon como proposto, no servidor.

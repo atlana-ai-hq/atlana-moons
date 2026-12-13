@@ -315,6 +315,17 @@ func TestDelegateRefused(t *testing.T) {
 	if res := wait(t, out); !res.IsError || !strings.Contains(res.Text, CodeStartFailed) || !strings.Contains(res.Text, "no git") {
 		t.Errorf("start failed: %+v", res)
 	}
+
+	// US-49: at tasks.max_running, the orchestrator is told to wait.
+	f.fail = fmt.Errorf("too_many_tasks: 2 tasks are working")
+	out = r.delegate(ctx, map[string]any{"goal_id": g.ID, "step": 2})
+	_ = r.p.Answer(ctx, r.ask(t).ID, approve.Yes, "", nil)
+	if res := wait(t, out); !res.IsError || !strings.Contains(res.Text, CodeTooManyTasks) || strings.Contains(res.Text, CodeStartFailed) {
+		t.Errorf("too many: %+v", res)
+	}
+	if r.goal(t, g.ID).Steps[1].Status != Planned {
+		t.Error("the refused step isn't planned anymore")
+	}
 }
 
 // Two rejections or failures of a step stop its goal; /resume lets it go
@@ -349,13 +360,13 @@ func TestGoalStopsAfterTwoFailures(t *testing.T) {
 		t.Errorf("stopped: %+v", res)
 	}
 
-	if err := r.p.Resume("g_000000000000"); err == nil || !strings.Contains(err.Error(), "there is no goal") {
+	if err := r.p.Resume("g_000000000000", 0); err == nil || !strings.Contains(err.Error(), "there is no goal") {
 		t.Errorf("resume unknown: %v", err)
 	}
-	if err := r.p.Resume(g.ID); err != nil {
+	if err := r.p.Resume(g.ID, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.p.Resume(g.ID); err == nil {
+	if err := r.p.Resume(g.ID, 0); err == nil {
 		t.Error("resumed a running goal")
 	}
 	if got := r.goal(t, g.ID); got.Status != Running || got.Steps[0].Failures != 0 {
