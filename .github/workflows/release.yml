@@ -1,0 +1,45 @@
+name: Release
+
+# A pushed tag vX.Y.Z builds the archives and publishes the GitHub release,
+# with the notes of that version's section in CHANGELOG.md.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: test
+        run: go test ./...
+      - name: notes from CHANGELOG.md
+        run: |
+          set -eu
+          v=${GITHUB_REF_NAME#v}
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "CHANGELOG.md has no section ## [$v]"; exit 1; fi
+          cat >> notes.md <<NOTES
+
+          ## Install
+
+          \`\`\`sh
+          curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/moons_darwin_arm64.tar.gz | tar xz
+          # or
+          go install github.com/${GITHUB_REPOSITORY}/cmd/moons@${GITHUB_REF_NAME}
+          \`\`\`
+
+          Check downloads with \`checksums.txt\`.
+          NOTES
+      - name: build
+        run: scripts/release.sh "${GITHUB_REF_NAME#v}" dist
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag dist/*

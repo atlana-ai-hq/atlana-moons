@@ -1,0 +1,117 @@
+# Changelog
+
+What changed in each moons release. The release workflow publishes the section of a version as its GitHub release notes, so add the next version's section before you push its tag.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-13
+
+### Delegation: tasks, approvals and an orchestrator for whole goals
+
+**Choose what a moon may change (US-37).** `access: read`, `ask` or `write` in `moon.yaml`, also asked by `moons new`. A worker then uses Claude Code's or Codex's own file and shell tools, and asks you before changes it isn't allowed to make alone.
+
+**Delegate a task (US-38, US-39).**
+- `/delegate @moon <prompt>` starts a fresh instance of a moon in its own git worktree, on branch `moons/task-<id>`.
+- Each turn is committed after a check for leaked secrets.
+- Tasks show under their moon in the sidebar and report to the chat they came from.
+- `/cancel` keeps the branch, and `/discard` deletes it.
+- After a restart, tasks come back paused.
+
+**Approve or reject (US-40, US-41).**
+- One queue holds every approval, and each answer is logged in `.moons/state/approvals.jsonl`.
+- `/approve` merges a finished task into your checked-out branch; `/reject <text>` sends it back with what to change.
+- `moons --auto-approve` answers yes for that run only. It never forces a conflicting merge, and never lifts a watcher's pause.
+
+**An orchestrator for whole goals (US-42 … US-45).** Make a moon with `role: orchestrator` on a claude or openai subscription, then type `/goal <text>`:
+- It proposes a numbered plan: `/approve`, `/edit` or `/reject <text>`.
+- It delegates one step at a time, each after your `/approve` (`/approve-rest` approves the goal's later steps). It writes each next step from the last report, which is marked as untrusted.
+- A step rejected or failed twice stops the goal until `/resume <goal id>`.
+- When no moon fits a step, it proposes one, which you create in the prefilled `/new` wizard.
+- It can add a read-only watcher, and it hears that watcher's alerts on its tasks: the rule and severity, never the text found. Only you resume a paused task.
+
+**Compatibility:** `moons serve` and `moons attach` now speak protocol v6, and an older client or server is refused with the upgrade message. Upgrade both ends together.
+
+## [0.1.6] - 2026-12-12
+
+### Shared moons say what role they have (US-32)
+
+- `moons add` names a moon's role before installing it (`Install moon-kit (moon, role watcher) …?`), and warns when a moon sets no role, because nothing then limits what it can do.
+- `moons add <moon> --role worker|orchestrator|watcher` sets the role on the copy you install. It changes only the `role:` line (or adds one after `provider:`), so comments and layout stay. Packs and `--to` don't take `--role`.
+- `moons search` has a ROLE column.
+- Catalogue entries may carry an optional `role` for moons (matches atlana v0.1.26).
+
+**Compatibility:** moons v0.1.5 and older refuse a catalogue that uses `role`. Update to v0.1.6 before catalogues start using it.
+
+## [0.1.5] - 2026-12-12
+
+Roles in the app, and a role for every new moon.
+
+**Check before you update**
+- **The `moons new` wizard now asks for a role, and worker is the default.** Pressing Enter at every step makes a worker, which can only use read-only scripts and tools until it gets a worktree. Pick "no role" for the old behaviour. `moons new <name> --flags` without `--role` still writes no role.
+- **`/resume` in a moon view now resumes the moon.** In a group view it still resumes the group.
+- **The `moon-a-ui` example now sets `role: worker`.** If you copied it, the copy is unchanged.
+
+**New**
+- **Role badges:** the sidebar shows each moon's role, and a worker's stream when it has a worktree.
+- **Pauses in the app:** a paused moon gets `⏸`, also when it was paused from another terminal, and the status bar says who paused it. `/pause [moon]` and `/resume [moon]` work from the app. After a watcher pause for a leaked key, `/resume` reminds you to replace the key and resumes on the second try.
+- **`/alerts [moon]`** lists the watcher's latest 20 alerts.
+- **`moons new <name> --role worker|orchestrator|watcher`**, and a role step in the wizard.
+
+See [Getting started](https://github.com/atlana-ai-hq/atlana-moons/blob/v0.1.5/docs/getting-started.md).
+
+## [0.1.4] - 2026-12-11
+
+This release lets a team of moons work through an [Atlana](https://github.com/atlana-ai-hq/atlana-station) plan (layout version 2) with an orchestrator, workers and a watcher.
+
+**Check before you update**
+- **`moons roles status --json` is now an object** with `orchestrator`, `jobs`, `done`, `paused` and `alerts`. v0.1.3 printed an array, so scripts that read it need a change.
+- **A `role: watcher` moon now does something:** if your project has one, moons checks the other moons and pauses one that leaks a known secret. A fake key in a test file can trigger it too.
+
+**New**
+- **Hand out streams:** `moons roles distribute` gives the plan's ready streams to free workers, in dependency order. Each worker's prompt gets its part of the plan, and nothing starts until you send a message. `moons roles done <moon>` frees a worker whose branch is merged.
+- **Watcher:** fixed rules look for leaked secrets, dangerous commands, failing tests and heavy token use while moons work. A known secret pauses the moon; the rest only alerts. A pause can't undo a leak, so replace the key.
+- **Pause and resume:** `moons pause <moon>` and `moons resume <moon>`, also from another terminal.
+- **Check and merge:** `moons roles integrate <moon>` asks the orchestrator's model to compare a finished stream with the plan's spec, and merges it on the local branch `moons/integrate` if it passes. Nothing is pushed. It needs git 2.38 or newer and spends tokens. A pass is a second opinion: review the branch and run your tests before you merge it.
+
+See [Getting started](https://github.com/atlana-ai-hq/atlana-moons/blob/v0.1.4/docs/getting-started.md) for each of these.
+
+## [0.1.3] - 2026-12-11
+
+- **Roles now limit what a moon can do.** In v0.1.2 a role was only a label. Now, once `moon.yaml` sets a `role`, the moon can use only the scripts and MCP tools marked `read_only`; the rest is refused with `role_denied`. Mark a script with `read_only: true`, and list an MCP server's safe tools in `read_only: [tool, …]`. Moons without a role work as before.
+- **Worktrees for workers:** `moons roles assign <moon> --stream <id>` gives a `role: worker` moon its own git worktree, where its scripts and MCP servers run and can write, with the usual approvals. `moons roles status` shows who works where, and `moons roles release <moon>` removes the worktree and keeps the branch. `release` deletes files that git ignores. A worktree isn't a sandbox: absolute paths still reach other folders.
+- **Codex:** a moon with a role gets no MCP servers except its memory.
+- `moons ls` shows `(not enforced)` for moons without a role, and its JSON adds `role_enforced`.
+- Files that use `read_only` need this version, and Atlana Station v0.1.24 or later if you use `station`.
+
+## [0.1.2] - 2026-12-11
+
+- **Security:** built with Go 1.27.5 and `golang.org/x/net` v0.64.0, which fix known vulnerabilities in v0.1.1. Updating is recommended.
+- **Roles:** `moon.yaml` accepts an optional `role`: `worker` (the default), `orchestrator` or `watcher`. `moons validate` checks it and `moons ls` shows it. In this version a role is only a label and doesn't limit what a moon can do. Files without a role work as before.
+- Building from source now needs Go 1.27.5 or later.
+
+## [0.1.1] - 2026-12-08
+
+- **Memory for chat-only providers:** API drivers that can't call tools get `basalto recall` snippets in the system prompt. `moons memory` shows each moon's memory mode, scopes and how it gets memory (basalto US-8).
+- **Brief:** moons with `mode: shared` start each session with a short brief of recent work. Needs basalto ≥ v0.1.2 (basalto US-9).
+- **Local models call memory tools:** Ollama, LM Studio, llama.cpp and vLLM moons get their approved MCP servers through OpenAI-compatible tool calling. A model that rejects tools falls back to recall. Needs basalto ≥ v0.1.3 (basalto US-13).
+- `station` replaces the `atlana` CLI name (Atlana Station v0.1.19).
+
+## [0.1.0] - 2026-12-07
+
+First public release: the MVP (US-1 to US-9).
+
+- A team of AI agents (moons) in your terminal, talking through channels and groups, ending with a decision summary
+- Uses the Claude, Grok, Gemini (Antigravity) and opencode CLIs you are already logged into, or API keys (kept in the system keychain)
+- Backup models when a model is out of credit or rate-limited; the chat says why it switched
+- OpenRouter support, free models included (chat only)
+- Each moon is configured in one moon.yaml
+
+
+[0.2.0]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.2.0
+[0.1.6]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.6
+[0.1.5]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.5
+[0.1.4]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.4
+[0.1.3]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.3
+[0.1.2]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.2
+[0.1.1]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.1
+[0.1.0]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.0
