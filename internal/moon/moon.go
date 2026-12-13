@@ -107,6 +107,17 @@ type Config struct {
 	// works in a worktree, isn't paused, and the watcher found nothing in
 	// the request; it logs the answer.
 	AutoAllow func(summary string) bool
+	// Tools, when set, adds app-owned MCP tools to each turn whose model can
+	// call tools: the orchestrator's (US-42). It gets the turn's input.
+	Tools func(input string) Tools
+}
+
+// Tools are MCP servers the app adds to a turn, allowed without asking,
+// and what the system prompt says about them.
+type Tools struct {
+	Servers []provider.MCPServer
+	Allowed []string
+	System  string
 }
 
 // Worktree is a worker's place of work. Without a Dir it has none.
@@ -152,6 +163,7 @@ type Moon struct {
 	extra     func(ctx context.Context, moon string) (TurnContext, error)
 	afterTurn func(moon, reply string) error
 	autoAllow func(summary string) bool
+	tools     func(input string) Tools
 	pending   int // permission requests not answered yet
 
 	alerts     string // see Config.Alerts
@@ -172,7 +184,7 @@ func New(cfg Config) (*Moon, error) {
 	m := &Moon{
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
 		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts, mcp: cfg.MCP,
-		extra: cfg.Context, afterTurn: cfg.AfterTurn, autoAllow: cfg.AutoAllow,
+		extra: cfg.Context, afterTurn: cfg.AfterTurn, autoAllow: cfg.AutoAllow, tools: cfg.Tools,
 		role: role.For(cfg.Spec, ""), tree: cfg.Worktree, alerts: cfg.Alerts,
 		task: cfg.Task, label: cfg.Label,
 	}
@@ -413,6 +425,11 @@ func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, 
 		var recalled string
 		req.MCP, req.AllowedTools, recalled = m.recallMemory(ctx, req.MCP, req.AllowedTools, input)
 		req.System += recalled
+	} else if m.tools != nil {
+		t := m.tools(input)
+		req.MCP = append(req.MCP, t.Servers...)
+		req.AllowedTools = append(req.AllowedTools, t.Allowed...)
+		req.System += t.System
 	}
 	reply, usage, err := m.stream(ctx, req, true)
 	if len(req.MCP) > 0 && provider.IsCode(err, provider.CodeToolsUnsupported) {

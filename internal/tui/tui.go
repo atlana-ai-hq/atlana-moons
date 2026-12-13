@@ -113,6 +113,11 @@ type Model struct {
 	// with the group proposals.
 	merges []waiting
 	askSeq int
+	// goals reaches the orchestrator (US-42); plans are the plans waiting
+	// for an answer, planEdit the one /edit put in the prompt.
+	goals    Goals
+	plans    []waitingPlan
+	planEdit string
 	// autoApprove: the run answers every approval at once (US-41).
 	autoApprove bool
 	after       []tea.Cmd // commands a slash command started, run after this update
@@ -163,6 +168,7 @@ func New(moons []Moon, opts ...Option) *Model {
 		o(m)
 	}
 	m.loadTasks() // US-39: tasks restored or running on the server
+	m.loadPlans() // US-42: plans waiting on the server
 	m.loadChannels()
 	m.askNextProposal() // proposals left waiting by the last run (US-14)
 	m.loadGroups()
@@ -190,7 +196,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.grp != nil {
 		cmds = append(cmds, listenGroups(m.grp))
 	}
-	cmds = append(cmds, m.pollRoles(0), m.listenTasks())
+	cmds = append(cmds, m.pollRoles(0), m.listenTasks(), m.listenPlans())
 	return tea.Batch(cmds...)
 }
 
@@ -278,6 +284,17 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case taskDoneMsg:
 		return m, m.onTaskDone(msg)
+
+	case planUpdateMsg:
+		m.onPlan(msg.a)
+		m.refresh()
+		return m, m.listenPlans()
+
+	case planDoneMsg:
+		return m, m.onPlanDone(msg)
+
+	case goalMsg:
+		return m, m.onGoal(msg)
 
 	case frameMsg:
 		m.ticking = false
@@ -424,6 +441,9 @@ func (m *Model) send() tea.Cmd {
 			m.ta.SetValue(m.props.prefill)
 			m.props.prefill = ""
 		}
+		return nil
+	}
+	if m.sendPlanEdit(text) { // the steps /edit put in the prompt (US-42)
 		return nil
 	}
 	if c, ok := m.currentChannel(); ok {

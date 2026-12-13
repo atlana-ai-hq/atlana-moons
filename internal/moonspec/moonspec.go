@@ -398,7 +398,47 @@ func Load(roots []Root) (*Result, error) {
 	}
 	checkChannels(res)
 	sort.Slice(res.Moons, func(i, j int) bool { return res.Moons[i].Moon.Name < res.Moons[j].Moon.Name })
+	checkOrchestrators(res)
 	return res, nil
+}
+
+// Orchestrator issue codes (US-42).
+const (
+	CodeOrchestratorExists      = "orchestrator_exists"
+	CodeOrchestratorToolsNeeded = "orchestrator_tools_needed"
+)
+
+// checkOrchestrators keeps at most one orchestrator, on a provider whose
+// model can call tools (US-42): the orchestrator works through its MCP
+// tools. The others are made invalid, so the app skips them. Moons must be
+// sorted by name: the first valid one wins.
+func checkOrchestrators(res *Result) {
+	first := ""
+	for i := range res.Moons {
+		l := &res.Moons[i]
+		if !l.Valid || !l.Moon.RoleEnforced() || l.Moon.EffectiveRole() != RoleOrchestrator {
+			continue
+		}
+		file := filepath.Join(l.Dir, "moon.yaml")
+		switch {
+		case !provider.PassesTools(l.Moon.Provider, provider.Mode(l.Moon.Auth)):
+			l.Valid = false
+			res.Issues = append(res.Issues, Issue{File: file, Field: "provider", Code: CodeOrchestratorToolsNeeded,
+				Message: OrchestratorToolsNeeded(l.Moon)})
+		case first != "":
+			l.Valid = false
+			res.Issues = append(res.Issues, Issue{File: file, Field: "role", Code: CodeOrchestratorExists,
+				Message: i18n.Sprintf("a project has one orchestrator, and %s is it; make this moon a worker or remove it", first)})
+		default:
+			first = l.Moon.Name
+		}
+	}
+}
+
+// OrchestratorToolsNeeded says why m can't be the orchestrator: its
+// provider gives the model no tools.
+func OrchestratorToolsNeeded(m Moon) string {
+	return i18n.Sprintf("%s runs on %s (auth %s), which can't call tools; an orchestrator needs a subscription of %s, or a local model", m.Name, m.Provider, m.Auth, strings.Join(provider.ToolProviders(), ", "))
 }
 
 func (r *Result) add(file, field, msg string) {

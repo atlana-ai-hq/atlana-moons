@@ -187,6 +187,14 @@ func (q *Queue) Drop(taskID string) {
 	q.pending = slices.DeleteFunc(q.pending, func(a Approval) bool { return a.TaskID == taskID })
 }
 
+// Withdraw takes approval id off the queue without an answer (whatever
+// asked stopped waiting).
+func (q *Queue) Withdraw(id string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.pending = slices.DeleteFunc(q.pending, func(a Approval) bool { return a.ID == id })
+}
+
 func (q *Queue) log(r Record) error {
 	if q.path == "" {
 		return nil
