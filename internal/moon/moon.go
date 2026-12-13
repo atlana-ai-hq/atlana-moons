@@ -334,6 +334,27 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	m.finish(ctx, input, reply, usage, err)
 }
 
+// access is the moon's access and the folder it applies to (US-37): the
+// worker's worktree, or the project. A moon its role keeps from changing
+// anything (US-25) only reads. write works only in a worktree; outside one
+// every change is asked, as with ask. Call with m.mu held.
+func (m *Moon) access() (string, string) {
+	access, dir := m.spec.Access, m.role.Worktree
+	if access == "" {
+		return "", dir
+	}
+	if m.role.Limited() {
+		access = provider.AccessRead
+	}
+	if dir == "" {
+		dir = m.role.Root
+		if access == provider.AccessWrite {
+			access = provider.AccessAsk
+		}
+	}
+	return access, dir
+}
+
 // ask builds the request for input and runs it.
 func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, error) {
 	if ctx.Err() != nil { // a secret in the message: nothing is sent
@@ -355,6 +376,7 @@ func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, 
 	tc := m.turnContext(ctx)
 	m.mu.Lock()
 	req := provider.Request{Model: m.spec.Model, System: system + treeNote + tc.System, Messages: m.messages(prompt), Dir: m.role.Worktree}
+	req.Access, req.Dir = m.access()
 	m.mu.Unlock()
 	if len(tc.Messages) > 0 {
 		last := req.Messages[len(req.Messages)-1]

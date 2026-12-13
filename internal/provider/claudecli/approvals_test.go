@@ -53,7 +53,7 @@ func TestApprovals(t *testing.T) {
 }
 
 func TestStreamArgsPermissionTool(t *testing.T) {
-	args := streamArgs(provider.Request{AllowedTools: []string{"mcp__a__b"}}, "cfg", permTool)
+	args := streamArgs(provider.Request{AllowedTools: []string{"mcp__a__b"}}, "cfg", permTool, "")
 	found := false
 	for i, a := range args {
 		if a == "--permission-prompt-tool" && args[i+1] == "mcp__moons_permissions__approve" {
@@ -66,7 +66,7 @@ func TestStreamArgsPermissionTool(t *testing.T) {
 	if !found {
 		t.Errorf("args %v", args)
 	}
-	for _, a := range streamArgs(provider.Request{}, "cfg", "") {
+	for _, a := range streamArgs(provider.Request{}, "cfg", "", "") {
 		if a == "--permission-prompt-tool" {
 			t.Error("no tool, no flag")
 		}

@@ -49,6 +49,7 @@ They run on the subscriptions you already pay for (Claude, Grok, Gemini through 
 - **Channels and groups.** Moons share decisions in channels and debate a topic in groups, taking turns until they agree.
 - **Decision summaries.** When a group closes you get the decision, next steps, open points and tokens used.
 - **Your subscriptions, your logins.** Moons runs the official CLIs and never touches their logins. API keys are kept only in the OS keychain.
+- **Moons that change code.** Set `access: read`, `ask` or `write` and a worker uses Claude Code's or Codex's own file and shell tools, asking you before changes it isn't allowed to make alone.
 - **Backup models.** When a model is out of credit, rate-limited or down, the next one takes over, and the chat says why.
 - **OpenRouter.** One key for many vendors' models, free ones included.
 - **Skills, MCP tools and scripts** per moon, so each agent has the tools for its job and spends fewer tokens.
@@ -235,7 +236,7 @@ memory:
 | `moons validate [root] [--json]` | Check moon files |
 | `moons ls [--sources]` | List moons and where they come from |
 | `moons search [words]` | Find shared moons and packs in [Constellations](https://github.com/atlana-ai-hq/constellations) |
-| `moons add <source\|name>` | Install a moon, or a pack into a moon; it names the moon's role, and `--role` sets one |
+| `moons add <source\|name>` | Install a moon, or a pack into a moon; it names the moon's role and access, and `--role` sets the role |
 | `moons remove <moon>` | Remove what `add` installed |
 | `moons publish <moon> --source github:…` | Print the Constellations entry for a moon (sends nothing) |
 | `moons usage [--since 7d] [--by moon\|channel\|group\|model]` | Show tokens used |

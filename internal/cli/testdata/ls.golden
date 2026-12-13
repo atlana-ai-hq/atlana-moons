@@ -1,3 +1,4 @@
-NAME    SOURCE                      ROLE                   PROVIDER  STATUS
-moon-a  project (overrides global)  worker (not enforced)  claude    valid
-moon-g  global                      worker (not enforced)  claude    valid
+NAME    SOURCE                      ROLE                   ACCESS  PROVIDER  STATUS
+moon-a  project (overrides global)  worker (not enforced)  -       claude    valid
+moon-g  global                      worker (not enforced)  -       claude    valid
+ACCESS -: set access: to let it change files (read, ask or write)

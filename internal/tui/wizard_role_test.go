@@ -42,6 +42,7 @@ func TestWizardRoleChoices(t *testing.T) {
 				w.Key(keyDown)
 			}
 			enter(w)
+			enter(w) // access: the default
 			wtype(w, "x")
 			for j := 0; j < 5 && !w.Done(); j++ {
 				enter(w)

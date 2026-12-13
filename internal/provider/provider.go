@@ -7,6 +7,8 @@ package provider
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 )
 
 // Mode is how a provider is reached.
@@ -78,6 +80,68 @@ func LimitsTools(d Driver) bool {
 	return !PassesMCP(d)
 }
 
+// Access levels a moon may set (US-37).
+const (
+	AccessRead  = "read"  // read files in Dir
+	AccessAsk   = "ask"   // also edit files and run commands, each one asked
+	AccessWrite = "write" // edit files in Dir unasked; commands still asked
+)
+
+// Accesser is implemented by drivers that can give the model built-in file
+// and shell tools (US-37).
+type Accesser interface {
+	// Capabilities lists the access levels the driver supports.
+	Capabilities() []string
+}
+
+// Capabilities lists the access levels d supports; none for a driver
+// without built-in tools.
+func Capabilities(d Driver) []string {
+	if a, ok := d.(Accesser); ok {
+		return a.Capabilities()
+	}
+	return nil
+}
+
+// accessLevels is what each provider's subscription CLI can do. It must
+// match the drivers' Capabilities (tested in package cli) and atlana-station's
+// copy of the table.
+var accessLevels = map[string][]string{
+	"claude": {AccessRead, AccessAsk, AccessWrite},
+	"openai": {AccessRead, AccessWrite}, // codex: a sandbox, no prompt
+}
+
+// AccessLevels lists what provider reached through mode can do. API keys and
+// local models are chat only.
+func AccessLevels(provider string, mode Mode) []string {
+	if mode != ModeSubscription {
+		return nil
+	}
+	return accessLevels[provider]
+}
+
+// AccessProviders lists the providers whose subscription can do level.
+func AccessProviders(level string) []string {
+	var out []string
+	for _, p := range []string{"claude", "openai"} {
+		for _, l := range accessLevels[p] {
+			if l == level {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
+// AccessDir is the absolute folder a request with access works in: Dir, or
+// the app's own folder when Dir is "".
+func AccessDir(dir string) (string, error) {
+	if dir == "" {
+		return os.Getwd()
+	}
+	return filepath.Abs(dir)
+}
+
 // Message is one turn of the conversation sent to the provider.
 type Message struct {
 	Role string `json:"role"` // "user" or "assistant"
@@ -101,7 +165,10 @@ type Request struct {
 	AllowedTools []string
 	MaxOutput    int
 	Dir          string // where the MCP servers run (US-26); "" is the app's own folder
-	ResumeID     string // provider session id, when the CLI supports resuming
+	// Access is what the model may change with the CLI's built-in tools
+	// (US-37): "" (none), AccessRead, AccessAsk or AccessWrite, inside Dir.
+	Access   string
+	ResumeID string // provider session id, when the CLI supports resuming
 	// Budget, when set, is checked before a backup model is tried (US-22):
 	// an error stops the turn instead of spending more tokens.
 	Budget func() error
@@ -180,6 +247,8 @@ const (
 	// CodeToolsUnsupported: the model rejects tool calls (basalto US-13);
 	// the moon falls back to recall.
 	CodeToolsUnsupported Code = "tools_unsupported"
+	// CodeAccessUnsupported: the driver can't give the access the moon sets (US-37).
+	CodeAccessUnsupported Code = "access_unsupported"
 )
 
 // Error is a provider error with a code from the taxonomy.
