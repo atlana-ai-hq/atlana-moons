@@ -218,14 +218,16 @@ Aprove ou recuse uma tarefa pronta:
 - `/reject <o que mudar>` a devolve: a mesma instância continua, com suas palavras como próximo turno.
 - No chat de uma tarefa, esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
 - O merge é recusado, sem mexer em nada, quando arquivos rastreados têm mudanças sem commit, quando um arquivo não rastreado está onde a tarefa cria um, ou quando o HEAD está destacado. Seus hooks do git e sua assinatura valem para o commit de merge.
-- Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido.
+- Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido. Quando a última mudança veio do merge de outra tarefa, o pedido também diz o que foi pedido a ela e o relatório dela, marcado como não confiável.
+- Um relatório avisa quando outra tarefa aberta muda os mesmos arquivos, e qual aprovar primeiro (a que relatou antes). A aprovação mostra isso também.
+- Depois de o merge de uma tarefa conflitar duas vezes, `/resolve [tarefa] [@moon]` (ou `moons tasks resolve <id>`) inicia uma tarefa nova numa worktree nova: o seu branch com o branch da tarefa mesclado, e os conflitos no lugar. O pedido dela tem os dois lados. Aprove como qualquer tarefa: o merge traz os dois e fecha a primeira tarefa. O `--auto-approve` nunca faz o merge de uma tarefa que resolve conflito.
 - Cada resposta fica registrada em `.moons/state/approvals.jsonl`.
 
 Execuções sem espera: inicie com `moons --auto-approve` (ou `moons serve --auto-approve`). A barra de status mostra `auto-approve ligado`.
 
 - Uma tarefa faz o merge assim que manda o relatório, e o chat de onde você delegou recebe uma linha `aprovado automaticamente: merge …` com o resultado.
 - Moons que trabalham numa worktree (tarefas, workers) têm seus pedidos, edição de arquivos e comandos de shell, permitidos na hora, cada um com uma linha no chat. Um moon que trabalha na pasta do projeto ainda pergunta a você.
-- Nada é forçado: um merge recusado (mudanças sem commit, HEAD destacado) espera um `/approve`; um conflito volta para a tarefa, e depois de dois seguidos espera por você; o watcher ainda pausa, e uma pausa não é levantada; um pedido que o watcher marca vai para você.
+- Nada é forçado: um merge recusado (mudanças sem commit, HEAD destacado) espera um `/approve`; um conflito volta para a tarefa, e depois de dois seguidos espera por você (ou por um `/resolve`); o watcher ainda pausa, e uma pausa não é levantada; um pedido que o watcher marca vai para você.
 - Scripts novos e propostas de grupo ainda perguntam a você.
 - É uma escolha só desta execução: nenhum arquivo liga isso, nem o `moons attach`. Cada resposta fica registrada com `"by":"auto"`.
 

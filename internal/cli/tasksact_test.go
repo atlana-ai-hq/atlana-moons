@@ -42,6 +42,7 @@ func TestTaskActionsThroughServe(t *testing.T) {
 	cli(ExitError, "no moons serve is running", "approve", "t_000000000000")
 	cli(ExitInvalid, "invalid task id", "cancel", "nope")
 	cli(ExitInvalid, "usage", "reject", "t_000000000000")
+	cli(ExitInvalid, "usage", "resolve", "t_000000000000", "dev")
 
 	ctx, stop := context.WithCancel(context.Background())
 	var errOut syncBuf
@@ -78,6 +79,11 @@ func TestTaskActionsThroughServe(t *testing.T) {
 	cli(ExitError, "", "approve", first) // already approved
 
 	second := start("second")
+	// US-50: resolve reaches the server, which refuses a task that never
+	// conflicted; a resolver of an unknown moon is refused too.
+	cli(ExitError, "not_resolvable", "resolve", second)
+	cli(ExitError, "not_resolvable", "resolve", second, "@dev")
+	cli(ExitError, "unknown_moon", "resolve", second, "@nobody")
 	cli(ExitOK, "sent back", "reject", second, "do", "it", "again")
 	waitReport(t, d, second)
 	cli(ExitOK, "cancelled", "cancel", second)

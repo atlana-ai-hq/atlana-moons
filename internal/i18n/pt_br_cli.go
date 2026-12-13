@@ -72,6 +72,7 @@ Commands:
                               remove the folders of tasks that ended
   tasks approve <id> [note] | reject <id> <text> | cancel|discard|resume <id>
                               answer a task through the running "moons serve"
+  tasks resolve <id> [@moon]  resolve a task's merge conflict in a new task, through "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   help                        show this help
@@ -125,6 +126,7 @@ Comandos:
                               apaga as pastas das tarefas que terminaram
   tasks approve <id> [nota] | reject <id> <texto> | cancel|discard|resume <id>
                               responde a uma tarefa pelo "moons serve" em execução
+  tasks resolve <id> [@moon]  resolve o conflito de merge de uma tarefa numa tarefa nova, pelo "moons serve"
   pause <moon>                para um moon agora; ele não começa turnos até você retomar
   resume <moon>               deixa um moon pausado continuar
   help                        mostra esta ajuda

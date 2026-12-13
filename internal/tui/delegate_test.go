@@ -47,6 +47,14 @@ func (d *fakeDelegator) Delegate(_ context.Context, name, prompt, chat string) (
 	return newTask("t_3f2a9c01ab2c", name, "working"), d.note, nil
 }
 
+func (d *fakeDelegator) Resolve(_ context.Context, id, name string) (Moon, string, error) {
+	d.done = append(d.done, "resolve "+id+" "+name)
+	if d.err != nil {
+		return nil, "", d.err
+	}
+	return newTask("t_5e5e5e5e5e5e", "moon-fix", "working"), "", nil
+}
+
 func (d *fakeDelegator) Tasks() []Moon { return d.tasks }
 func (d *fakeDelegator) Updates() <-chan TaskUpdate {
 	if d.updates == nil {
@@ -443,6 +451,38 @@ func TestAutoApproveStatusAndNotes(t *testing.T) {
 		Note: "auto-approved: merge merge task t_aaaaaaaaaaaa (moon-b-dev): add a page\ntask t_aaaaaaaaaaaa is merged into main (abcdef1)"}})
 	golden.RequireEqual(t, frame(m))
 	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "auto-approved: merge") {
+		t.Errorf("chat %q", got)
+	}
+}
+
+// US-50: /resolve names the task (or runs in its chat) and, with @moon,
+// the resolver's template; the resolver's chat opens.
+func TestResolveCommand(t *testing.T) {
+	d := &fakeDelegator{tasks: []Moon{newTask("t_aaaaaaaaaaaa", "moon-a-ui", "reported")}}
+	m, _ := delegateModel(d)
+	run := func(line string) {
+		m.ta.Reset()
+		typeText(m, line)
+		_, cmd := m.Update(press("enter"))
+		runAfter(m, cmd)
+	}
+	run("/resolve @moon-a-ui")
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "open a task's chat, or name the task") || len(d.done) != 0 {
+		t.Errorf("no task: %q %v", got, d.done)
+	}
+	run("/resolve t_aaaaaaaaaaaa @moon-a-ui")
+	if m.currentName() != "t_5e5e5e5e5e5e" || !strings.Contains(entriesText(m.chats["moon-a-ui"]), "task t_5e5e5e5e5e5e started") {
+		t.Errorf("current %s, chat %q", m.currentName(), entriesText(m.chats["moon-a-ui"]))
+	}
+	m.SelectMoon("t_aaaaaaaaaaaa")
+	run("/resolve")
+	if strings.Join(d.done, ",") != "resolve t_aaaaaaaaaaaa moon-a-ui,resolve t_aaaaaaaaaaaa " {
+		t.Errorf("done %q", d.done)
+	}
+	d.err = errors.New("not_resolvable: task t_aaaaaaaaaaaa is reported and conflicted 0")
+	m.SelectMoon("t_aaaaaaaaaaaa")
+	run("/resolve")
+	if got := entriesText(m.chats["t_aaaaaaaaaaaa"]); !strings.Contains(got, "not_resolvable") {
 		t.Errorf("chat %q", got)
 	}
 }

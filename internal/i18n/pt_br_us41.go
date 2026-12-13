@@ -10,6 +10,6 @@ func init() {
 		"auto-approve on":                        "auto-approve ligado",
 		"auto-approved: %s %s":                   "aprovado automaticamente: %s %s",
 		"not merged: %v. It waits for /approve.": "sem merge: %v. Ela espera um /approve.",
-		"task %s's merge conflicted %d times in a row; auto-approve leaves it to you: /approve or /reject": "o merge da tarefa %s conflitou %d vezes seguidas; o auto-approve deixa com você: /approve ou /reject",
+		"task %s's merge conflicted %d times in a row; auto-approve leaves it to you: /approve, /reject or /resolve": "o merge da tarefa %s conflitou %d vezes seguidas; o auto-approve deixa com você: /approve, /reject ou /resolve",
 	})
 }

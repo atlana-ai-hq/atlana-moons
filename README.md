@@ -239,6 +239,7 @@ A task is a fresh instance of a moon working in its own git worktree, on branch 
 - The task shows under its moon in the sidebar, and its reports come back to the chat you delegated from.
 - `/approve` merges a finished task into your checked-out branch. `/reject <text>` sends it back with what to change. `/cancel` keeps its branch; `/discard` deletes it.
 - Every approval waits in one queue and is logged in `.moons/state/approvals.jsonl`. `moons --auto-approve` answers them all yes for that run only. It never forces a conflicting merge, and never lifts a watcher's pause.
+- A report warns when another open task changes the same files. After two conflicts, `/resolve` starts a task on both sides merged, conflicts in place; approving it merges both.
 
 **With an orchestrator.** Create a moon with `role: orchestrator` on a claude or openai subscription (`moons new`), then type `/goal <text>`:
 
@@ -290,6 +291,7 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | `/approve [text]`, `/reject <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
 | `/approve-rest` | Approve the orchestrator's delegation and the rest of its goal |
 | `/cancel [task]`, `/discard [task]` | Stop a task (its branch stays), or delete a cancelled one |
+| `/resolve [task] [@moon]` | Start a task that resolves a task's merge conflict |
 | `/distribute [--dry-run]` | Start the plan's ready streams as tasks of the free workers |
 | `/goal <text>` | Give the orchestrator a goal; it proposes a plan |
 | `/resume <goal id>` | Let a stopped goal go on |
