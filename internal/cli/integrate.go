@@ -23,8 +23,10 @@ import (
 
 // rolesIntegrate is `moons roles integrate <moon>` (US-29): it merges the
 // worker's stream on the local integration branch once the orchestrator's
-// model finds that it matches the plan's specs.
+// model finds that it matches the plan's specs. Deprecated (US-46): task
+// approval is the one merge flow; it goes in the release after v0.3.0.
 func (a *App) rolesIntegrate(args []string) int {
+	a.errorf(i18n.T("`roles integrate` is deprecated and goes away in the next release: approve a task instead (/approve in the app, or moons tasks approve <id>)"))
 	if len(args) != 1 || args[0] == "" || args[0][0] == '-' {
 		a.errorf(i18n.T("usage: moons roles integrate <moon>"))
 		return ExitInvalid

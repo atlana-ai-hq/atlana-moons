@@ -137,6 +137,8 @@ Um stream pode começar quando os streams de que ele depende foram mesclados, po
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
 ### Confira e mescle um stream pronto
 
+> **Obsoleto:** `roles integrate` e o branch `moons/integrate` saem na versão depois da v0.3.0. Aceite o trabalho aprovando uma tarefa: `/approve` no app, ou `moons tasks approve <id>`.
+
 Quando um worker já fez commit do trabalho, o modelo do orquestrador pode compará-lo com a spec do plano:
 
 ```bash
