@@ -36,7 +36,6 @@ func (t *appTasks) Distribute(ctx context.Context, dry bool) (string, error) {
 		return "", err
 	}
 	e := a.engine()
-	e.Tasks = a.tasksDir().List
 	e.Start = func(_ context.Context, worker, stream, prompt string) (string, error) {
 		// The task outlives the request that started it.
 		r, _, err := t.start(context.WithoutCancel(ctx), worker, prompt, orchestrator.StreamParent(stream))
@@ -70,7 +69,6 @@ func (a *App) distributeServe(p *plan.Plan, workers []string) int {
 	c, err := net.DialTimeout("unix", a.socketPath(), 2*time.Second)
 	if err != nil {
 		e := a.engine()
-		e.Tasks = a.tasksDir().List
 		if jobs, given, err := e.Distribute(context.Background(), p, workers, true); err == nil {
 			fmt.Fprint(a.Stdout, distributeText(jobs, given, true))
 		}

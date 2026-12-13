@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Fixed
+
+- `moons roles status` and `moons roles distribute --dry-run` count a stream as done as soon as its task is approved. Before, they could show it as ready for a moment after the approval.
+
 ## [0.3.0] - 2026-12-13
 
 One merge flow, Atlana plans on tasks, and tasks from the command line.

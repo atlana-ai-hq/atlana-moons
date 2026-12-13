@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/orchestrator"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -111,4 +113,33 @@ func TestDistributeThroughServe(t *testing.T) {
 		t.Errorf("queue %s", b)
 	}
 	cli(ExitOK, "dev started on stream us-1-s2: Second", "roles", "distribute")
+}
+
+// An approved stream task makes `roles status` count the stream as done
+// even before the app writes queue.json (US-47; the release run hit it).
+func TestStatusSeesApprovedStreamTasks(t *testing.T) {
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: exec.LookPath, Run: SystemRunner}
+	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{
+		"moons/lead/moon.yaml": moonFile("lead", "sonnet") + "role: orchestrator\n",
+		"moons/dev/moon.yaml":  moonFile("dev", "sonnet") + "role: worker\n",
+	})
+	put(t, env.Cwd, map[string]string{
+		".plan/plan.yml":                         "version: 2\n",
+		".plan/stories/US-1/README.md":           "# US-1: S\n\n**Depends on:** None\n",
+		".plan/stories/US-1/streams/1/README.md": "# US-1 · Stream 1: First\n\n**Depends on:** None\n",
+	})
+	a := &App{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Env: env}
+	tk, err := task.New("dev", "x", orchestrator.StreamParent("us-1-s1"), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.Status = task.Approved
+	if err := a.tasksDir().Save(tk); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	a.Stdout = &out
+	if code := a.Run([]string{"roles", "status", "--json"}); code != ExitOK || !strings.Contains(out.String(), `"done": 1`) {
+		t.Errorf("exit %d\n%s", code, out.String())
+	}
 }
