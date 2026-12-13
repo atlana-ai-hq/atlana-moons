@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/session"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -30,7 +31,7 @@ func TestHelperSSH(t *testing.T) {
 	switch mode {
 	case "old":
 		bufio.NewReader(os.Stdin).ReadString('\n')
-		fmt.Println(`{"v":7,"type":"welcome","body":{}}`)
+		fmt.Printf("{\"v\":%d,\"type\":\"welcome\",\"body\":{}}\n", session.Version+1) // a newer server
 	case "down":
 		fmt.Fprintln(os.Stderr, "ssh: connect to host vps port 22: Connection refused")
 		os.Exit(255)

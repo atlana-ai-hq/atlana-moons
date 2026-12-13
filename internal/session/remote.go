@@ -521,6 +521,13 @@ func (d remoteTasks) Approve(_ context.Context, id, note string) (tui.TaskMerge,
 	return m, err
 }
 
+// Distribute implements tui.Distributor (US-47).
+func (d remoteTasks) Distribute(_ context.Context, dry bool) (string, error) {
+	var res Distributed
+	err := d.r.call(ReqDistribute, DistributeReq{Dry: dry}, &res)
+	return res.Text, err
+}
+
 func (d remoteTasks) Reject(_ context.Context, id, text string) error {
 	return d.r.call(ReqTaskReject, TaskReq{Task: id, Text: text}, nil)
 }

@@ -115,8 +115,11 @@ func TestRolesDistribute(t *testing.T) {
 	git(env.Cwd, "commit", "-qm", "x")
 	expect(ExitOK, "w1 would get stream us-1-s1: First", "roles", "distribute", "--dry-run")
 	expect(ExitOK, "us-1-s1  queued", "roles", "status")
-	expect(ExitOK, "w1 got stream us-1-s1: First", "roles", "distribute")
-	expect(ExitOK, "nothing was assigned", "roles", "distribute")
+	// US-47: streams start as tasks in the running app; with none, the
+	// command says so after the dry run.
+	expect(ExitError, "type /distribute", "roles", "distribute")
+	expect(ExitOK, "", "roles", "assign", "w1", "--stream", "us-1-s1")
+	expect(ExitOK, "nothing was assigned", "roles", "distribute", "--dry-run")
 	expect(ExitOK, "stream us-1-s3 is ready and waits for a free worker", "roles", "status")
 	expect(ExitOK, "stream us-1-s2 waits for us-1-s1", "roles", "status")
 	expect(ExitOK, "can't read its dependency: \"the drawing\"", "roles", "status")
@@ -129,7 +132,7 @@ func TestRolesDistribute(t *testing.T) {
 	expect(ExitError, "isn't merged", "roles", "done", "w1")
 	git(env.Cwd, "merge", "-q", "moons/stream-us-1-s1")
 	expect(ExitOK, "us-1-s1 is done; w1 is free", "roles", "done", "w1")
-	expect(ExitOK, "w1 got stream us-1-s2: Second", "roles", "distribute")
+	expect(ExitOK, "w1 would get stream us-1-s2: Second", "roles", "distribute", "--dry-run")
 	expect(ExitOK, "1 stream(s) done", "roles", "status")
 	for _, args := range [][]string{{"roles", "done"}, {"roles", "distribute", "x"}} {
 		expect(ExitInvalid, "usage: moons roles", args...)

@@ -237,6 +237,17 @@ type TaskReq struct {
 	Text string `json:"text,omitempty"`
 }
 
+// DistributeReq starts the plan's ready streams as tasks (ReqDistribute,
+// US-47); Dry only says who would get what.
+type DistributeReq struct {
+	Dry bool `json:"dry,omitempty"`
+}
+
+// Distributed is what ReqDistribute returns.
+type Distributed struct {
+	Text string `json:"text"`
+}
+
 // Goals (US-42): a plan that starts or stops waiting travels as a
 // tui.GoalAsk (TypeGoalAsk).
 

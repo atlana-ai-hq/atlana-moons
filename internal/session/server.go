@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
@@ -492,6 +493,25 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, d.Reject(ctx, r.Task, r.Text)
 		}
 		return nil, d.Resume(ctx, r.Task)
+	case ReqDistribute:
+		r, err := decode[DistributeReq](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		dd, ok := d.(tui.Distributor)
+		if !ok {
+			return nil, i18n.New("this server can't distribute streams")
+		}
+		text, err := dd.Distribute(ctx, r.Dry)
+		if err != nil {
+			// The text says what started before the error.
+			return nil, errors.New(strings.TrimSpace(text + "\n" + err.Error()))
+		}
+		return Distributed{Text: text}, nil
 	case ReqUsage:
 		r, err := decode[UsageReq](e)
 		if err != nil {
