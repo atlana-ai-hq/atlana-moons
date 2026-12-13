@@ -188,7 +188,20 @@ func (m *Moon) onToolEvent(e provider.Event) {
 			m.denied(err)
 			return
 		}
-		m.watchPermission(orig)
+		found := m.watchPermission(orig)
+		if m.autoAllow != nil && !found && m.role.Worktree != "" && m.paused() == nil {
+			summary := orig.Tool
+			if orig.Summary != "" {
+				summary += ": " + orig.Summary
+			}
+			if m.autoAllow(summary) {
+				if orig.Reply != nil {
+					orig.Reply(true)
+				}
+				m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("auto-approved: %s %s", "file_change", summary)})
+				return
+			}
+		}
 		var once sync.Once
 		perm := &provider.Permission{Tool: orig.Tool, Summary: orig.Summary, Done: orig.Done}
 		perm.Reply = func(allow bool) {

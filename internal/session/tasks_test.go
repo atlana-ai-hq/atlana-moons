@@ -68,8 +68,12 @@ func TestTasksOverTheWire(t *testing.T) {
 	restored := &fakeTask{fakeMoon: &fakeMoon{name: "t_aaaaaaaaaaaa", events: make(chan moon.Event, 16)}, of: "moon-a", chat: "moon-a", status: "paused"}
 	ft := &fakeTasks{tasks: []tui.Moon{restored}, updates: make(chan tui.TaskUpdate, 16)}
 	r.srv.Sess.Tasks = ft
+	r.srv.Sess.AutoApprove = true
 	r.srv.Start(r.ctx) // again, now with tasks
 	c := r.attach(t)
+	if !c.AutoApproving() {
+		t.Error("the client doesn't know the server auto-approves")
+	}
 	d := c.Delegator()
 	got := d.Tasks()
 	if len(got) != 1 || got[0].Name() != "t_aaaaaaaaaaaa" {
@@ -134,6 +138,10 @@ func TestTasksOverTheWire(t *testing.T) {
 	}
 	ft.mu.Unlock()
 	// Removed.
+	ft.updates <- tui.TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-a", Status: "approved", Note: "auto-approved: merge"}
+	if u := next(t, d.Updates()); u.Note != "auto-approved: merge" {
+		t.Errorf("note %+v", u)
+	}
 	ft.updates <- tui.TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-a", Removed: true}
 	if u := next(t, d.Updates()); !u.Removed || u.Task != nil {
 		t.Errorf("removed %+v", u)

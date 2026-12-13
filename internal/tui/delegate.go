@@ -52,6 +52,7 @@ type TaskUpdate struct {
 	Report                 *TaskReport // set when a turn ended or failed
 	Removed                bool        // discarded
 	Pending                bool        // its merge waits for /approve or /reject (US-40)
+	Note                   string      // what --auto-approve did, for the delegating chat (US-41)
 }
 
 // TaskReport is what a task tells the chat that delegated it.
@@ -350,6 +351,13 @@ func (m *Model) onTaskUpdate(u TaskUpdate) tea.Cmd {
 			text += "\n" + i18n.Sprintf("/approve merges it into your branch; /reject <text> sends it back with what to change (in %s's chat, or the oldest waiting).", u.ID)
 		}
 		m.note(to, r, text)
+	}
+	if u.Note != "" {
+		to := u.Chat
+		if m.chats[to] == nil {
+			to = u.Moon
+		}
+		m.note(to, roleNote, u.Note)
 	}
 	m.refresh()
 	return tea.Batch(cmds...)

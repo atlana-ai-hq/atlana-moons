@@ -32,15 +32,15 @@ type appTasks struct {
 	sup       *task.Supervisor
 	drivers   map[string]provider.Driver
 	approvals *tui.ScriptApprovals
+	queue     *approve.Queue
 	updates   chan tui.TaskUpdate
 }
 
 // newTasks starts the supervisor and brings back the project's tasks from
 // the last run, paused (US-39).
-func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string) *appTasks {
-	state := a.tasksDir().Dir
-	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: approve.New(state, nil)})
-	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, updates: make(chan tui.TaskUpdate, 1024)}
+func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string, queue *approve.Queue) *appTasks {
+	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: queue})
+	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, updates: make(chan tui.TaskUpdate, 1024)}
 	failed := sup.Restore(context.Background(), func(tk task.Task, spec moonspec.Moon) task.Template {
 		l := moonspec.Loaded{Moon: spec, Valid: true}
 		if res, err := moonspec.Load(a.roots("")); err == nil { // the template's folder, for its scripts and MCP servers
@@ -60,13 +60,14 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 		<-sup.Updates()
 	}
 	go t.pump()
+	sup.AutoApprove() // --auto-approve: what waits from the last run, then each new one
 	return t
 }
 
 // pump turns the supervisor's updates into the TUI's.
 func (t *appTasks) pump() {
 	for u := range t.sup.Updates() {
-		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending}
+		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
 		if u.Run != nil {
 			tu.Task = u.Run
 		}
@@ -156,6 +157,7 @@ func (t *appTasks) build(l moonspec.Loaded) func(string, moon.Config) (moon.Conf
 		gate := a.scriptGate(t.log, l, t.approvals.Approve)
 		gate.Runner.Root = root
 		cfg.Driver, cfg.Scripts, cfg.MCP = d, gate, a.mcpGate(l, t.approvals.Approve)
+		cfg.AutoAllow = autoAllow(t.queue, cfg.Label)
 		return cfg, nil
 	}
 }
@@ -171,4 +173,16 @@ func accessNote(spec moonspec.Moon) string {
 		return i18n.Sprintf("%s has no access set, so this task can't change files; set `access: ask` or `access: write` in its moon.yaml to let it", spec.Name)
 	}
 	return i18n.Sprintf("%s has `access: %s`, so this task only reads files and reports what it found", spec.Name, spec.Access)
+}
+
+// autoAllow answers a moon's ask prompts yes under --auto-approve (US-41)
+// and logs each one as a file_change answered by auto; nil when the run
+// asks the user. taskID is the task the moon is an instance of, or "".
+func autoAllow(q *approve.Queue, taskID string) func(string) bool {
+	if q == nil || !q.Auto() {
+		return nil
+	}
+	return func(summary string) bool {
+		return q.Record(approve.KindFileChange, taskID, "", summary, approve.Yes, approve.ByAuto, "") == nil
+	}
 }

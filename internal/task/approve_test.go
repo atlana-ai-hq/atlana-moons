@@ -244,6 +244,8 @@ func TestReject(t *testing.T) {
 	if err := f.sup.Reject(context.Background(), r.Name(), "again"); codeOf(err) != approve.CodeGone {
 		t.Errorf("working: %v", err)
 	}
+	// Let that turn end before the folder goes.
+	nextUpdate(t, f.sup, r.Name(), func(u Update) bool { return u.Report != nil })
 }
 
 // After a restart the approval waits again, and approving needs no /resume.

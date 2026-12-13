@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
@@ -43,6 +44,7 @@ type Supervisor struct {
 	mu      sync.Mutex
 	runs    map[string]*Run
 	updates chan Update
+	auto    atomic.Bool // merges are approved at once (US-41), from AutoApprove on
 }
 
 // Update is a change to a task, for the TUI and attached clients.
@@ -52,6 +54,7 @@ type Update struct {
 	Report  *Report // set when a turn ended (or failed)
 	Removed bool    // the task was discarded
 	Pending bool    // its merge waits for /approve or /reject (US-40)
+	Note    string  // what --auto-approve did, for the chat that delegated the task (US-41)
 }
 
 // Report is what a task tells the chat that delegated it when a turn ends.
@@ -309,6 +312,10 @@ func (s *Supervisor) Discard(ctx context.Context, id string) error {
 // still waits; a conflict is aborted and sent to the task as its next turn.
 // A task paused by a restart needs no /resume first. note goes to the log.
 func (s *Supervisor) Approve(ctx context.Context, id, note string) (worktree.Merged, error) {
+	return s.approve(ctx, id, note, approve.ByUser)
+}
+
+func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By) (worktree.Merged, error) {
 	r, ap, err := s.waiting(id)
 	if err != nil {
 		return worktree.Merged{}, err
@@ -321,9 +328,11 @@ func (s *Supervisor) Approve(ctx context.Context, id, note string) (worktree.Mer
 	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t))
 	var conflict *worktree.ConflictError
 	if errors.As(err, &conflict) {
+		r.conflicts++
 		r.mu.Unlock()
-		_, _ = s.cfg.Approvals.Answer(ap.ID, approve.Yes, approve.ByUser, joinNotes(note, conflict.Error()))
-		if serr := r.Send(ctx, conflictPrompt(id, conflict)); serr != nil {
+		_, _ = s.cfg.Approvals.Answer(ap.ID, approve.Yes, by, joinNotes(note, conflict.Error()))
+		// The turn outlives this call (and the merge's timeout).
+		if serr := r.Send(context.WithoutCancel(ctx), conflictPrompt(id, conflict)); serr != nil {
 			return worktree.Merged{}, serr
 		}
 		return worktree.Merged{}, fmt.Errorf("%w; %s", err, i18n.T("the task has the conflict as its next prompt"))
@@ -332,8 +341,9 @@ func (s *Supervisor) Approve(ctx context.Context, id, note string) (worktree.Mer
 		r.mu.Unlock()
 		return worktree.Merged{}, err
 	}
+	r.conflicts = 0
 	_ = r.t.To(Approved, s.cfg.Now())
-	if _, err := s.cfg.Approvals.Answer(ap.ID, approve.Yes, approve.ByUser, note); err != nil {
+	if _, err := s.cfg.Approvals.Answer(ap.ID, approve.Yes, by, note); err != nil {
 		merged.Note = joinNotes(merged.Note, i18n.Sprintf("the answer wasn't logged: %v", err))
 	}
 	r.changedLocked(nil)
@@ -341,6 +351,79 @@ func (s *Supervisor) Approve(ctx context.Context, id, note string) (worktree.Mer
 	r.mo.Cancel()
 	r.once.Do(func() { close(r.stop) })
 	return merged, nil
+}
+
+// AutoApprove starts answering merges at once when the approval queue is in
+// auto mode (--auto-approve, US-41): the ones waiting now, from before a
+// restart, and each new one. Call it once the updates have a reader. A
+// refused merge keeps waiting; a conflict goes back to the task as with
+// /approve; a pause the watcher or the user made is never lifted.
+func (s *Supervisor) AutoApprove() {
+	if !s.cfg.Approvals.Auto() || s.auto.Swap(true) {
+		return
+	}
+	for _, a := range s.cfg.Approvals.Pending() {
+		if a.Kind == approve.KindMerge {
+			s.autoMerge(a.TaskID)
+		}
+	}
+}
+
+// autoMerge approves task id's merge in the background, once AutoApprove
+// is on, and tells the chat that delegated it what happened.
+func (s *Supervisor) autoMerge(id string) {
+	if !s.auto.Load() {
+		return
+	}
+	go func() {
+		ap, ok := s.cfg.Approvals.ForTask(approve.KindMerge, id)
+		r, running := s.Get(id)
+		if !ok || !running {
+			return
+		}
+		r.mu.Lock()
+		stuck := r.conflicts >= maxAutoConflicts
+		r.mu.Unlock()
+		if stuck {
+			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s's merge conflicted %d times in a row; auto-approve leaves it to you: /approve or /reject", id, maxAutoConflicts)})
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+		defer cancel()
+		// The report comes at the end of a turn: let the turn finish, so a
+		// conflict can start the next one.
+		for r.mo.State() == moon.Running && ctx.Err() == nil {
+			select {
+			case <-time.After(10 * time.Millisecond):
+			case <-r.stop:
+				return
+			}
+		}
+		m, err := s.approve(ctx, id, "", approve.ByAuto)
+		text := i18n.Sprintf("auto-approved: %s %s", ap.Kind, ap.Summary)
+		var conflict *worktree.ConflictError
+		switch {
+		case errors.As(err, &conflict):
+			text += "\n" + err.Error()
+		case err != nil:
+			text += "\n" + i18n.Sprintf("not merged: %v. It waits for /approve.", err)
+		case m.Commit == "":
+			text += "\n" + i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
+		default:
+			text += "\n" + i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, m.Into, short(m.Commit))
+		}
+		if m.Note != "" {
+			text += "\n" + m.Note
+		}
+		s.tell(Update{Task: r.Task(), Run: r, Pending: r.TaskPending(), Note: text})
+	}()
+}
+
+func short(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return sha
 }
 
 // Reject sends reported task id back to work: text is its next turn, in the
@@ -398,9 +481,14 @@ type Run struct {
 	stop chan struct{}
 	once sync.Once
 
-	mu sync.Mutex // guards t; held through a commit
-	t  Task
+	mu        sync.Mutex // guards t and conflicts; held through a commit
+	t         Task
+	conflicts int // merges in a row that conflicted (US-41 stops auto-approving at maxAutoConflicts)
 }
+
+// maxAutoConflicts is how many conflicting merges in a row --auto-approve
+// sends back to a task before it leaves the merge to the user.
+const maxAutoConflicts = 2
 
 // Name is the task id.
 func (r *Run) Name() string { return r.t.ID }
@@ -506,7 +594,9 @@ func (r *Run) syncApprovalLocked() bool {
 		q.Drop(r.t.ID)
 		return false
 	}
-	q.Ask(approve.KindMerge, r.t.ID, "", i18n.Sprintf("merge task %s (%s): %s", r.t.ID, r.t.Moon, firstLine(r.t.Prompt)))
+	if _, asked := q.Ask(approve.KindMerge, r.t.ID, "", i18n.Sprintf("merge task %s (%s): %s", r.t.ID, r.t.Moon, firstLine(r.t.Prompt))); asked {
+		r.s.autoMerge(r.t.ID)
+	}
 	return true
 }
 

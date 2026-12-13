@@ -13,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/session"
 	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
@@ -179,9 +181,15 @@ func newTaskApp(t *testing.T) *taskApp {
 
 // open starts a local session, as the TUI does.
 func (ta *taskApp) open() (*App, tui.Delegator, func()) {
+	a, d, _, closeApp := ta.openWith(false)
+	return a, d, closeApp
+}
+
+// openWith starts a local session, with --auto-approve when auto is set.
+func (ta *taskApp) openWith(auto bool) (*App, tui.Delegator, *session.Local, func()) {
 	t := ta.t
 	var out bytes.Buffer
-	a := &App{Stdout: &out, Stderr: &out, Env: ta.env, Drivers: []provider.Driver{quiet{}}}
+	a := &App{Stdout: &out, Stderr: &out, Env: ta.env, Drivers: []provider.Driver{quiet{}}, autoApprove: auto}
 	s, ok := a.localSession(slog.New(slog.DiscardHandler))
 	if !ok {
 		t.Fatal(out.String())
@@ -191,7 +199,7 @@ func (ta *taskApp) open() (*App, tui.Delegator, func()) {
 			r.Reply <- true
 		}
 	}()
-	return a, s.Delegator(), func() { s.Close() }
+	return a, s.Delegator(), s, func() { s.Close() }
 }
 
 // report waits for task id's next report.
@@ -374,5 +382,79 @@ func TestApproveTasksThroughTheApp(t *testing.T) {
 	log, _ := os.ReadFile(filepath.Join(root, ".moons", "state", "approvals.jsonl"))
 	if n := strings.Count(string(log), "\n"); n != 3 || !strings.Contains(string(log), `"answer":"no"`) || !strings.Contains(string(log), "try again, smaller") {
 		t.Errorf("log:\n%s", log)
+	}
+}
+
+// US-41 through the app: --auto-approve merges a task as soon as it
+// reports, logs the answer as auto and tells the delegating chat; the
+// session says it runs with the flag. Without the flag nothing is answered.
+func TestAutoApproveThroughTheApp(t *testing.T) {
+	ta := newTaskApp(t)
+	ctx := context.Background()
+	_, d, s, closeApp := ta.openWith(true)
+	defer closeApp()
+	if !s.AutoApproving() {
+		t.Error("the session doesn't say auto-approve is on")
+	}
+	m, _, err := d.Delegate(ctx, "dev", "first", "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drainMoon(m)
+	timeout := time.After(10 * time.Second)
+	var note tui.TaskUpdate
+	for note.Note == "" {
+		select {
+		case u := <-d.Updates():
+			if u.ID == m.Name() {
+				note = u
+			}
+		case <-timeout:
+			t.Fatal("no auto-approve note")
+		}
+	}
+	if !strings.Contains(note.Note, "auto-approved: merge") || !strings.Contains(note.Note, "is merged into") || note.Chat != "dev" {
+		t.Fatalf("note %+v", note)
+	}
+	b, _ := os.ReadFile(filepath.Join(ta.env.Cwd, "a.txt"))
+	if !strings.Contains(string(b), "task") {
+		t.Errorf("not merged: %q", b)
+	}
+	log, _ := os.ReadFile(filepath.Join(ta.env.Cwd, ".moons", "state", "approvals.jsonl"))
+	if !strings.Contains(string(log), `"by":"auto"`) || !strings.Contains(string(log), `"kind":"merge"`) {
+		t.Errorf("log %s", log)
+	}
+}
+
+func TestAutoApproveFlag(t *testing.T) {
+	run := func(args ...string) (int, string) {
+		var out, errOut bytes.Buffer
+		a := &App{Stdout: &out, Stderr: &errOut, Env: Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: exec.LookPath, Getenv: os.Getenv}}
+		return a.Run(args), errOut.String()
+	}
+	if code, e := run("--auto-approve", "ls"); code != ExitInvalid || !strings.Contains(e, "--auto-approve works with moons and moons serve, not ls") {
+		t.Errorf("ls: %d %q", code, e)
+	}
+	if code, e := run("attach", "--auto-approve"); code != ExitInvalid || !strings.Contains(e, "attach can't turn on --auto-approve") {
+		t.Errorf("attach: %d %q", code, e)
+	}
+	if code, e := run("--auto-approve", "attach"); code != ExitInvalid || !strings.Contains(e, "not attach") {
+		t.Errorf("--auto-approve attach: %d %q", code, e)
+	}
+}
+
+func TestAutoAllowLogsFileChanges(t *testing.T) {
+	dir := t.TempDir()
+	q := approve.New(dir, nil)
+	if autoAllow(q, "t_1") != nil || autoAllow(nil, "") != nil {
+		t.Fatal("answers without --auto-approve")
+	}
+	q.SetAuto(true)
+	if !autoAllow(q, "t_1")("Edit: a.txt") {
+		t.Fatal("refused")
+	}
+	log, _ := approve.Log(dir)
+	if len(log) != 1 || log[0].Kind != approve.KindFileChange || log[0].By != approve.ByAuto || log[0].TaskID != "t_1" || log[0].Summary != "Edit: a.txt" {
+		t.Errorf("%+v", log)
 	}
 }
