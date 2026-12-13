@@ -224,6 +224,23 @@ Hands-off runs: start with `moons --auto-approve` (or `moons serve --auto-approv
 - New scripts and group proposals still ask you.
 - It is a choice for this run only: no file can turn it on, and `moons attach` can't either. Every answer is logged with `"by":"auto"`.
 
+### Give the orchestrator a goal
+
+An orchestrator splits a goal into tasks for you. Create one with `moons new` and pick the role orchestrator. A project has one orchestrator, on a claude or openai subscription (or a local model): it works through tools, and a provider that can't call tools is refused, as is a second orchestrator.
+
+```
+/goal Add a login page; the spec is in docs/login.md
+```
+
+`/goal` opens the orchestrator's chat and sends it the goal; typing there works too. Point it to a file, a Notion page (with a Notion MCP server in its moon file) or an Atlana plan: it reads them with its own tools.
+
+- It lists the moons that can do the work and proposes a numbered plan in its chat: each step a title, the moon that does it, and its prompt.
+- `/approve` stores the plan as a goal (`.moons/state/goals/<id>/goal.json`) and the orchestrator goes on.
+- `/reject <text>` stores nothing; the orchestrator gets your words and proposes again.
+- `/edit` puts the steps in the prompt as `n. moon | title | prompt` lines: change them and send.
+- With `--auto-approve` the plan is approved at once. Every answer is logged in `approvals.jsonl`.
+- No orchestrator, or one that can't call tools: `/goal` says how to fix it.
+
 
 From any moon, type:
 

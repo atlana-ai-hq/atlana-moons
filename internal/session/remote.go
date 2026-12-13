@@ -51,6 +51,11 @@ type Remote struct {
 	torder   []string
 	tupdates chan tui.TaskUpdate
 
+	goals    bool          // the server has /goal (US-42)
+	pmu      sync.Mutex    // guards plans
+	plans    []tui.PlanAsk // waiting, oldest first
+	pupdates chan tui.PlanAsk
+
 	approvals *tui.ScriptApprovals
 	gevents   chan group.Event
 	done      chan struct{}
@@ -64,7 +69,7 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 		subs: map[string]map[int]chan bus.ChannelMsg{}, groups: map[string]group.Info{},
 		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{},
 		approvals: tui.NewScriptApprovals(), gevents: make(chan group.Event, 256), done: make(chan struct{}),
-		tasks: map[string]*remoteTask{}, tupdates: make(chan tui.TaskUpdate, 1024)}
+		tasks: map[string]*remoteTask{}, tupdates: make(chan tui.TaskUpdate, 1024), pupdates: make(chan tui.PlanAsk, 256)}
 	if err := r.c.send("", TypeHello, Hello{Client: client}, ""); err != nil {
 		rw.Close()
 		return nil, err
@@ -102,6 +107,7 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 func (r *Remote) load(s Snapshot) {
 	r.limits = s.Limits
 	r.auto = s.Auto
+	r.goals, r.plans = s.Goals, s.Plans
 	r.chans = s.Channels
 	for _, mi := range s.Moons {
 		r.moons = append(r.moons, r.newMoon(mi.Spec.Name, mi))
@@ -190,6 +196,11 @@ func (r *Remote) dispatch(e Envelope) {
 		var t TaskMsg
 		if json.Unmarshal(e.Body, &t) == nil {
 			r.onTask(t)
+		}
+	case TypePlan:
+		var a tui.PlanAsk
+		if json.Unmarshal(e.Body, &a) == nil {
+			r.onPlan(a)
 		}
 	case TypeChannel:
 		var p ChannelPost
@@ -419,6 +430,48 @@ func (r *Remote) onTask(msg TaskMsg) {
 // AutoApproving reports whether the server answers approvals at once; an
 // attached TUI can't change it.
 func (r *Remote) AutoApproving() bool { return r.auto }
+
+// GoalState lets an attached TUI give the orchestrator goals and answer
+// its plans (US-42); nil when the server has no /goal.
+func (r *Remote) GoalState() tui.Goals {
+	if !r.goals {
+		return nil
+	}
+	return remoteGoals{r}
+}
+
+func (r *Remote) onPlan(a tui.PlanAsk) {
+	r.pmu.Lock()
+	r.plans = slices.DeleteFunc(r.plans, func(p tui.PlanAsk) bool { return p.ID == a.ID })
+	if !a.Done {
+		r.plans = append(r.plans, a)
+	}
+	r.pmu.Unlock()
+	select {
+	case r.pupdates <- a:
+	default: // the TUI isn't reading
+	}
+}
+
+type remoteGoals struct{ r *Remote }
+
+func (g remoteGoals) Orchestrator() (string, error) {
+	var o Orchestrator
+	err := g.r.call(ReqOrchestrator, struct{}{}, &o)
+	return o.Name, err
+}
+
+func (g remoteGoals) Plans() []tui.PlanAsk {
+	g.r.pmu.Lock()
+	defer g.r.pmu.Unlock()
+	return slices.Clone(g.r.plans)
+}
+
+func (g remoteGoals) PlanUpdates() <-chan tui.PlanAsk { return g.r.pupdates }
+
+func (g remoteGoals) AnswerPlan(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {
+	return g.r.call(ReqPlanAnswer, PlanAnswerReq{ID: id, Answer: answer, Note: note, Steps: steps}, nil)
+}
 
 // Delegator lets an attached TUI delegate and follow tasks (US-39).
 func (r *Remote) Delegator() tui.Delegator { return remoteTasks{r} }

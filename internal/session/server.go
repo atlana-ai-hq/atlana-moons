@@ -51,6 +51,9 @@ func (s *Server) Start(ctx context.Context) {
 		}
 		go s.pumpTasks(ctx, d)
 	}
+	if g := s.Sess.Goals; g != nil {
+		go s.pumpPlans(ctx, g)
+	}
 	if g := s.Sess.GroupManager; g != nil {
 		go func() {
 			for {
@@ -174,6 +177,28 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 	}
 }
 
+// pumpPlans sends every plan that starts or stops waiting to every client.
+func (s *Server) pumpPlans(ctx context.Context, g tui.Goals) {
+	for {
+		select {
+		case a, ok := <-g.PlanUpdates():
+			if !ok {
+				return
+			}
+			s.broadcast(TypePlan, a)
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+func (s *Server) goals() (tui.Goals, error) {
+	if s.Sess.Goals == nil {
+		return nil, i18n.New("goals aren't available in this session")
+	}
+	return s.Sess.Goals, nil
+}
+
 func (s *Server) delegator() (tui.Delegator, error) {
 	if s.Sess.Tasks == nil {
 		return nil, i18n.New("tasks aren't available in this session")
@@ -265,6 +290,9 @@ func (s *Server) snapshot() Snapshot {
 		snap.Groups = append(snap.Groups, g.List()...)
 	}
 	snap.Auto = s.Sess.AutoApprove
+	if g := s.Sess.Goals; g != nil {
+		snap.Goals, snap.Plans = true, g.Plans()
+	}
 	snap.Tasks = []TaskInfo{}
 	if d := s.Sess.Tasks; d != nil {
 		for _, t := range d.Tasks() {
@@ -417,6 +445,23 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		}
 		s.addTask(ctx, t)
 		return Delegated{Task: taskInfo(t), Note: note}, nil
+	case ReqOrchestrator:
+		g, err := s.goals()
+		if err != nil {
+			return nil, err
+		}
+		name, err := g.Orchestrator()
+		return Orchestrator{Name: name}, err
+	case ReqPlanAnswer:
+		r, err := decode[PlanAnswerReq](e)
+		if err != nil {
+			return nil, err
+		}
+		g, err := s.goals()
+		if err != nil {
+			return nil, err
+		}
+		return nil, g.AnswerPlan(ctx, r.ID, r.Answer, r.Note, r.Steps)
 	case ReqTaskCancel, ReqTaskDiscard, ReqTaskResume, ReqTaskApprove, ReqTaskReject:
 		r, err := decode[TaskReq](e)
 		if err != nil {

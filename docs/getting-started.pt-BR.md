@@ -224,6 +224,23 @@ Execuções sem espera: inicie com `moons --auto-approve` (ou `moons serve --aut
 - Scripts novos e propostas de grupo ainda perguntam a você.
 - É uma escolha só desta execução: nenhum arquivo liga isso, nem o `moons attach`. Cada resposta fica registrada com `"by":"auto"`.
 
+### Dê uma meta ao orquestrador
+
+Um orquestrador divide uma meta em tarefas para você. Crie um com `moons new` e escolha o papel orchestrator. Um projeto tem um orquestrador, numa assinatura claude ou openai (ou num modelo local): ele trabalha com ferramentas, e um provedor que não chama ferramentas é recusado, assim como um segundo orquestrador.
+
+```
+/goal Adicione uma página de login; a especificação está em docs/login.md
+```
+
+O `/goal` abre o chat do orquestrador e envia a meta; digitar lá também funciona. Aponte para um arquivo, uma página do Notion (com um servidor MCP do Notion no arquivo do moon) ou um plano do Atlana: ele lê com as próprias ferramentas.
+
+- Ele lista os moons que podem fazer o trabalho e propõe um plano numerado no chat: cada passo com um título, o moon que o faz e o prompt.
+- `/approve` guarda o plano como meta (`.moons/state/goals/<id>/goal.json`) e o orquestrador continua.
+- `/reject <texto>` não guarda nada; o orquestrador recebe suas palavras e propõe de novo.
+- `/edit` põe os passos no prompt como linhas `n. moon | título | prompt`: mude e envie.
+- Com `--auto-approve` o plano é aprovado na hora. Cada resposta fica registrada em `approvals.jsonl`.
+- Sem orquestrador, ou com um que não chama ferramentas: o `/goal` diz como corrigir.
+
 
 Em qualquer moon, digite:
 

@@ -26,10 +26,14 @@ type proposals struct {
 }
 
 func init() {
-	commandInfos["approve"] = commandInfo{"merge a finished task, or open the group a moon proposed", []ArgSpec{{"note", ArgText, true}}}
-	commandInfos["edit"] = commandInfo{"change a proposed group before opening it", nil}
-	commandInfos["reject"] = commandInfo{"send a finished task back with what to change, or turn down a proposed group", []ArgSpec{{"text", ArgText, true}}}
+	commandInfos["approve"] = commandInfo{"approve a plan, merge a finished task, or open the group a moon proposed", []ArgSpec{{"note", ArgText, true}}}
+	commandInfos["edit"] = commandInfo{"change a proposed plan or group before approving it", nil}
+	commandInfos["reject"] = commandInfo{"send a plan or a finished task back with what to change, or turn down a proposed group", []ArgSpec{{"text", ArgText, true}}}
 	registerCommand("approve", "/approve [text]", func(m *Model, args []string) error {
+		if a, ok := m.planTarget(); ok {
+			m.approvePlan(a, strings.Join(args, " "))
+			return nil
+		}
 		if id, ok := m.mergeTarget(); ok {
 			m.approveTask(id, strings.Join(args, " "))
 			return nil
@@ -51,6 +55,9 @@ func init() {
 		return nil
 	})
 	registerCommand("reject", "/reject [text]", func(m *Model, args []string) error {
+		if a, ok := m.planTarget(); ok {
+			return m.rejectPlan(a, strings.Join(args, " "))
+		}
 		if id, ok := m.mergeTarget(); ok {
 			return m.rejectTask(id, strings.Join(args, " "))
 		}
@@ -62,6 +69,10 @@ func init() {
 		return nil
 	})
 	registerCommand("edit", "/edit", func(m *Model, args []string) error {
+		if a, ok := m.planTarget(); ok {
+			m.editPlan(a)
+			return nil
+		}
 		if _, ok := m.mergeTarget(); ok {
 			return i18n.New("/edit changes a group proposal; to change a task's work, /reject it with what to change")
 		}

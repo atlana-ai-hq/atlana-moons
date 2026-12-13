@@ -251,7 +251,7 @@ func runAfter(m *Model, cmd tea.Cmd) {
 	}
 	for _, msg := range msgs {
 		switch msg.(type) {
-		case taskDoneMsg, delegatedMsg:
+		case taskDoneMsg, delegatedMsg, planDoneMsg, goalMsg:
 			m.Update(msg)
 		}
 	}

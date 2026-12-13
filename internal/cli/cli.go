@@ -190,6 +190,8 @@ func (a *App) Run(args []string) int {
 		return a.pause(rest[1:], true)
 	case "permission-mcp": // internal: claude starts it for approvals
 		return a.permissionMCP(rest[1:])
+	case "orchestrator-mcp": // internal: the orchestrator's tools (US-42)
+		return a.orchestratorMCP(rest[1:])
 	case "help":
 		a.usage()
 		return ExitOK

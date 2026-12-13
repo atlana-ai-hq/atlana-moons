@@ -22,3 +22,18 @@ func TestDriverCapabilitiesMatchTable(t *testing.T) {
 		}
 	}
 }
+
+// provider.PassesTools, which moonspec uses to accept an orchestrator
+// (US-42), must match each real driver's PassesMCP.
+func TestDriverToolsMatchTable(t *testing.T) {
+	a := &App{Env: Env{LookPath: func(string) (string, error) { return "", nil }}}
+	for _, d := range a.drivers() {
+		mode := provider.ModeSubscription
+		if m, ok := d.(interface{ Mode() provider.Mode }); ok {
+			mode = m.Mode()
+		}
+		if got, want := provider.PassesMCP(d), provider.PassesTools(d.Provider(), mode); got != want {
+			t.Errorf("%s: PassesMCP %v, table %v", d.ID(), got, want)
+		}
+	}
+}
