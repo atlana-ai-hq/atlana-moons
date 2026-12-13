@@ -30,6 +30,15 @@ func TestTasksSetting(t *testing.T) {
 			t.Errorf("%s: issue %+v", bad, res.Issues[0])
 		}
 	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte("apiVersion: moons/v1\ntasks:\n  goal_budget: 200000\n"), 0o644)
+	if res, _ := Load([]Root{{Dir: dir}}); !res.OK() || res.Settings.Tasks.GoalBudget != 200000 {
+		t.Errorf("goal_budget: %+v %v", res.Settings.Tasks, res.Issues)
+	}
+	os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte("apiVersion: moons/v1\ntasks:\n  goal_budget: 500\n"), 0o644)
+	if res, _ := Load([]Root{{Dir: dir}}); res.OK() {
+		t.Error("goal_budget 500 accepted")
+	}
 	global, project := t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(global, "moons.yaml"), []byte("apiVersion: moons/v1\ntasks:\n  max_running: 5\n"), 0o644)
 	os.WriteFile(filepath.Join(project, "moons.yaml"), []byte("apiVersion: moons/v1\ntasks:\n  max_running: 2\n"), 0o644)

@@ -81,9 +81,13 @@ type Planner struct {
 	// AddWatcher writes a read-only watcher named name; ErrExists when the
 	// project has one, or the name is taken (US-45).
 	AddWatcher func(name string) error
+	// DefaultBudget is moons.yaml tasks.goal_budget: the budget of a goal
+	// whose /goal gave none (US-49); 0 means none.
+	DefaultBudget int
 
 	mu      sync.Mutex
 	request string
+	budget  int       // from /goal --budget, for the next goal approved
 	waiting []*waiter // oldest first
 	updates chan Ask
 
@@ -113,6 +117,14 @@ func NewPlanner() *Planner {
 func (p *Planner) SetRequest(text string) {
 	p.mu.Lock()
 	p.request = text
+	p.mu.Unlock()
+}
+
+// SetBudget is /goal --budget: the next goal approved gets tokens as its
+// budget, instead of DefaultBudget. 0 goes back to the default.
+func (p *Planner) SetBudget(tokens int) {
+	p.mu.Lock()
+	p.budget = tokens
 	p.mu.Unlock()
 }
 
@@ -327,9 +339,13 @@ func (p *Planner) finish(w *waiter, res orchmcp.Result) {
 
 func (p *Planner) save(plan Plan) error {
 	p.mu.Lock()
-	req := p.request
+	req, budget := p.request, p.budget
+	p.budget = 0
 	p.mu.Unlock()
-	return p.Store.Save(Goal{ID: plan.Goal, Orchestrator: p.Moon, Request: req, Steps: plan.Steps, Status: Running})
+	if budget == 0 {
+		budget = p.DefaultBudget
+	}
+	return p.Store.Save(Goal{ID: plan.Goal, Orchestrator: p.Moon, Request: req, Steps: plan.Steps, Status: Running, Budget: budget})
 }
 
 // Summary is a plan in one line, for the approval log.

@@ -77,7 +77,7 @@ func (t *appTasks) pump() {
 			if u.Report != nil {
 				why = u.Report.Err
 			}
-			t.goals.onTask(u.Task, why, false)
+			t.goals.onTask(u.Task, why, false, tokens(u.Run))
 			t.onStreamTask(u.Task)
 		}
 		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
@@ -125,9 +125,19 @@ func (t *appTasks) Reject(ctx context.Context, id, text string) error {
 		return err
 	}
 	if tk, err := t.a.tasksDir().Load(id); err == nil {
-		t.goals.onTask(tk, "", true)
+		r, _ := t.sup.Get(id)
+		t.goals.onTask(tk, "", true, tokens(r))
 	}
 	return nil
+}
+
+// tokens is what a task used so far, in and out; 0 without its run.
+func tokens(r *task.Run) int {
+	if r == nil {
+		return 0
+	}
+	u := r.Usage()
+	return u.In + u.Out
 }
 
 // Resume implements tui.Delegator.

@@ -4,6 +4,14 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Check before you update
+
+- The session protocol is v8: `moons attach` and `moons serve` must both be updated.
+
+### New
+
+- Limits on delegated work (US-49). `tasks.max_running` in `moons.yaml` caps the tasks working at once; past it, `/delegate` and the orchestrator get `too_many_tasks` and `/distribute` starts up to the cap. A goal can have a token budget, from `/goal --budget 200k <text>` or `tasks.goal_budget`: when its tasks have used it, the goal stops, a running task finishes its turn, and `/resume <goal id> --budget 400k` gives it more.
+
 ### Fixed
 
 - `moons roles status` and `moons roles distribute --dry-run` count a stream as done as soon as its task is approved. Before, they could show it as ready for a moment after the approval.

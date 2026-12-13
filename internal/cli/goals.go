@@ -110,6 +110,7 @@ func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Qu
 	g.planner.Templates, g.planner.Known = g.templates, g.known
 	g.planner.Start, g.planner.Task, g.planner.Notify = g.startTask, g.taskInfo, g.notify
 	g.planner.Exists, g.planner.WriteMoon, g.planner.AddWatcher = g.exists, g.writeMoon, g.addWatcher
+	g.planner.DefaultBudget = res.Settings.Tasks.GoalBudget
 	ln, err := orchmcp.Listen("", g.planner.Handle)
 	if err != nil {
 		log.Warn("orchestrator tools", "err", err.Error())
@@ -246,20 +247,30 @@ func (g *appGoals) taskInfo(id string) (goal.TaskInfo, error) {
 	return info, nil
 }
 
-// onTask passes a step's task update to the planner.
-func (g *appGoals) onTask(t task.Task, why string, rejected bool) {
+// onTask passes a step's task update to the planner, with the tokens the
+// task used so far (US-49).
+func (g *appGoals) onTask(t task.Task, why string, rejected bool, tokens int) {
 	if g == nil || g.planner == nil || t.Parent.Kind != "goal" {
 		return
 	}
-	g.planner.OnTask(t.Parent.ID, goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected})
+	g.planner.OnTask(t.Parent.ID, goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected, Tokens: tokens})
 }
 
 // Resume implements tui.Goals.
-func (g *appGoals) Resume(id string) error {
+func (g *appGoals) Resume(id string, budget int) error {
 	if g.planner == nil {
 		return i18n.Errorf("there is no goal %s", id)
 	}
-	return g.planner.Resume(id)
+	return g.planner.Resume(id, budget)
+}
+
+// SetBudget implements tui.Goals.
+func (g *appGoals) SetBudget(tokens int) error {
+	if g.planner == nil {
+		return errors.New(i18n.T("goals aren't available in this session"))
+	}
+	g.planner.SetBudget(tokens)
+	return nil
 }
 
 func (g *appGoals) pump() {

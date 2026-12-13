@@ -35,7 +35,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "max_running": {"type": "integer", "minimum": 1, "maximum": 100}
+        "max_running": {"type": "integer", "minimum": 1, "maximum": 100},
+        "goal_budget": {"type": "integer", "minimum": 1000}
       }
     },
     "defaults": {

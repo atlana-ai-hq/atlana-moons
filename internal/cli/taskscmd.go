@@ -8,6 +8,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/goal"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/usage"
@@ -130,6 +131,9 @@ func (a *App) taskShow(args []string) int {
 	p(i18n.T("status"), string(t.Status))
 	p(i18n.T("branch"), t.Branch)
 	p(i18n.T("from"), parentText(t.Parent))
+	if g, err := a.goalsDir().Get(t.Parent.ID); t.Parent.Kind == "goal" && err == nil {
+		p(i18n.T("goal"), goalTokens(g))
+	}
 	p(i18n.T("started"), t.CreatedAt.Local().Format("2006-01-02 15:04"))
 	p(i18n.T("commits"), fmt.Sprint(len(t.Commits)))
 	fmt.Fprintln(a.Stdout, "\n"+i18n.T("Prompt:"))
@@ -139,6 +143,18 @@ func (a *App) taskShow(args []string) int {
 		fmt.Fprintln(a.Stdout, t.Report)
 	}
 	return ExitOK
+}
+
+// goalTokens is a goal's tokens so far and its budget (US-49).
+func goalTokens(g goal.Goal) string {
+	used := goal.FormatTokens(g.Used())
+	switch {
+	case g.StopReason == goal.StopBudget:
+		return i18n.Sprintf("%s: %s of %s tokens; stopped at its budget", g.ID, used, goal.FormatTokens(g.Budget))
+	case g.Budget > 0:
+		return i18n.Sprintf("%s: %s of %s tokens", g.ID, used, goal.FormatTokens(g.Budget))
+	}
+	return i18n.Sprintf("%s: %s tokens, no budget", g.ID, used)
 }
 
 func (a *App) taskLog(args []string) int {

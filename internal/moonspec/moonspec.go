@@ -243,6 +243,9 @@ type Groups struct {
 type Tasks struct {
 	// MaxRunning caps the tasks working at once; 0 means no cap.
 	MaxRunning int `yaml:"max_running" json:"max_running,omitempty"`
+	// GoalBudget is a goal's token budget when /goal gives none; 0 means
+	// none.
+	GoalBudget int `yaml:"goal_budget" json:"goal_budget,omitempty"`
 }
 
 // Channel is a long-lived room declared in moons.yaml.
@@ -552,6 +555,9 @@ func loadSettings(dir string, res *Result) {
 	}
 	if s.Tasks.MaxRunning != 0 {
 		res.Settings.Tasks.MaxRunning = s.Tasks.MaxRunning
+	}
+	if s.Tasks.GoalBudget != 0 {
+		res.Settings.Tasks.GoalBudget = s.Tasks.GoalBudget
 	}
 }
 
