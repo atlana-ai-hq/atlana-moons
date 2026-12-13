@@ -16,12 +16,16 @@ import (
 )
 
 // taskAction is `moons tasks approve|reject|cancel|discard|resume <id>`
-// (US-48): one request to the running `moons serve`, which answers it as
+// (US-48), and `moons tasks resolve <id> [@moon]` (US-50): one request to the running `moons serve`, which answers it as
 // it answers the TUI's chat commands and logs who answered.
 func (a *App) taskAction(verb string, args []string) int {
 	need := 1
 	if verb == "reject" {
 		need = 2
+	}
+	resolveWith := ""
+	if verb == "resolve" && len(args) == 2 && strings.HasPrefix(args[1], "@") && len(args[1]) > 1 {
+		resolveWith, args = args[1][1:], args[:1]
 	}
 	if len(args) < need || (verb != "approve" && verb != "reject" && len(args) != 1) {
 		a.tasksUsage()
@@ -67,6 +71,11 @@ func (a *App) taskAction(verb string, args []string) int {
 		err, msg = d.Discard(ctx, id), i18n.Sprintf("task %s is discarded", id)
 	case "resume":
 		err, msg = d.Resume(ctx, id), i18n.Sprintf("task %s is resumed", id)
+	case "resolve":
+		var t tui.Moon
+		if t, _, err = d.Resolve(ctx, id, resolveWith); err == nil {
+			msg = i18n.Sprintf("task %s resolves %s's conflict; approve it to merge both: moons tasks approve %s", t.Name(), id, t.Name())
+		}
 	}
 	if err != nil {
 		a.errorf(termtext.Clean(err.Error()))

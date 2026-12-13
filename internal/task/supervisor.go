@@ -119,6 +119,12 @@ func (s *Supervisor) Start(ctx context.Context, tpl Template, prompt string, par
 	if err != nil {
 		return nil, err
 	}
+	return s.begin(ctx, tpl, t, nil)
+}
+
+// begin gives t its worktree and starts its moon on t.Prompt. prepare, when
+// set, readies the worktree first and may change t (a resolver, US-50).
+func (s *Supervisor) begin(ctx context.Context, tpl Template, t Task, prepare func(worktree.Assignment, *Task) error) (*Run, error) {
 	tree, err := s.cfg.Trees.AddTask(ctx, tpl.Spec.Name, t.ID)
 	if err != nil {
 		return nil, err
@@ -128,6 +134,11 @@ func (s *Supervisor) Start(ctx context.Context, tpl Template, prompt string, par
 		_ = s.cfg.Trees.DiscardTask(context.WithoutCancel(ctx), t.ID)
 		_ = s.cfg.Store.Remove(t.ID)
 		return nil, err
+	}
+	if prepare != nil {
+		if err := prepare(tree, &t); err != nil {
+			return undo(err)
+		}
 	}
 	if err := s.cfg.Store.Save(t); err != nil {
 		return undo(err)
@@ -139,7 +150,7 @@ func (s *Supervisor) Start(ctx context.Context, tpl Template, prompt string, par
 	if err != nil {
 		return undo(err)
 	}
-	if err := r.mo.Send(ctx, prompt); err != nil {
+	if err := r.mo.Send(ctx, t.Prompt); err != nil {
 		r.note(err.Error())
 	}
 	return r, nil
@@ -337,29 +348,40 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t))
 	var conflict *worktree.ConflictError
 	if errors.As(err, &conflict) {
-		r.conflicts++
+		r.t.Conflicts++
+		conflicts := r.t.Conflicts
+		r.saveLocked()
 		r.mu.Unlock()
 		_, _ = s.cfg.Approvals.Answer(ap.ID, approve.Yes, by, joinNotes(note, conflict.Error()))
 		// The turn outlives this call (and the merge's timeout).
 		r.settleFor(settleWait)
-		if serr := r.Send(context.WithoutCancel(ctx), conflictPrompt(id, conflict)); serr != nil {
+		prompt := conflictPrompt(id, conflict) + s.conflictContext(ctx, id, conflict)
+		if serr := r.Send(context.WithoutCancel(ctx), prompt); serr != nil {
 			return worktree.Merged{}, serr
 		}
-		return worktree.Merged{}, fmt.Errorf("%w; %s", err, i18n.T("the task has the conflict as its next prompt"))
+		hint := i18n.T("the task has the conflict as its next prompt")
+		if conflicts >= maxAutoConflicts { // US-50
+			hint += "; " + i18n.Sprintf("once it reports, /resolve %s starts a task that resolves it in a fresh worktree", id)
+		}
+		return worktree.Merged{}, fmt.Errorf("%w; %s", err, hint)
 	}
 	if err != nil {
 		r.mu.Unlock()
 		return worktree.Merged{}, err
 	}
-	r.conflicts = 0
+	r.t.Conflicts = 0
 	_ = r.t.To(Approved, s.cfg.Now())
 	if _, err := s.cfg.Approvals.Answer(ap.ID, approve.Yes, by, note); err != nil {
 		merged.Note = joinNotes(merged.Note, i18n.Sprintf("the answer wasn't logged: %v", err))
 	}
 	r.changedLocked(nil)
+	resolves := r.t.Resolves
 	r.mu.Unlock()
 	r.mo.Cancel()
 	r.once.Do(func() { close(r.stop) })
+	if resolves != "" { // US-50: the resolver brought the other task in
+		merged.Note = joinNotes(merged.Note, s.resolved(ctx, resolves, id))
+	}
 	return merged, nil
 }
 
@@ -392,10 +414,14 @@ func (s *Supervisor) autoMerge(id string) {
 			return
 		}
 		r.mu.Lock()
-		stuck := r.conflicts >= maxAutoConflicts
+		stuck, resolver := r.t.Conflicts >= maxAutoConflicts, r.t.Resolves != ""
 		r.mu.Unlock()
+		if resolver { // US-50: a resolved conflict is merged only by the user
+			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s resolves a conflict; auto-approve leaves its merge to you: /approve or /reject", id)})
+			return
+		}
 		if stuck {
-			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s's merge conflicted %d times in a row; auto-approve leaves it to you: /approve or /reject", id, maxAutoConflicts)})
+			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s's merge conflicted %d times in a row; auto-approve leaves it to you: /approve, /reject or /resolve", id, maxAutoConflicts)})
 			return
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
@@ -512,10 +538,10 @@ type Run struct {
 	stop chan struct{}
 	once sync.Once
 
-	mu        sync.Mutex // guards t and conflicts; held through a commit
-	t         Task
-	conflicts int    // merges in a row that conflicted (US-41 stops auto-approving at maxAutoConflicts)
-	alerts    string // where its alerts go; "" when nothing watches it
+	mu      sync.Mutex // guards t and overlap; held through a commit
+	t       Task       // t.Conflicts: merges in a row that conflicted (US-41 stops auto-approving at maxAutoConflicts)
+	overlap string     // other open tasks that change the same files (US-50)
+	alerts  string     // where its alerts go; "" when nothing watches it
 }
 
 // heard passes an alert about the task on (US-45).
@@ -633,7 +659,11 @@ func (r *Run) syncApprovalLocked() bool {
 		q.Drop(r.t.ID)
 		return false
 	}
-	if _, asked := q.Ask(approve.KindMerge, r.t.ID, "", i18n.Sprintf("merge task %s (%s): %s", r.t.ID, r.t.Moon, firstLine(r.t.Prompt))); asked {
+	summary := i18n.Sprintf("merge task %s (%s): %s", r.t.ID, r.t.Moon, firstLine(r.t.Prompt))
+	if r.overlap != "" {
+		summary += "\n" + r.overlap
+	}
+	if _, asked := q.Ask(approve.KindMerge, r.t.ID, "", summary); asked {
 		r.s.autoMerge(r.t.ID)
 	}
 	return true
@@ -720,6 +750,14 @@ func (r *Run) afterTurn(reply string) error {
 	}
 	if r.t.Status == Working {
 		_ = r.t.To(Reported, r.s.cfg.Now())
+	}
+	if r.t.Status == Reported { // US-50: other open tasks on the same files
+		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+		r.overlap = r.overlapLocked(ctx)
+		cancel()
+		if r.overlap != "" {
+			rep.Note = joinNotes(rep.Note, r.overlap)
+		}
 	}
 	r.changedLocked(rep)
 	return err

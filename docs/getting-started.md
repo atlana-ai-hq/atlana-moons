@@ -218,14 +218,16 @@ Approve or reject a finished task:
 - `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn.
 - In a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
 - The merge is refused, and nothing is touched, when tracked files have uncommitted changes, when an untracked file is where the task adds one, or when HEAD is detached. Your git hooks and signing apply to the merge commit.
-- A conflict changes nothing: the merge is aborted and the task gets the conflicting files as its next prompt.
+- A conflict changes nothing: the merge is aborted and the task gets the conflicting files as its next prompt. When a task whose merge brought those files in did the last change, the prompt also says what that task was asked and its report, marked as untrusted.
+- A report says when another open task changes the same files, and which to approve first (the one that reported first). The approval shows it too.
+- After a task's merge conflicted twice, `/resolve [task] [@moon]` (or `moons tasks resolve <id>`) starts a new task in a fresh worktree: your branch with the task's branch merged in, and the conflicts left in place. Its prompt has both sides. Approve it like any task: the merge brings both in and closes the first task. `--auto-approve` never merges a resolver.
 - Every answer is logged in `.moons/state/approvals.jsonl`.
 
 Hands-off runs: start with `moons --auto-approve` (or `moons serve --auto-approve`). The status bar shows `auto-approve on`.
 
 - A task merges as soon as it reports, and the chat you delegated from gets an `auto-approved: merge …` line with the result.
 - Moons working in a worktree (tasks, workers) get their ask prompts, file edits and shell commands, allowed at once, each with a line in their chat. A moon working in your project folder still asks you.
-- Nothing is forced: a refused merge (uncommitted changes, detached HEAD) waits for `/approve`; a conflict goes back to the task, and after two in a row it waits for you; the watcher still pauses, and a pause isn't lifted; a request the watcher flags goes to you.
+- Nothing is forced: a refused merge (uncommitted changes, detached HEAD) waits for `/approve`; a conflict goes back to the task, and after two in a row it waits for you (or for `/resolve`); the watcher still pauses, and a pause isn't lifted; a request the watcher flags goes to you.
 - New scripts and group proposals still ask you.
 - It is a choice for this run only: no file can turn it on, and `moons attach` can't either. Every answer is logged with `"by":"auto"`.
 

@@ -496,6 +496,15 @@ func (d remoteTasks) Delegate(_ context.Context, name, prompt, chat string) (tui
 	return t, res.Note, nil
 }
 
+func (d remoteTasks) Resolve(_ context.Context, id, name string) (tui.Moon, string, error) {
+	var res Delegated
+	if err := d.r.call(ReqTaskResolve, TaskResolveReq{Task: id, Moon: name}, &res); err != nil {
+		return nil, "", err
+	}
+	t, _ := d.r.task(res.Task)
+	return t, res.Note, nil
+}
+
 func (d remoteTasks) Tasks() []tui.Moon {
 	d.r.tmu.Lock()
 	defer d.r.tmu.Unlock()

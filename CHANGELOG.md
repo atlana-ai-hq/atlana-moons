@@ -4,6 +4,14 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Check before you update
+
+- The session protocol is v8: `moons attach` and `moons serve` must both be updated.
+
+### New
+
+- Help with conflicts between parallel tasks (US-50). A report says which other open task changes the same files, and which to approve first. A conflict prompt says what the task that last changed each file was for. After two conflicts, `/resolve [task] [@moon]` or `moons tasks resolve <id>` starts a task on both sides merged with the conflicts in place; approving it merges both. `--auto-approve` never merges a resolver.
+
 ### Fixed
 
 - `moons roles status` and `moons roles distribute --dry-run` count a stream as done as soon as its task is approved. Before, they could show it as ready for a moment after the approval.
