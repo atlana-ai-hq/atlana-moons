@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // Mode is how a provider is reached.
@@ -132,6 +133,23 @@ func AccessProviders(level string) []string {
 	}
 	return out
 }
+
+// toolModes are the ways of reaching a provider whose model can call MCP
+// tools: an orchestrator needs one (US-42). It must match the drivers'
+// PassesMCP (tested in package cli).
+var toolModes = map[Mode][]string{
+	ModeSubscription: {"claude", "openai"},
+	ModeLocal:        {"local"},
+}
+
+// PassesTools reports whether provider reached through mode gives its model
+// MCP tools.
+func PassesTools(provider string, mode Mode) bool {
+	return slices.Contains(toolModes[mode], provider)
+}
+
+// ToolProviders lists the subscriptions whose model can call MCP tools.
+func ToolProviders() []string { return slices.Clone(toolModes[ModeSubscription]) }
 
 // AccessDir is the absolute folder a request with access works in: Dir, or
 // the app's own folder when Dir is "".

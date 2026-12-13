@@ -30,7 +30,7 @@ func TestHelperSSH(t *testing.T) {
 	switch mode {
 	case "old":
 		bufio.NewReader(os.Stdin).ReadString('\n')
-		fmt.Println(`{"v":4,"type":"welcome","body":{}}`)
+		fmt.Println(`{"v":5,"type":"welcome","body":{}}`)
 	case "down":
 		fmt.Fprintln(os.Stderr, "ssh: connect to host vps port 22: Connection refused")
 		os.Exit(255)

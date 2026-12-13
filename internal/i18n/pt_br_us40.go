@@ -6,9 +6,6 @@ func init() {
 		"note": "nota",
 		"text": "texto",
 
-		"merge a finished task, or open the group a moon proposed":                     "faz o merge de uma tarefa pronta, ou abre o grupo que um moon propôs",
-		"send a finished task back with what to change, or turn down a proposed group": "devolve uma tarefa pronta com o que mudar, ou recusa um grupo proposto",
-
 		"%s has uncommitted changes; commit or stash them, then /approve again":                "%s tem mudanças sem commit; faça commit ou stash delas e depois /approve de novo",
 		"%s has untracked files the merge would overwrite: %s; move them, then /approve again": "%s tem arquivos não rastreados que o merge sobrescreveria: %s; mova-os e depois /approve de novo",
 		"HEAD is detached in the project folder; check out a branch, then /approve again":      "o HEAD está destacado na pasta do projeto; faça checkout de um branch e depois /approve de novo",

@@ -2,7 +2,10 @@ package group
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -47,7 +50,7 @@ func waitSummary(t *testing.T, m *Manager, id string) Info {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		info, _ := m.Get(id)
-		if info.Status != Open && (info.Summary != "" || info.SummaryError != "") {
+		if info.Status != Open && (info.Summary != "" || info.SummaryError != "") && saved(m, info) {
 			return info
 		}
 		if time.Now().After(deadline) {
@@ -55,6 +58,18 @@ func waitSummary(t *testing.T, m *Manager, id string) Info {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+}
+
+// saved reports whether group.json holds info's summary already: the
+// summary shows in memory before it is written, and the test's folder must
+// not go while it is.
+func saved(m *Manager, info Info) bool {
+	b, err := os.ReadFile(filepath.Join(m.Dir, "groups", info.ID, "group.json"))
+	var disk Info
+	if err != nil || json.Unmarshal(b, &disk) != nil {
+		return false
+	}
+	return disk.Summary == info.Summary && disk.SummaryError == info.SummaryError && disk.SummaryPending == info.SummaryPending
 }
 
 func TestSummaryPostedOnClose(t *testing.T) {

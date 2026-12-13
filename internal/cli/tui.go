@@ -146,6 +146,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	queue := approve.New(a.tasksDir().Dir, nil) // the run's approval queue (US-40)
 	queue.SetAuto(a.autoApprove)
 	alerts, _ := a.alertsDir(res.Moons)
+	goals := a.newGoals(log, res, queue) // the orchestrator (US-42)
 	roles := &appRoles{a: a, stores: map[string]*store.Store{}, alerts: alerts}
 	for _, l := range res.Moons {
 		if !l.Valid {
@@ -154,6 +155,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		}
 		d, ok := a.driverFor(drivers, l.Moon)
 		if !ok {
+			goals.started(l.Moon.Name, i18n.Errorf("provider %s with auth %s isn't supported yet", l.Moon.Provider, l.Moon.Auth))
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue
 		}
@@ -172,7 +174,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		m, err := moon.New(moon.Config{
 			Alerts: watchedBy,
 			Spec:   l.Moon, Driver: d, Store: st, Scripts: gate, MCP: a.mcpGate(l, approvals.Approve),
-			Context: channels.Context, AfterTurn: channels.AfterTurn, AutoAllow: autoAllow(queue, ""),
+			Context: channels.Context, AfterTurn: channels.AfterTurn, AutoAllow: autoAllow(queue, ""), Tools: goals.tools(l.Moon.Name),
 			Worktree: func(ctx context.Context) (moon.Worktree, error) {
 				t, ok, err := a.worktrees().Active(ctx, l.Moon.Name)
 				if !ok || err != nil {
@@ -181,6 +183,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 				return moon.Worktree{Dir: t.Dir, Branch: t.Branch, Brief: a.brief(log, t.StreamID)}, nil
 			},
 		})
+		goals.started(l.Moon.Name, err)
 		if err != nil {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: %v", l.Moon.Name, err))
 			continue
@@ -216,7 +219,8 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	return &session.Local{
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
-		Tasks:  tasks, Stop: tasks.sup.Stop, AutoApprove: a.autoApprove,
+		Tasks:  tasks, Goals: goals, AutoApprove: a.autoApprove,
+		Stop: func() { goals.close(); tasks.sup.Stop() },
 	}, true
 }
 

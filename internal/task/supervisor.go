@@ -332,6 +332,7 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 		r.mu.Unlock()
 		_, _ = s.cfg.Approvals.Answer(ap.ID, approve.Yes, by, joinNotes(note, conflict.Error()))
 		// The turn outlives this call (and the merge's timeout).
+		r.settleFor(settleWait)
 		if serr := r.Send(context.WithoutCancel(ctx), conflictPrompt(id, conflict)); serr != nil {
 			return worktree.Merged{}, serr
 		}
@@ -390,14 +391,8 @@ func (s *Supervisor) autoMerge(id string) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 		defer cancel()
-		// The report comes at the end of a turn: let the turn finish, so a
-		// conflict can start the next one.
-		for r.mo.State() == moon.Running && ctx.Err() == nil {
-			select {
-			case <-time.After(10 * time.Millisecond):
-			case <-r.stop:
-				return
-			}
+		if !r.settle(ctx) { // a conflict can start the next turn
+			return
 		}
 		m, err := s.approve(ctx, id, "", approve.ByAuto)
 		text := i18n.Sprintf("auto-approved: %s %s", ap.Kind, ap.Summary)
@@ -446,7 +441,34 @@ func (s *Supervisor) Reject(ctx context.Context, id, text string) error {
 	if _, err := s.cfg.Approvals.Answer(ap.ID, approve.No, approve.ByUser, text); err != nil {
 		return err
 	}
+	r.settleFor(settleWait)
 	return r.Send(ctx, text)
+}
+
+// settleWait bounds how long an answer waits for the reporting turn to end.
+const settleWait = 5 * time.Second
+
+// settle waits for the turn that reported to end: a task reports at the
+// end of its turn, a moment before its moon is idle, and an answer sent in
+// between would find it busy. false when ctx ends or the task stops first.
+func (r *Run) settle(ctx context.Context) bool {
+	for r.mo.State() == moon.Running {
+		select {
+		case <-time.After(10 * time.Millisecond):
+		case <-r.stop:
+			return false
+		case <-ctx.Done():
+			return false
+		}
+	}
+	return true
+}
+
+// settleFor is settle for at most d.
+func (r *Run) settleFor(d time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	r.settle(ctx)
 }
 
 // waiting is task id and the merge approval it waits for.

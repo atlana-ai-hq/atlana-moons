@@ -135,6 +135,8 @@ type Snapshot struct {
 	Approvals []Approval    `json:"approvals"`
 	Tasks     []TaskInfo    `json:"tasks"`                  // US-39
 	Auto      bool          `json:"auto_approve,omitempty"` // the server runs with --auto-approve (US-41)
+	Goals     bool          `json:"goals,omitempty"`        // /goal works (US-42)
+	Plans     []tui.PlanAsk `json:"plans,omitempty"`        // plans waiting for an answer
 }
 
 // Requests from clients.
@@ -233,6 +235,22 @@ type Delegated struct {
 type TaskReq struct {
 	Task string `json:"task"`
 	Text string `json:"text,omitempty"`
+}
+
+// Goals (US-42): a plan that starts or stops waiting travels as a
+// tui.PlanAsk (TypePlan).
+
+// Orchestrator is what ReqOrchestrator returns.
+type Orchestrator struct {
+	Name string `json:"name"`
+}
+
+// PlanAnswerReq answers a plan (ReqPlanAnswer).
+type PlanAnswerReq struct {
+	ID     string         `json:"id"`
+	Answer string         `json:"answer"`
+	Note   string         `json:"note,omitempty"`
+	Steps  []tui.PlanStep `json:"steps,omitempty"`
 }
 
 // taskInfo describes the task t.
