@@ -73,7 +73,7 @@ func TestRolesIntegrate(t *testing.T) {
 	git(env.Cwd, "add", ".")
 	git(env.Cwd, "commit", "-qm", "x")
 	expect(ExitError, "w1 has no worktree", "roles", "integrate", "w1")
-	expect(ExitOK, "w1 got stream us-1-s1", "roles", "distribute")
+	expect(ExitOK, "", "roles", "assign", "w1", "--stream", "us-1-s1")
 	tree := (&App{Env: env}).worktrees().List()[0].Path
 	put(t, tree, map[string]string{"new.txt": "hello"})
 	git(tree, "add", ".")
@@ -101,5 +101,20 @@ func TestRolesIntegrate(t *testing.T) {
 	expect(ExitOK, "orch", "usage")
 	if recs, err := st.Log("orch"); err != nil || len(recs) != 2 || recs[0].Usage == nil || recs[0].Usage.In != 70 || recs[0].Role != store.RoleSystem {
 		t.Errorf("%+v %v", recs, err)
+	}
+}
+
+// US-46: integrate warns on stderr and keeps stdout and its exit codes.
+func TestRolesIntegrateDeprecated(t *testing.T) {
+	var out, errb bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &errb, Env: Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: exec.LookPath, Run: SystemRunner}}
+	if code := a.Run([]string{"roles", "integrate"}); code != ExitInvalid {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(errb.String(), "`roles integrate` is deprecated") || !strings.Contains(errb.String(), "/approve") {
+		t.Errorf("stderr %q", errb.String())
+	}
+	if out.Len() != 0 {
+		t.Errorf("stdout %q", out.String())
 	}
 }

@@ -61,6 +61,7 @@ func TestReportReachesTheParent(t *testing.T) {
 	if got := r.TaskStatus(); got != "reported" {
 		t.Errorf("status %s", got)
 	}
+	r.settleFor(settleWait) // the report comes a moment before the turn ends
 	if err := r.Send(context.Background(), "and more"); err != nil {
 		t.Fatal(err)
 	}

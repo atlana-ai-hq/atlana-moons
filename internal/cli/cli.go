@@ -184,6 +184,8 @@ func (a *App) Run(args []string) int {
 		return a.memory(rest[1:])
 	case "roles":
 		return a.roles(rest[1:])
+	case "tasks":
+		return a.tasksCmd(rest[1:])
 	case "pause":
 		return a.pause(rest[1:], false)
 	case "resume":
@@ -237,12 +239,17 @@ Commands:
   roles assign <moon> --stream <id>
                               give a worker its own git worktree for a stream
   roles distribute [--dry-run]
-                              give the plan's ready streams to the free workers
-  roles integrate <moon>      check a worker's stream against the spec and merge it
-                              on the local branch moons/integrate
+                              start the plan's ready streams as tasks, through moons serve
+  roles integrate <moon>      deprecated: approve a task instead (/approve, moons tasks
+                              approve); checks a stream and merges it on moons/integrate
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
   roles status [--json]       show the streams and who works on them, pauses and alerts
+  tasks [--all] [--json]      list delegated tasks; tasks show|log <id> for one
+  tasks prune [--older-than 30d] [--dry-run]
+                              remove the folders of tasks that ended
+  tasks approve <id> [note] | reject <id> <text> | cancel|discard|resume <id>
+                              answer a task through the running "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   help                        show this help

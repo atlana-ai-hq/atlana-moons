@@ -1,0 +1,77 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/session"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
+	"github.com/atlana-ai-hq/atlana-moons/internal/termtext"
+	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
+)
+
+// taskAction is `moons tasks approve|reject|cancel|discard|resume <id>`
+// (US-48): one request to the running `moons serve`, which answers it as
+// it answers the TUI's chat commands and logs who answered.
+func (a *App) taskAction(verb string, args []string) int {
+	need := 1
+	if verb == "reject" {
+		need = 2
+	}
+	if len(args) < need || (verb != "approve" && verb != "reject" && len(args) != 1) {
+		a.tasksUsage()
+		return ExitInvalid
+	}
+	id, text := args[0], strings.Join(args[1:], " ")
+	if !task.ValidID(id) {
+		a.errorf(i18n.Sprintf("invalid task id %q", id))
+		return ExitInvalid
+	}
+	rw, err := net.DialTimeout("unix", a.socketPath(), 2*time.Second)
+	if err != nil {
+		a.errorf(i18n.Sprintf("no moons serve is running for this project; open moons and use /%s there, or start moons serve", verb))
+		return ExitError
+	}
+	host, _ := os.Hostname()
+	rem, err := session.Dial(rw, "moons tasks", host)
+	if err != nil {
+		rw.Close()
+		a.errorf(termtext.Clean(err.Error()))
+		return ExitError
+	}
+	defer rem.Close()
+	d, ctx := rem.Delegator(), context.Background()
+	var msg string
+	switch verb {
+	case "approve":
+		var m tui.TaskMerge
+		if m, err = d.Approve(ctx, id, text); err == nil {
+			msg = i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
+			if m.Commit != "" {
+				msg = i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, m.Into, m.Commit[:min(7, len(m.Commit))])
+			}
+			if m.Note != "" {
+				msg += "\n" + m.Note
+			}
+		}
+	case "reject":
+		err, msg = d.Reject(ctx, id, text), i18n.Sprintf("task %s is sent back with your feedback", id)
+	case "cancel":
+		err, msg = d.Cancel(ctx, id), i18n.Sprintf("task %s is cancelled; its branch stays", id)
+	case "discard":
+		err, msg = d.Discard(ctx, id), i18n.Sprintf("task %s is discarded", id)
+	case "resume":
+		err, msg = d.Resume(ctx, id), i18n.Sprintf("task %s is resumed", id)
+	}
+	if err != nil {
+		a.errorf(termtext.Clean(err.Error()))
+		return ExitError
+	}
+	fmt.Fprintln(a.Stdout, termtext.Clean(msg))
+	return ExitOK
+}

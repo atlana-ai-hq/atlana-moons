@@ -121,21 +121,26 @@ Um worktree separa o trabalho; não é um sandbox. Um script ou servidor MCP que
 
 ### Distribua os streams de um plano
 
-Com um plano do [Atlana](https://github.com/atlana-ai-hq/atlana-station) (layout versão 2) e um moon com `role: orchestrator`, o moons atribui os streams por você, na ordem das dependências:
+Com um plano do [Atlana](https://github.com/atlana-ai-hq/atlana-station) (layout versão 2), um moon com `role: orchestrator` e moons com `role: worker`, o moons inicia cada stream pronto como uma tarefa de um worker livre, na ordem das dependências. No app, digite:
 
-```bash
-moons roles distribute --dry-run   # quem receberia o quê
-moons roles distribute             # cada stream pronto vai para um worker livre
-moons roles status                 # e por que os outros streams esperam
-moons roles done moon-a-ui         # o branch foi mesclado: libera o worker
+```
+/distribute --dry-run   # quem receberia o quê
+/distribute             # cada stream pronto vira uma tarefa, com a parte dele do plano como prompt
+/approve                # no chat da tarefa quando ela relatar: mescla, e o stream fica concluído
 ```
 
-O moons procura o plano em `$ATLANA_PLAN_DIR`, no ponteiro `.atlana/plan`, em `.plan/` e depois em `../<projeto>-plan/`. Nenhum modelo decide a ordem e nenhum turno começa sozinho: mande uma mensagem a cada worker. O prompt dele já traz a parte do plano sobre o stream, que vai para o provedor como o resto do prompt.
+O `moons roles distribute` faz o mesmo por um `moons serve` em execução; `moons roles distribute --dry-run` e `moons roles status` funcionam sem ele.
 
-Um stream pode começar quando os streams de que ele depende foram mesclados, porque um worktree novo parte do trabalho concluído. Mescle o branch do worker no seu branch atual e rode `roles done`, ou deixe o `roles integrate` conferir e mesclar (próxima seção). Streams com todas as tarefas marcadas no plano também contam como concluídos. Uma dependência que o moons não consegue ler bloqueia o stream, e o `status` mostra o texto.
+O moons procura o plano em `$ATLANA_PLAN_DIR`, no ponteiro `.atlana/plan`, em `.plan/` e depois em `../<projeto>-plan/`. Nenhum modelo decide a ordem. Um worker roda um stream por vez; a parte do plano sobre o stream vai para o provedor como o resto do prompt.
+
+Um stream pode começar quando os streams de que ele depende estão concluídos: a tarefa foi aprovada (e mesclada), ou todas as tarefas dele estão marcadas no plano. Uma tarefa rejeitada continua no stream; uma que falhou ou foi cancelada deixa o stream pronto de novo. Streams que ficam prontos não começam sozinhos: rode `/distribute` de novo. Uma dependência que o moons não consegue ler bloqueia o stream, e o `status` mostra o texto.
+
+Workers que ganharam um worktree com `roles assign` (antes da v0.3.0) ficam com ele até `roles done` ou `roles release`, e os streams deles não começam duas vezes.
 
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
 ### Confira e mescle um stream pronto
+
+> **Obsoleto:** `roles integrate` e o branch `moons/integrate` saem na versão depois da v0.3.0. Aceite o trabalho aprovando uma tarefa: `/approve` no app, ou `moons tasks approve <id>`.
 
 Quando um worker já fez commit do trabalho, o modelo do orquestrador pode compará-lo com a spec do plano:
 
@@ -223,6 +228,27 @@ Execuções sem espera: inicie com `moons --auto-approve` (ou `moons serve --aut
 - Nada é forçado: um merge recusado (mudanças sem commit, HEAD destacado) espera um `/approve`; um conflito volta para a tarefa, e depois de dois seguidos espera por você; o watcher ainda pausa, e uma pausa não é levantada; um pedido que o watcher marca vai para você.
 - Scripts novos e propostas de grupo ainda perguntam a você.
 - É uma escolha só desta execução: nenhum arquivo liga isso, nem o `moons attach`. Cada resposta fica registrada com `"by":"auto"`.
+
+#### Tarefas pela linha de comando
+
+`moons tasks` funciona sem o app:
+
+```bash
+moons tasks                       # tarefas abertas (--all para as encerradas, --json para scripts)
+moons tasks show t_1a2b3c4d5e6f   # prompt, relatório, branch e commits
+moons tasks log t_1a2b3c4d5e6f    # a conversa da tarefa
+moons tasks prune --dry-run       # tarefas encerradas há mais de 30 dias (--older-than)
+```
+
+Com o `moons serve` rodando, você também responde a uma tarefa pelo terminal, como `/approve` e os outros comandos do chat:
+
+```bash
+moons tasks approve t_1a2b3c4d5e6f "ficou bom"
+moons tasks reject  t_1a2b3c4d5e6f "mantenha a API antiga"
+moons tasks cancel|discard|resume t_1a2b3c4d5e6f
+```
+
+Sem um `moons serve` rodando, esses comandos saem com uma mensagem. Use então os comandos do chat no app: o `moons` comum não recebe pedidos de outros terminais. O `prune` se recusa a rodar enquanto o `moons serve` roda.
 
 ### Dê uma meta ao orquestrador
 

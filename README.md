@@ -267,11 +267,13 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons usage [--since 7d] [--by moon\|channel\|group\|model]` | Show tokens used |
 | `moons memory [--json]` | Show each moon's Basalto memory and how its model reads it |
 | `moons roles assign <moon> --stream <id>` | Give a worker its own git worktree (`roles status`, `roles release <moon>`) |
-| `moons roles distribute [--dry-run]` | Give a plan's ready streams to the free workers (`roles done <moon>` when one is merged) |
-| `moons roles integrate <moon>` | Check a worker's stream against the plan's spec and merge it on the local branch `moons/integrate` |
+| `moons roles distribute [--dry-run]` | Start a plan's ready streams as tasks of the free workers, through `moons serve` (`/distribute` in the app) |
+| `moons roles integrate <moon>` | Deprecated, removed in the release after v0.3.0: approve a task instead (`/approve`). Checks a worker's stream against the plan's spec and merges it on the local branch `moons/integrate` |
 | `moons pause <moon>`, `moons resume <moon>` | Stop a moon until you resume it; a `role: watcher` moon makes moons do this when a secret leaks |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
 | `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
+| `moons tasks [--all] [--json]` | List delegated tasks; `show`, `log` and `prune` work without the app |
+| `moons tasks approve\|reject\|cancel\|discard\|resume <id>` | Answer a task through the running `moons serve` |
 
 Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for the full list.
 
@@ -288,6 +290,7 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | `/approve [text]`, `/reject <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
 | `/approve-rest` | Approve the orchestrator's delegation and the rest of its goal |
 | `/cancel [task]`, `/discard [task]` | Stop a task (its branch stays), or delete a cancelled one |
+| `/distribute [--dry-run]` | Start the plan's ready streams as tasks of the free workers |
 | `/goal <text>` | Give the orchestrator a goal; it proposes a plan |
 | `/resume <goal id>` | Let a stopped goal go on |
 
