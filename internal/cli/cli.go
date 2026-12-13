@@ -248,6 +248,8 @@ Commands:
   tasks [--all] [--json]      list delegated tasks; tasks show|log <id> for one
   tasks prune [--older-than 30d] [--dry-run]
                               remove the folders of tasks that ended
+  tasks approve <id> [note] | reject <id> <text> | cancel|discard|resume <id>
+                              answer a task through the running "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   help                        show this help

@@ -272,6 +272,8 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons pause <moon>`, `moons resume <moon>` | Stop a moon until you resume it; a `role: watcher` moon makes moons do this when a secret leaks |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
 | `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
+| `moons tasks [--all] [--json]` | List delegated tasks; `show`, `log` and `prune` work without the app |
+| `moons tasks approve\|reject\|cancel\|discard\|resume <id>` | Answer a task through the running `moons serve` |
 
 Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for the full list.
 
