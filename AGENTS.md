@@ -39,6 +39,7 @@ go test ./internal/cli -update   # rewrite CLI golden files after an intended ou
 go test ./internal/tui -update   # rewrite TUI golden frames
 go test -tags live -run TestLive -v ./internal/tui   # live smoke test with your real `claude` (spends a little usage)
 go test -tags live -run TestLiveAccess -v ./internal/provider/claudecli ./internal/provider/codexcli   # access levels with your real `claude` and `codex` (spends a little usage)
+go test -tags live -run TestLiveTasks -v ./internal/task   # two delegated tasks in parallel with your real `claude` (spends a little usage)
 ```
 
 ## Rules
