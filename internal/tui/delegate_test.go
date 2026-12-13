@@ -431,3 +431,18 @@ func TestMergeTargetOrder(t *testing.T) {
 		t.Errorf("open chat: %s %v", id, ok)
 	}
 }
+
+// US-41: the status bar says the run answers approvals at once, and what
+// auto-approve did reaches the chat that delegated the task.
+func TestAutoApproveStatusAndNotes(t *testing.T) {
+	d := &fakeDelegator{}
+	m, _ := delegateModel(d)
+	WithAutoApprove()(m)
+	WithAttached("me@vps")(m)
+	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_aaaaaaaaaaaa", Moon: "moon-b-dev", Status: "approved", Chat: "moon-a-ui",
+		Note: "auto-approved: merge merge task t_aaaaaaaaaaaa (moon-b-dev): add a page\ntask t_aaaaaaaaaaaa is merged into main (abcdef1)"}})
+	golden.RequireEqual(t, frame(m))
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "auto-approved: merge") {
+		t.Errorf("chat %q", got)
+	}
+}

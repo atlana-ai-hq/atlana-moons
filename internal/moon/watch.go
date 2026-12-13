@@ -98,8 +98,14 @@ func (m *Moon) watch(src watch.Source, where, text string) string {
 
 // watchPermission checks a tool the moon wants to run, while the user can
 // still refuse it.
-func (m *Moon) watchPermission(p *provider.Permission) {
+// It reports whether the watcher found anything.
+func (m *Moon) watchPermission(p *provider.Permission) bool {
+	if m.alerts == "" {
+		return false
+	}
+	_, hits := watch.Scan(watch.Call, p.Summary)
 	m.watch(watch.Call, i18n.Sprintf("a call to %s", p.Tool), p.Summary)
+	return len(hits) > 0
 }
 
 // watchTokens looks for heavy token use, n more tokens in this turn.

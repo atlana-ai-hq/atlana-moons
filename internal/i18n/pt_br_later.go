@@ -41,7 +41,6 @@ func init() {
 		"attached to %s":    "conectado a %s",
 		"%s isn't a folder": "%s não é uma pasta",
 		"the project folder (default: the current one)":      "a pasta do projeto (padrão: a atual)",
-		"usage: moons serve [--root dir]":                    "uso: moons serve [--root pasta]",
 		"a server already runs for this project (%s)":        "já há um servidor rodando para este projeto (%s)",
 		"serving %d moons on %s; attach with `moons attach`": "servindo %d moons em %s; conecte com `moons attach`",
 		"server stopped": "servidor parado",

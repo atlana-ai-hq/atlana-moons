@@ -12,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
 	"github.com/atlana-ai-hq/atlana-moons/internal/auth"
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
@@ -142,6 +143,8 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	var moons []tui.Moon
 	members := map[string]group.Member{}
 	approvals := tui.NewScriptApprovals()
+	queue := approve.New(a.tasksDir().Dir, nil) // the run's approval queue (US-40)
+	queue.SetAuto(a.autoApprove)
 	alerts, _ := a.alertsDir(res.Moons)
 	roles := &appRoles{a: a, stores: map[string]*store.Store{}, alerts: alerts}
 	for _, l := range res.Moons {
@@ -169,7 +172,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		m, err := moon.New(moon.Config{
 			Alerts: watchedBy,
 			Spec:   l.Moon, Driver: d, Store: st, Scripts: gate, MCP: a.mcpGate(l, approvals.Approve),
-			Context: channels.Context, AfterTurn: channels.AfterTurn,
+			Context: channels.Context, AfterTurn: channels.AfterTurn, AutoAllow: autoAllow(queue, ""),
 			Worktree: func(ctx context.Context) (moon.Worktree, error) {
 				t, ok, err := a.worktrees().Active(ctx, l.Moon.Name)
 				if !ok || err != nil {
@@ -209,11 +212,11 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	}
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
-	tasks := a.newTasks(log, drivers, approvals, alerts)
+	tasks := a.newTasks(log, drivers, approvals, alerts, queue)
 	return &session.Local{
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
-		Tasks:  tasks, Stop: tasks.sup.Stop,
+		Tasks:  tasks, Stop: tasks.sup.Stop, AutoApprove: a.autoApprove,
 	}, true
 }
 

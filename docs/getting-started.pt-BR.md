@@ -216,6 +216,14 @@ Aprove ou recuse uma tarefa pronta:
 - Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido.
 - Cada resposta fica registrada em `.moons/state/approvals.jsonl`.
 
+Execuções sem espera: inicie com `moons --auto-approve` (ou `moons serve --auto-approve`). A barra de status mostra `auto-approve ligado`.
+
+- Uma tarefa faz o merge assim que manda o relatório, e o chat de onde você delegou recebe uma linha `aprovado automaticamente: merge …` com o resultado.
+- Moons que trabalham numa worktree (tarefas, workers) têm seus pedidos, edição de arquivos e comandos de shell, permitidos na hora, cada um com uma linha no chat. Um moon que trabalha na pasta do projeto ainda pergunta a você.
+- Nada é forçado: um merge recusado (mudanças sem commit, HEAD destacado) espera um `/approve`; um conflito volta para a tarefa, e depois de dois seguidos espera por você; o watcher ainda pausa, e uma pausa não é levantada; um pedido que o watcher marca vai para você.
+- Scripts novos e propostas de grupo ainda perguntam a você.
+- É uma escolha só desta execução: nenhum arquivo liga isso, nem o `moons attach`. Cada resposta fica registrada com `"by":"auto"`.
+
 
 Em qualquer moon, digite:
 

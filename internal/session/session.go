@@ -44,6 +44,9 @@ func Options(ctx context.Context, s Session) []tui.Option {
 	if d, ok := s.(interface{ Delegator() tui.Delegator }); ok && d.Delegator() != nil {
 		opts = append(opts, tui.WithDelegate(d.Delegator()))
 	}
+	if a, ok := s.(interface{ AutoApproving() bool }); ok && a.AutoApproving() {
+		opts = append(opts, tui.WithAutoApprove())
+	}
 	return opts
 }
 
@@ -57,9 +60,13 @@ type Local struct {
 	Report       tui.UsageReport
 	Roles        tui.Roles     // nil: no role badges or /pause (US-30)
 	Tasks        tui.Delegator // nil: no /delegate (US-38)
+	AutoApprove  bool          // --auto-approve: the status bar says so (US-41)
 	// Stop runs on Close (cancel turns, close logs); may be nil.
 	Stop func()
 }
+
+// AutoApproving reports whether the run answers approvals at once.
+func (l *Local) AutoApproving() bool { return l.AutoApprove }
 
 // Delegator returns what starts tasks; nil turns /delegate off.
 func (l *Local) Delegator() tui.Delegator { return l.Tasks }

@@ -12,11 +12,11 @@ func TestQueue(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
 	now := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
 	q := New(dir, func() time.Time { return now })
-	a := q.Ask(KindMerge, "t_1", "", "merge t_1")
-	if again := q.Ask(KindMerge, "t_1", "", "merge t_1 again"); again.ID != a.ID {
+	a, asked := q.Ask(KindMerge, "t_1", "", "merge t_1")
+	if again, twice := q.Ask(KindMerge, "t_1", "", "merge t_1 again"); again.ID != a.ID || !asked || twice {
 		t.Error("asked twice for one task")
 	}
-	b := q.Ask(KindMerge, "t_2", "", "merge t_2")
+	b, _ := q.Ask(KindMerge, "t_2", "", "merge t_2")
 	if p := q.Pending(); len(p) != 2 || p[0].ID != a.ID || p[1].ID != b.ID || !p[0].AskedAt.Equal(now) {
 		t.Fatalf("pending %+v", p)
 	}
@@ -57,11 +57,48 @@ func TestQueue(t *testing.T) {
 
 func TestNoLog(t *testing.T) {
 	q := New("", nil)
-	a := q.Ask(KindMerge, "t_1", "", "x")
+	a, _ := q.Ask(KindMerge, "t_1", "", "x")
 	if _, err := q.Answer(a.ID, Yes, ByUser, ""); err != nil {
 		t.Fatal(err)
 	}
 	if log, err := Log(t.TempDir()); err != nil || log != nil {
 		t.Errorf("%v %v", log, err)
+	}
+}
+
+// US-41: every kind can be answered automatically; the switch is off until
+// the start flag turns it on, and an auto answer is logged by auto.
+func TestAuto(t *testing.T) {
+	dir := t.TempDir()
+	q := New(dir, nil)
+	if q.Auto() {
+		t.Fatal("auto by default")
+	}
+	q.SetAuto(true)
+	kinds := []Kind{KindMerge, KindTemplate, KindDelegate, KindPlan, KindPlanRest}
+	for _, k := range kinds {
+		a, _ := q.Ask(k, "t_1", "g_1", string(k))
+		if _, err := q.Answer(a.ID, Yes, ByAuto, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := q.Record(KindFileChange, "t_1", "", "Edit: a.txt", Yes, ByAuto, ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(q.Pending()) != 0 {
+		t.Error("a recorded answer waits")
+	}
+	log, err := Log(dir)
+	if err != nil || len(log) != len(kinds)+1 {
+		t.Fatalf("%d records, %v", len(log), err)
+	}
+	for i, r := range log {
+		want := KindFileChange
+		if i < len(kinds) {
+			want = kinds[i]
+		}
+		if r.Kind != want || r.Answer != Yes || r.By != ByAuto || r.AnsweredAt.IsZero() {
+			t.Errorf("record %d: %+v", i, r)
+		}
 	}
 }

@@ -113,7 +113,9 @@ type Model struct {
 	// with the group proposals.
 	merges []waiting
 	askSeq int
-	after  []tea.Cmd // commands a slash command started, run after this update
+	// autoApprove: the run answers every approval at once (US-41).
+	autoApprove bool
+	after       []tea.Cmd // commands a slash command started, run after this update
 
 	roles       Roles               // nil: no role badges or /pause (US-30)
 	roleInfo    map[string]RoleInfo // the last poll
@@ -131,6 +133,10 @@ func PlainText() Option { return func(m *Model) { m.plain = true } }
 
 // WithAttached marks the TUI as attached to a session on host (US-16).
 func WithAttached(host string) Option { return func(m *Model) { m.attached = host } }
+
+// WithAutoApprove says on the status bar that the run answers every
+// approval at once (--auto-approve, US-41).
+func WithAutoApprove() Option { return func(m *Model) { m.autoApprove = true } }
 
 // New builds the model for the given moons.
 func New(moons []Moon, opts ...Option) *Model {
@@ -661,10 +667,16 @@ func (m *Model) sidebar(h int) string {
 }
 
 func (m *Model) status() string {
-	if m.attached == "" {
+	var tag string
+	if m.attached != "" {
+		tag = styleStatus.Render(" " + i18n.Sprintf("attached to %s", m.attached) + " ·")
+	}
+	if m.autoApprove {
+		tag += styleStatus.Inherit(styleWarn).Render(" "+i18n.T("auto-approve on")) + styleStatus.Render(" ·")
+	}
+	if tag == "" {
 		return m.baseStatus()
 	}
-	tag := styleStatus.Render(" " + i18n.Sprintf("attached to %s", m.attached) + " ·")
 	w := m.width
 	m.width -= lipgloss.Width(tag)
 	s := m.baseStatus()
