@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Deprecated
+
+- **`moons roles integrate` and the `moons/integrate` branch** (US-46). They still work, with a warning, and are removed in the next release. Approve a task instead: `/approve` in the app.
+
 ## [0.2.0] - 2026-12-13
 
 ### Delegation: tasks, approvals and an orchestrator for whole goals
