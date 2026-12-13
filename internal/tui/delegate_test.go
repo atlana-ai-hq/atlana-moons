@@ -15,23 +15,52 @@ import (
 // fakeTask is a running task: a moon that names its template.
 type fakeTask struct {
 	*fakeMoon
-	of string
+	of     string
+	status *string
 }
 
-func (f fakeTask) TaskOf() string { return f.of }
+func newTask(id, of, status string) fakeTask { return fakeTask{newFake(id), of, &status} }
+
+func (f fakeTask) TaskOf() string     { return f.of }
+func (f fakeTask) TaskStatus() string { return *f.status }
 
 type fakeDelegator struct {
-	calls [][2]string
-	note  string
-	err   error
+	calls   [][2]string
+	chats   []string
+	note    string
+	err     error
+	tasks   []Moon
+	updates chan TaskUpdate
+	done    []string // "cancel t_…", "discard t_…", "resume t_…"
 }
 
-func (d *fakeDelegator) Delegate(_ context.Context, name, prompt string) (Moon, string, error) {
+func (d *fakeDelegator) Delegate(_ context.Context, name, prompt, chat string) (Moon, string, error) {
 	d.calls = append(d.calls, [2]string{name, prompt})
+	d.chats = append(d.chats, chat)
 	if d.err != nil {
 		return nil, "", d.err
 	}
-	return fakeTask{newFake("t_3f2a9c01ab2c"), name}, d.note, nil
+	return newTask("t_3f2a9c01ab2c", name, "working"), d.note, nil
+}
+
+func (d *fakeDelegator) Tasks() []Moon { return d.tasks }
+func (d *fakeDelegator) Updates() <-chan TaskUpdate {
+	if d.updates == nil {
+		d.updates = make(chan TaskUpdate, 16)
+	}
+	return d.updates
+}
+func (d *fakeDelegator) Cancel(_ context.Context, id string) error {
+	d.done = append(d.done, "cancel "+id)
+	return d.err
+}
+func (d *fakeDelegator) Discard(_ context.Context, id string) error {
+	d.done = append(d.done, "discard "+id)
+	return d.err
+}
+func (d *fakeDelegator) Resume(_ context.Context, id string) error {
+	d.done = append(d.done, "resume "+id)
+	return d.err
 }
 
 // delegated runs what /delegate started and feeds the result back.
@@ -77,8 +106,8 @@ func TestDelegateOpensTaskChat(t *testing.T) {
 	if next := delegated(t, m, cmd); next == nil {
 		t.Error("the task's events aren't listened to")
 	}
-	if len(d.calls) != 1 || d.calls[0] != [2]string{"moon-b-dev", "add a settings page"} {
-		t.Fatalf("calls %v", d.calls)
+	if len(d.calls) != 1 || d.calls[0] != [2]string{"moon-b-dev", "add a settings page"} || d.chats[0] != "moon-a-ui" {
+		t.Fatalf("calls %v from %v", d.calls, d.chats)
 	}
 	if cur := m.current(); cur == nil || cur.Name() != "t_3f2a9c01ab2c" {
 		t.Fatalf("the task's chat isn't open: %v", cur)
@@ -145,8 +174,8 @@ func TestDelegateNoteAndError(t *testing.T) {
 	if got := entriesText(m.chats["t_3f2a9c01ab2c"]); !strings.Contains(got, "only reads files") {
 		t.Errorf("task chat %q", got)
 	}
-	if !strings.Contains(m.sidebar(20), "task · moon-b-dev") {
-		t.Error("the sidebar doesn't name the template")
+	if !strings.Contains(m.sidebar(20), "task · working") {
+		t.Error("the sidebar doesn't show the task's status")
 	}
 
 	d2 := &fakeDelegator{err: errors.New("not_a_git_repo: tasks need a git repository")}
@@ -163,7 +192,7 @@ func TestDelegateOffWhenAttached(t *testing.T) {
 	m := model(newFake("moon-a-ui"))
 	typeText(m, `/delegate @moon-a-ui --prompt "x"`)
 	m.Update(press("enter"))
-	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "only in the app on this machine") {
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "tasks aren't available in this session") {
 		t.Errorf("chat %q", got)
 	}
 }
@@ -185,5 +214,121 @@ func TestDelegateArgs(t *testing.T) {
 		if n != c.name || p != c.prompt || ok != c.ok {
 			t.Errorf("%v: %q %q %v", c.args, n, p, ok)
 		}
+	}
+}
+
+// runAfter runs what a command started in the background and feeds the
+// results back, skipping the listeners.
+func runAfter(m *Model, cmd tea.Cmd) {
+	if cmd == nil {
+		return
+	}
+	var msgs []tea.Msg
+	msg := cmd()
+	if b, ok := msg.(tea.BatchMsg); ok {
+		for _, c := range b {
+			if c != nil {
+				msgs = append(msgs, c())
+			}
+		}
+	} else {
+		msgs = append(msgs, msg)
+	}
+	for _, msg := range msgs {
+		switch msg.(type) {
+		case taskDoneMsg, delegatedMsg:
+			m.Update(msg)
+		}
+	}
+}
+
+// US-39: tasks sit under their moon with their status; a report reaches
+// the chat that delegated the task.
+func TestTasksUnderTheirMoonAndReports(t *testing.T) {
+	d := &fakeDelegator{tasks: []Moon{newTask("t_aaaaaaaaaaaa", "moon-a-ui", "paused")}}
+	m, _ := delegateModel(d)
+	// The restored task is under moon-a-ui, before moon-b-dev.
+	names := []string{}
+	for _, mo := range m.moons {
+		names = append(names, mo.Name())
+	}
+	if strings.Join(names, " ") != "moon-a-ui t_aaaaaaaaaaaa moon-b-dev" {
+		t.Fatalf("order %v", names)
+	}
+	// A task started elsewhere (an attached TUI, the orchestrator) joins.
+	b := newTask("t_bbbbbbbbbbbb", "moon-b-dev", "working")
+	m.Update(taskUpdateMsg{TaskUpdate{ID: b.Name(), Moon: "moon-b-dev", Status: "working", Chat: "moon-a-ui", Task: b}})
+	*b.status = "reported"
+	m.Update(taskUpdateMsg{TaskUpdate{ID: b.Name(), Moon: "moon-b-dev", Status: "reported", Chat: "moon-a-ui",
+		Report: &TaskReport{Reply: "Added the toggle.", Commit: "abcdef1234567", Files: []string{"settings.go", "settings_test.go"}}}})
+	golden.RequireEqual(t, frame(m))
+	got := entriesText(m.chats["moon-a-ui"])
+	for _, want := range []string{"task t_bbbbbbbbbbbb (moon-b-dev) reported:", "Added the toggle.", "commit abcdef1 on moons/task-t_bbbbbbbbbbbb · 2 files: settings.go, settings_test.go"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("parent chat lacks %q:\n%s", want, got)
+		}
+	}
+	// A failed turn reports too; without a parent chat it goes to the moon's.
+	m.Update(taskUpdateMsg{TaskUpdate{ID: b.Name(), Moon: "moon-b-dev", Status: "failed", Report: &TaskReport{Err: "provider_error: gone"}}})
+	if got := entriesText(m.chats["moon-b-dev"]); !strings.Contains(got, "task t_bbbbbbbbbbbb (moon-b-dev) failed: provider_error: gone") {
+		t.Errorf("moon chat %q", got)
+	}
+	// Discarded: it leaves the sidebar.
+	m.SelectMoon(b.Name())
+	m.Update(taskUpdateMsg{TaskUpdate{ID: b.Name(), Moon: "moon-b-dev", Removed: true}})
+	if m.byName(b.Name()) != nil || m.chats[b.Name()] != nil || m.currentName() != "moon-b-dev" {
+		t.Errorf("still there, or selection lost: %s", m.currentName())
+	}
+}
+
+func TestCancelDiscardResume(t *testing.T) {
+	d := &fakeDelegator{tasks: []Moon{newTask("t_aaaaaaaaaaaa", "moon-a-ui", "working")}}
+	m, _ := delegateModel(d)
+	// In a moon's chat, /cancel needs a task.
+	m.ta.Reset()
+	typeText(m, "/cancel")
+	m.Update(press("enter"))
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "open a task's chat, or name the task") {
+		t.Errorf("chat %q", got)
+	}
+	m.ta.Reset()
+	typeText(m, "/cancel t_nope")
+	m.Update(press("enter"))
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "there is no task t_nope") {
+		t.Errorf("chat %q", got)
+	}
+	// Named from another chat.
+	m.ta.Reset()
+	typeText(m, "/cancel t_aaaaaaaaaaaa")
+	_, cmd := m.Update(press("enter"))
+	runAfter(m, cmd)
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "task t_aaaaaaaaaaaa is cancelled") {
+		t.Errorf("chat %q", got)
+	}
+	// In the task's chat, no name is needed.
+	m.SelectMoon("t_aaaaaaaaaaaa")
+	m.ta.Reset()
+	typeText(m, "/resume")
+	_, cmd = m.Update(press("enter"))
+	runAfter(m, cmd)
+	m.ta.Reset()
+	typeText(m, "/discard")
+	_, cmd = m.Update(press("enter"))
+	runAfter(m, cmd)
+	if strings.Join(d.done, ",") != "cancel t_aaaaaaaaaaaa,resume t_aaaaaaaaaaaa,discard t_aaaaaaaaaaaa" {
+		t.Errorf("done %v", d.done)
+	}
+	// /discard's answer goes to the moon's chat: the task's is going away.
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "task t_aaaaaaaaaaaa is discarded") {
+		t.Errorf("chat %q", got)
+	}
+	// A refusal is shown.
+	d.err = errors.New("invalid_transition: task t_aaaaaaaaaaaa is working; cancel it first with /cancel")
+	m.ta.Reset()
+	typeText(m, "/discard")
+	_, cmd = m.Update(press("enter"))
+	runAfter(m, cmd)
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "cancel it first") {
+		t.Errorf("chat %q", got)
 	}
 }

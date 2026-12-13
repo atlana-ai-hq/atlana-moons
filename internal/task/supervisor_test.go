@@ -48,6 +48,13 @@ func (w *writer) Stream(ctx context.Context, req provider.Request) (<-chan provi
 			}
 		}
 		reply := w.turn(req)
+		if msg, ok := strings.CutPrefix(reply, "!fail "); ok {
+			select {
+			case ch <- provider.Event{Kind: provider.EventError, Err: &provider.Error{Code: "provider_error", Message: msg}}:
+			case <-ctx.Done():
+			}
+			return
+		}
 		for _, e := range []provider.Event{
 			{Kind: provider.EventTextDelta, Text: reply},
 			{Kind: provider.EventUsage, Usage: &provider.Usage{In: 10, Out: 5}},
@@ -271,7 +278,7 @@ func TestTurnWithoutChangesCommitsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitIdle(t, r)
-	if tk := r.Task(); len(tk.Commits) != 0 || tk.Report != "Nothing to change." || tk.Status != Working {
+	if tk := r.Task(); len(tk.Commits) != 0 || tk.Report != "Nothing to change." || tk.Status != Reported {
 		t.Fatalf("%+v", tk)
 	}
 }
@@ -324,7 +331,7 @@ func TestSecretPausesAndCommitsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitIdle(t, r)
-	if tk := r.Task(); tk.Status != Working || len(tk.Commits) != 1 {
+	if tk := r.Task(); tk.Status != Reported || len(tk.Commits) != 1 {
 		t.Errorf("after resume %+v", tk)
 	}
 }
@@ -343,7 +350,7 @@ func TestPossibleSecretOnlyAlerts(t *testing.T) {
 		t.Errorf("note %q", warn.Text)
 	}
 	waitIdle(t, r)
-	if tk := r.Task(); tk.Status != Working || len(tk.Commits) != 1 {
+	if tk := r.Task(); tk.Status != Reported || len(tk.Commits) != 1 {
 		t.Fatalf("%+v", tk)
 	}
 }

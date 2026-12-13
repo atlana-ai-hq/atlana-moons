@@ -23,22 +23,85 @@ func (a *App) tasksDir() task.Store {
 	return task.Store{Dir: filepath.Join(a.Env.Cwd, ".moons", "state")}
 }
 
-// appTasks starts delegated tasks for the TUI (US-38).
+// appTasks starts and follows delegated tasks for the TUI and `moons
+// serve` (US-38, US-39).
 type appTasks struct {
 	a         *App
 	log       *slog.Logger
 	sup       *task.Supervisor
 	drivers   map[string]provider.Driver
 	approvals *tui.ScriptApprovals
+	updates   chan tui.TaskUpdate
 }
 
+// newTasks starts the supervisor and brings back the project's tasks from
+// the last run, paused (US-39).
 func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string) *appTasks {
 	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts})
-	return &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals}
+	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, updates: make(chan tui.TaskUpdate, 1024)}
+	failed := sup.Restore(context.Background(), func(tk task.Task, spec moonspec.Moon) task.Template {
+		l := moonspec.Loaded{Moon: spec, Valid: true}
+		if res, err := moonspec.Load(a.roots("")); err == nil { // the template's folder, for its scripts and MCP servers
+			for _, m := range res.Moons {
+				if m.Moon.Name == spec.Name {
+					l.Dir, l.Source = m.Dir, m.Source
+				}
+			}
+		}
+		return task.Template{Spec: spec, Build: t.build(l)}
+	})
+	for id, err := range failed {
+		log.Warn("can't restore task", "task", id, "err", err.Error())
+	}
+	// The restore's own updates are stale: Tasks() gives the restored ones.
+	for len(sup.Updates()) > 0 {
+		<-sup.Updates()
+	}
+	go t.pump()
+	return t
 }
 
+// pump turns the supervisor's updates into the TUI's.
+func (t *appTasks) pump() {
+	for u := range t.sup.Updates() {
+		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed}
+		if u.Run != nil {
+			tu.Task = u.Run
+		}
+		if r := u.Report; r != nil {
+			tu.Report = &tui.TaskReport{Reply: r.Reply, Commit: r.Commit, Files: r.Files, Err: r.Err, Note: r.Note}
+		}
+		select {
+		case t.updates <- tu:
+		default:
+			t.log.Warn("task update dropped", "task", tu.ID)
+		}
+	}
+}
+
+// Tasks are the tasks of this run of the app.
+func (t *appTasks) Tasks() []tui.Moon {
+	var out []tui.Moon
+	for _, r := range t.sup.Runs() {
+		out = append(out, r)
+	}
+	return out
+}
+
+// Updates implements tui.Delegator.
+func (t *appTasks) Updates() <-chan tui.TaskUpdate { return t.updates }
+
+// Cancel implements tui.Delegator.
+func (t *appTasks) Cancel(ctx context.Context, id string) error { return t.sup.Cancel(ctx, id) }
+
+// Discard implements tui.Delegator.
+func (t *appTasks) Discard(ctx context.Context, id string) error { return t.sup.Discard(ctx, id) }
+
+// Resume implements tui.Delegator.
+func (t *appTasks) Resume(_ context.Context, id string) error { return t.sup.Resume(id) }
+
 // Delegate starts a task of the moon named name, as its file is now.
-func (t *appTasks) Delegate(ctx context.Context, name, prompt string) (tui.Moon, string, error) {
+func (t *appTasks) Delegate(ctx context.Context, name, prompt, chat string) (tui.Moon, string, error) {
 	res, err := moonspec.Load(t.a.roots(""))
 	if err != nil {
 		return nil, "", err
@@ -55,7 +118,7 @@ func (t *appTasks) Delegate(ctx context.Context, name, prompt string) (tui.Moon,
 	case !l.Valid:
 		return nil, "", errors.New(i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", name))
 	}
-	run, err := t.sup.Start(ctx, task.Template{Spec: l.Moon, Build: t.build(l)}, prompt, task.User)
+	run, err := t.sup.Start(ctx, task.Template{Spec: l.Moon, Build: t.build(l)}, prompt, task.FromChat(chat))
 	if err != nil {
 		return nil, "", err
 	}
