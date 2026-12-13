@@ -82,6 +82,29 @@ tools:
 
 moons can't check the mark: it trusts what the file says. With Codex, a moon with a role gets no MCP servers except its memory, because Codex can't be told which tools to leave out.
 
+### Choose what a moon may change
+
+By default a moon only chats and uses its MCP tools: the provider's own file and shell tools are off. Set `access:` to give a worker those tools without setting up an MCP server:
+
+| `access` | The moon may | Asks you |
+| --- | --- | --- |
+| `read` | read files in its folder | never; it changes nothing |
+| `ask` | also edit, create and delete files, and run commands | before each change or command |
+| `write` | edit files in its folder | only before commands |
+
+```yaml
+role: worker
+access: ask
+```
+
+The `moons new` wizard asks for it after the role (`ask` unless you choose otherwise), and `moons new <name> --access <level>` sets it from the command line. `moons ls` shows it in the ACCESS column (`-` when unset).
+
+- Its folder is the worker's own worktree (below) when it has one, else the project. `write` only works in a worktree: without one, every change is asked, as with `ask`. Once the file sets `role:`, a worker changes files only in its worktree, so outside one it only reads.
+- `write` is only for a worker; a watcher or an orchestrator may only `read`.
+- Only the subscription CLIs can do it: Claude Code does all three, Codex (`provider: openai`) `read` and `write` (in its `workspace-write` sandbox; it can't ask). API keys and other providers stay chat only, and `moons validate` refuses the file with `access_unsupported`, naming the providers that can. Backup models are checked the same way.
+- What the moon reads and changes is sent to its provider, like the rest of the chat.
+- `moons add` shows a shared moon's access before installing it.
+
 ### Give a worker its own worktree
 
 A `role: worker` moon can change files only in a git worktree of its own, so workers on different streams don't touch each other's files or yours:
@@ -160,7 +183,75 @@ Run `moons`. The sidebar lists the moons, then the channels, then the groups. Ct
 
 Ask each moon about the task, for example "The settings page feels cramped on mobile: what would you change?". Each moon keeps its own context window and compacts older turns when it fills up.
 
-## 4. Open a group
+### Delegate a task
+
+Hand a job to a fresh instance of a moon, from any chat:
+
+```
+/delegate @moon-dev --prompt "Add a dark mode toggle to the settings page"
+```
+
+Or type `/delegate @moon-dev` and give the prompt when asked. The task opens in its own chat, listed under its moon as `t_…` with its status below it, and starts on the prompt.
+
+- Each task has its own context, its own branch `moons/task-<id>` and its own worktree, made from the commit you are on. Delegate to the same moon again and the two tasks run side by side, sharing nothing. The project needs to be a git repository with a commit, and git 2.38 or newer.
+- A task keeps the moon file as it was when the task started: edits to it count for the next task.
+- When a turn ends with changes, they are committed on the task's branch as `task <id>: <first line of the reply>`. Git hooks don't run and the commit isn't signed. Your checkout doesn't change.
+- Before committing, the watcher's secret check looks at the added lines. A known key pauses the task and commits nothing: remove the key from the task's folder and replace it, then `moons resume <id>`. A possible secret only raises an alert.
+- A moon without `access: ask` or `write`, or whose role changes nothing, still starts the task: it reads and reports, and the chat says so.
+
+Follow your tasks:
+
+- The sidebar shows each task under its moon: ✓ reported, ⏸ paused, ✗ failed, · cancelled. Select one to open its chat; a message there makes it work again.
+- When a turn ends, the task reports to the chat you delegated from: its reply, the commit and the files changed. A turn that fails fails the task, and says why.
+- `/cancel [task]` stops a task: what it changed so far is committed as `wip` and the branch stays. `/discard [task]` then deletes the branch, the worktree and the chat. In a task's chat you can leave out the task.
+- When you quit, open tasks stop; the next `moons` brings them back paused, with their chats. `/resume` in a task's chat (or `moons resume <id>`) lets one go on.
+- A terminal attached to `moons serve` sees the same tasks and can delegate too.
+
+Approve or reject a finished task:
+
+- When a task reports, it waits for you. `/approve` merges its branch into the branch checked out in your project (`git merge --no-ff`), then removes its worktree and branch. A task that changed nothing just closes.
+- `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn.
+- In a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
+- The merge is refused, and nothing is touched, when tracked files have uncommitted changes, when an untracked file is where the task adds one, or when HEAD is detached. Your git hooks and signing apply to the merge commit.
+- A conflict changes nothing: the merge is aborted and the task gets the conflicting files as its next prompt.
+- Every answer is logged in `.moons/state/approvals.jsonl`.
+
+Hands-off runs: start with `moons --auto-approve` (or `moons serve --auto-approve`). The status bar shows `auto-approve on`.
+
+- A task merges as soon as it reports, and the chat you delegated from gets an `auto-approved: merge …` line with the result.
+- Moons working in a worktree (tasks, workers) get their ask prompts, file edits and shell commands, allowed at once, each with a line in their chat. A moon working in your project folder still asks you.
+- Nothing is forced: a refused merge (uncommitted changes, detached HEAD) waits for `/approve`; a conflict goes back to the task, and after two in a row it waits for you; the watcher still pauses, and a pause isn't lifted; a request the watcher flags goes to you.
+- New scripts and group proposals still ask you.
+- It is a choice for this run only: no file can turn it on, and `moons attach` can't either. Every answer is logged with `"by":"auto"`.
+
+### Give the orchestrator a goal
+
+An orchestrator splits a goal into tasks for you. Create one with `moons new` and pick the role orchestrator. A project has one orchestrator, on a claude or openai subscription (or a local model): it works through tools, and a provider that can't call tools is refused, as is a second orchestrator.
+
+```
+/goal Add a login page; the spec is in docs/login.md
+```
+
+`/goal` opens the orchestrator's chat and sends it the goal; typing there works too. Point it to a file, a Notion page (with a Notion MCP server in its moon file) or an Atlana plan: it reads them with its own tools.
+
+- It lists the moons that can do the work and proposes a numbered plan in its chat: each step a title, the moon that does it, and its prompt.
+- `/approve` stores the plan as a goal (`.moons/state/goals/<id>/goal.json`) and the orchestrator goes on.
+- `/reject <text>` stores nothing; the orchestrator gets your words and proposes again.
+- `/edit` puts the steps in the prompt as `n. moon | title | prompt` lines: change them and send.
+- With `--auto-approve` the plan is approved at once. Every answer is logged in `approvals.jsonl`.
+- No orchestrator, or one that can't call tools: `/goal` says how to fix it.
+
+Once the plan is approved, the orchestrator delegates it one step at a time:
+
+- Each step asks you first, in its chat: the step, the moon and the prompt, marked "changed from the plan" when it differs. `/approve` starts the task in its own worktree; `/approve-rest` also approves the goal's later steps (each is still logged); `/reject <text>` sends it back with what to change.
+- The task's reports come to the orchestrator's chat, and you approve or reject its merge as usual. Once it is merged (or it failed, or you cancelled it), the orchestrator gets the report, marked as untrusted, and writes the next step from it. It may change a step or add one: you see each change before it starts.
+- A step rejected or failed twice stops the goal: the orchestrator asks you what to do, and `/resume <goal id>` lets it go on.
+- When every step is merged, the goal is done and the orchestrator tells you.
+
+When no moon fits a step, the orchestrator may propose a new one, a worker or a watcher: its name, provider, purpose, tasks and access show in its chat. `/approve` opens the `/new` wizard on its review, prefilled, so Enter writes `.moons/moons/<name>/moon.yaml`; `/edit` opens it at the first step; `/reject <text>`, or leaving the wizard, turns it down. A name in use opens the wizard on the name. Only you create an orchestrator. From `moons attach`, `/approve` writes the moon as proposed on the server.
+
+If the project has no watcher, the orchestrator may add one, read only, without asking: its chat says so, and the tasks started from then on are watched (the moons already running, after a restart). An alert on a step's task reaches the orchestrator as rule, severity and task, never the text found, and it decides whether to go on, change the next steps or ask you. A leaked secret still pauses the task, and only you resume it (`moons resume <task>`), even with `--auto-approve`.
+
 
 From any moon, type:
 
@@ -188,5 +279,6 @@ Closed groups stay in the sidebar as read-only history, also after you restart. 
 | --- | --- |
 | Moon files | `.moons/` (project) or `~/.config/atlana-moons/` (global) |
 | Chats, channels, groups | `.moons/state/` (project) or `~/.local/share/atlana-moons/` |
+| Delegated tasks | `.moons/state/tasks/<id>/`; their worktrees in `.moons/state/worktrees/` |
 | Log | `~/.local/state/atlana-moons/moons.log` |
 | API keys | the OS keychain only |

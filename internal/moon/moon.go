@@ -85,15 +85,41 @@ type Config struct {
 	// Alerts is the state folder the watcher's alerts go to (US-28); "" when
 	// nothing watches this moon.
 	Alerts string
+	// OnAlert hears each alert once it is saved (US-45); nil for none.
+	OnAlert func(watch.Alert)
 
 	// Context, when set, adds to each turn: System is appended to the system
 	// prompt, Messages go right before the user input, and Usage (for
 	// example a channel summary refresh) is charged to this moon. An error
 	// is shown as a warning; what was returned is still used.
 	Context func(ctx context.Context, moon string) (TurnContext, error)
+	// Task marks the instance of a delegated task (US-38): it works in the
+	// folder Worktree returns whatever its role, and a role that changes
+	// nothing still only reads.
+	Task bool
+	// Label is what messages call the moon, for example in `moons resume
+	// <label>`; "" is the spec's name. A task is called by its id.
+	Label string
+
 	// AfterTurn, when set, gets each completed reply (for example to post
 	// to channels). An error is shown as a warning.
 	AfterTurn func(moon, reply string) error
+	// AutoAllow, when set (--auto-approve, US-41), answers a permission
+	// prompt at once when it returns true. It is asked only while the moon
+	// works in a worktree, isn't paused, and the watcher found nothing in
+	// the request; it logs the answer.
+	AutoAllow func(summary string) bool
+	// Tools, when set, adds app-owned MCP tools to each turn whose model can
+	// call tools: the orchestrator's (US-42). It gets the turn's input.
+	Tools func(input string) Tools
+}
+
+// Tools are MCP servers the app adds to a turn, allowed without asking,
+// and what the system prompt says about them.
+type Tools struct {
+	Servers []provider.MCPServer
+	Allowed []string
+	System  string
 }
 
 // Worktree is a worker's place of work. Without a Dir it has none.
@@ -124,6 +150,8 @@ type Moon struct {
 	meter  *budget.Meter
 	role   role.Gate // what the moon's role allows (US-25); changed only by a turn
 	tree   func(ctx context.Context) (Worktree, error)
+	task   bool   // see Config.Task
+	label  string // see Config.Label
 
 	mu      sync.Mutex
 	state   State
@@ -136,9 +164,12 @@ type Moon struct {
 
 	extra     func(ctx context.Context, moon string) (TurnContext, error)
 	afterTurn func(moon, reply string) error
+	autoAllow func(summary string) bool
+	tools     func(input string) Tools
 	pending   int // permission requests not answered yet
 
 	alerts     string // see Config.Alerts
+	onAlert    func(watch.Alert)
 	seen       map[watch.Hit]bool
 	turnTokens int
 	burned     int    // the budget limit token_burn was reported for
@@ -156,8 +187,12 @@ func New(cfg Config) (*Moon, error) {
 	m := &Moon{
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
 		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts, mcp: cfg.MCP,
-		extra: cfg.Context, afterTurn: cfg.AfterTurn,
+		extra: cfg.Context, afterTurn: cfg.AfterTurn, autoAllow: cfg.AutoAllow, tools: cfg.Tools,
 		role: role.For(cfg.Spec, ""), tree: cfg.Worktree, alerts: cfg.Alerts,
+		task: cfg.Task, label: cfg.Label, onAlert: cfg.OnAlert,
+	}
+	if m.label == "" {
+		m.label = cfg.Spec.Name
 	}
 	if m.gate != nil {
 		m.role.Root = m.gate.Runner.Root
@@ -334,6 +369,27 @@ func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string
 	m.finish(ctx, input, reply, usage, err)
 }
 
+// access is the moon's access and the folder it applies to (US-37): the
+// worker's worktree, or the project. A moon its role keeps from changing
+// anything (US-25) only reads. write works only in a worktree; outside one
+// every change is asked, as with ask. Call with m.mu held.
+func (m *Moon) access() (string, string) {
+	access, dir := m.spec.Access, m.role.Worktree
+	if access == "" {
+		return "", dir
+	}
+	if m.role.Limited() {
+		access = provider.AccessRead
+	}
+	if dir == "" {
+		dir = m.role.Root
+		if access == provider.AccessWrite {
+			access = provider.AccessAsk
+		}
+	}
+	return access, dir
+}
+
 // ask builds the request for input and runs it.
 func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, error) {
 	if ctx.Err() != nil { // a secret in the message: nothing is sent
@@ -355,6 +411,7 @@ func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, 
 	tc := m.turnContext(ctx)
 	m.mu.Lock()
 	req := provider.Request{Model: m.spec.Model, System: system + treeNote + tc.System, Messages: m.messages(prompt), Dir: m.role.Worktree}
+	req.Access, req.Dir = m.access()
 	m.mu.Unlock()
 	if len(tc.Messages) > 0 {
 		last := req.Messages[len(req.Messages)-1]
@@ -371,6 +428,11 @@ func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, 
 		var recalled string
 		req.MCP, req.AllowedTools, recalled = m.recallMemory(ctx, req.MCP, req.AllowedTools, input)
 		req.System += recalled
+	} else if m.tools != nil {
+		t := m.tools(input)
+		req.MCP = append(req.MCP, t.Servers...)
+		req.AllowedTools = append(req.AllowedTools, t.Allowed...)
+		req.System += t.System
 	}
 	reply, usage, err := m.stream(ctx, req, true)
 	if len(req.MCP) > 0 && provider.IsCode(err, provider.CodeToolsUnsupported) {
@@ -588,7 +650,8 @@ func IsBusy(err error) bool { return errors.Is(err, ErrBusy) }
 // and MCP servers run there. It returns a note for the system prompt. Without a
 // worktree the worker keeps to what is marked read_only, in the project.
 func (m *Moon) useWorktree(ctx context.Context) string {
-	if m.tree == nil || !m.role.Enforced || m.role.Role != moonspec.RoleWorker {
+	worker := m.role.Enforced && m.role.Role == moonspec.RoleWorker
+	if m.tree == nil || !(worker || m.task) {
 		return ""
 	}
 	w, err := m.tree(ctx)

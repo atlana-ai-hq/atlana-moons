@@ -1,0 +1,20 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││· auto-approved: merge merge task t_aaaaaaaaaaaa    │
+│○ moon-a-ui             ││(moon-b-dev): add a page                            │
+│  claude                ││task t_aaaaaaaaaaaa is merged into main (abcdef1)   │
+│○ moon-b-dev            ││                                                    │
+│  claude                ││                                                    │
+│                        ││                                                    │
+│←/→ switch              ││                                                    │
+│ctrl+c quit             ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ attached to me@vps · auto-approve on · moon-a-ui · claude · idle · tokens 120 …

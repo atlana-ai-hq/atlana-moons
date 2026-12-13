@@ -41,6 +41,15 @@ func Options(ctx context.Context, s Session) []tui.Option {
 	if r, ok := s.(interface{ RoleState() tui.Roles }); ok && r.RoleState() != nil {
 		opts = append(opts, tui.WithRoles(r.RoleState()))
 	}
+	if d, ok := s.(interface{ Delegator() tui.Delegator }); ok && d.Delegator() != nil {
+		opts = append(opts, tui.WithDelegate(d.Delegator()))
+	}
+	if g, ok := s.(interface{ GoalState() tui.Goals }); ok && g.GoalState() != nil {
+		opts = append(opts, tui.WithGoals(g.GoalState()))
+	}
+	if a, ok := s.(interface{ AutoApproving() bool }); ok && a.AutoApproving() {
+		opts = append(opts, tui.WithAutoApprove())
+	}
 	return opts
 }
 
@@ -52,10 +61,27 @@ type Local struct {
 	GroupLimits  group.Limits
 	ScriptAsk    *tui.ScriptApprovals
 	Report       tui.UsageReport
-	Roles        tui.Roles // nil: no role badges or /pause (US-30)
+	Roles        tui.Roles     // nil: no role badges or /pause (US-30)
+	Tasks        tui.Delegator // nil: no /delegate (US-38)
+	Goals        tui.Goals     // nil: no /goal (US-42)
+	AutoApprove  bool          // --auto-approve: the status bar says so (US-41)
 	// Stop runs on Close (cancel turns, close logs); may be nil.
 	Stop func()
 }
+
+// AutoApproving reports whether the run answers approvals at once.
+func (l *Local) AutoApproving() bool { return l.AutoApprove }
+
+// GoalState returns the orchestrator; nil turns /goal off.
+func (l *Local) GoalState() tui.Goals {
+	if l.Goals == nil {
+		return nil
+	}
+	return l.Goals
+}
+
+// Delegator returns what starts tasks; nil turns /delegate off.
+func (l *Local) Delegator() tui.Delegator { return l.Tasks }
 
 // RoleState returns the role badges' source; nil turns them off.
 func (l *Local) RoleState() tui.Roles { return l.Roles }

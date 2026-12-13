@@ -2,6 +2,7 @@ apiVersion: moons/v1
 name: moon-b-dev
 provider: claude
 role: worker
+access: write
 context:
   max_tokens: 120000
 goals:

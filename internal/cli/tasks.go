@@ -1,0 +1,211 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"path/filepath"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
+	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
+)
+
+// CodeUnknownMoon is /delegate naming no moon.
+const CodeUnknownMoon = "unknown_moon"
+
+// tasksDir is where the project's tasks live (US-38).
+func (a *App) tasksDir() task.Store {
+	return task.Store{Dir: filepath.Join(a.Env.Cwd, ".moons", "state")}
+}
+
+// appTasks starts and follows delegated tasks for the TUI and `moons
+// serve` (US-38, US-39).
+type appTasks struct {
+	a         *App
+	log       *slog.Logger
+	sup       *task.Supervisor
+	drivers   map[string]provider.Driver
+	approvals *tui.ScriptApprovals
+	queue     *approve.Queue
+	goals     *appGoals // steps of goals report to it (US-43); may be nil
+	updates   chan tui.TaskUpdate
+}
+
+// newTasks starts the supervisor and brings back the project's tasks from
+// the last run, paused (US-39).
+func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string, queue *approve.Queue, goals *appGoals) *appTasks {
+	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: queue,
+		AlertsDir: a.watcherDir, OnAlert: goals.onAlert})
+	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024)}
+	if goals != nil {
+		goals.tasks = t
+	}
+	failed := sup.Restore(context.Background(), func(tk task.Task, spec moonspec.Moon) task.Template {
+		l := moonspec.Loaded{Moon: spec, Valid: true}
+		if res, err := moonspec.Load(a.roots("")); err == nil { // the template's folder, for its scripts and MCP servers
+			for _, m := range res.Moons {
+				if m.Moon.Name == spec.Name {
+					l.Dir, l.Source = m.Dir, m.Source
+				}
+			}
+		}
+		return task.Template{Spec: spec, Build: t.build(l)}
+	})
+	for id, err := range failed {
+		log.Warn("can't restore task", "task", id, "err", err.Error())
+	}
+	// The restore's own updates are stale: Tasks() gives the restored ones.
+	for len(sup.Updates()) > 0 {
+		<-sup.Updates()
+	}
+	go t.pump()
+	sup.AutoApprove() // --auto-approve: what waits from the last run, then each new one
+	return t
+}
+
+// pump turns the supervisor's updates into the TUI's.
+func (t *appTasks) pump() {
+	for u := range t.sup.Updates() {
+		if !u.Removed {
+			why := ""
+			if u.Report != nil {
+				why = u.Report.Err
+			}
+			t.goals.onTask(u.Task, why, false)
+		}
+		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
+		if u.Run != nil {
+			tu.Task = u.Run
+		}
+		if r := u.Report; r != nil {
+			tu.Report = &tui.TaskReport{Reply: r.Reply, Commit: r.Commit, Files: r.Files, Err: r.Err, Note: r.Note}
+		}
+		select {
+		case t.updates <- tu:
+		default:
+			t.log.Warn("task update dropped", "task", tu.ID)
+		}
+	}
+}
+
+// Tasks are the tasks of this run of the app.
+func (t *appTasks) Tasks() []tui.Moon {
+	var out []tui.Moon
+	for _, r := range t.sup.Runs() {
+		out = append(out, r)
+	}
+	return out
+}
+
+// Updates implements tui.Delegator.
+func (t *appTasks) Updates() <-chan tui.TaskUpdate { return t.updates }
+
+// Cancel implements tui.Delegator.
+func (t *appTasks) Cancel(ctx context.Context, id string) error { return t.sup.Cancel(ctx, id) }
+
+// Discard implements tui.Delegator.
+func (t *appTasks) Discard(ctx context.Context, id string) error { return t.sup.Discard(ctx, id) }
+
+// Approve implements tui.Delegator.
+func (t *appTasks) Approve(ctx context.Context, id, note string) (tui.TaskMerge, error) {
+	m, err := t.sup.Approve(ctx, id, note)
+	return tui.TaskMerge{Into: m.Into, Commit: m.Commit, Note: m.Note}, err
+}
+
+// Reject implements tui.Delegator.
+func (t *appTasks) Reject(ctx context.Context, id, text string) error {
+	if err := t.sup.Reject(ctx, id, text); err != nil {
+		return err
+	}
+	if tk, err := t.a.tasksDir().Load(id); err == nil {
+		t.goals.onTask(tk, "", true)
+	}
+	return nil
+}
+
+// Resume implements tui.Delegator.
+func (t *appTasks) Resume(_ context.Context, id string) error { return t.sup.Resume(id) }
+
+// Delegate starts a task of the moon named name, as its file is now.
+func (t *appTasks) Delegate(ctx context.Context, name, prompt, chat string) (tui.Moon, string, error) {
+	return t.start(ctx, name, prompt, task.FromChat(chat))
+}
+
+// start starts a task of the moon named name for parent.
+func (t *appTasks) start(ctx context.Context, name, prompt string, parent task.Parent) (*task.Run, string, error) {
+	res, err := moonspec.Load(t.a.roots(""))
+	if err != nil {
+		return nil, "", err
+	}
+	var l moonspec.Loaded
+	for _, m := range res.Moons {
+		if m.Moon.Name == name {
+			l = m
+		}
+	}
+	switch {
+	case l.Moon.Name == "":
+		return nil, "", errors.New(CodeUnknownMoon + ": " + i18n.Sprintf("there is no moon named %s", name))
+	case !l.Valid:
+		return nil, "", errors.New(i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", name))
+	}
+	run, err := t.sup.Start(ctx, task.Template{Spec: l.Moon, Build: t.build(l)}, prompt, parent)
+	if err != nil {
+		return nil, "", err
+	}
+	return run, accessNote(l.Moon), nil
+}
+
+// build gives a task's moon the template's driver and gates, with its
+// scripts running in the task's worktree.
+func (t *appTasks) build(l moonspec.Loaded) func(string, moon.Config) (moon.Config, error) {
+	return func(root string, cfg moon.Config) (moon.Config, error) {
+		a := t.a
+		d, ok := a.driverFor(t.drivers, l.Moon)
+		if !ok {
+			return cfg, errors.New(i18n.Sprintf("provider %s with auth %s isn't supported yet", l.Moon.Provider, l.Moon.Auth))
+		}
+		if ld, ok := d.(*localapi.Driver); ok {
+			ld.Approve = a.endpointApprover(l.Moon.Name, t.approvals.Approve)
+		}
+		d = a.withFallback(t.drivers, l.Moon, d, func(ld *localapi.Driver) {
+			ld.Approve = a.endpointApprover(l.Moon.Name, t.approvals.Approve)
+		})
+		gate := a.scriptGate(t.log, l, t.approvals.Approve)
+		gate.Runner.Root = root
+		cfg.Driver, cfg.Scripts, cfg.MCP = d, gate, a.mcpGate(l, t.approvals.Approve)
+		cfg.AutoAllow = autoAllow(t.queue, cfg.Label)
+		return cfg, nil
+	}
+}
+
+// accessNote says why a task of spec can't change files; "" when it can.
+func accessNote(spec moonspec.Moon) string {
+	switch {
+	case task.ChangesFiles(spec):
+		return ""
+	case spec.Access == provider.AccessAsk || spec.Access == provider.AccessWrite:
+		return i18n.Sprintf("%s is a %s, so this task only reads files and reports what it found", spec.Name, spec.EffectiveRole())
+	case spec.Access == "":
+		return i18n.Sprintf("%s has no access set, so this task can't change files; set `access: ask` or `access: write` in its moon.yaml to let it", spec.Name)
+	}
+	return i18n.Sprintf("%s has `access: %s`, so this task only reads files and reports what it found", spec.Name, spec.Access)
+}
+
+// autoAllow answers a moon's ask prompts yes under --auto-approve (US-41)
+// and logs each one as a file_change answered by auto; nil when the run
+// asks the user. taskID is the task the moon is an instance of, or "".
+func autoAllow(q *approve.Queue, taskID string) func(string) bool {
+	if q == nil || !q.Auto() {
+		return nil
+	}
+	return func(summary string) bool {
+		return q.Record(approve.KindFileChange, taskID, "", summary, approve.Yes, approve.ByAuto, "") == nil
+	}
+}

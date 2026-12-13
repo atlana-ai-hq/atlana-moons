@@ -104,9 +104,25 @@ type Model struct {
 	props       proposals      // group proposals waiting for the user (US-14)
 	newMoon     *NewMoonConfig // nil: /new is off (US-10)
 	wiz         *Wizard        // the /new wizard while it's open
+	wizAsk      GoalAsk        // the proposed moon it was opened for (US-44)
+	wizEdit     bool           // opened by /edit
 	groupLimits group.Limits
 	groupIDs    []string
 	gviews      map[string]*groupView
+
+	tasks Delegator // nil: /delegate is off (US-38)
+	// merges are the tasks whose merge waits (US-40); askSeq orders them
+	// with the group proposals.
+	merges []waiting
+	askSeq int
+	// goals reaches the orchestrator (US-42); plans are the plans waiting
+	// for an answer, planEdit the one /edit put in the prompt.
+	goals    Goals
+	plans    []waitingPlan
+	planEdit string
+	// autoApprove: the run answers every approval at once (US-41).
+	autoApprove bool
+	after       []tea.Cmd // commands a slash command started, run after this update
 
 	roles       Roles               // nil: no role badges or /pause (US-30)
 	roleInfo    map[string]RoleInfo // the last poll
@@ -124,6 +140,10 @@ func PlainText() Option { return func(m *Model) { m.plain = true } }
 
 // WithAttached marks the TUI as attached to a session on host (US-16).
 func WithAttached(host string) Option { return func(m *Model) { m.attached = host } }
+
+// WithAutoApprove says on the status bar that the run answers every
+// approval at once (--auto-approve, US-41).
+func WithAutoApprove() Option { return func(m *Model) { m.autoApprove = true } }
 
 // New builds the model for the given moons.
 func New(moons []Moon, opts ...Option) *Model {
@@ -149,6 +169,8 @@ func New(moons []Moon, opts ...Option) *Model {
 	for _, o := range opts {
 		o(m)
 	}
+	m.loadTasks() // US-39: tasks restored or running on the server
+	m.loadPlans() // US-42: plans waiting on the server
 	m.loadChannels()
 	m.askNextProposal() // proposals left waiting by the last run (US-14)
 	m.loadGroups()
@@ -176,7 +198,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.grp != nil {
 		cmds = append(cmds, listenGroups(m.grp))
 	}
-	cmds = append(cmds, m.pollRoles(0))
+	cmds = append(cmds, m.pollRoles(0), m.listenTasks(), m.listenPlans())
 	return tea.Batch(cmds...)
 }
 
@@ -221,6 +243,15 @@ func (m *Model) tick() tea.Cmd {
 
 // Update implements tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	if len(m.after) > 0 { // work a command started (US-38 /delegate)
+		cmd = tea.Batch(append([]tea.Cmd{cmd}, m.after...)...)
+		m.after = nil
+	}
+	return next, cmd
+}
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if cmd, ok := m.updateUS6(msg); ok {
 		return m, cmd
 	}
@@ -246,6 +277,26 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case rolesMsg:
 		return m, m.onRoles(msg)
+
+	case delegatedMsg:
+		return m, m.onDelegated(msg)
+
+	case taskUpdateMsg:
+		return m, m.onTaskUpdate(msg.u)
+
+	case taskDoneMsg:
+		return m, m.onTaskDone(msg)
+
+	case planUpdateMsg:
+		m.onPlan(msg.a)
+		m.refresh()
+		return m, m.listenPlans()
+
+	case planDoneMsg:
+		return m, m.onPlanDone(msg)
+
+	case goalMsg:
+		return m, m.onGoal(msg)
 
 	case frameMsg:
 		m.ticking = false
@@ -298,6 +349,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		cmd := m.wiz.Key(msg)
 		if m.wiz.Done() {
 			m.note(m.currentName(), roleNote, m.wiz.DoneMessage())
+			m.wizardDone()
 			m.wiz = nil
 		}
 		m.refresh()
@@ -392,6 +444,9 @@ func (m *Model) send() tea.Cmd {
 			m.ta.SetValue(m.props.prefill)
 			m.props.prefill = ""
 		}
+		return nil
+	}
+	if m.sendPlanEdit(text) { // the steps /edit put in the prompt (US-42)
 		return nil
 	}
 	if c, ok := m.currentChannel(); ok {
@@ -613,16 +668,20 @@ func (m *Model) sidebar(h int) string {
 	b.WriteString(styleHeading.Render(i18n.T("Moons")) + "\n")
 	for i, mo := range m.moons {
 		name, badge := mo.Name(), m.badge(mo.Name())
+		indent := ""
+		if isTask(mo) { // under its moon
+			indent = "  "
+		}
 		// Shorten the plain name: the mark and the badge carry colour codes.
-		if room := sidebarWidth - 6 - lipgloss.Width(badge); len([]rune(name)) > room {
+		if room := sidebarWidth - 6 - len(indent) - lipgloss.Width(badge); len([]rune(name)) > room {
 			name = string([]rune(name)[:max(room-1, 1)]) + "…"
 		}
 		if i == m.sel {
 			name = styleSel.Render(name)
 		}
-		line := m.moonMark(mo) + " " + name + badge
+		line := indent + m.moonMark(mo) + " " + name + badge
 		b.WriteString(line + "\n")
-		b.WriteString(styleFaint.Render("  "+m.roleLine(mo)) + "\n")
+		b.WriteString(styleFaint.Render(indent+"  "+m.roleLine(mo)) + "\n")
 	}
 	b.WriteString(m.channelSidebar())
 	b.WriteString(m.groupSidebar())
@@ -631,10 +690,16 @@ func (m *Model) sidebar(h int) string {
 }
 
 func (m *Model) status() string {
-	if m.attached == "" {
+	var tag string
+	if m.attached != "" {
+		tag = styleStatus.Render(" " + i18n.Sprintf("attached to %s", m.attached) + " ·")
+	}
+	if m.autoApprove {
+		tag += styleStatus.Inherit(styleWarn).Render(" "+i18n.T("auto-approve on")) + styleStatus.Render(" ·")
+	}
+	if tag == "" {
 		return m.baseStatus()
 	}
-	tag := styleStatus.Render(" " + i18n.Sprintf("attached to %s", m.attached) + " ·")
 	w := m.width
 	m.width -= lipgloss.Width(tag)
 	s := m.baseStatus()

@@ -2,6 +2,7 @@ apiVersion: moons/v1
 name: moon-c-lead
 provider: claude
 role: orchestrator
+access: read
 context:
   max_tokens: 120000
 goals:

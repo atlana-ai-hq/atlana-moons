@@ -27,7 +27,7 @@ func init() {
 		"outdated":                                                        "desatualizado",
 		"disconnected":                                                    "desconectado",
 		"error":                                                           "erro",
-		`Usage: moons [--lang en|pt-BR] [command]
+		`Usage: moons [--lang en|pt-BR] [--auto-approve] [command]
 
 With no command, moons opens the terminal app.
 
@@ -48,7 +48,8 @@ Commands:
   publish <moon> --source github:…
                               print the Constellations entry for a moon (sends nothing)
   constellations check [file] validate a constellations.json
-  serve [--root dir]          run the project's moons with no TUI, for "moons attach"
+  serve [--root dir] [--auto-approve]
+                              run the project's moons with no TUI, for "moons attach"
   attach [user@host] [--root dir]
                               open the TUI on a running "moons serve", here or over ssh
   remove <moon> | --pack <pack> --from <moon>
@@ -72,7 +73,9 @@ Commands:
 
 Flags:
   --version                   print the version
-`: `Uso: moons [--lang en|pt-BR] [comando]
+  --auto-approve              answer every approval yes for this run: task merges, and
+                              ask prompts of moons working in a worktree
+`: `Uso: moons [--lang en|pt-BR] [--auto-approve] [comando]
 
 Sem comando, o moons abre o app de terminal.
 
@@ -93,7 +96,8 @@ Comandos:
   publish <moon> --source github:…
                               mostra o item do Constellations para um moon (não envia nada)
   constellations check [file] valida um constellations.json
-  serve [--root dir]          roda os moons do projeto sem TUI, para o "moons attach"
+  serve [--root dir] [--auto-approve]
+                              roda os moons do projeto sem TUI, para o "moons attach"
   attach [user@host] [--root dir]
                               abre a TUI num "moons serve" rodando, aqui ou via ssh
   remove <moon> | --pack <pack> --from <moon>
@@ -117,6 +121,8 @@ Comandos:
 
 Flags:
   --version                   mostra a versão
+  --auto-approve              responde sim a toda aprovação nesta execução: merges de
+                              tarefas e pedidos de moons que trabalham numa worktree
 `,
 	})
 }

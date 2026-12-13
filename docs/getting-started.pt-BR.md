@@ -82,6 +82,29 @@ tools:
 
 O moons não consegue conferir a marca: ele confia no que o arquivo diz. Com o Codex, um moon com papel não recebe servidores MCP além da memória, porque não dá para dizer ao Codex quais ferramentas deixar de fora.
 
+### Escolha o que um moon pode mudar
+
+Por padrão um moon só conversa e usa as ferramentas MCP dele: as ferramentas de arquivo e de shell do próprio provider ficam desligadas. Defina `access:` (acesso) para dar essas ferramentas a um worker sem configurar um servidor MCP:
+
+| `access` | O moon pode | Pergunta a você |
+| --- | --- | --- |
+| `read` | ler arquivos da sua pasta | nunca; ele não muda nada |
+| `ask` | também editar, criar e apagar arquivos e rodar comandos | antes de cada mudança ou comando |
+| `write` | editar arquivos da sua pasta | só antes de comandos |
+
+```yaml
+role: worker
+access: ask
+```
+
+O assistente do `moons new` pergunta o acesso depois do papel (`ask`, a menos que você escolha outro), e `moons new <nome> --access <nível>` define pela linha de comando. O `moons ls` mostra na coluna ACESSO (`-` quando não definido).
+
+- A pasta dele é o worktree do worker (abaixo) quando ele tem um, senão o projeto. `write` só funciona em um worktree: sem um, toda mudança é perguntada, como no `ask`. Quando o arquivo define `role:`, um worker só muda arquivos no worktree dele, então fora de um ele só lê.
+- `write` é só para um worker; um watcher ou um orchestrator só pode `read`.
+- Só as CLIs de assinatura fazem isso: o Claude Code faz os três, o Codex (`provider: openai`) faz `read` e `write` (no sandbox `workspace-write`; ele não consegue perguntar). Chaves de API e outros providers continuam só no chat, e o `moons validate` recusa o arquivo com `access_unsupported`, dizendo quais providers conseguem. Os modelos de reserva são conferidos do mesmo jeito.
+- O que o moon lê e muda vai para o provider dele, como o resto da conversa.
+- O `moons add` mostra o acesso de um moon compartilhado antes de instalar.
+
 ### Dê a um worker o próprio worktree
 
 Um moon com `role: worker` só pode alterar arquivos em um worktree do git só dele, para que workers em streams diferentes não mexam nos arquivos uns dos outros nem nos seus:
@@ -160,7 +183,75 @@ Rode `moons`. A barra lateral lista os moons, depois os canais, depois os grupos
 
 Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações fica apertada no celular: o que você mudaria?". Cada moon tem a própria janela de contexto e resume os turnos antigos quando ela enche.
 
-## 4. Abra um grupo
+### Delegue uma tarefa
+
+Passe um trabalho para uma nova instância de um moon, de qualquer chat:
+
+```
+/delegate @moon-dev --prompt "Adicione um botão de modo escuro na página de configurações"
+```
+
+Ou digite `/delegate @moon-dev` e dê o pedido quando ele perguntar. A tarefa abre no próprio chat, listada abaixo do moon dela como `t_…` com o status embaixo, e começa pelo pedido.
+
+- Cada tarefa tem o próprio contexto, o próprio branch `moons/task-<id>` e a própria worktree, feita a partir do commit em que você está. Delegue de novo ao mesmo moon e as duas tarefas rodam lado a lado, sem dividir nada. O projeto precisa ser um repositório git com um commit, e o git precisa ser 2.38 ou mais novo.
+- Uma tarefa guarda o arquivo do moon como estava quando ela começou: mudanças nele valem para a próxima tarefa.
+- Quando um turno termina com mudanças, elas vão para um commit no branch da tarefa como `task <id>: <primeira linha da resposta>`. Os hooks do git não rodam e o commit não é assinado. O seu checkout não muda.
+- Antes do commit, a checagem de segredos do vigia olha as linhas adicionadas. Uma chave conhecida pausa a tarefa e nada vai para o commit: tire a chave da pasta da tarefa e troque-a, depois rode `moons resume <id>`. Um possível segredo só gera um alerta.
+- Um moon sem `access: ask` ou `write`, ou cujo papel não muda nada, ainda começa a tarefa: ele lê e conta o que achou, e o chat avisa.
+
+Acompanhe suas tarefas:
+
+- A barra lateral mostra cada tarefa abaixo do moon dela: ✓ com relatório, ⏸ pausada, ✗ falhou, · cancelada. Selecione uma para abrir o chat; uma mensagem ali a faz trabalhar de novo.
+- Quando um turno termina, a tarefa manda um relatório ao chat de onde você delegou: a resposta, o commit e os arquivos mudados. Um turno que falha faz a tarefa falhar, e diz por quê.
+- `/cancel [tarefa]` para uma tarefa: o que ela mudou até ali vai para um commit `wip` e o branch fica. `/discard [tarefa]` depois apaga o branch, a worktree e o chat. No chat de uma tarefa você pode deixar a tarefa de fora.
+- Quando você sai, as tarefas abertas param; o próximo `moons` as traz de volta pausadas, com os chats. `/resume` no chat de uma tarefa (ou `moons resume <id>`) a deixa continuar.
+- Um terminal conectado ao `moons serve` vê as mesmas tarefas e também pode delegar.
+
+Aprove ou recuse uma tarefa pronta:
+
+- Quando uma tarefa manda o relatório, ela espera por você. `/approve` faz o merge do branch dela no branch em uso no seu projeto (`git merge --no-ff`) e depois remove a worktree e o branch. Uma tarefa que não mudou nada só fecha.
+- `/reject <o que mudar>` a devolve: a mesma instância continua, com suas palavras como próximo turno.
+- No chat de uma tarefa, esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
+- O merge é recusado, sem mexer em nada, quando arquivos rastreados têm mudanças sem commit, quando um arquivo não rastreado está onde a tarefa cria um, ou quando o HEAD está destacado. Seus hooks do git e sua assinatura valem para o commit de merge.
+- Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido.
+- Cada resposta fica registrada em `.moons/state/approvals.jsonl`.
+
+Execuções sem espera: inicie com `moons --auto-approve` (ou `moons serve --auto-approve`). A barra de status mostra `auto-approve ligado`.
+
+- Uma tarefa faz o merge assim que manda o relatório, e o chat de onde você delegou recebe uma linha `aprovado automaticamente: merge …` com o resultado.
+- Moons que trabalham numa worktree (tarefas, workers) têm seus pedidos, edição de arquivos e comandos de shell, permitidos na hora, cada um com uma linha no chat. Um moon que trabalha na pasta do projeto ainda pergunta a você.
+- Nada é forçado: um merge recusado (mudanças sem commit, HEAD destacado) espera um `/approve`; um conflito volta para a tarefa, e depois de dois seguidos espera por você; o watcher ainda pausa, e uma pausa não é levantada; um pedido que o watcher marca vai para você.
+- Scripts novos e propostas de grupo ainda perguntam a você.
+- É uma escolha só desta execução: nenhum arquivo liga isso, nem o `moons attach`. Cada resposta fica registrada com `"by":"auto"`.
+
+### Dê uma meta ao orquestrador
+
+Um orquestrador divide uma meta em tarefas para você. Crie um com `moons new` e escolha o papel orchestrator. Um projeto tem um orquestrador, numa assinatura claude ou openai (ou num modelo local): ele trabalha com ferramentas, e um provedor que não chama ferramentas é recusado, assim como um segundo orquestrador.
+
+```
+/goal Adicione uma página de login; a especificação está em docs/login.md
+```
+
+O `/goal` abre o chat do orquestrador e envia a meta; digitar lá também funciona. Aponte para um arquivo, uma página do Notion (com um servidor MCP do Notion no arquivo do moon) ou um plano do Atlana: ele lê com as próprias ferramentas.
+
+- Ele lista os moons que podem fazer o trabalho e propõe um plano numerado no chat: cada passo com um título, o moon que o faz e o prompt.
+- `/approve` guarda o plano como meta (`.moons/state/goals/<id>/goal.json`) e o orquestrador continua.
+- `/reject <texto>` não guarda nada; o orquestrador recebe suas palavras e propõe de novo.
+- `/edit` põe os passos no prompt como linhas `n. moon | título | prompt`: mude e envie.
+- Com `--auto-approve` o plano é aprovado na hora. Cada resposta fica registrada em `approvals.jsonl`.
+- Sem orquestrador, ou com um que não chama ferramentas: o `/goal` diz como corrigir.
+
+Com o plano aprovado, o orquestrador delega um passo de cada vez:
+
+- Cada passo pede sua aprovação antes, no chat dele: o passo, o moon e o prompt, marcado "mudou em relação ao plano" quando for diferente. `/approve` inicia a tarefa na própria worktree; `/approve-rest` também aprova os próximos passos da meta (cada um continua registrado); `/reject <texto>` devolve com o que mudar.
+- Os relatórios da tarefa chegam ao chat do orquestrador, e você aprova ou rejeita o merge como sempre. Depois do merge (ou se ela falhar, ou você a cancelar), o orquestrador recebe o relatório, marcado como não confiável, e escreve o próximo passo a partir dele. Ele pode mudar um passo ou acrescentar um: você vê cada mudança antes de começar.
+- Um passo rejeitado ou com falha duas vezes para a meta: o orquestrador pergunta o que fazer, e `/resume <id da meta>` deixa continuar.
+- Quando todos os passos tiverem merge, a meta está concluída e o orquestrador avisa.
+
+Quando nenhum moon serve para um passo, o orquestrador pode propor um novo, worker ou watcher: nome, provedor, propósito, tarefas e acesso aparecem no chat dele. `/approve` abre o assistente do `/new` na revisão, já preenchido, e o Enter escreve `.moons/moons/<nome>/moon.yaml`; `/edit` abre no primeiro passo; `/reject <texto>`, ou sair do assistente, recusa. Um nome já usado abre o assistente no nome. Só você cria um orquestrador. No `moons attach`, `/approve` escreve o moon como proposto, no servidor.
+
+Se o projeto não tem watcher, o orquestrador pode criar um, só de leitura, sem perguntar: o chat dele avisa, e as tarefas iniciadas a partir daí são vigiadas (os moons que já estão rodando, depois de reiniciar). Um alerta numa tarefa de um passo chega ao orquestrador como regra, gravidade e tarefa, nunca o texto encontrado, e ele decide se continua, muda os próximos passos ou pergunta a você. Um segredo vazado ainda pausa a tarefa, e só você a retoma (`moons resume <tarefa>`), mesmo com `--auto-approve`.
+
 
 Em qualquer moon, digite:
 
@@ -188,5 +279,6 @@ Grupos encerrados ficam na barra lateral como histórico somente leitura, també
 | --- | --- |
 | Arquivos dos moons | `.moons/` (projeto) ou `~/.config/atlana-moons/` (global) |
 | Conversas, canais, grupos | `.moons/state/` (projeto) ou `~/.local/share/atlana-moons/` |
+| Tarefas delegadas | `.moons/state/tasks/<id>/`; as worktrees delas em `.moons/state/worktrees/` |
 | Log | `~/.local/state/atlana-moons/moons.log` |
 | Chaves de API | só no chaveiro do sistema |

@@ -9,6 +9,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
+	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 	"github.com/atlana-ai-hq/atlana-moons/internal/usage"
 )
 
@@ -132,6 +133,10 @@ type Snapshot struct {
 	Groups    []group.Info  `json:"groups"`
 	Limits    group.Limits  `json:"limits"`
 	Approvals []Approval    `json:"approvals"`
+	Tasks     []TaskInfo    `json:"tasks"`                  // US-39
+	Auto      bool          `json:"auto_approve,omitempty"` // the server runs with --auto-approve (US-41)
+	Goals     bool          `json:"goals,omitempty"`        // /goal works (US-42)
+	Plans     []tui.GoalAsk `json:"plans,omitempty"`        // plans waiting for an answer
 }
 
 // Requests from clients.
@@ -184,4 +189,89 @@ type GroupExtendReq struct {
 // UsageReq asks for the usage report.
 type UsageReq struct {
 	By usage.By `json:"by"`
+}
+
+// Tasks (US-39): delegated tasks travel as moons named by their id, plus
+// what makes them tasks.
+
+// TaskInfo is a task in a snapshot or a task message.
+type TaskInfo struct {
+	ID      string `json:"id"`
+	Of      string `json:"of"` // the template's name
+	Status  string `json:"status"`
+	Chat    string `json:"chat,omitempty"`
+	Pending bool   `json:"pending,omitempty"` // its merge waits (US-40)
+	MoonInfo
+}
+
+// TaskMsg is a change to a task (TypeTask).
+type TaskMsg struct {
+	ID      string          `json:"id"`
+	Moon    string          `json:"moon"`
+	Status  string          `json:"status"`
+	Chat    string          `json:"chat,omitempty"`
+	Info    *TaskInfo       `json:"info,omitempty"` // set when the task is new to the client
+	Note    string          `json:"note,omitempty"` // what --auto-approve did
+	Report  *tui.TaskReport `json:"report,omitempty"`
+	Removed bool            `json:"removed,omitempty"`
+	Pending bool            `json:"pending,omitempty"`
+}
+
+// DelegateReq starts a task (ReqDelegate); the result is a Delegated.
+type DelegateReq struct {
+	Moon   string `json:"moon"`
+	Prompt string `json:"prompt"`
+	Chat   string `json:"chat"`
+}
+
+// Delegated is the task a DelegateReq started.
+type Delegated struct {
+	Task TaskInfo `json:"task"`
+	Note string   `json:"note,omitempty"`
+}
+
+// TaskReq names a task (ReqTaskCancel, ReqTaskDiscard, ReqTaskResume,
+// ReqTaskApprove with a note, ReqTaskReject with what to change).
+type TaskReq struct {
+	Task string `json:"task"`
+	Text string `json:"text,omitempty"`
+}
+
+// Goals (US-42): a plan that starts or stops waiting travels as a
+// tui.GoalAsk (TypeGoalAsk).
+
+// Orchestrator is what ReqOrchestrator returns.
+type Orchestrator struct {
+	Name string `json:"name"`
+}
+
+// GoalAnswerReq answers a plan (ReqGoalAnswer).
+type GoalAnswerReq struct {
+	ID     string         `json:"id"`
+	Answer string         `json:"answer"`
+	Note   string         `json:"note,omitempty"`
+	Steps  []tui.PlanStep `json:"steps,omitempty"`
+}
+
+// GoalResumeReq lets a stopped goal go on (US-43).
+type GoalResumeReq struct {
+	ID string `json:"id"`
+}
+
+// taskInfo describes the task t.
+func taskInfo(t tui.Moon) TaskInfo {
+	ti := TaskInfo{ID: t.Name(), MoonInfo: MoonInfo{Spec: t.Spec(), State: t.State(), Usage: t.Usage()}}
+	if tr, ok := t.(interface {
+		TaskOf() string
+		TaskStatus() string
+	}); ok {
+		ti.Of, ti.Status = tr.TaskOf(), tr.TaskStatus()
+	}
+	if c, ok := t.(interface{ TaskChat() string }); ok {
+		ti.Chat = c.TaskChat()
+	}
+	if p, ok := t.(interface{ TaskPending() bool }); ok {
+		ti.Pending = p.TaskPending()
+	}
+	return ti
 }

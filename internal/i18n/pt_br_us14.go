@@ -20,7 +20,6 @@ func init() {
 		"rejected":                       "recusada",
 		"dropped":                        "descartada",
 		"open the group a moon proposed": "abre o grupo que um moon propôs",
-		"change a proposed group before opening it": "muda um grupo proposto antes de abri-lo",
-		"turn down a proposed group":                "recusa um grupo proposto",
+		"turn down a proposed group":     "recusa um grupo proposto",
 	})
 }

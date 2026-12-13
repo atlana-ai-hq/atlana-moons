@@ -80,6 +80,9 @@ func (m *Model) onRoles(msg rolesMsg) tea.Cmd {
 
 // roleLine is the faint line under a moon's name: provider, role, stream.
 func (m *Model) roleLine(mo Moon) string {
+	if t, ok := mo.(taskRun); ok {
+		return trimLine(i18n.Sprintf("task · %s", taskStatus(t)))
+	}
 	s := mo.Spec()
 	parts := []string{s.Provider}
 	if s.RoleEnforced() {
@@ -89,7 +92,11 @@ func (m *Model) roleLine(mo Moon) string {
 		// The stream matters more here; the status bar names the provider.
 		parts = append(parts[1:], termtext.Clean(st))
 	}
-	line := strings.Join(parts, " · ")
+	return trimLine(strings.Join(parts, " · "))
+}
+
+// trimLine cuts a sidebar line to fit.
+func trimLine(line string) string {
 	if room := sidebarWidth - 4; len([]rune(line)) > room {
 		line = string([]rune(line)[:room-1]) + "…"
 	}
@@ -99,6 +106,18 @@ func (m *Model) roleLine(mo Moon) string {
 // moonMark is the sidebar mark: paused wins over idle.
 func (m *Model) moonMark(mo Moon) string {
 	st := mo.State()
+	if t, ok := mo.(taskRun); ok && st != moon.Running && st != moon.WaitingApproval {
+		switch t.TaskStatus() {
+		case "reported":
+			return styleRunning.Render("✓")
+		case "paused":
+			return styleWarn.Render("⏸")
+		case "failed":
+			return styleError.Render("✗")
+		case "cancelled", "approved":
+			return styleFaint.Render("·")
+		}
+	}
 	if m.roleInfo[mo.Name()].Paused && st != moon.Running {
 		return styleWarn.Render("⏸")
 	}
@@ -141,6 +160,12 @@ func init() {
 	registerCommand("resume", "/resume [moon]", func(m *Model, args []string) error {
 		if _, ok := m.currentGroup(); ok && m.grp != nil {
 			return resumeGroup(m, args)
+		}
+		if ok, err := m.resumeGoal(args); ok || err != nil { // US-43
+			return err
+		}
+		if ok, err := m.resumeTask(args); ok || err != nil { // US-39
+			return err
 		}
 		name, err := m.roleTarget(args)
 		if err != nil {

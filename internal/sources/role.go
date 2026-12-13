@@ -12,19 +12,19 @@ import (
 )
 
 // MoonRole is a downloaded moon's name and the role its file sets ("" for
-// none) (US-32).
-type MoonRole struct{ Name, Role string }
+// none) (US-32), with its access (US-37).
+type MoonRole struct{ Name, Role, Access string }
 
 // MoonRoles reads the role of every moon in f, before it is installed.
 func MoonRoles(f *Fetched) []MoonRole {
 	var out []MoonRole
 	for _, d := range moonDirs(f.Dir) {
-		var m struct{ Name, Role string }
+		var m struct{ Name, Role, Access string }
 		b, err := os.ReadFile(filepath.Join(d, "moon.yaml"))
 		if err != nil || yaml.Unmarshal(b, &m) != nil {
 			continue // InstallMoons reports it
 		}
-		out = append(out, MoonRole{m.Name, m.Role})
+		out = append(out, MoonRole{m.Name, m.Role, m.Access})
 	}
 	return out
 }

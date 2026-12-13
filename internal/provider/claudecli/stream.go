@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -30,14 +31,37 @@ const emptyMCP = `{"mcpServers":{}}`
 // moon sees only the servers in mcpConfig (a file path, or emptyMCP) and may
 // run, without asking, only req.AllowedTools.
 //
-// Built-in file and shell tools stay off (`--tools ""`) in the MVP, and
-// `--dangerously-skip-permissions` is never used.
+// Built-in file and shell tools stay off (`--tools ""`) unless the moon
+// sets access (US-37), and `--dangerously-skip-permissions` is never used.
+// dir is the absolute folder access applies to:
+//   - read: Read, Grep and Glob, allowed only inside dir.
+//   - ask: also Edit, Write and Bash, each one asked.
+//   - write: Edit and Write allowed inside dir; Bash still asked.
+//
+// Read rules also cover Grep and Glob; Edit rules cover Write. A path rule
+// that starts with // is absolute. claude runs some Bash commands unasked on
+// its own (read-only ones like `ls`, and output redirected into a path an
+// Edit rule allows), so a flag setting puts Bash on the ask list: every
+// command is asked (checked live, claude 2.1.346).
 //
 // Approvals: with permTool set, a tool call outside --allowedTools goes to
 // moons' permission MCP server (package permmcp), which asks the user in the
 // TUI through a PermissionRequest event. Without it, claude denies the call
 // on its own and the result's permission_denials become a warning.
-func streamArgs(req provider.Request, mcpConfig, permTool string) []string {
+func streamArgs(req provider.Request, mcpConfig, permTool, dir string) []string {
+	tools, allowed, settings := "", append([]string(nil), req.AllowedTools...), ""
+	if req.Access != "" {
+		inDir := "(/" + filepath.ToSlash(dir) + "/**)"
+		tools = "Read,Grep,Glob"
+		allowed = append(allowed, "Read"+inDir)
+		if req.Access != provider.AccessRead {
+			tools += ",Edit,Write,Bash"
+			settings = askBash
+		}
+		if req.Access == provider.AccessWrite {
+			allowed = append(allowed, "Edit"+inDir, "Write"+inDir)
+		}
+	}
 	args := []string{
 		"-p",
 		"--output-format", "stream-json",
@@ -45,10 +69,13 @@ func streamArgs(req provider.Request, mcpConfig, permTool string) []string {
 		"--include-partial-messages",
 		"--setting-sources", "",
 		"--strict-mcp-config", "--mcp-config", mcpConfig,
-		"--tools", "",
+		"--tools", tools,
 	}
-	if len(req.AllowedTools) > 0 {
-		args = append(args, "--allowedTools", strings.Join(req.AllowedTools, ","))
+	if len(allowed) > 0 {
+		args = append(args, "--allowedTools", strings.Join(allowed, ","))
+	}
+	if settings != "" {
+		args = append(args, "--settings", settings)
 	}
 	if permTool != "" {
 		args = append(args, "--permission-prompt-tool", permTool)
@@ -59,6 +86,10 @@ func streamArgs(req provider.Request, mcpConfig, permTool string) []string {
 	}
 	return args
 }
+
+// askBash makes claude ask before every Bash command, even one it would
+// otherwise run unasked.
+const askBash = `{"permissions":{"ask":["Bash"]}}`
 
 // mcpFile is the `--mcp-config` file format.
 type mcpFile struct {
@@ -143,9 +174,20 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 		case <-ctx.Done():
 		}
 	}
+	var dir string
+	switch req.Access {
+	case "":
+	case provider.AccessRead, provider.AccessAsk, provider.AccessWrite:
+		if dir, err = provider.AccessDir(req.Dir); err != nil {
+			return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
+		}
+	default:
+		return nil, &provider.Error{Code: provider.CodeAccessUnsupported, Message: i18n.Sprintf("unknown access %q", req.Access)}
+	}
 	servers, tool := req.MCP, ""
 	var appr *approvals
-	if len(d.PermCommand) > 0 && len(req.MCP) > 0 { // approvals only matter with tools
+	asks := req.Access == provider.AccessAsk || req.Access == provider.AccessWrite
+	if len(d.PermCommand) > 0 && (len(req.MCP) > 0 || asks) { // approvals only matter with tools
 		a, err := startApprovals(d.TempDir, send)
 		if err != nil {
 			return nil, &provider.Error{Code: provider.CodeUnavailable, Message: i18n.Sprintf("can't start approvals: %v", err)}
@@ -168,8 +210,11 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 		rm := cleanup
 		cleanup = func() { appr.close(); rm() }
 	}
-	cmd := command(path, streamArgs(req, mcpConfig, tool)...)
+	cmd := command(path, streamArgs(req, mcpConfig, tool, dir)...)
 	cmd.Dir = req.Dir // claude starts the MCP servers in its own folder
+	if dir != "" {
+		cmd.Dir = dir
+	}
 	cmd.Stdin = strings.NewReader(prompt(req.Messages))
 	var stderr tail
 	cmd.Stderr = &stderr

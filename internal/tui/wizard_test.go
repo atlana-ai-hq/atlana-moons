@@ -54,6 +54,7 @@ func fill(w *Wizard, name string) {
 	wtype(w, "Reviews UI changes.")
 	enter(w)
 	enter(w) // role: worker
+	enter(w) // access: ask
 	wtype(w, "Review diffs; Fix layout")
 	enter(w)
 	w.Key(keySpace) // #frontend
@@ -183,6 +184,7 @@ func TestWizardInlineErrorsAndCancel(t *testing.T) {
 	wtype(w, "Does things.")
 	enter(w)
 	enter(w) // role: worker
+	enter(w) // access: ask
 	enter(w) // no task
 	if w.step != stepTasks || !strings.Contains(screen(w), "at least one task") {
 		t.Fatalf("no task accepted:\n%s", screen(w))
@@ -205,6 +207,7 @@ func TestWizardSkipsChannelsWhenNoneAreDeclared(t *testing.T) {
 	wtype(w, "Does x.")
 	enter(w)
 	enter(w) // role: worker
+	enter(w) // access: ask
 	wtype(w, "x")
 	enter(w) // tasks
 	if w.step != stepBudget {
@@ -226,7 +229,7 @@ func TestNewCommandInTheApp(t *testing.T) {
 	m = model(newFake("moon-a"))
 	WithNewMoon(cfg)(m)
 	command(m, "/new")
-	if m.wiz == nil || !strings.Contains(frame(m), "New moon · 1/10 Name") {
+	if m.wiz == nil || !strings.Contains(frame(m), "New moon · 1/11 Name") {
 		t.Fatalf("wizard not shown:\n%s", frame(m))
 	}
 	typeText(m, "moon-new")
@@ -236,6 +239,7 @@ func TestNewCommandInTheApp(t *testing.T) {
 	typeText(m, "Helps.")
 	m.Update(press("enter"))
 	m.Update(press("enter")) // role: worker
+	m.Update(press("enter")) // access: ask
 	typeText(m, "Help")
 	for i := 0; i < 10 && m.wiz != nil; i++ {
 		m.Update(press("enter"))

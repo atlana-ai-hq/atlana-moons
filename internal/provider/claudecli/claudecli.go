@@ -46,6 +46,11 @@ func (d *Driver) PassesMCP() bool { return true }
 // LimitsTools: --allowedTools, and the rest is asked or denied.
 func (d *Driver) LimitsTools() bool { return true }
 
+// Capabilities: read, ask (through the permission prompt tool) and write (US-37).
+func (d *Driver) Capabilities() []string {
+	return []string{provider.AccessRead, provider.AccessAsk, provider.AccessWrite}
+}
+
 var versionRE = regexp.MustCompile(`\d+\.\d+\.\d+`)
 
 // authStatus is the part of `claude auth status` we read. Account details

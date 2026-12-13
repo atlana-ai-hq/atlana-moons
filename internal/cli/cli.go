@@ -80,6 +80,9 @@ type App struct {
 	RunProgram func(tea.Model) error
 	// ServeContext ends `moons serve` (tests cancel it); nil runs until a signal.
 	ServeContext context.Context
+
+	// autoApprove is --auto-approve (US-41): this run only, never a file.
+	autoApprove bool
 }
 
 func (a *App) drivers() []provider.Driver {
@@ -118,6 +121,7 @@ func (a *App) Run(args []string) int {
 	fs.SetOutput(a.Stderr)
 	version := fs.Bool("version", false, i18n.T("print the version and exit"))
 	lang := fs.String("lang", "", i18n.T("output language: en or pt-BR"))
+	auto := fs.Bool("auto-approve", false, i18n.T("answer every approval yes for this run"))
 	fs.Usage = func() { a.usage() }
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -141,8 +145,13 @@ func (a *App) Run(args []string) int {
 		return ExitOK
 	}
 	rest := fs.Args()
+	a.autoApprove = *auto
 	if len(rest) == 0 {
 		return a.runTUI()
+	}
+	if *auto && rest[0] != "serve" {
+		a.errorf(i18n.Sprintf("--auto-approve works with moons and moons serve, not %s", rest[0]))
+		return ExitInvalid
 	}
 	switch rest[0] {
 	case "login":
@@ -181,6 +190,8 @@ func (a *App) Run(args []string) int {
 		return a.pause(rest[1:], true)
 	case "permission-mcp": // internal: claude starts it for approvals
 		return a.permissionMCP(rest[1:])
+	case "orchestrator-mcp": // internal: the orchestrator's tools (US-42)
+		return a.orchestratorMCP(rest[1:])
 	case "help":
 		a.usage()
 		return ExitOK
@@ -192,7 +203,7 @@ func (a *App) Run(args []string) int {
 }
 
 func (a *App) usage() {
-	fmt.Fprint(a.Stderr, i18n.T(`Usage: moons [--lang en|pt-BR] [command]
+	fmt.Fprint(a.Stderr, i18n.T(`Usage: moons [--lang en|pt-BR] [--auto-approve] [command]
 
 With no command, moons opens the terminal app.
 
@@ -213,7 +224,8 @@ Commands:
   publish <moon> --source github:…
                               print the Constellations entry for a moon (sends nothing)
   constellations check [file] validate a constellations.json
-  serve [--root dir]          run the project's moons with no TUI, for "moons attach"
+  serve [--root dir] [--auto-approve]
+                              run the project's moons with no TUI, for "moons attach"
   attach [user@host] [--root dir]
                               open the TUI on a running "moons serve", here or over ssh
   remove <moon> | --pack <pack> --from <moon>
@@ -237,6 +249,8 @@ Commands:
 
 Flags:
   --version                   print the version
+  --auto-approve              answer every approval yes for this run: task merges, and
+                              ask prompts of moons working in a worktree
 `))
 }
 

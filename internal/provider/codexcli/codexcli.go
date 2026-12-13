@@ -14,6 +14,10 @@
 //   - `-s read-only` and `--ephemeral` keep the agent read-only and leave no
 //     session behind; it runs in an empty folder (`-C`). `codex exec` rejects
 //     approval requests on its own, so nothing runs that would need one.
+//     With `access` (US-37) it runs in the moon's folder instead: read keeps
+//     `-s read-only`, write uses `-s workspace-write` without its default
+//     $TMPDIR and /tmp roots, so writes stay inside the folder. There is no
+//     ask: nothing can prompt.
 //   - MCP servers go in through `-c mcp_servers.<name>.…` overrides; Codex's
 //     own config and approvals still apply to them.
 //   - `codex login status` spends no tokens; Check uses its exit code (it
@@ -57,6 +61,12 @@ func (d *Driver) Provider() string { return "openai" }
 
 // PassesMCP: servers go in through -c mcp_servers overrides.
 func (d *Driver) PassesMCP() bool { return true }
+
+// Capabilities: read and write through Codex's sandbox (US-37). There is no
+// ask: `codex exec` can't prompt.
+func (d *Driver) Capabilities() []string {
+	return []string{provider.AccessRead, provider.AccessWrite}
+}
 
 // LimitsTools: codex gets whole servers, without Request.AllowedTools.
 func (d *Driver) LimitsTools() bool { return false }
@@ -108,8 +118,21 @@ func (d *Driver) Check(ctx context.Context) (provider.Status, error) {
 }
 
 // streamArgs builds the headless command line; the prompt comes on stdin.
+// dir is the folder codex works in: an empty one without access, the
+// moon's folder with it (US-37). Only access write loosens the sandbox, to
+// workspace-write: writes stay inside dir.
 func streamArgs(req provider.Request, dir string) []string {
-	args := []string{"exec", "--json", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "-C", dir}
+	sandbox := "read-only"
+	if req.Access == provider.AccessWrite {
+		sandbox = "workspace-write"
+	}
+	args := []string{"exec", "--json", "--skip-git-repo-check", "--ephemeral", "-s", sandbox, "-C", dir}
+	if req.Access == provider.AccessWrite {
+		// workspace-write also lets codex write to $TMPDIR and /tmp; keep
+		// writes in dir (checked live, codex-cli 0.174.0).
+		args = append(args, "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+			"-c", "sandbox_workspace_write.exclude_slash_tmp=true")
+	}
 	if req.Model != "" {
 		args = append(args, "-m", req.Model)
 	}
@@ -169,22 +192,34 @@ func (d *Driver) Stream(ctx context.Context, req provider.Request) (<-chan provi
 	if err != nil {
 		return nil, &provider.Error{Code: provider.CodeNotInstalled, Message: installHint()}
 	}
-	dir, err := cliproc.RunDir(d.TempDir, "moons-codex-")
-	if err != nil {
-		return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
+	var dir string
+	cleanup := func() {}
+	switch req.Access {
+	case "": // an empty folder: nothing of the project for the agent to read
+		if dir, err = cliproc.RunDir(d.TempDir, "moons-codex-"); err != nil {
+			return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
+		}
+		cleanup = func() { _ = os.RemoveAll(dir) }
+	case provider.AccessRead, provider.AccessWrite:
+		if dir, err = provider.AccessDir(req.Dir); err != nil {
+			return nil, &provider.Error{Code: provider.CodeUnavailable, Message: err.Error()}
+		}
+	default:
+		return nil, &provider.Error{Code: provider.CodeAccessUnsupported,
+			Message: i18n.Sprintf("codex can't do `access: %s`; use read or write", req.Access)}
 	}
 	command := d.Command
 	if command == nil {
 		command = exec.Command
 	}
 	cmd := command(path, streamArgs(req, dir)...)
-	cmd.Dir = dir // an empty folder: nothing of the project for the agent to read
+	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(prompt(req))
 	return cliproc.Start(ctx, cliproc.Spec{
 		Name:     Binary,
 		Cmd:      cmd,
 		Parse:    parse,
-		Cleanup:  func() { _ = os.RemoveAll(dir) },
+		Cleanup:  cleanup,
 		Classify: classify,
 		Hint:     i18n.T("Its model may be out of quota: run `codex exec \"hi\"` to see the error."),
 	})

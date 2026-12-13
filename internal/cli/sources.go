@@ -328,6 +328,9 @@ func (a *App) showRoles(roles []sources.MoonRole, kind string) string {
 		if r.Role == "" {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("%s sets no role, so nothing limits what it can do; add --role to set one", cell(r.Name)))
 		}
+		if r.Access != "" { // US-37: what it may change, before it is installed
+			fmt.Fprintln(a.Stderr, i18n.Sprintf("%s: access %s (it may use the provider's file and shell tools)", cell(r.Name), cell(r.Access)))
+		}
 	}
 	if len(roles) == 1 && roles[0].Role != "" {
 		return i18n.Sprintf("%s, role %s", kind, cell(roles[0].Role))

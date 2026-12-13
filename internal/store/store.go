@@ -65,14 +65,22 @@ type State struct {
 // Store writes under Dir.
 type Store struct {
 	Dir string
-	mu  sync.Mutex
+	// Flat keeps one moon's files right in Dir instead of moons/<name>/:
+	// a task's store, .moons/state/tasks/<id>/ (US-38).
+	Flat bool
+	mu   sync.Mutex
 }
 
 // New returns a store rooted at dir.
 func New(dir string) *Store { return &Store{Dir: dir} }
 
 // moonFile is a moon's file, relative to the state folder.
-func moonFile(name, file string) string { return path.Join("moons", name, file) }
+func (s *Store) moonFile(name, file string) string {
+	if s.Flat {
+		return file
+	}
+	return path.Join("moons", name, file)
+}
 
 // Append writes one record as one line, with a single write call.
 func (s *Store) Append(moon string, r Record) error {
@@ -87,13 +95,13 @@ func (s *Store) Append(moon string, r Record) error {
 	b = append(b, '\n')
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.appendFile(moonFile(moon, "log.jsonl"), b)
+	return s.appendFile(s.moonFile(moon, "log.jsonl"), b)
 }
 
 // Log reads a moon's records. A line that doesn't parse (for example a last
 // line cut by a crash) is skipped; unknown fields are ignored.
 func (s *Store) Log(moon string) ([]Record, error) {
-	b, err := s.readFile(moonFile(moon, "log.jsonl"))
+	b, err := s.readFile(s.moonFile(moon, "log.jsonl"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -115,7 +123,7 @@ func (s *Store) Log(moon string) ([]Record, error) {
 // LoadState reads a moon's state; a missing file is a zero state.
 func (s *Store) LoadState(moon string) (State, error) {
 	var st State
-	b, err := s.readFile(moonFile(moon, "state.json"))
+	b, err := s.readFile(s.moonFile(moon, "state.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return st, nil
 	}
@@ -134,5 +142,5 @@ func (s *Store) SaveState(moon string, st State) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.replaceFile(moonFile(moon, "state.json"), append(b, '\n'))
+	return s.replaceFile(s.moonFile(moon, "state.json"), append(b, '\n'))
 }
