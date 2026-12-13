@@ -315,6 +315,17 @@ func TestDelegateRefused(t *testing.T) {
 	if res := wait(t, out); !res.IsError || !strings.Contains(res.Text, CodeStartFailed) || !strings.Contains(res.Text, "no git") {
 		t.Errorf("start failed: %+v", res)
 	}
+
+	// US-49: at tasks.max_running, the orchestrator is told to wait.
+	f.fail = fmt.Errorf("too_many_tasks: 2 tasks are working")
+	out = r.delegate(ctx, map[string]any{"goal_id": g.ID, "step": 2})
+	_ = r.p.Answer(ctx, r.ask(t).ID, approve.Yes, "", nil)
+	if res := wait(t, out); !res.IsError || !strings.Contains(res.Text, CodeTooManyTasks) || strings.Contains(res.Text, CodeStartFailed) {
+		t.Errorf("too many: %+v", res)
+	}
+	if r.goal(t, g.ID).Steps[1].Status != Planned {
+		t.Error("the refused step isn't planned anymore")
+	}
 }
 
 // Two rejections or failures of a step stop its goal; /resume lets it go

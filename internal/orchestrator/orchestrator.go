@@ -210,8 +210,12 @@ func (e *Engine) Distribute(ctx context.Context, p *plan.Plan, workers []string,
 	for _, j := range jobs {
 		free = slices.DeleteFunc(free, func(w string) bool { return w == j.Worker })
 	}
+	capped := false
 	for i := range jobs {
-		if len(free) == 0 || jobs[i].Status != Queued {
+		if jobs[i].Status == Queued && capped {
+			jobs[i].Reason = task.CodeTooManyTasks
+		}
+		if len(free) == 0 || capped || jobs[i].Status != Queued {
 			continue
 		}
 		j := &jobs[i]
@@ -226,6 +230,11 @@ func (e *Engine) Distribute(ctx context.Context, p *plan.Plan, workers []string,
 				return jobs, given, err
 			}
 			id, err := e.Start(ctx, free[0], j.ID, StreamPrompt(j.ID, j.Title, brief))
+			if task.IsCode(err, task.CodeTooManyTasks) {
+				// tasks.max_running (US-49): the rest wait, not an error.
+				capped, j.Reason = true, task.CodeTooManyTasks
+				continue
+			}
 			if err != nil {
 				return jobs, given, err
 			}

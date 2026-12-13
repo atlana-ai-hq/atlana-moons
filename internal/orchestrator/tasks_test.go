@@ -103,6 +103,12 @@ func TestDistributeStartsTasks(t *testing.T) {
 	f.tasks = f.tasks[1:]
 	jobs, _ = e.Jobs(p)
 	expect(t, "pruned", jobs, s1+" done", s2+" queued", s3+" assigned w2")
+	// US-49: at tasks.max_running, the rest wait without an error.
+	f.tasks, f.fail = nil, &task.Error{Code: task.CodeTooManyTasks, Message: "2 tasks are working"}
+	jobs, given, err = e.Distribute(ctx, p, []string{"w1"}, false)
+	if err != nil || len(given) != 0 || jobs[1].Status != Queued || jobs[1].Reason != task.CodeTooManyTasks || jobs[2].Reason != task.CodeTooManyTasks {
+		t.Fatalf("capped: %+v %+v %v", given, jobs, err)
+	}
 	// A start that fails stops there.
 	f.fail = errors.New("boom")
 	if _, _, err = e.Distribute(ctx, p, []string{"w1"}, false); err == nil {

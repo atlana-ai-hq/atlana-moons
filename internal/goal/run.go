@@ -21,12 +21,15 @@ import (
 const (
 	CodeUnknownGoal = "unknown_goal"
 	CodeGoalStopped = "goal_stopped"
-	CodeGoalDone    = "goal_done"
-	CodeInvalidStep = "invalid_step"
-	CodeStepBusy    = "step_busy"
-	CodeUnknownTask = "unknown_task"
-	CodeRejected    = "rejected"
-	CodeStartFailed = "start_failed"
+	// CodeTooManyTasks: tasks.max_running tasks are working (US-49); the
+	// same code as task.CodeTooManyTasks.
+	CodeTooManyTasks = "too_many_tasks"
+	CodeGoalDone     = "goal_done"
+	CodeInvalidStep  = "invalid_step"
+	CodeStepBusy     = "step_busy"
+	CodeUnknownTask  = "unknown_task"
+	CodeRejected     = "rejected"
+	CodeStartFailed  = "start_failed"
 )
 
 // MaxFailures is how many times a step may be rejected or fail before its
@@ -151,6 +154,10 @@ func (p *Planner) startStep(ctx context.Context, goalID string, step Step) (orch
 	// attached client's request.
 	id, err := p.Start(context.WithoutCancel(ctx), goalID, step.Template, step.Prompt)
 	if err != nil {
+		if strings.HasPrefix(err.Error(), CodeTooManyTasks+":") {
+			// tasks.max_running (US-49): the step waits; ask again later.
+			return orchmcp.Errorf(CodeTooManyTasks, "the task didn't start: %v; call delegate again once a running task reports", err), "", err
+		}
 		return orchmcp.Errorf(CodeStartFailed, "the task didn't start: %v", err), "", err
 	}
 	step.Status, step.TaskID = Delegated, id
