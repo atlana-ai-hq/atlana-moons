@@ -40,7 +40,8 @@ type appTasks struct {
 // newTasks starts the supervisor and brings back the project's tasks from
 // the last run, paused (US-39).
 func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string, queue *approve.Queue, goals *appGoals) *appTasks {
-	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: queue})
+	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: queue,
+		AlertsDir: a.watcherDir, OnAlert: goals.onAlert})
 	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024)}
 	if goals != nil {
 		goals.tasks = t

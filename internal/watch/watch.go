@@ -185,7 +185,8 @@ type Alert struct {
 	Rule     string    `json:"rule"`
 	Severity Severity  `json:"severity"`
 	Moon     string    `json:"target_moon"`
-	Source   string    `json:"source"` // "live"
+	Task     string    `json:"task_id,omitempty"` // the task it is about (US-45)
+	Source   string    `json:"source"`            // "live"
 	Summary  string    `json:"summary"`
 	Action   string    `json:"action"`
 }

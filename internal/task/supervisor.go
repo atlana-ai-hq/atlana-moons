@@ -31,6 +31,12 @@ type Config struct {
 	Trees *worktree.Manager // the project's worktrees
 	// Alerts is the state folder the watcher's alerts go to; "" for none.
 	Alerts string
+	// AlertsDir, when set, is asked as each task starts, instead of Alerts:
+	// a watcher added while the app runs watches the next tasks (US-45).
+	AlertsDir func() string
+	// OnAlert hears each alert about a task (US-45); nil for none. It must
+	// not call back into the task's run.
+	OnAlert func(taskID string, a watch.Alert)
 	// Approvals is the approval queue a reported task's merge waits in
 	// (US-40); nil makes one that logs nothing.
 	Approvals *approve.Queue
@@ -141,9 +147,12 @@ func (s *Supervisor) Start(ctx context.Context, tpl Template, prompt string, par
 
 // launch builds a task's moon and starts its goroutine.
 func (s *Supervisor) launch(t Task, tree worktree.Assignment, tpl Template) (*Run, error) {
-	r := &Run{s: s, tree: tree, t: t, out: make(chan moon.Event, 256), stop: make(chan struct{})}
+	r := &Run{s: s, tree: tree, t: t, out: make(chan moon.Event, 256), stop: make(chan struct{}), alerts: s.cfg.Alerts}
+	if s.cfg.AlertsDir != nil {
+		r.alerts = s.cfg.AlertsDir()
+	}
 	mcfg := moon.Config{
-		Spec: tpl.Spec, Store: s.cfg.Store.Moon(t.ID), Now: s.cfg.Now, Task: true, Label: t.ID, Alerts: s.cfg.Alerts,
+		Spec: tpl.Spec, Store: s.cfg.Store.Moon(t.ID), Now: s.cfg.Now, Task: true, Label: t.ID, Alerts: r.alerts, OnAlert: r.heard,
 		Worktree: func(context.Context) (moon.Worktree, error) {
 			if tree.Dir == "" {
 				return moon.Worktree{}, errors.New(i18n.Sprintf("the worktree of task %s isn't there", t.ID))
@@ -505,7 +514,15 @@ type Run struct {
 
 	mu        sync.Mutex // guards t and conflicts; held through a commit
 	t         Task
-	conflicts int // merges in a row that conflicted (US-41 stops auto-approving at maxAutoConflicts)
+	conflicts int    // merges in a row that conflicted (US-41 stops auto-approving at maxAutoConflicts)
+	alerts    string // where its alerts go; "" when nothing watches it
+}
+
+// heard passes an alert about the task on (US-45).
+func (r *Run) heard(a watch.Alert) {
+	if r.s.cfg.OnAlert != nil {
+		r.s.cfg.OnAlert(a.Task, a) // a.Task, not r.t: heard may run while r.mu is held
+	}
 }
 
 // maxAutoConflicts is how many conflicting merges in a row --auto-approve
@@ -800,13 +817,14 @@ func (r *Run) alert(h watch.Hit, action, text string) string {
 }
 
 func (r *Run) alertWith(id string, h watch.Hit, action, text string) {
-	if r.s.cfg.Alerts == "" {
+	if r.alerts == "" {
 		return
 	}
-	a := watch.Alert{TS: r.s.cfg.Now().UTC(), ID: id, Rule: h.Rule, Severity: h.Severity, Moon: r.t.ID, Summary: text, Action: action}
-	if err := watch.Append(r.s.cfg.Alerts, a); err != nil {
+	a := watch.Alert{TS: r.s.cfg.Now().UTC(), ID: id, Rule: h.Rule, Severity: h.Severity, Moon: r.t.ID, Task: r.t.ID, Summary: text, Action: action}
+	if err := watch.Append(r.alerts, a); err != nil {
 		r.note(i18n.Sprintf("can't save the alert: %v", err))
 	}
+	r.heard(a)
 }
 
 func alertID() string {

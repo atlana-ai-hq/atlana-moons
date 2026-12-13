@@ -250,6 +250,8 @@ Once the plan is approved, the orchestrator delegates it one step at a time:
 
 When no moon fits a step, the orchestrator may propose a new one, a worker or a watcher: its name, provider, purpose, tasks and access show in its chat. `/approve` opens the `/new` wizard on its review, prefilled, so Enter writes `.moons/moons/<name>/moon.yaml`; `/edit` opens it at the first step; `/reject <text>`, or leaving the wizard, turns it down. A name in use opens the wizard on the name. Only you create an orchestrator. From `moons attach`, `/approve` writes the moon as proposed on the server.
 
+If the project has no watcher, the orchestrator may add one, read only, without asking: its chat says so, and the tasks started from then on are watched (the moons already running, after a restart). An alert on a step's task reaches the orchestrator as rule, severity and task, never the text found, and it decides whether to go on, change the next steps or ask you. A leaked secret still pauses the task, and only you resume it (`moons resume <task>`), even with `--auto-approve`.
+
 
 From any moon, type:
 
