@@ -360,13 +360,13 @@ func TestGoalStopsAfterTwoFailures(t *testing.T) {
 		t.Errorf("stopped: %+v", res)
 	}
 
-	if err := r.p.Resume("g_000000000000"); err == nil || !strings.Contains(err.Error(), "there is no goal") {
+	if err := r.p.Resume("g_000000000000", 0); err == nil || !strings.Contains(err.Error(), "there is no goal") {
 		t.Errorf("resume unknown: %v", err)
 	}
-	if err := r.p.Resume(g.ID); err != nil {
+	if err := r.p.Resume(g.ID, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.p.Resume(g.ID); err == nil {
+	if err := r.p.Resume(g.ID, 0); err == nil {
 		t.Error("resumed a running goal")
 	}
 	if got := r.goal(t, g.ID); got.Status != Running || got.Steps[0].Failures != 0 {

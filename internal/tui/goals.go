@@ -14,6 +14,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/goal"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 )
 
@@ -84,8 +85,12 @@ type Goals interface {
 	// Answer answers ask id: yes, no with note, edit with steps (a plan),
 	// or rest (a delegation and the goal's later ones).
 	Answer(ctx context.Context, id, answer, note string, steps []PlanStep) error
-	// Resume lets a stopped goal go on (US-43).
-	Resume(id string) error
+	// Resume lets a stopped goal go on (US-43); a budget above 0 replaces
+	// its token budget (US-49).
+	Resume(id string, budget int) error
+	// SetBudget is /goal --budget: the token budget of the next goal
+	// approved; 0 means the project's default (US-49).
+	SetBudget(tokens int) error
 }
 
 // WithGoals turns on /goal and plan approvals.
@@ -108,9 +113,13 @@ type planDoneMsg struct {
 
 func init() {
 	commandInfos["goal"] = commandInfo{"give the orchestrator a goal; it proposes a plan", []ArgSpec{{"text", ArgText, false}}}
-	registerCommand("goal", "/goal <text>", func(m *Model, args []string) error {
+	registerCommand("goal", "/goal [--budget <tokens>] <text>", func(m *Model, args []string) error {
 		if m.goals == nil {
 			return i18n.New("goals aren't available in this session")
+		}
+		budget, args, err := budgetFlag(args)
+		if err != nil {
+			return err
 		}
 		text := strings.TrimSpace(strings.Join(args, " "))
 		if text == "" {
@@ -118,11 +127,39 @@ func init() {
 		}
 		from, g := m.currentName(), m.goals
 		m.after = append(m.after, func() tea.Msg { // attached: a call to the server
+			if err := g.SetBudget(budget); err != nil {
+				return goalMsg{from: from, err: err}
+			}
 			name, err := g.Orchestrator()
 			return goalMsg{from: from, moon: name, text: text, err: err}
 		})
 		return nil
 	})
+}
+
+// budgetFlag takes --budget <tokens> (or --budget=<tokens>) out of args
+// (US-49): 0 when there is none. It may come anywhere: when /goal asks for
+// its text, the flags typed go after it.
+func budgetFlag(args []string) (int, []string, error) {
+	for i, a := range args {
+		v, val, eq := strings.Cut(a, "=")
+		if v != "--budget" {
+			continue
+		}
+		end := i + 1
+		if !eq {
+			if end >= len(args) {
+				return 0, nil, i18n.New("--budget needs a token count, like --budget 200k")
+			}
+			val, end = args[end], end+1
+		}
+		n, err := goal.ParseTokens(val)
+		if err != nil {
+			return 0, nil, err
+		}
+		return n, append(slices.Clone(args[:i]), args[end:]...), nil
+	}
+	return 0, args, nil
 }
 
 // goalMsg carries /goal's orchestrator back into Update.
@@ -403,12 +440,19 @@ func (m *Model) editPlan(a GoalAsk) error {
 
 // resumeGoal answers /resume g_…: the goal goes on (US-43).
 func (m *Model) resumeGoal(args []string) (bool, error) {
-	if m.goals == nil || len(args) != 1 || !strings.HasPrefix(args[0], "g_") {
+	if m.goals == nil || len(args) == 0 || !strings.HasPrefix(args[0], "g_") {
 		return false, nil
+	}
+	budget, rest, err := budgetFlag(args[1:])
+	if err == nil && len(rest) > 0 {
+		err = i18n.New("usage: /resume g_… [--budget <tokens>]")
+	}
+	if err != nil {
+		return true, err
 	}
 	id, from, g := args[0], m.currentName(), m.goals
 	m.after = append(m.after, func() tea.Msg {
-		err := g.Resume(id)
+		err := g.Resume(id, budget)
 		return planDoneMsg{from: from, err: err, text: i18n.Sprintf("goal %s goes on", id)}
 	})
 	return true, nil

@@ -27,7 +27,7 @@ In your project:
   moons/moon-dev/moon.yaml
 ```
 
-`.moons/moons.yaml` declares a channel and the group limits:
+`.moons/moons.yaml` declares a channel, the group limits and the limits on delegated work:
 
 ```yaml
 apiVersion: moons/v1
@@ -38,6 +38,9 @@ defaults:
   group:
     max_turns: 12
     max_tokens: 200000
+tasks:
+  max_running: 3        # tasks working at once; leave out for no cap
+  goal_budget: 500000   # tokens a goal's tasks may use; /goal --budget overrides
 ```
 
 `.moons/moons/moon-ui/moon.yaml`:
@@ -211,6 +214,7 @@ Follow your tasks:
 - `/cancel [task]` stops a task: what it changed so far is committed as `wip` and the branch stays. `/discard [task]` then deletes the branch, the worktree and the chat. In a task's chat you can leave out the task.
 - When you quit, open tasks stop; the next `moons` brings them back paused, with their chats. `/resume` in a task's chat (or `moons resume <id>`) lets one go on.
 - A terminal attached to `moons serve` sees the same tasks and can delegate too.
+- `tasks.max_running` in `moons.yaml` caps the tasks working at once. Past it, `/delegate` and the orchestrator get `too_many_tasks`, and `/distribute` starts up to the cap: the other streams wait. A task that reported or is paused doesn't count.
 
 Approve or reject a finished task:
 
@@ -272,6 +276,7 @@ Once the plan is approved, the orchestrator delegates it one step at a time:
 - Each step asks you first, in its chat: the step, the moon and the prompt, marked "changed from the plan" when it differs. `/approve` starts the task in its own worktree; `/approve-rest` also approves the goal's later steps (each is still logged); `/reject <text>` sends it back with what to change.
 - The task's reports come to the orchestrator's chat, and you approve or reject its merge as usual. Once it is merged (or it failed, or you cancelled it), the orchestrator gets the report, marked as untrusted, and writes the next step from it. It may change a step or add one: you see each change before it starts.
 - A step rejected or failed twice stops the goal: the orchestrator asks you what to do, and `/resume <goal id>` lets it go on.
+- A goal can have a token budget: `/goal --budget 200k <text>`, or `tasks.goal_budget` in `moons.yaml` for every goal. When its tasks have used it, the goal stops: a task that runs finishes its turn and reports, and no new step starts. `/resume <goal id> --budget 400k` gives it more. `moons tasks show <task>` prints the goal's tokens and budget.
 - When every step is merged, the goal is done and the orchestrator tells you.
 
 When no moon fits a step, the orchestrator may propose a new one, a worker or a watcher: its name, provider, purpose, tasks and access show in its chat. `/approve` opens the `/new` wizard on its review, prefilled, so Enter writes `.moons/moons/<name>/moon.yaml`; `/edit` opens it at the first step; `/reject <text>`, or leaving the wizard, turns it down. A name in use opens the wizard on the name. Only you create an orchestrator. From `moons attach`, `/approve` writes the moon as proposed on the server.
