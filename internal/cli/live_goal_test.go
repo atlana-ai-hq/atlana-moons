@@ -3,8 +3,9 @@
 // Live check of the orchestrator's tools with the user's own claude login:
 // claude calls list_templates and propose_plan through `moons
 // orchestrator-mcp`, waits while the plan waits for the user, and goes on
-// once it is approved. It spends a little subscription usage, so it only
-// runs with:
+// once it is approved; then it delegates step 1 (US-43), the task's merge
+// is approved, and claude asks for step 2 from the report. It spends a
+// little subscription usage, so it only runs with:
 //
 //	go test -tags live -run TestLiveGoal -v ./internal/cli
 package cli
@@ -36,7 +37,18 @@ func TestLiveGoal(t *testing.T) {
 		"goals:\n  purpose: Splits the user's goals into tasks for the other moons.\n  tasks: [plan the work]\n"
 	dev := "apiVersion: moons/v1\nname: moon-dev\nprovider: claude\nmodel: haiku\naccess: write\ncontext:\n  max_tokens: 60000\n" +
 		"goals:\n  purpose: Writes code and tests for a small project.\n  tasks: [write code, write tests]\n"
-	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{"moons/lead/moon.yaml": lead, "moons/dev/moon.yaml": dev})
+	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{"moons/lead/moon.yaml": lead, "moons/dev/moon.yaml": dev, "../README.md": "a test project\n"})
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"commit", "-qm", "start"}} {
+		if o, err := exec.Command("git", append([]string{"-C", env.Cwd}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, o)
+		}
+	}
 	var out bytes.Buffer
 	// The built binary serves the permission tool too (the test binary can't).
 	drv := &claudecli.Driver{LookPath: exec.LookPath, PermCommand: []string{bin, "permission-mcp"}}
@@ -46,6 +58,12 @@ func TestLiveGoal(t *testing.T) {
 		t.Fatal(out.String())
 	}
 	defer s.Close()
+	go func() { // the task's command prompts, as a user who says yes
+		for r := range s.Approvals().Requests() {
+			t.Logf("asked: %+v", r)
+			r.Reply <- true
+		}
+	}()
 	g := s.GoalState()
 	name, err := g.Orchestrator()
 	if err != nil {
@@ -96,16 +114,74 @@ func TestLiveGoal(t *testing.T) {
 	if err := g.Answer(context.Background(), p.ID, tui.PlanYes, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case e := <-done:
-		if e.Kind != moon.EventTurnDone {
-			t.Fatalf("turn: %v", e.Err)
-		}
-	case <-time.After(3 * time.Minute):
-		t.Fatal("the turn didn't end after the answer")
-	}
 	gl, err := a.goalsDir().Get(p.Goal)
 	if err != nil || gl.Request != goal || len(gl.Steps) != len(p.Steps) {
 		t.Fatalf("goal %+v %v", gl, err)
+	}
+
+	// US-43: claude delegates step 1; its task's merge is approved; claude
+	// gets the report and asks for step 2, which is turned down to end.
+	ask := func(what string) tui.GoalAsk {
+		t.Helper()
+		timeout := time.After(4 * time.Minute)
+		for {
+			select {
+			case a := <-g.AskUpdates():
+				if !a.Done && a.Kind == tui.AskDelegate {
+					return a
+				}
+			case <-timeout:
+				t.Fatalf("no delegation of %s", what)
+			}
+		}
+	}
+	step := ask("step 1")
+	t.Logf("delegate: %+v", step.Steps[0])
+	if step.Steps[0].N != 1 {
+		t.Fatalf("delegation %+v", step)
+	}
+	if err := g.Answer(context.Background(), step.ID, tui.PlanYes, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	d := s.Delegator()
+	timeout := time.After(5 * time.Minute)
+	started := map[string]bool{}
+	for merged := false; !merged; {
+		select {
+		case u := <-d.Updates():
+			if u.Task != nil && !started[u.ID] {
+				started[u.ID] = true
+				go func() { // the task's prompts, as a user who says yes
+					for e := range u.Task.Events() {
+						if e.Kind == moon.EventPermission {
+							t.Logf("%s asks: %s", u.ID, e.Perm.Tool)
+							e.Perm.Reply(true)
+						}
+					}
+				}()
+			}
+			if u.Report != nil {
+				t.Logf("task %s: %s %s", u.ID, u.Status, strings.TrimSpace(u.Report.Reply))
+			}
+			if u.Pending {
+				if _, err := d.Approve(context.Background(), u.ID, ""); err != nil {
+					t.Fatal(err)
+				}
+				merged = true
+			}
+		case <-timeout:
+			t.Fatal("the task didn't report a change to merge")
+		}
+	}
+	if b, err := exec.Command("git", "-C", env.Cwd, "ls-files").Output(); err != nil || !strings.Contains(string(b), "hello") {
+		t.Errorf("merged files %s %v", b, err)
+	}
+	next := ask("step 2")
+	t.Logf("next: %+v", next.Steps[0])
+	if next.Steps[0].N != 2 {
+		t.Errorf("delegation %+v", next)
+	}
+	if err := g.Answer(context.Background(), next.ID, tui.PlanNo, "that's enough for this test; stop here", nil); err != nil {
+		t.Fatal(err)
 	}
 }

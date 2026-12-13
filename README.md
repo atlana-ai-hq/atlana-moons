@@ -37,6 +37,7 @@ They run on the subscriptions you already pay for (Claude, Grok, Gemini through 
 - [Providers](#providers)
 - [Backup models](#backup-models)
 - [Session memory](#session-memory)
+- [Delegate work](#delegate-work)
 - [Commands](#commands)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Where things are kept](#where-things-are-kept)
@@ -49,6 +50,8 @@ They run on the subscriptions you already pay for (Claude, Grok, Gemini through 
 - **Channels and groups.** Moons share decisions in channels and debate a topic in groups, taking turns until they agree.
 - **Decision summaries.** When a group closes you get the decision, next steps, open points and tokens used.
 - **Your subscriptions, your logins.** Moons runs the official CLIs and never touches their logins. API keys are kept only in the OS keychain.
+- **Delegated tasks.** Hand a task to a fresh instance of a moon in its own git worktree, follow its report, and approve or reject its merge.
+- **An orchestrator for whole goals.** Give it a goal: it proposes a plan, delegates each step as you approve it, writes the next step from the last report, and can add a watcher that pauses a task that leaks a secret.
 - **Moons that change code.** Set `access: read`, `ask` or `write` and a worker uses Claude Code's or Codex's own file and shell tools, asking you before changes it isn't allowed to make alone.
 - **Backup models.** When a model is out of credit, rate-limited or down, the next one takes over, and the chat says why.
 - **OpenRouter.** One key for many vendors' models, free ones included.
@@ -225,6 +228,28 @@ memory:
 - **Brief:** a moon with `mode: shared` gets a short brief of recent work in its system prompt: last decisions, recent errors and sessions, up to 600 tokens. It comes from `basalto brief`, runs once per session and needs basalto ≥ v0.1.2. Isolated moons don't get one yet.
 - `moons memory` shows each moon's mode, what it writes and reads, and how its model reads memory (`tools`, `recall` or `-`).
 
+## Delegate work
+
+A task is a fresh instance of a moon working in its own git worktree, on branch `moons/task-<id>`. Each turn is committed there, after a check for leaked secrets.
+
+```
+/delegate @moon-dev Add a dark mode toggle to the settings page
+```
+
+- The task shows under its moon in the sidebar, and its reports come back to the chat you delegated from.
+- `/approve` merges a finished task into your checked-out branch. `/reject <text>` sends it back with what to change. `/cancel` keeps its branch; `/discard` deletes it.
+- Every approval waits in one queue and is logged in `.moons/state/approvals.jsonl`. `moons --auto-approve` answers them all yes for that run only. It never forces a conflicting merge, and never lifts a watcher's pause.
+
+**With an orchestrator.** Create a moon with `role: orchestrator` on a claude or openai subscription (`moons new`), then type `/goal <text>`:
+
+1. It lists the moons that can do the work and proposes a numbered plan. `/approve`, `/edit` or `/reject <text>` answer it.
+2. It delegates one step at a time, each after your `/approve`. `/approve-rest` approves the goal's later steps.
+3. Once a step's task is merged, it reads the report and writes the next step from it.
+4. A step rejected or failed twice stops the goal until you `/resume <goal id>`.
+5. When no moon fits a step, it can propose a new one, which you create in the `/new` wizard. It can also add a read-only watcher, whose alerts on its tasks it handles. Only you resume a paused task.
+
+See [Getting started](docs/getting-started.md) for the details.
+
 ## Commands
 
 | Command | What it does |
@@ -245,7 +270,8 @@ memory:
 | `moons roles distribute [--dry-run]` | Give a plan's ready streams to the free workers (`roles done <moon>` when one is merged) |
 | `moons roles integrate <moon>` | Check a worker's stream against the plan's spec and merge it on the local branch `moons/integrate` |
 | `moons pause <moon>`, `moons resume <moon>` | Stop a moon until you resume it; a `role: watcher` moon makes moons do this when a secret leaks |
-| `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH |
+| `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
+| `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
 
 Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for the full list.
 
@@ -258,6 +284,12 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | `/close` | End a group |
 | `/resume` | Resume a group that was open when you quit |
 | `/summarize` | Retry a decision summary that failed |
+| `/delegate @moon <prompt>` | Start a task on a new instance of a moon, in its own worktree |
+| `/approve [text]`, `/reject <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
+| `/approve-rest` | Approve the orchestrator's delegation and the rest of its goal |
+| `/cancel [task]`, `/discard [task]` | Stop a task (its branch stays), or delete a cancelled one |
+| `/goal <text>` | Give the orchestrator a goal; it proposes a plan |
+| `/resume <goal id>` | Let a stopped goal go on |
 
 ## Keyboard shortcuts
 
