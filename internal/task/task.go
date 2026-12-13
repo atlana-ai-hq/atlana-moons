@@ -62,7 +62,7 @@ func IsCode(err error, c string) bool {
 
 // Parent is who delegated the task: the user, or a goal (US-42).
 type Parent struct {
-	Kind string `json:"kind"` // "user" or "goal"
+	Kind string `json:"kind"` // "user", "goal", or "plan" (ID is the stream, US-47)
 	ID   string `json:"id,omitempty"`
 	// Chat is the chat /delegate was typed in; the reports go there.
 	Chat string `json:"chat,omitempty"`

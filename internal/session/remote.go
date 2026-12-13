@@ -75,6 +75,11 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 		return nil, err
 	}
 	w, err := r.c.read()
+	// The server registers a client before it takes the snapshot, so an
+	// event may come before the welcome; the snapshot already has it.
+	for skipped := 0; err == nil && w.V == Version && w.Type != TypeWelcome && w.Type != TypeRefused && w.ID == "" && skipped < 4096; skipped++ {
+		w, err = r.c.read()
+	}
 	if err != nil {
 		rw.Close()
 		if errors.Is(err, io.EOF) {
@@ -519,6 +524,13 @@ func (d remoteTasks) Approve(_ context.Context, id, note string) (tui.TaskMerge,
 	var m tui.TaskMerge
 	err := d.r.call(ReqTaskApprove, TaskReq{Task: id, Text: note}, &m)
 	return m, err
+}
+
+// Distribute implements tui.Distributor (US-47).
+func (d remoteTasks) Distribute(_ context.Context, dry bool) (string, error) {
+	var res Distributed
+	err := d.r.call(ReqDistribute, DistributeReq{Dry: dry}, &res)
+	return res.Text, err
 }
 
 func (d remoteTasks) Reject(_ context.Context, id, text string) error {

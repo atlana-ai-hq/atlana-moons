@@ -135,42 +135,60 @@ func (a *App) rolesDistribute(args []string) int {
 		a.errorf(err.Error())
 		return ExitError
 	}
-	jobs, given, err := a.engine().Distribute(context.Background(), p, workers, *dry)
-	for _, j := range given {
-		if *dry {
-			fmt.Fprintln(a.Stdout, i18n.Sprintf("%s would get stream %s: %s", j.Worker, j.ID, j.Title))
-		} else {
-			fmt.Fprintln(a.Stdout, i18n.Sprintf("%s got stream %s: %s (branch %s)", j.Worker, j.ID, j.Title, j.Branch))
-		}
+	if !*dry {
+		// US-47: streams start as tasks, in the running app.
+		return a.distributeServe(p, workers)
 	}
+	e := a.engine()
+	e.Tasks = a.tasksDir().List
+	jobs, given, err := e.Distribute(context.Background(), p, workers, true)
 	if err != nil {
 		return a.worktreeError(err)
 	}
-	a.pending(jobs)
-	if len(given) == 0 {
-		fmt.Fprintln(a.Stdout, i18n.T("nothing was assigned"))
-	} else if !*dry {
-		fmt.Fprintln(a.Stdout, i18n.T("send each of these workers a message to start; the stream's plan is in its prompt"))
-	}
+	fmt.Fprint(a.Stdout, distributeText(jobs, given, true))
 	return ExitOK
 }
 
+// distributeText says what Distribute started, or would start with dry set,
+// and why the other streams wait.
+func distributeText(jobs, given []orchestrator.Job, dry bool) string {
+	var b strings.Builder
+	for _, j := range given {
+		if dry {
+			fmt.Fprintln(&b, i18n.Sprintf("%s would get stream %s: %s", j.Worker, j.ID, j.Title))
+		} else {
+			fmt.Fprintln(&b, i18n.Sprintf("%s started on stream %s: %s (task %s, branch %s)", j.Worker, j.ID, j.Title, j.Task, j.Branch))
+		}
+	}
+	b.WriteString(pendingText(jobs))
+	if len(given) == 0 {
+		fmt.Fprintln(&b, i18n.T("nothing was assigned"))
+	} else if !dry {
+		fmt.Fprintln(&b, i18n.T("each stream's task runs now; /approve merges it when it reports, and the streams that wait for it become ready"))
+	}
+	return b.String()
+}
+
 // pending explains the streams nobody works on.
-func (a *App) pending(jobs []orchestrator.Job) {
+func (a *App) pending(jobs []orchestrator.Job) { fmt.Fprint(a.Stdout, pendingText(jobs)) }
+
+func pendingText(jobs []orchestrator.Job) string {
+	var b strings.Builder
 	for _, j := range jobs {
 		switch j.Status {
 		case orchestrator.Assigned:
 			if j.Report != nil && j.Report.Status != orchestrator.Pass {
-				fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s failed its check on %s: %s", j.ID, j.Report.CheckedAt.Local().Format("2006-01-02 15:04"), j.Report.Reason))
+				fmt.Fprintln(&b, i18n.Sprintf("stream %s failed its check on %s: %s", j.ID, j.Report.CheckedAt.Local().Format("2006-01-02 15:04"), j.Report.Reason))
 			}
 		case orchestrator.Queued:
-			fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s is ready and waits for a free worker (no_free_worker)", j.ID))
+			fmt.Fprintln(&b, i18n.Sprintf("stream %s is ready and waits for a free worker (no_free_worker)", j.ID))
 		case orchestrator.Waiting:
-			fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s waits for %s", j.ID, strings.Join(j.WaitsFor, ", ")))
+			fmt.Fprintln(&b, i18n.Sprintf("stream %s waits for %s", j.ID, strings.Join(j.WaitsFor, ", ")))
 		case orchestrator.Blocked:
-			fmt.Fprintln(a.Stdout, i18n.Sprintf("stream %s is blocked: moons can't read its dependency: %s", j.ID, j.Reason))
+			fmt.Fprintln(&b, i18n.Sprintf("stream %s is blocked: moons can't read its dependency: %s", j.ID, j.Reason))
 		}
 	}
+	return b.String()
 }
 
 func (a *App) engine() *orchestrator.Engine {
@@ -210,6 +228,21 @@ func (a *App) roleNames() (orchestrators, workers []string, ok bool) {
 	if !ok {
 		return nil, nil, false
 	}
+	o, w := roleSplit(res)
+	return o, w, true
+}
+
+// roleNamesErr is roleNames for the running app, which has no stderr.
+func (a *App) roleNamesErr() (orchestrators, workers []string, err error) {
+	res, err := moonspec.Load(a.roots(""))
+	if err != nil {
+		return nil, nil, err
+	}
+	o, w := roleSplit(res)
+	return o, w, nil
+}
+
+func roleSplit(res *moonspec.Result) (orchestrators, workers []string) {
 	for _, l := range res.Moons {
 		if !l.Valid || !l.Moon.RoleEnforced() {
 			continue
@@ -221,7 +254,7 @@ func (a *App) roleNames() (orchestrators, workers []string, ok bool) {
 			workers = append(workers, l.Moon.Name)
 		}
 	}
-	return orchestrators, workers, true
+	return orchestrators, workers
 }
 
 // rolesStatus is `moons roles status [--json]`: the streams that aren't done

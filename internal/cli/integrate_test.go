@@ -73,7 +73,7 @@ func TestRolesIntegrate(t *testing.T) {
 	git(env.Cwd, "add", ".")
 	git(env.Cwd, "commit", "-qm", "x")
 	expect(ExitError, "w1 has no worktree", "roles", "integrate", "w1")
-	expect(ExitOK, "w1 got stream us-1-s1", "roles", "distribute")
+	expect(ExitOK, "", "roles", "assign", "w1", "--stream", "us-1-s1")
 	tree := (&App{Env: env}).worktrees().List()[0].Path
 	put(t, tree, map[string]string{"new.txt": "hello"})
 	git(tree, "add", ".")

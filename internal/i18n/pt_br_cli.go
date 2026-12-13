@@ -61,7 +61,7 @@ Commands:
   roles assign <moon> --stream <id>
                               give a worker its own git worktree for a stream
   roles distribute [--dry-run]
-                              give the plan's ready streams to the free workers
+                              start the plan's ready streams as tasks, through moons serve
   roles integrate <moon>      deprecated: approve a task instead (/approve, moons tasks
                               approve); checks a stream and merges it on moons/integrate
   roles done <moon>           free a worker whose stream is merged
@@ -114,7 +114,7 @@ Comandos:
   roles assign <moon> --stream <id>
                               dá a um worker um worktree git próprio para um stream
   roles distribute [--dry-run]
-                              dá os streams prontos do plano aos workers livres
+                              inicia os streams prontos do plano como tarefas, pelo moons serve
   roles integrate <moon>      obsoleto: aprove uma tarefa (/approve, moons tasks
                               approve); confere um stream e mescla em moons/integrate
   roles done <moon>           libera um worker cujo stream já foi mesclado
