@@ -377,7 +377,7 @@ func (r *Remote) task(ti TaskInfo) (*remoteTask, bool) {
 	if t, ok := r.tasks[ti.ID]; ok {
 		return t, false
 	}
-	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status}
+	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status, pending: ti.Pending}
 	r.tasks[ti.ID] = t
 	r.torder = append(r.torder, ti.ID)
 	return t, true
@@ -395,7 +395,7 @@ func (r *Remote) onTask(msg TaskMsg) {
 	}
 	if t != nil {
 		t.mu.Lock()
-		t.status = msg.Status
+		t.status, t.pending = msg.Status, msg.Pending
 		t.mu.Unlock()
 	}
 	if msg.Removed {
@@ -404,7 +404,7 @@ func (r *Remote) onTask(msg TaskMsg) {
 		r.torder = slices.DeleteFunc(r.torder, func(id string) bool { return id == msg.ID })
 		r.tmu.Unlock()
 	}
-	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed}
+	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed, Pending: msg.Pending}
 	if t != nil && !msg.Removed {
 		u.Task = t
 	}
@@ -452,11 +452,28 @@ func (d remoteTasks) Resume(_ context.Context, id string) error {
 	return d.r.call(ReqTaskResume, TaskReq{Task: id}, nil)
 }
 
+func (d remoteTasks) Approve(_ context.Context, id, note string) (tui.TaskMerge, error) {
+	var m tui.TaskMerge
+	err := d.r.call(ReqTaskApprove, TaskReq{Task: id, Text: note}, &m)
+	return m, err
+}
+
+func (d remoteTasks) Reject(_ context.Context, id, text string) error {
+	return d.r.call(ReqTaskReject, TaskReq{Task: id, Text: text}, nil)
+}
+
 // remoteTask is a task on the server.
 type remoteTask struct {
 	*remoteMoon
 	of, chat string
 	status   string // guarded by remoteMoon.mu
+	pending  bool   // guarded by remoteMoon.mu
+}
+
+func (t *remoteTask) TaskPending() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.pending
 }
 
 func (t *remoteTask) TaskOf() string   { return t.of }

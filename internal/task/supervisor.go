@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -29,7 +30,10 @@ type Config struct {
 	Trees *worktree.Manager // the project's worktrees
 	// Alerts is the state folder the watcher's alerts go to; "" for none.
 	Alerts string
-	Now    func() time.Time // nil uses time.Now
+	// Approvals is the approval queue a reported task's merge waits in
+	// (US-40); nil makes one that logs nothing.
+	Approvals *approve.Queue
+	Now       func() time.Time // nil uses time.Now
 }
 
 // Supervisor runs delegated tasks: one goroutine per task, around its own
@@ -47,6 +51,7 @@ type Update struct {
 	Run     *Run    // the task's run: always set, except when Removed
 	Report  *Report // set when a turn ended (or failed)
 	Removed bool    // the task was discarded
+	Pending bool    // its merge waits for /approve or /reject (US-40)
 }
 
 // Report is what a task tells the chat that delegated it when a turn ends.
@@ -62,6 +67,9 @@ type Report struct {
 func NewSupervisor(cfg Config) *Supervisor {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Approvals == nil {
+		cfg.Approvals = approve.New("", cfg.Now)
 	}
 	return &Supervisor{cfg: cfg, runs: map[string]*Run{}, updates: make(chan Update, 1024)}
 }
@@ -154,7 +162,11 @@ func (s *Supervisor) launch(t Task, tree worktree.Assignment, tpl Template) (*Ru
 	s.runs[t.ID] = r
 	s.mu.Unlock()
 	go r.forward()
-	s.tell(Update{Task: r.Task(), Run: r})
+	r.mu.Lock()
+	pending := r.syncApprovalLocked()
+	t = r.copyLocked()
+	r.mu.Unlock()
+	s.tell(Update{Task: t, Run: r, Pending: pending})
 	return r, nil
 }
 
@@ -290,6 +302,83 @@ func (s *Supervisor) Discard(ctx context.Context, id string) error {
 	return nil
 }
 
+// Approve merges reported task id into the branch checked out in the
+// project folder (US-40): --no-ff, then its worktree and branch go and it
+// is approved. A task that changed nothing just closes. A refused merge
+// (detached HEAD, uncommitted changes) changes nothing and the approval
+// still waits; a conflict is aborted and sent to the task as its next turn.
+// A task paused by a restart needs no /resume first. note goes to the log.
+func (s *Supervisor) Approve(ctx context.Context, id, note string) (worktree.Merged, error) {
+	r, ap, err := s.waiting(id)
+	if err != nil {
+		return worktree.Merged{}, err
+	}
+	r.mu.Lock()
+	if err := r.readyLocked(); err != nil {
+		r.mu.Unlock()
+		return worktree.Merged{}, err
+	}
+	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t))
+	var conflict *worktree.ConflictError
+	if errors.As(err, &conflict) {
+		r.mu.Unlock()
+		_, _ = s.cfg.Approvals.Answer(ap.ID, approve.Yes, approve.ByUser, joinNotes(note, conflict.Error()))
+		if serr := r.Send(ctx, conflictPrompt(id, conflict)); serr != nil {
+			return worktree.Merged{}, serr
+		}
+		return worktree.Merged{}, fmt.Errorf("%w; %s", err, i18n.T("the task has the conflict as its next prompt"))
+	}
+	if err != nil {
+		r.mu.Unlock()
+		return worktree.Merged{}, err
+	}
+	_ = r.t.To(Approved, s.cfg.Now())
+	if _, err := s.cfg.Approvals.Answer(ap.ID, approve.Yes, approve.ByUser, note); err != nil {
+		merged.Note = joinNotes(merged.Note, i18n.Sprintf("the answer wasn't logged: %v", err))
+	}
+	r.changedLocked(nil)
+	r.mu.Unlock()
+	r.mo.Cancel()
+	r.once.Do(func() { close(r.stop) })
+	return merged, nil
+}
+
+// Reject sends reported task id back to work: text is its next turn, in the
+// same instance (US-40).
+func (s *Supervisor) Reject(ctx context.Context, id, text string) error {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return &Error{CodeInvalidTask, i18n.T("say what to change: /reject <text>")}
+	}
+	r, ap, err := s.waiting(id)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	err = r.readyLocked()
+	r.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if _, err := s.cfg.Approvals.Answer(ap.ID, approve.No, approve.ByUser, text); err != nil {
+		return err
+	}
+	return r.Send(ctx, text)
+}
+
+// waiting is task id and the merge approval it waits for.
+func (s *Supervisor) waiting(id string) (*Run, approve.Approval, error) {
+	r, err := s.run(id)
+	if err != nil {
+		return nil, approve.Approval{}, err
+	}
+	ap, ok := s.cfg.Approvals.ForTask(approve.KindMerge, id)
+	if !ok {
+		return nil, approve.Approval{}, &approve.Error{Code: approve.CodeGone, Message: i18n.Sprintf("nothing to approve for task %s", id)}
+	}
+	return r, ap, nil
+}
+
 // Stop stops every task's turn and goroutine, for when the app closes. Their
 // status stays as it is.
 func (s *Supervisor) Stop() {
@@ -336,6 +425,12 @@ func (r *Run) TaskOf() string { return r.t.Moon }
 
 // TaskChat is the chat that delegated the task.
 func (r *Run) TaskChat() string { return r.t.Parent.Chat }
+
+// TaskPending reports whether the task's merge waits for an answer.
+func (r *Run) TaskPending() bool {
+	_, ok := r.s.cfg.Approvals.ForTask(approve.KindMerge, r.t.ID)
+	return ok
+}
 
 // TaskStatus is the task's status.
 func (r *Run) TaskStatus() string {
@@ -399,7 +494,42 @@ func (r *Run) syncPauseLocked() {
 // changedLocked saves the record and tells the change.
 func (r *Run) changedLocked(rep *Report) {
 	r.saveLocked()
-	r.s.tell(Update{Task: r.copyLocked(), Run: r, Report: rep})
+	pending := r.syncApprovalLocked()
+	r.s.tell(Update{Task: r.copyLocked(), Run: r, Report: rep, Pending: pending})
+}
+
+// syncApprovalLocked keeps the task's merge approval in step with its
+// status: it waits while the task is reported (or paused from reported).
+func (r *Run) syncApprovalLocked() bool {
+	q := r.s.cfg.Approvals
+	if r.t.Status != Reported && (r.t.Status != Paused || r.t.ResumeTo != Reported) {
+		q.Drop(r.t.ID)
+		return false
+	}
+	q.Ask(approve.KindMerge, r.t.ID, "", i18n.Sprintf("merge task %s (%s): %s", r.t.ID, r.t.Moon, firstLine(r.t.Prompt)))
+	return true
+}
+
+// readyLocked checks the task can be approved or rejected; a pause the
+// restart made ends here.
+func (r *Run) readyLocked() error {
+	r.syncPauseLocked()
+	if r.t.Status == Paused && r.t.ResumeTo == Reported {
+		st := r.s.cfg.Store.Moon(r.t.ID)
+		if p, _ := st.Paused(r.t.Moon); p.By == "restart" {
+			if _, err := st.Resume(r.t.Moon); err != nil {
+				return errors.New(i18n.Sprintf("can't resume %s: %v", r.t.ID, err))
+			}
+			r.syncPauseLocked()
+		}
+	}
+	switch r.t.Status {
+	case Reported:
+		return nil
+	case Paused:
+		return &Error{CodeInvalidTransition, i18n.Sprintf("task %s is paused; /resume it first", r.t.ID)}
+	}
+	return &Error{CodeInvalidTransition, i18n.Sprintf("task %s is %s; only a reported task can be approved or rejected", r.t.ID, r.t.Status)}
 }
 
 // forward passes the moon's events on until the supervisor stops. A turn
@@ -599,6 +729,26 @@ func commitMessage(id, reply, prompt string) string {
 		line = firstLine(prompt)
 	}
 	return fmt.Sprintf("task %s: %s", id, line)
+}
+
+func mergeMessage(t Task) string {
+	return fmt.Sprintf("Merge task %s (%s): %s", t.ID, t.Moon, firstLine(t.Prompt))
+}
+
+// conflictPrompt is the turn a conflicting merge sends the task.
+func conflictPrompt(id string, c *worktree.ConflictError) string {
+	return i18n.Sprintf("Merging this task's branch %s into %s conflicts in: %s. Nothing was merged. Merge %s into this branch (git merge %s), resolve the conflicts, and report again.",
+		worktree.TaskBranch(id), c.Into, strings.Join(c.Files, ", "), c.Into, c.Into)
+}
+
+func joinNotes(a, b string) string {
+	if a == "" {
+		return b
+	}
+	if b == "" {
+		return a
+	}
+	return a + "; " + b
 }
 
 func firstLine(s string) string {

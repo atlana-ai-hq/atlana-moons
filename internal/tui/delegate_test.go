@@ -15,14 +15,18 @@ import (
 // fakeTask is a running task: a moon that names its template.
 type fakeTask struct {
 	*fakeMoon
-	of     string
-	status *string
+	of      string
+	status  *string
+	pending bool
 }
 
-func newTask(id, of, status string) fakeTask { return fakeTask{newFake(id), of, &status} }
+func newTask(id, of, status string) fakeTask {
+	return fakeTask{fakeMoon: newFake(id), of: of, status: &status}
+}
 
 func (f fakeTask) TaskOf() string     { return f.of }
 func (f fakeTask) TaskStatus() string { return *f.status }
+func (f fakeTask) TaskPending() bool  { return f.pending }
 
 type fakeDelegator struct {
 	calls   [][2]string
@@ -60,6 +64,17 @@ func (d *fakeDelegator) Discard(_ context.Context, id string) error {
 }
 func (d *fakeDelegator) Resume(_ context.Context, id string) error {
 	d.done = append(d.done, "resume "+id)
+	return d.err
+}
+func (d *fakeDelegator) Approve(_ context.Context, id, note string) (TaskMerge, error) {
+	d.done = append(d.done, "approve "+id+" "+note)
+	if d.err != nil {
+		return TaskMerge{}, d.err
+	}
+	return TaskMerge{Into: "main", Commit: "abcdef1234567"}, nil
+}
+func (d *fakeDelegator) Reject(_ context.Context, id, text string) error {
+	d.done = append(d.done, "reject "+id+" "+text)
 	return d.err
 }
 
@@ -330,5 +345,89 @@ func TestCancelDiscardResume(t *testing.T) {
 	runAfter(m, cmd)
 	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "cancel it first") {
 		t.Errorf("chat %q", got)
+	}
+}
+
+// US-40: /approve and /reject answer a task's merge: the open chat's, or
+// the oldest waiting approval, group proposals included.
+func TestApproveAndRejectTasks(t *testing.T) {
+	a := newTask("t_aaaaaaaaaaaa", "moon-b-dev", "reported")
+	a.pending = true
+	d := &fakeDelegator{tasks: []Moon{a, newTask("t_bbbbbbbbbbbb", "moon-b-dev", "working")}}
+	m, _ := delegateModel(d)
+	run := func(line string) {
+		t.Helper()
+		m.ta.Reset()
+		typeText(m, line)
+		_, cmd := m.Update(press("enter"))
+		runAfter(m, cmd)
+	}
+	// Restored as waiting: /approve from another chat takes the oldest.
+	run("/approve ship it")
+	if got := strings.Join(d.done, ","); got != "approve t_aaaaaaaaaaaa ship it" {
+		t.Fatalf("done %q", got)
+	}
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "task t_aaaaaaaaaaaa is merged into main (abcdef1)") {
+		t.Errorf("chat %q", got)
+	}
+	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_aaaaaaaaaaaa", Moon: "moon-b-dev", Status: "approved"}})
+	// b reports: the report says how to answer.
+	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-b-dev", Status: "reported", Chat: "moon-a-ui", Pending: true,
+		Report: &TaskReport{Reply: "done"}}})
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "/approve merges it into your branch") {
+		t.Errorf("chat %q", got)
+	}
+	// /reject needs what to change; /edit is for proposals.
+	d.done = nil
+	run("/reject")
+	run("/edit")
+	got := entriesText(m.chats["moon-a-ui"])
+	if len(d.done) != 0 || !strings.Contains(got, "say what to change") || !strings.Contains(got, "/edit changes a group proposal") {
+		t.Errorf("done %v chat %q", d.done, got)
+	}
+	run("/reject smaller steps")
+	if strings.Join(d.done, ",") != "reject t_bbbbbbbbbbbb smaller steps" {
+		t.Errorf("done %v", d.done)
+	}
+	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-b-dev", Status: "working"}})
+	// Nothing waits.
+	d.done = nil
+	run("/approve")
+	if len(d.done) != 0 || !strings.Contains(entriesText(m.chats["moon-a-ui"]), "nothing to approve") {
+		t.Errorf("done %v", d.done)
+	}
+	// A refusal is shown and the task still waits.
+	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-b-dev", Status: "reported", Pending: true}})
+	d.err = errors.New("dirty_checkout: main has uncommitted changes; commit or stash them, then /approve again")
+	run("/approve")
+	if !strings.Contains(entriesText(m.chats["moon-a-ui"]), "commit or stash them") {
+		t.Error("refusal not shown")
+	}
+	if id, ok := m.mergeTarget(); !ok || id != "t_bbbbbbbbbbbb" {
+		t.Error("no longer waits")
+	}
+}
+
+// The open task's chat goes first; otherwise the oldest waiting approval,
+// a task's merge or a group proposal.
+func TestMergeTargetOrder(t *testing.T) {
+	d := &fakeDelegator{}
+	m, _ := delegateModel(d)
+	m.waitMerge("t_1")
+	m.askSeq++
+	m.props.queue = append(m.props.queue, pendingProposal{seq: m.askSeq})
+	m.waitMerge("t_2")
+	if id, ok := m.mergeTarget(); !ok || id != "t_1" {
+		t.Errorf("oldest: %s %v", id, ok)
+	}
+	m.dropMerge("t_1")
+	if _, ok := m.mergeTarget(); ok {
+		t.Error("the proposal is older")
+	}
+	m.chats["t_2"] = &chat{}
+	m.moons = append(m.moons, newTask("t_2", "moon-b-dev", "reported"))
+	m.SelectMoon("t_2")
+	if id, ok := m.mergeTarget(); !ok || id != "t_2" {
+		t.Errorf("open chat: %s %v", id, ok)
 	}
 }

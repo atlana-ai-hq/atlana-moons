@@ -12,8 +12,8 @@ import (
 )
 
 // Version is the wire protocol version. Both sides must speak the same one.
-// v2 (US-39) adds tasks.
-const Version = 2
+// v2 (US-39) adds tasks; v3 (US-40) approving and rejecting them.
+const Version = 3
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
 type Envelope struct {
@@ -58,6 +58,8 @@ const (
 	ReqTaskCancel      = "task_cancel"
 	ReqTaskDiscard     = "task_discard"
 	ReqTaskResume      = "task_resume"
+	ReqTaskApprove     = "task_approve"
+	ReqTaskReject      = "task_reject"
 )
 
 // Hello opens a connection.

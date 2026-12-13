@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"path/filepath"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -37,7 +38,8 @@ type appTasks struct {
 // newTasks starts the supervisor and brings back the project's tasks from
 // the last run, paused (US-39).
 func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string) *appTasks {
-	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts})
+	state := a.tasksDir().Dir
+	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: approve.New(state, nil)})
 	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, updates: make(chan tui.TaskUpdate, 1024)}
 	failed := sup.Restore(context.Background(), func(tk task.Task, spec moonspec.Moon) task.Template {
 		l := moonspec.Loaded{Moon: spec, Valid: true}
@@ -64,7 +66,7 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 // pump turns the supervisor's updates into the TUI's.
 func (t *appTasks) pump() {
 	for u := range t.sup.Updates() {
-		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed}
+		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending}
 		if u.Run != nil {
 			tu.Task = u.Run
 		}
@@ -96,6 +98,17 @@ func (t *appTasks) Cancel(ctx context.Context, id string) error { return t.sup.C
 
 // Discard implements tui.Delegator.
 func (t *appTasks) Discard(ctx context.Context, id string) error { return t.sup.Discard(ctx, id) }
+
+// Approve implements tui.Delegator.
+func (t *appTasks) Approve(ctx context.Context, id, note string) (tui.TaskMerge, error) {
+	m, err := t.sup.Approve(ctx, id, note)
+	return tui.TaskMerge{Into: m.Into, Commit: m.Commit, Note: m.Note}, err
+}
+
+// Reject implements tui.Delegator.
+func (t *appTasks) Reject(ctx context.Context, id, text string) error {
+	return t.sup.Reject(ctx, id, text)
+}
 
 // Resume implements tui.Delegator.
 func (t *appTasks) Resume(_ context.Context, id string) error { return t.sup.Resume(id) }

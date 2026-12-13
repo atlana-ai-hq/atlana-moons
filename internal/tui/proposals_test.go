@@ -114,7 +114,7 @@ func TestRejectOpensNothing(t *testing.T) {
 	}
 	command(m, "/reject")
 	command(m, "/approve")
-	if !strings.Contains(frame(m), "no group proposal is waiting") {
+	if !strings.Contains(frame(m), "nothing to approve") {
 		t.Errorf("empty queue:\n%s", frame(m))
 	}
 }

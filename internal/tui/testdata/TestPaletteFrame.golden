@@ -5,7 +5,7 @@
 │                        ││                                                    │
 │←/→ switch              ││                                                    │
 │ctrl+c quit             ││› /alerts [moon]  show the watcher's latest alerts  │
-│                        ││  /approve  open the group a moon proposed          │
+│                        ││  /approve [text]  merge a finished task, or open … │
 │                        ││  /budget <tokens>|end  raise the token budget (or… │
 │                        ││  /cancel [task]  cancel a task; its branch keeps … │
 │                        ││  /channel <#name>  open a channel                  │

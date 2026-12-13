@@ -193,10 +193,11 @@ type UsageReq struct {
 
 // TaskInfo is a task in a snapshot or a task message.
 type TaskInfo struct {
-	ID     string `json:"id"`
-	Of     string `json:"of"` // the template's name
-	Status string `json:"status"`
-	Chat   string `json:"chat,omitempty"`
+	ID      string `json:"id"`
+	Of      string `json:"of"` // the template's name
+	Status  string `json:"status"`
+	Chat    string `json:"chat,omitempty"`
+	Pending bool   `json:"pending,omitempty"` // its merge waits (US-40)
 	MoonInfo
 }
 
@@ -209,6 +210,7 @@ type TaskMsg struct {
 	Info    *TaskInfo       `json:"info,omitempty"` // set when the task is new to the client
 	Report  *tui.TaskReport `json:"report,omitempty"`
 	Removed bool            `json:"removed,omitempty"`
+	Pending bool            `json:"pending,omitempty"`
 }
 
 // DelegateReq starts a task (ReqDelegate); the result is a Delegated.
@@ -224,9 +226,11 @@ type Delegated struct {
 	Note string   `json:"note,omitempty"`
 }
 
-// TaskReq names a task (ReqTaskCancel, ReqTaskDiscard, ReqTaskResume).
+// TaskReq names a task (ReqTaskCancel, ReqTaskDiscard, ReqTaskResume,
+// ReqTaskApprove with a note, ReqTaskReject with what to change).
 type TaskReq struct {
 	Task string `json:"task"`
+	Text string `json:"text,omitempty"`
 }
 
 // taskInfo describes the task t.
@@ -240,6 +244,9 @@ func taskInfo(t tui.Moon) TaskInfo {
 	}
 	if c, ok := t.(interface{ TaskChat() string }); ok {
 		ti.Chat = c.TaskChat()
+	}
+	if p, ok := t.(interface{ TaskPending() bool }); ok {
+		ti.Pending = p.TaskPending()
 	}
 	return ti
 }

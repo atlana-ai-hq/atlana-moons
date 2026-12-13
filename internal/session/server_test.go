@@ -275,18 +275,18 @@ func TestVersionMismatch(t *testing.T) {
 	a, b := net.Pipe()
 	go r.srv.Serve(r.ctx, a)
 	c := newConn(b, maxServerLine)
-	go c.rw.Write([]byte(`{"v":3,"type":"hello","body":{"client":"x"}}` + "\n"))
+	go c.rw.Write([]byte(`{"v":4,"type":"hello","body":{"client":"x"}}` + "\n"))
 	e, err := c.read()
-	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v2, the other v3") {
+	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v3, the other v4") {
 		t.Errorf("%+v %v", e, err)
 	}
-	// An attach from before tasks (v1) is refused with the version message.
+	// An attach from before approvals (v2) is refused with the version message.
 	a, b = net.Pipe()
 	go r.srv.Serve(r.ctx, a)
 	c = newConn(b, maxServerLine)
-	go c.rw.Write([]byte(`{"v":1,"type":"hello","body":{"client":"old"}}` + "\n"))
+	go c.rw.Write([]byte(`{"v":2,"type":"hello","body":{"client":"old"}}` + "\n"))
 	e, err = c.read()
-	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v2, the other v1; upgrade moons on the other side") {
+	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v3, the other v2; upgrade moons on the other side") {
 		t.Errorf("%+v %v", e, err)
 	}
 }

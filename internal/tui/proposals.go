@@ -14,8 +14,9 @@ import (
 
 // pendingProposal is a proposal waiting for the user, and its channel.
 type pendingProposal struct {
-	ch string
-	p  bus.Proposal
+	ch  string
+	p   bus.Proposal
+	seq int // its place among every waiting approval (US-40)
 }
 
 type proposals struct {
@@ -25,10 +26,14 @@ type proposals struct {
 }
 
 func init() {
-	commandInfos["approve"] = commandInfo{"open the group a moon proposed", nil}
+	commandInfos["approve"] = commandInfo{"merge a finished task, or open the group a moon proposed", []ArgSpec{{"note", ArgText, true}}}
 	commandInfos["edit"] = commandInfo{"change a proposed group before opening it", nil}
-	commandInfos["reject"] = commandInfo{"turn down a proposed group", nil}
-	registerCommand("approve", "/approve", func(m *Model, args []string) error {
+	commandInfos["reject"] = commandInfo{"send a finished task back with what to change, or turn down a proposed group", []ArgSpec{{"text", ArgText, true}}}
+	registerCommand("approve", "/approve [text]", func(m *Model, args []string) error {
+		if id, ok := m.mergeTarget(); ok {
+			m.approveTask(id, strings.Join(args, " "))
+			return nil
+		}
 		pp, err := m.nextProposal(args)
 		if err != nil {
 			return err
@@ -45,7 +50,10 @@ func init() {
 		m.selectGroup(info.ID)
 		return nil
 	})
-	registerCommand("reject", "/reject", func(m *Model, args []string) error {
+	registerCommand("reject", "/reject [text]", func(m *Model, args []string) error {
+		if id, ok := m.mergeTarget(); ok {
+			return m.rejectTask(id, strings.Join(args, " "))
+		}
 		pp, err := m.nextProposal(args)
 		if err != nil {
 			return err
@@ -54,6 +62,9 @@ func init() {
 		return nil
 	})
 	registerCommand("edit", "/edit", func(m *Model, args []string) error {
+		if _, ok := m.mergeTarget(); ok {
+			return i18n.New("/edit changes a group proposal; to change a task's work, /reject it with what to change")
+		}
 		pp, err := m.nextProposal(args)
 		if err != nil {
 			return err
@@ -71,11 +82,11 @@ func init() {
 
 // nextProposal is the oldest proposal waiting for an answer.
 func (m *Model) nextProposal(args []string) (pendingProposal, error) {
-	if len(args) > 0 {
-		return pendingProposal{}, usageErr(commands["approve"])
-	}
 	if len(m.props.queue) == 0 {
-		return pendingProposal{}, i18n.New("no group proposal is waiting")
+		return pendingProposal{}, i18n.New("nothing to approve")
+	}
+	if len(args) > 0 {
+		return pendingProposal{}, i18n.New("a group proposal takes no text: /approve, /edit or /reject")
 	}
 	return m.props.queue[0], nil
 }
@@ -120,7 +131,8 @@ func (m *Model) onProposal(ch string, msg bus.ChannelMsg, live bool) {
 			return
 		}
 	}
-	m.props.queue = append(m.props.queue, pendingProposal{ch: ch, p: *p})
+	m.askSeq++
+	m.props.queue = append(m.props.queue, pendingProposal{ch: ch, p: *p, seq: m.askSeq})
 	if live && len(m.props.queue) == 1 {
 		m.askNextProposal()
 	}
