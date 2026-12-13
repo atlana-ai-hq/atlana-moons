@@ -140,26 +140,9 @@ A stream can start once the streams it depends on are done: its task was approve
 
 Workers that got a worktree with `roles assign` (before v0.3.0) keep it until `roles done` or `roles release`, and their streams aren't started twice.
 
-### Check and merge a finished stream
+### Finish a stream
 
-> **Deprecated:** `roles integrate` and the `moons/integrate` branch go away in the release after v0.3.0. Accept work by approving a task instead: `/approve` in the app, or `moons tasks approve <id>` (see [Delegate a task](#delegate-a-task)).
-
-When a worker has committed its work, the orchestrator's model can compare it with the plan's spec:
-
-```bash
-moons roles integrate moon-a-ui   # check the stream, then merge it on moons/integrate
-git diff HEAD...moons/integrate   # review it
-git merge moons/integrate         # when you're happy with it
-```
-
-moons first merges the stream with the finished work, without touching your files, and reads the spec files the plan links for that stream (its `**Spec:**` lines, or the story's `## Spec` list). The orchestrator's model then answers pass or fail for each file. If all pass, the merge goes on the local branch `moons/integrate`, the worker is free, and new worktrees start from that branch plus your own commits. Nothing is ever pushed.
-
-Anything else is a fail: a conflict, a missing spec, an unclear answer, a known secret in the changes, or more than 200 KB to read. Then no branch changes, the worker keeps the stream, and `moons roles status` shows why. Fix it and run the command again, or merge the branch yourself and use `roles done`.
-
-- **A pass is a second opinion, not proof.** The model can be wrong, and it doesn't run your tests. Run them on `moons/integrate` before you merge it.
-- Each check costs tokens (see `moons usage`) and sends the changes and the spec files to the orchestrator's provider.
-- It needs git 2.38 or newer. Run it with your usual branch checked out, because that branch is merged in too.
-- If you squash `moons/integrate` into your branch, delete it afterwards with `git branch -D moons/integrate`.
+A stream's task is merged when you approve it (`/approve`, or `moons tasks approve <id>`), and that finishes the stream. `roles integrate` and its `moons/integrate` branch were removed in v0.4.0. A worker with a worktree from before v0.3.0 finishes with `roles done` once its branch is merged into yours. A stream an older moons already put on `moons/integrate` counts as merged too; delete that branch once you've merged it (`git branch -D moons/integrate`).
 
 ### Let a watcher stop leaks
 

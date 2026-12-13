@@ -46,7 +46,6 @@ type Job struct {
 	Branch    string   `json:"branch,omitempty"`
 	Path      string   `json:"path,omitempty"`
 	Task      string   `json:"task_id,omitempty"` // the stream's task (US-47)
-	Report    *Report  `json:"report,omitempty"`  // the last check, of an assigned job (US-29)
 }
 
 // Engine works on the project at Root.
@@ -153,7 +152,6 @@ func (e *Engine) Jobs(p *plan.Plan) ([]Job, error) {
 	}
 	var out []Job
 	assign := func(j *Job, t worktree.Assignment) {
-		j.Report = e.LastReport(t.StreamID)
 		j.Status, j.Worker, j.Worktree, j.Branch, j.Path = Assigned, t.Moon, t.ID, t.Branch, t.Path
 	}
 	if p != nil {
