@@ -7,6 +7,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/termtext"
 	"github.com/atlana-ai-hq/atlana-moons/internal/watch"
 )
@@ -21,6 +22,9 @@ func (a *App) pause(args []string, resume bool) int {
 			a.errorf(i18n.T("usage: moons pause <moon>"))
 		}
 		return ExitInvalid
+	}
+	if task.ValidID(args[0]) {
+		return a.pauseTask(args[0], resume)
 	}
 	res, ok := a.load(a.roots(""))
 	if !ok {
@@ -53,6 +57,41 @@ func (a *App) pause(args []string, resume bool) int {
 	}
 	a.errorf(i18n.Sprintf("no moon named %s", args[0]))
 	return ExitError
+}
+
+// pauseTask pauses or resumes a delegated task (US-38). Only its pause.json
+// changes: the running app sees it on the task's next turn.
+func (a *App) pauseTask(id string, resume bool) int {
+	tasks := a.tasksDir()
+	t, err := tasks.Load(id)
+	if err != nil {
+		a.errorf(err.Error())
+		return ExitError
+	}
+	st := tasks.Moon(id)
+	if !resume {
+		if t.Ended() {
+			a.errorf(i18n.Sprintf("task %s is %s", id, t.Status))
+			return ExitError
+		}
+		if err := st.Pause(t.Moon, store.Pause{By: "user", TS: time.Now().UTC()}); err != nil {
+			a.errorf(i18n.Sprintf("can't pause %s: %v", id, err))
+			return ExitError
+		}
+		fmt.Fprintln(a.Stdout, i18n.Sprintf("%s is paused; run `moons resume %s` to let it go on", id, id))
+		return ExitOK
+	}
+	was, err := st.Resume(t.Moon)
+	if err != nil {
+		a.errorf(i18n.Sprintf("can't resume %s: %v", id, err))
+		return ExitError
+	}
+	if was {
+		fmt.Fprintln(a.Stdout, i18n.Sprintf("%s can go on; send it a message", id))
+	} else {
+		fmt.Fprintln(a.Stdout, i18n.Sprintf("%s isn't paused", id))
+	}
+	return ExitOK
 }
 
 // alertsDir is the state folder the watcher's alerts go to: the first valid
