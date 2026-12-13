@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/goal"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 )
@@ -43,6 +44,34 @@ func tasksApp(t *testing.T) (*App, *bytes.Buffer, *bytes.Buffer, []task.Task) {
 		t.Fatal(err)
 	}
 	return a, &out, &errb, ts
+}
+
+// US-49: show gives a goal's task its goal's tokens and budget.
+func TestTaskShowGoalBudget(t *testing.T) {
+	a, out, _, _ := tasksApp(t)
+	g := goal.Goal{ID: goal.NewID(), Orchestrator: "moon-lead", Status: goal.Stopped, StopReason: goal.StopBudget, Budget: 200000, Spent: map[string]int{"t_a": 150000, "t_b": 60000}}
+	if err := a.goalsDir().Save(g); err != nil {
+		t.Fatal(err)
+	}
+	tk, _ := task.New("moon-dev", "step one", task.Parent{Kind: "goal", ID: g.ID}, time.Now())
+	if err := a.tasksDir().Save(tk); err != nil {
+		t.Fatal(err)
+	}
+	a.Run([]string{"tasks", "show", tk.ID})
+	if !strings.Contains(out.String(), g.ID+": 210k of 200k tokens; stopped at its budget") {
+		t.Errorf("show:\n%s", out)
+	}
+	for _, c := range []struct {
+		g    goal.Goal
+		want string
+	}{
+		{goal.Goal{ID: "g_1", Budget: 1500000, Spent: map[string]int{"t": 1000}}, "g_1: 1k of 1.5M tokens"},
+		{goal.Goal{ID: "g_2", Spent: map[string]int{"t": 900}}, "g_2: 900 tokens, no budget"},
+	} {
+		if got := goalTokens(c.g); got != c.want {
+			t.Errorf("%q", got)
+		}
+	}
 }
 
 func TestTasksList(t *testing.T) {

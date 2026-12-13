@@ -10,6 +10,8 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### New
 
+- Limits on delegated work (US-49). `tasks.max_running` in `moons.yaml` caps the tasks working at once; past it, `/delegate` and the orchestrator get `too_many_tasks` and `/distribute` starts up to the cap. A goal can have a token budget, from `/goal --budget 200k <text>` or `tasks.goal_budget`: when its tasks have used it, the goal stops, a running task finishes its turn, and `/resume <goal id> --budget 400k` gives it more.
+
 - Help with conflicts between parallel tasks (US-50). A report says which other open task changes the same files, and which to approve first. A conflict prompt says what the task that last changed each file was for. After two conflicts, `/resolve [task] [@moon]` or `moons tasks resolve <id>` starts a task on both sides merged with the conflicts in place; approving it merges both. `--auto-approve` never merges a resolver.
 
 ### Fixed

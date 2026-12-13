@@ -487,7 +487,17 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return nil, g.Resume(r.ID)
+		return nil, g.Resume(r.ID, r.Budget)
+	case ReqGoalBudget:
+		r, err := decode[GoalBudgetReq](e)
+		if err != nil {
+			return nil, err
+		}
+		g, err := s.goals()
+		if err != nil {
+			return nil, err
+		}
+		return nil, g.SetBudget(r.Tokens)
 	case ReqTaskCancel, ReqTaskDiscard, ReqTaskResume, ReqTaskApprove, ReqTaskReject:
 		r, err := decode[TaskReq](e)
 		if err != nil {

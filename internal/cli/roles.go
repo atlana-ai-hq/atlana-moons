@@ -13,6 +13,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchestrator"
 	"github.com/atlana-ai-hq/atlana-moons/internal/plan"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/worktree"
 )
 
@@ -180,7 +181,11 @@ func pendingText(jobs []orchestrator.Job) string {
 				fmt.Fprintln(&b, i18n.Sprintf("stream %s failed its check on %s: %s", j.ID, j.Report.CheckedAt.Local().Format("2006-01-02 15:04"), j.Report.Reason))
 			}
 		case orchestrator.Queued:
-			fmt.Fprintln(&b, i18n.Sprintf("stream %s is ready and waits for a free worker (no_free_worker)", j.ID))
+			if j.Reason == task.CodeTooManyTasks {
+				fmt.Fprintln(&b, i18n.Sprintf("stream %s is ready and waits for a working task to report (tasks.max_running)", j.ID))
+			} else {
+				fmt.Fprintln(&b, i18n.Sprintf("stream %s is ready and waits for a free worker (no_free_worker)", j.ID))
+			}
 		case orchestrator.Waiting:
 			fmt.Fprintln(&b, i18n.Sprintf("stream %s waits for %s", j.ID, strings.Join(j.WaitsFor, ", ")))
 		case orchestrator.Blocked:

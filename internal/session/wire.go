@@ -273,7 +273,13 @@ type TaskResolveReq struct {
 }
 
 type GoalResumeReq struct {
-	ID string `json:"id"`
+	ID     string `json:"id"`
+	Budget int    `json:"budget,omitempty"` // US-49: the new token budget
+}
+
+// GoalBudgetReq is /goal --budget: the next goal's token budget (US-49).
+type GoalBudgetReq struct {
+	Tokens int `json:"tokens"`
 }
 
 // taskInfo describes the task t.

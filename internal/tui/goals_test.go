@@ -21,10 +21,17 @@ type fakeGoals struct {
 	answers []string
 	steps   []PlanStep
 	resumed []string
+	budgets []int // SetBudget's, then Resume's
 }
 
-func (g *fakeGoals) Resume(id string) error {
+func (g *fakeGoals) Resume(id string, budget int) error {
 	g.resumed = append(g.resumed, id)
+	g.budgets = append(g.budgets, budget)
+	return nil
+}
+
+func (g *fakeGoals) SetBudget(tokens int) error {
+	g.budgets = append(g.budgets, tokens)
 	return nil
 }
 
@@ -258,6 +265,43 @@ func TestResumeGoal(t *testing.T) {
 	run("/resume g_0123456789ab")
 	if strings.Join(g.resumed, ",") != "g_0123456789ab" || !strings.Contains(entriesText(m.chats["moon-dev"]), "goal g_0123456789ab goes on") {
 		t.Errorf("resumed %v", g.resumed)
+	}
+	// US-49: a higher budget goes with it.
+	run("/resume g_0123456789ab --budget 400k")
+	if len(g.budgets) != 2 || g.budgets[0] != 0 || g.budgets[1] != 400000 {
+		t.Errorf("budgets %v", g.budgets)
+	}
+	run("/resume g_0123456789ab --budget lots")
+	run("/resume g_0123456789ab extra")
+	if got := entriesText(m.chats["moon-dev"]); len(g.resumed) != 2 || !strings.Contains(got, `"lots" isn't a token count`) || !strings.Contains(got, "usage: /resume g_… [--budget <tokens>]") {
+		t.Errorf("resumed %v, chat %q", g.resumed, got)
+	}
+}
+
+// US-49: /goal --budget sets the next goal's budget before the text goes
+// to the orchestrator; a plain /goal sets 0, the project's default.
+func TestGoalBudget(t *testing.T) {
+	g := &fakeGoals{name: "moon-lead"}
+	m, lead, run := goalsModel(g, nil)
+	run("/goal --budget 200k add a login page")
+	run("/goal --budget=1.5M and a signup page")
+	run("/goal no budget")
+	if len(lead.sent) != 3 || lead.sent[0] != "add a login page" || lead.sent[1] != "and a signup page" {
+		t.Errorf("sent %v", lead.sent)
+	}
+	if len(g.budgets) != 3 || g.budgets[0] != 200000 || g.budgets[1] != 1500000 || g.budgets[2] != 0 {
+		t.Errorf("budgets %v", g.budgets)
+	}
+	// No text: /goal asks for it, and the budget goes after the answer.
+	run("/goal --budget 300k")
+	run("add tests")
+	if len(lead.sent) != 4 || lead.sent[3] != "add tests" || g.budgets[3] != 300000 {
+		t.Errorf("asked: sent %q budgets %v", lead.sent, g.budgets)
+	}
+	run("/goal tiny --budget 10")
+	run("/goal tiny --budget")
+	if got := entriesText(m.chats["moon-lead"]); len(lead.sent) != 4 || !strings.Contains(got, "--budget needs a token count") || !strings.Contains(got, `"10" isn't a token count`) {
+		t.Errorf("sent %q, chat %q", lead.sent, got)
 	}
 }
 

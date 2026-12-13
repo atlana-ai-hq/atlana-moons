@@ -19,12 +19,21 @@ type fakeGoals struct {
 	answers []string
 	steps   []tui.PlanStep
 	resumed []string
+	budgets []int // SetBudget's, then Resume's
 }
 
-func (g *fakeGoals) Resume(id string) error {
+func (g *fakeGoals) Resume(id string, budget int) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.resumed = append(g.resumed, id)
+	g.budgets = append(g.budgets, budget)
+	return nil
+}
+
+func (g *fakeGoals) SetBudget(tokens int) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.budgets = append(g.budgets, tokens)
 	return nil
 }
 
@@ -91,12 +100,19 @@ func TestGoalsOverTheWire(t *testing.T) {
 	if err := g.Answer(context.Background(), "ap_3", tui.PlanRest, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.Resume("g_0123456789ab"); err != nil {
+	// US-49: the budget crosses with /goal and /resume.
+	if err := g.SetBudget(200000); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Resume("g_0123456789ab", 400000); err != nil {
 		t.Fatal(err)
 	}
 	fg.mu.Lock()
 	if fg.answers[1] != "rest ap_3 " || len(fg.resumed) != 1 || fg.resumed[0] != "g_0123456789ab" {
 		t.Errorf("answers %v resumed %v", fg.answers, fg.resumed)
+	}
+	if len(fg.budgets) != 2 || fg.budgets[0] != 200000 || fg.budgets[1] != 400000 {
+		t.Errorf("budgets %v", fg.budgets)
 	}
 	fg.mu.Unlock()
 	// US-44: a proposed moon crosses with its proposal.

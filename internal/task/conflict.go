@@ -140,6 +140,11 @@ func (s *Supervisor) Resolve(ctx context.Context, id string, tpl Template) (*Run
 			return nil, &Error{CodeNotResolvable, i18n.Sprintf("task %s already resolves %s", t.ID, id)}
 		}
 	}
+	unlock, err := s.capped(tpl) // a resolver counts toward tasks.max_running (US-49)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	t, err := New(tpl.Spec.Name, i18n.Sprintf("Resolve the merge conflict of task %s.", id), Parent{Kind: "user", Chat: ot.Parent.Chat}, s.cfg.Now())
 	if err != nil {
 		return nil, err

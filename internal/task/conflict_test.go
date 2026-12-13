@@ -71,7 +71,23 @@ func TestConflictHelp(t *testing.T) {
 		t.Errorf("conflicts %d", got.Conflicts)
 	}
 
-	c, err := f.sup.Resolve(ctx, b.Name(), f.tpl(template()))
+	// US-49: a resolver counts toward tasks.max_running.
+	capped := f.tpl(template())
+	capped.MaxRunning = 1
+	f.drv.gate = make(chan struct{})
+	busy, err := f.sup.Start(ctx, f.tpl(template()), "busy", User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drain(busy)
+	if _, err := f.sup.Resolve(ctx, b.Name(), capped); codeOf(err) != CodeTooManyTasks {
+		t.Errorf("resolve past the cap: %v", err)
+	}
+	close(f.drv.gate)
+	nextUpdate(t, f.sup, busy.Name(), func(u Update) bool { return u.Report != nil })
+	f.drv.gate = nil
+
+	c, err := f.sup.Resolve(ctx, b.Name(), capped)
 	if err != nil {
 		t.Fatal(err)
 	}
