@@ -25,6 +25,7 @@ type Server struct {
 
 	mu      sync.Mutex
 	clients map[*conn]bool
+	tasks   map[string]tui.Moon // delegated tasks by id (US-39)
 	pending map[string]*pending // approvals not answered yet, by id
 	seq     int
 }
@@ -39,9 +40,16 @@ func (s *Server) Start(ctx context.Context) {
 	s.mu.Lock()
 	s.clients = map[*conn]bool{}
 	s.pending = map[string]*pending{}
+	s.tasks = map[string]tui.Moon{}
 	s.mu.Unlock()
 	for _, m := range s.Sess.MoonList {
 		go s.pumpMoon(ctx, m)
+	}
+	if d := s.Sess.Tasks; d != nil {
+		for _, t := range d.Tasks() {
+			s.addTask(ctx, t)
+		}
+		go s.pumpTasks(ctx, d)
 	}
 	if g := s.Sess.GroupManager; g != nil {
 		go func() {
@@ -126,6 +134,53 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 	}
 }
 
+// addTask follows task t's events; it reports false when it already does.
+func (s *Server) addTask(ctx context.Context, t tui.Moon) bool {
+	s.mu.Lock()
+	_, known := s.tasks[t.Name()]
+	if !known {
+		s.tasks[t.Name()] = t
+	}
+	s.mu.Unlock()
+	if !known {
+		go s.pumpMoon(ctx, t)
+	}
+	return !known
+}
+
+// pumpTasks sends every task change to every client.
+func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
+	for {
+		select {
+		case u, ok := <-d.Updates():
+			if !ok {
+				return
+			}
+			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed}
+			if u.Task != nil {
+				s.addTask(ctx, u.Task)
+				info := taskInfo(u.Task)
+				msg.Info = &info
+			}
+			if u.Removed {
+				s.mu.Lock()
+				delete(s.tasks, u.ID)
+				s.mu.Unlock()
+			}
+			s.broadcast(TypeTask, msg)
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+func (s *Server) delegator() (tui.Delegator, error) {
+	if s.Sess.Tasks == nil {
+		return nil, i18n.New("tasks aren't available in this session")
+	}
+	return s.Sess.Tasks, nil
+}
+
 func (s *Server) register(a Approval, decide func(bool)) {
 	s.mu.Lock()
 	s.pending[a.ID] = &pending{approval: a, decide: decide}
@@ -208,6 +263,12 @@ func (s *Server) snapshot() Snapshot {
 	snap.Channels = s.channels()
 	if g := s.Sess.GroupManager; g != nil {
 		snap.Groups = append(snap.Groups, g.List()...)
+	}
+	snap.Tasks = []TaskInfo{}
+	if d := s.Sess.Tasks; d != nil {
+		for _, t := range d.Tasks() {
+			snap.Tasks = append(snap.Tasks, taskInfo(t))
+		}
 	}
 	s.mu.Lock()
 	for _, p := range s.pending {
@@ -295,6 +356,12 @@ func (s *Server) moon(name string) (tui.Moon, error) {
 			return m, nil
 		}
 	}
+	s.mu.Lock()
+	t, ok := s.tasks[name]
+	s.mu.Unlock()
+	if ok {
+		return t, nil
+	}
 	return nil, i18n.Errorf("there is no moon %q", name)
 }
 
@@ -334,6 +401,37 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, err
 		}
 		return s.answer(r), nil
+	case ReqDelegate:
+		r, err := decode[DelegateReq](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		t, note, err := d.Delegate(ctx, r.Moon, r.Prompt, r.Chat)
+		if err != nil {
+			return nil, err
+		}
+		s.addTask(ctx, t)
+		return Delegated{Task: taskInfo(t), Note: note}, nil
+	case ReqTaskCancel, ReqTaskDiscard, ReqTaskResume:
+		r, err := decode[TaskReq](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		switch e.Type {
+		case ReqTaskCancel:
+			return nil, d.Cancel(ctx, r.Task)
+		case ReqTaskDiscard:
+			return nil, d.Discard(ctx, r.Task)
+		}
+		return nil, d.Resume(ctx, r.Task)
 	case ReqUsage:
 		r, err := decode[UsageReq](e)
 		if err != nil {

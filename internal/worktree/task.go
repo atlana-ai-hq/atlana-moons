@@ -239,3 +239,43 @@ func (m *Manager) CommitTask(ctx context.Context, a Assignment, msg string) (str
 	}
 	return m.git(ctx, a.Path, "rev-parse", "HEAD")
 }
+
+// FilesOf lists the files commit sha changed, in a's worktree.
+func (m *Manager) FilesOf(ctx context.Context, a Assignment, sha string) ([]string, error) {
+	out, err := m.git(ctx, a.Path, "show", "--name-only", "--format=", sha)
+	if err != nil || out == "" {
+		return nil, err
+	}
+	return strings.Split(out, "\n"), nil
+}
+
+// DiscardTask deletes task id's worktree, uncommitted work included, and
+// its branch (US-39 /discard). A task without a worktree only loses its
+// branch.
+func (m *Manager) DiscardTask(ctx context.Context, id string) error {
+	if !taskRe.MatchString(id) {
+		return &Error{CodeRemoveFailed, i18n.Sprintf("invalid task id %q", id)}
+	}
+	if a, ok := m.findTask(id); ok {
+		listed, err := m.listed(ctx, a)
+		if err != nil {
+			return wrap(CodeRemoveFailed, err)
+		}
+		if listed {
+			if _, err := m.git(ctx, m.Root, "worktree", "remove", "--force", a.Path); err != nil {
+				return wrap(CodeRemoveFailed, err)
+			}
+		}
+		a.Status = Removed
+		if err := m.save(a); err != nil {
+			return wrap(CodeRemoveFailed, err)
+		}
+	}
+	branch := "refs/heads/" + TaskBranch(id)
+	if _, err := m.git(ctx, m.Root, "show-ref", "--verify", "--quiet", branch); err == nil {
+		if _, err := m.git(ctx, m.Root, "branch", "-D", TaskBranch(id)); err != nil {
+			return wrap(CodeRemoveFailed, err)
+		}
+	}
+	return nil
+}

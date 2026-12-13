@@ -1,0 +1,20 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││· task t_bbbbbbbbbbbb (moon-b-dev) reported:        │
+│○ moon-a-ui             ││Added the toggle.                                   │
+│  claude                ││commit abcdef1 on moons/task-t_bbbbbbbbbbbb · 2     │
+│  ⏸ t_aaaaaaaaaaaa      ││files: settings.go, settings_test.go                │
+│    task · paused       ││                                                    │
+│○ moon-b-dev            ││                                                    │
+│  claude                ││                                                    │
+│  ✓ t_bbbbbbbbbbbb      ││                                                    │
+│    task · reported     ││                                                    │
+│                        ││                                                    │
+│←/→ switch              ││                                                    │
+│ctrl+c quit             ││                                                    │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ moon-a-ui · claude · idle · tokens 120 in / 34 out                             

@@ -33,11 +33,29 @@ type Config struct {
 }
 
 // Supervisor runs delegated tasks: one goroutine per task, around its own
-// moon.Moon (US-38).
+// moon.Moon (US-38). It tells what happens to them on Updates (US-39).
 type Supervisor struct {
-	cfg  Config
-	mu   sync.Mutex
-	runs map[string]*Run
+	cfg     Config
+	mu      sync.Mutex
+	runs    map[string]*Run
+	updates chan Update
+}
+
+// Update is a change to a task, for the TUI and attached clients.
+type Update struct {
+	Task    Task    // the record after the change
+	Run     *Run    // the task's run: always set, except when Removed
+	Report  *Report // set when a turn ended (or failed)
+	Removed bool    // the task was discarded
+}
+
+// Report is what a task tells the chat that delegated it when a turn ends.
+type Report struct {
+	Reply  string   `json:"reply,omitempty"`
+	Commit string   `json:"commit,omitempty"` // "" when the turn changed nothing
+	Files  []string `json:"files,omitempty"`  // what the commit changed
+	Err    string   `json:"err,omitempty"`    // why the turn failed
+	Note   string   `json:"note,omitempty"`   // why nothing was committed (a secret, git)
 }
 
 // NewSupervisor returns a supervisor with no task running.
@@ -45,7 +63,17 @@ func NewSupervisor(cfg Config) *Supervisor {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Supervisor{cfg: cfg, runs: map[string]*Run{}}
+	return &Supervisor{cfg: cfg, runs: map[string]*Run{}, updates: make(chan Update, 1024)}
+}
+
+// Updates tells every change to a task. One reader takes them.
+func (s *Supervisor) Updates() <-chan Update { return s.updates }
+
+func (s *Supervisor) tell(u Update) {
+	select {
+	case s.updates <- u:
+	default: // nobody reads: the task's record still has it
+	}
 }
 
 // Template is the moon a task is an instance of.
@@ -67,49 +95,110 @@ func ChangesFiles(spec moonspec.Moon) bool {
 }
 
 // Start makes a task of tpl on prompt: a new branch and worktree from HEAD,
-// a store of its own, and a moon that starts on the prompt.
+// a store of its own with a copy of the template, and a moon that starts on
+// the prompt.
 func (s *Supervisor) Start(ctx context.Context, tpl Template, prompt string, parent Parent) (*Run, error) {
-	spec := tpl.Spec
-	t, err := New(spec.Name, prompt, parent, s.cfg.Now())
+	t, err := New(tpl.Spec.Name, prompt, parent, s.cfg.Now())
 	if err != nil {
 		return nil, err
 	}
-	tree, err := s.cfg.Trees.AddTask(ctx, spec.Name, t.ID)
+	tree, err := s.cfg.Trees.AddTask(ctx, tpl.Spec.Name, t.ID)
 	if err != nil {
 		return nil, err
 	}
 	t.Base = tree.Base
-	r := &Run{s: s, tree: tree, t: t, out: make(chan moon.Event, 256), stop: make(chan struct{})}
 	undo := func(err error) (*Run, error) {
-		_, _ = s.cfg.Trees.RemoveTask(context.WithoutCancel(ctx), t.ID)
+		_ = s.cfg.Trees.DiscardTask(context.WithoutCancel(ctx), t.ID)
+		_ = s.cfg.Store.Remove(t.ID)
 		return nil, err
 	}
 	if err := s.cfg.Store.Save(t); err != nil {
 		return undo(err)
 	}
+	if err := s.cfg.Store.SaveSpec(t.ID, tpl.Spec); err != nil {
+		return undo(err)
+	}
+	r, err := s.launch(t, tree, tpl)
+	if err != nil {
+		return undo(err)
+	}
+	if err := r.mo.Send(ctx, prompt); err != nil {
+		r.note(err.Error())
+	}
+	return r, nil
+}
+
+// launch builds a task's moon and starts its goroutine.
+func (s *Supervisor) launch(t Task, tree worktree.Assignment, tpl Template) (*Run, error) {
+	r := &Run{s: s, tree: tree, t: t, out: make(chan moon.Event, 256), stop: make(chan struct{})}
 	mcfg := moon.Config{
-		Spec: spec, Store: s.cfg.Store.Moon(t.ID), Now: s.cfg.Now, Task: true, Label: t.ID, Alerts: s.cfg.Alerts,
+		Spec: tpl.Spec, Store: s.cfg.Store.Moon(t.ID), Now: s.cfg.Now, Task: true, Label: t.ID, Alerts: s.cfg.Alerts,
 		Worktree: func(context.Context) (moon.Worktree, error) {
+			if tree.Dir == "" {
+				return moon.Worktree{}, errors.New(i18n.Sprintf("the worktree of task %s isn't there", t.ID))
+			}
 			return moon.Worktree{Dir: tree.Dir, Branch: tree.Branch}, nil
 		},
 		AfterTurn: func(_, reply string) error { return r.afterTurn(reply) },
 	}
+	var err error
 	if tpl.Build != nil {
 		if mcfg, err = tpl.Build(tree.Dir, mcfg); err != nil {
-			return undo(err)
+			return nil, err
 		}
 	}
 	if r.mo, err = moon.New(mcfg); err != nil {
-		return undo(err)
+		return nil, err
 	}
 	s.mu.Lock()
 	s.runs[t.ID] = r
 	s.mu.Unlock()
 	go r.forward()
-	if err := r.mo.Send(ctx, prompt); err != nil {
-		r.note(err.Error())
-	}
+	s.tell(Update{Task: r.Task(), Run: r})
 	return r, nil
+}
+
+// Restore brings back the project's tasks after a restart (US-39): their
+// chats come back, and a task that was working or reported comes back
+// paused, since its CLI process stopped with the app. tpl gives each task's
+// moon its driver and gates; its Spec is replaced by the copy the task
+// kept. Approved tasks are done and stay out. It returns the tasks it
+// couldn't bring back, with why.
+func (s *Supervisor) Restore(ctx context.Context, tpl func(Task, moonspec.Moon) Template) map[string]error {
+	failed := map[string]error{}
+	for _, t := range s.cfg.Store.List() {
+		if _, ok := s.Get(t.ID); ok || t.Status == Approved {
+			continue
+		}
+		spec, err := s.cfg.Store.LoadSpec(t.ID)
+		if err != nil {
+			failed[t.ID] = err
+			continue
+		}
+		now := s.cfg.Now()
+		tree, ok, err := s.cfg.Trees.TaskTree(ctx, t.ID)
+		switch {
+		case (!ok || err != nil) && !t.Ended():
+			// Without its worktree the task has nowhere to work.
+			t.Status, t.ResumeTo, t.UpdatedAt = Failed, "", now.UTC()
+		case t.Status == Working || t.Status == Reported:
+			_ = t.To(Paused, now)
+			_ = s.cfg.Store.Moon(t.ID).Pause(t.Moon, store.Pause{By: "restart", Reason: i18n.T("moons restarted"), TS: now.UTC()})
+		}
+		if !ok {
+			tree = worktree.Assignment{}
+		}
+		if err := s.cfg.Store.Save(t); err != nil {
+			failed[t.ID] = err
+			continue
+		}
+		p := tpl(t, spec)
+		p.Spec = spec
+		if _, err := s.launch(t, tree, p); err != nil {
+			failed[t.ID] = err
+		}
+	}
+	return failed
 }
 
 // Get returns the running task id.
@@ -120,7 +209,7 @@ func (s *Supervisor) Get(id string) (*Run, bool) {
 	return r, ok
 }
 
-// Runs returns the tasks started in this run of the app, oldest first.
+// Runs returns the tasks of this run of the app, oldest first.
 func (s *Supervisor) Runs() []*Run {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -137,14 +226,68 @@ func (s *Supervisor) Runs() []*Run {
 	return out
 }
 
+func (s *Supervisor) run(id string) (*Run, error) {
+	r, ok := s.Get(id)
+	if !ok {
+		return nil, &Error{CodeUnknownTask, i18n.Sprintf("no running task %s", id)}
+	}
+	return r, nil
+}
+
 // Cancel ends task id: it stops its turn, commits what it changed as `wip`
 // so the branch keeps it (unless a secret is in it), and keeps the branch.
 func (s *Supervisor) Cancel(ctx context.Context, id string) error {
-	r, ok := s.Get(id)
-	if !ok {
-		return &Error{CodeUnknownTask, i18n.Sprintf("no running task %s", id)}
+	r, err := s.run(id)
+	if err != nil {
+		return err
 	}
 	return r.cancel(ctx)
+}
+
+// Resume ends task id's pause: it takes turns again.
+func (s *Supervisor) Resume(id string) error {
+	r, err := s.run(id)
+	if err != nil {
+		return err
+	}
+	if _, err := s.cfg.Store.Moon(id).Resume(r.t.Moon); err != nil {
+		return errors.New(i18n.Sprintf("can't resume %s: %v", id, err))
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.t.Status != Paused {
+		return &Error{CodeInvalidTransition, i18n.Sprintf("%s isn't paused", id)}
+	}
+	r.syncPauseLocked()
+	return nil
+}
+
+// Discard deletes a cancelled task: its worktree, its branch and its
+// record with its chat.
+func (s *Supervisor) Discard(ctx context.Context, id string) error {
+	r, err := s.run(id)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	st := r.t.Status
+	r.mu.Unlock()
+	if st != Cancelled {
+		return &Error{CodeInvalidTransition, i18n.Sprintf("task %s is %s; cancel it first with /cancel", id, st)}
+	}
+	if err := s.cfg.Trees.DiscardTask(ctx, id); err != nil {
+		return err
+	}
+	r.mo.Cancel()
+	r.once.Do(func() { close(r.stop) })
+	s.mu.Lock()
+	delete(s.runs, id)
+	s.mu.Unlock()
+	if err := s.cfg.Store.Remove(id); err != nil {
+		return err
+	}
+	s.tell(Update{Task: r.Task(), Removed: true})
+	return nil
 }
 
 // Stop stops every task's turn and goroutine, for when the app closes. Their
@@ -191,10 +334,24 @@ func (r *Run) Cancel() { r.mo.Cancel() }
 // TaskOf is the template's name.
 func (r *Run) TaskOf() string { return r.t.Moon }
 
+// TaskChat is the chat that delegated the task.
+func (r *Run) TaskChat() string { return r.t.Parent.Chat }
+
+// TaskStatus is the task's status.
+func (r *Run) TaskStatus() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return string(r.t.Status)
+}
+
 // Task returns a copy of the task record.
 func (r *Run) Task() Task {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.copyLocked()
+}
+
+func (r *Run) copyLocked() Task {
 	t := r.t
 	t.Commits = append([]string(nil), r.t.Commits...)
 	return t
@@ -206,29 +363,47 @@ func (r *Run) Tree() worktree.Assignment { return r.tree }
 func (r *Run) created() time.Time { return r.t.CreatedAt } // never changes
 
 // Send starts a turn in the task. An ended task takes no more turns; a
-// paused one takes them again once `moons resume <id>` ends the pause.
+// paused one takes them again once the pause ends (/resume, `moons resume
+// <id>`). A reported task goes back to working.
 func (r *Run) Send(ctx context.Context, text string) error {
 	r.mu.Lock()
 	if r.t.Ended() {
 		r.mu.Unlock()
 		return errors.New(i18n.Sprintf("task %s is %s; delegate a new one", r.t.ID, r.t.Status))
 	}
-	// `moons pause|resume <id>` change only pause.json: follow it.
-	_, paused := r.s.cfg.Store.Moon(r.t.ID).Paused(r.t.Moon)
-	if paused != (r.t.Status == Paused) {
-		to := Paused
-		if !paused {
-			to = r.t.ResumeTo
-		}
-		if r.t.To(to, r.s.cfg.Now()) == nil {
-			r.saveLocked()
-		}
+	r.syncPauseLocked()
+	if r.t.Status == Reported && strings.TrimSpace(text) != "" {
+		_ = r.t.To(Working, r.s.cfg.Now())
+		r.changedLocked(nil)
 	}
 	r.mu.Unlock()
 	return r.mo.Send(ctx, text)
 }
 
-// forward passes the moon's events on until the supervisor stops.
+// syncPauseLocked follows pause.json, which `moons pause|resume <id>` and
+// Resume change.
+func (r *Run) syncPauseLocked() {
+	_, paused := r.s.cfg.Store.Moon(r.t.ID).Paused(r.t.Moon)
+	if paused == (r.t.Status == Paused) {
+		return
+	}
+	to := Paused
+	if !paused {
+		to = r.t.ResumeTo
+	}
+	if r.t.To(to, r.s.cfg.Now()) == nil {
+		r.changedLocked(nil)
+	}
+}
+
+// changedLocked saves the record and tells the change.
+func (r *Run) changedLocked(rep *Report) {
+	r.saveLocked()
+	r.s.tell(Update{Task: r.copyLocked(), Run: r, Report: rep})
+}
+
+// forward passes the moon's events on until the supervisor stops. A turn
+// that fails fails the task.
 func (r *Run) forward() {
 	for {
 		select {
@@ -236,6 +411,9 @@ func (r *Run) forward() {
 			return
 		case e := <-r.mo.Events():
 			e.Moon = r.t.ID
+			if e.Kind == moon.EventError {
+				r.fail(e.Err)
+			}
 			select {
 			case r.out <- e:
 			case <-r.stop:
@@ -243,6 +421,20 @@ func (r *Run) forward() {
 			}
 		}
 	}
+}
+
+func (r *Run) fail(err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.t.Status != Working {
+		return
+	}
+	_ = r.t.To(Failed, r.s.cfg.Now())
+	text := ""
+	if err != nil {
+		text = err.Error()
+	}
+	r.changedLocked(&Report{Err: text})
 }
 
 // note shows text in the task's chat as a warning.
@@ -254,14 +446,23 @@ func (r *Run) note(text string) {
 }
 
 // afterTurn runs when a turn ends with a reply: it keeps the reply as the
-// report and commits what the turn changed.
+// report, commits what the turn changed, and reports to the chat that
+// delegated the task.
 func (r *Run) afterTurn(reply string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.t.SetReport(reply)
 	r.t.UpdatedAt = r.s.cfg.Now().UTC()
-	err := r.commitLocked(commitMessage(r.t.ID, reply, r.t.Prompt))
-	r.saveLocked()
+	rep := &Report{Reply: r.t.Report}
+	sha, files, err := r.commitLocked(commitMessage(r.t.ID, reply, r.t.Prompt))
+	rep.Commit, rep.Files = sha, files
+	if err != nil {
+		rep.Note = err.Error()
+	}
+	if r.t.Status == Working {
+		_ = r.t.To(Reported, r.s.cfg.Now())
+	}
+	r.changedLocked(rep)
 	return err
 }
 
@@ -283,29 +484,32 @@ func (r *Run) cancel(ctx context.Context) error {
 	if r.t.Ended() {
 		return &Error{CodeInvalidTransition, i18n.Sprintf("task %s is already %s", r.t.ID, r.t.Status)}
 	}
-	err := r.commitLocked(fmt.Sprintf("task %s: wip", r.t.ID))
+	var err error
+	if r.tree.Path != "" {
+		_, _, err = r.commitLocked(fmt.Sprintf("task %s: wip", r.t.ID))
+	}
 	if r.t.Status == Paused { // a secret: the changes stay, uncommitted
 		r.t.ResumeTo = ""
 	}
 	_ = r.t.To(Cancelled, r.s.cfg.Now())
-	r.saveLocked()
+	r.changedLocked(nil)
 	return err
 }
 
 // commitLocked commits every change in the worktree with msg, after the
 // watcher's secret check. A known secret pauses the task and commits
 // nothing; a possible one only raises an alert.
-func (r *Run) commitLocked(msg string) error {
+func (r *Run) commitLocked(msg string) (sha string, files []string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
 	trees := r.s.cfg.Trees
 	diff, err := trees.StageTask(ctx, r.tree)
 	if err != nil {
 		_ = trees.UnstageTask(ctx, r.tree)
-		return errors.New(i18n.Sprintf("can't commit task %s: %v", r.t.ID, err))
+		return "", nil, errors.New(i18n.Sprintf("can't commit task %s: %v", r.t.ID, err))
 	}
 	if diff == "" {
-		return nil
+		return "", nil, nil
 	}
 	_, hits := watch.Scan(watch.Reply, added(diff))
 	var notes []string
@@ -315,20 +519,21 @@ func (r *Run) commitLocked(msg string) error {
 		}
 		if h.Severity == watch.High {
 			_ = trees.UnstageTask(ctx, r.tree)
-			return r.pauseLocked(h)
+			return "", nil, r.pauseLocked(h)
 		}
 		notes = append(notes, r.alert(h, watch.Alerted, i18n.Sprintf("possible %s in the changes of task %s", h.What, r.t.ID)))
 	}
-	sha, err := trees.CommitTask(ctx, r.tree, msg)
+	sha, err = trees.CommitTask(ctx, r.tree, msg)
 	if err != nil {
 		_ = trees.UnstageTask(ctx, r.tree)
-		return errors.New(i18n.Sprintf("can't commit task %s: %v", r.t.ID, err))
+		return "", nil, errors.New(i18n.Sprintf("can't commit task %s: %v", r.t.ID, err))
 	}
 	r.t.Commits = append(r.t.Commits, sha)
+	files, _ = trees.FilesOf(ctx, r.tree, sha)
 	if len(notes) > 0 {
-		return errors.New(strings.Join(notes, "\n"))
+		return sha, files, errors.New(strings.Join(notes, "\n"))
 	}
-	return nil
+	return sha, files, nil
 }
 
 // pauseLocked pauses the task for a secret found in its changes.

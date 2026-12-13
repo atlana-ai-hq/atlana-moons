@@ -80,8 +80,8 @@ func (m *Model) onRoles(msg rolesMsg) tea.Cmd {
 
 // roleLine is the faint line under a moon's name: provider, role, stream.
 func (m *Model) roleLine(mo Moon) string {
-	if of, ok := mo.(taskRun); ok {
-		return trimLine(i18n.Sprintf("task · %s", of.TaskOf()))
+	if t, ok := mo.(taskRun); ok {
+		return trimLine(i18n.Sprintf("task · %s", taskStatus(t)))
 	}
 	s := mo.Spec()
 	parts := []string{s.Provider}
@@ -106,6 +106,18 @@ func trimLine(line string) string {
 // moonMark is the sidebar mark: paused wins over idle.
 func (m *Model) moonMark(mo Moon) string {
 	st := mo.State()
+	if t, ok := mo.(taskRun); ok && st != moon.Running && st != moon.WaitingApproval {
+		switch t.TaskStatus() {
+		case "reported":
+			return styleRunning.Render("✓")
+		case "paused":
+			return styleWarn.Render("⏸")
+		case "failed":
+			return styleError.Render("✗")
+		case "cancelled", "approved":
+			return styleFaint.Render("·")
+		}
+	}
 	if m.roleInfo[mo.Name()].Paused && st != moon.Running {
 		return styleWarn.Render("⏸")
 	}
@@ -148,6 +160,9 @@ func init() {
 	registerCommand("resume", "/resume [moon]", func(m *Model, args []string) error {
 		if _, ok := m.currentGroup(); ok && m.grp != nil {
 			return resumeGroup(m, args)
+		}
+		if ok, err := m.resumeTask(args); ok || err != nil { // US-39
+			return err
 		}
 		name, err := m.roleTarget(args)
 		if err != nil {

@@ -54,6 +54,8 @@ var commandInfos = map[string]commandInfo{
 	"new":        {"create a moon with a short wizard", nil},
 	"usage":      {"show tokens used per moon, channel or group", []ArgSpec{{"moon, channel or group", ArgText, true}}},
 	"delegate":   {"start a task on a new instance of a moon", []ArgSpec{{"moon", ArgMoon, false}, {"prompt", ArgText, false}}},
+	"cancel":     {"cancel a task; its branch keeps the work", []ArgSpec{{"task", ArgText, true}}},
+	"discard":    {"delete a cancelled task's branch, worktree and chat", []ArgSpec{{"task", ArgText, true}}},
 }
 
 func init() {

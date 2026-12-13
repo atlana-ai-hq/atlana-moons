@@ -191,13 +191,21 @@ Hand a job to a fresh instance of a moon, from any chat:
 /delegate @moon-dev --prompt "Add a dark mode toggle to the settings page"
 ```
 
-Or type `/delegate @moon-dev` and give the prompt when asked. The task opens in its own chat, listed under the moons as `t_…` with `task · moon-dev` below it, and starts on the prompt.
+Or type `/delegate @moon-dev` and give the prompt when asked. The task opens in its own chat, listed under its moon as `t_…` with its status below it, and starts on the prompt.
 
 - Each task has its own context, its own branch `moons/task-<id>` and its own worktree, made from the commit you are on. Delegate to the same moon again and the two tasks run side by side, sharing nothing. The project needs to be a git repository with a commit, and git 2.38 or newer.
 - A task keeps the moon file as it was when the task started: edits to it count for the next task.
 - When a turn ends with changes, they are committed on the task's branch as `task <id>: <first line of the reply>`. Git hooks don't run and the commit isn't signed. Your checkout doesn't change.
 - Before committing, the watcher's secret check looks at the added lines. A known key pauses the task and commits nothing: remove the key from the task's folder and replace it, then `moons resume <id>`. A possible secret only raises an alert.
 - A moon without `access: ask` or `write`, or whose role changes nothing, still starts the task: it reads and reports, and the chat says so.
+
+Follow your tasks:
+
+- The sidebar shows each task under its moon: ✓ reported, ⏸ paused, ✗ failed, · cancelled. Select one to open its chat; a message there makes it work again.
+- When a turn ends, the task reports to the chat you delegated from: its reply, the commit and the files changed. A turn that fails fails the task, and says why.
+- `/cancel [task]` stops a task: what it changed so far is committed as `wip` and the branch stays. `/discard [task]` then deletes the branch, the worktree and the chat. In a task's chat you can leave out the task.
+- When you quit, open tasks stop; the next `moons` brings them back paused, with their chats. `/resume` in a task's chat (or `moons resume <id>`) lets one go on.
+- A terminal attached to `moons serve` sees the same tasks and can delegate too.
 
 
 From any moon, type:

@@ -152,6 +152,7 @@ func New(moons []Moon, opts ...Option) *Model {
 	for _, o := range opts {
 		o(m)
 	}
+	m.loadTasks() // US-39: tasks restored or running on the server
 	m.loadChannels()
 	m.askNextProposal() // proposals left waiting by the last run (US-14)
 	m.loadGroups()
@@ -179,7 +180,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.grp != nil {
 		cmds = append(cmds, listenGroups(m.grp))
 	}
-	cmds = append(cmds, m.pollRoles(0))
+	cmds = append(cmds, m.pollRoles(0), m.listenTasks())
 	return tea.Batch(cmds...)
 }
 
@@ -261,6 +262,12 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case delegatedMsg:
 		return m, m.onDelegated(msg)
+
+	case taskUpdateMsg:
+		return m, m.onTaskUpdate(msg.u)
+
+	case taskDoneMsg:
+		return m, m.onTaskDone(msg)
 
 	case frameMsg:
 		m.ticking = false
@@ -628,16 +635,20 @@ func (m *Model) sidebar(h int) string {
 	b.WriteString(styleHeading.Render(i18n.T("Moons")) + "\n")
 	for i, mo := range m.moons {
 		name, badge := mo.Name(), m.badge(mo.Name())
+		indent := ""
+		if isTask(mo) { // under its moon
+			indent = "  "
+		}
 		// Shorten the plain name: the mark and the badge carry colour codes.
-		if room := sidebarWidth - 6 - lipgloss.Width(badge); len([]rune(name)) > room {
+		if room := sidebarWidth - 6 - len(indent) - lipgloss.Width(badge); len([]rune(name)) > room {
 			name = string([]rune(name)[:max(room-1, 1)]) + "…"
 		}
 		if i == m.sel {
 			name = styleSel.Render(name)
 		}
-		line := m.moonMark(mo) + " " + name + badge
+		line := indent + m.moonMark(mo) + " " + name + badge
 		b.WriteString(line + "\n")
-		b.WriteString(styleFaint.Render("  "+m.roleLine(mo)) + "\n")
+		b.WriteString(styleFaint.Render(indent+"  "+m.roleLine(mo)) + "\n")
 	}
 	b.WriteString(m.channelSidebar())
 	b.WriteString(m.groupSidebar())

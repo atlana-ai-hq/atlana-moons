@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -44,6 +45,11 @@ type Remote struct {
 	scripts  map[string]context.CancelFunc
 	answered map[string]bool
 
+	tmu      sync.Mutex             // guards tasks and torder
+	tasks    map[string]*remoteTask // delegated tasks by id (US-39)
+	torder   []string
+	tupdates chan tui.TaskUpdate
+
 	approvals *tui.ScriptApprovals
 	gevents   chan group.Event
 	done      chan struct{}
@@ -56,7 +62,8 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 	r := &Remote{host: host, c: newConn(rw, maxServerLine), calls: map[string]chan Envelope{},
 		subs: map[string]map[int]chan bus.ChannelMsg{}, groups: map[string]group.Info{},
 		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{},
-		approvals: tui.NewScriptApprovals(), gevents: make(chan group.Event, 256), done: make(chan struct{})}
+		approvals: tui.NewScriptApprovals(), gevents: make(chan group.Event, 256), done: make(chan struct{}),
+		tasks: map[string]*remoteTask{}, tupdates: make(chan tui.TaskUpdate, 1024)}
 	if err := r.c.send("", TypeHello, Hello{Client: client}, ""); err != nil {
 		rw.Close()
 		return nil, err
@@ -95,7 +102,10 @@ func (r *Remote) load(s Snapshot) {
 	r.limits = s.Limits
 	r.chans = s.Channels
 	for _, mi := range s.Moons {
-		r.moons = append(r.moons, &remoteMoon{r: r, spec: mi.Spec, state: mi.State, usage: mi.Usage, events: make(chan moon.Event, 1024)})
+		r.moons = append(r.moons, r.newMoon(mi.Spec.Name, mi))
+	}
+	for _, ti := range s.Tasks {
+		r.task(ti)
 	}
 	for _, g := range s.Groups {
 		r.setGroup(g)
@@ -168,11 +178,16 @@ func (r *Remote) dispatch(e Envelope) {
 		if json.Unmarshal(e.Body, &u) != nil {
 			return
 		}
-		if m := r.moon(u.Event.Moon); m != nil {
+		if m := r.anyMoon(u.Event.Moon); m != nil {
 			m.mu.Lock()
 			m.state, m.usage = u.State, u.Total
 			m.mu.Unlock()
 			m.events <- u.Event.Event(r.replier(u.Event.PermID))
+		}
+	case TypeTask:
+		var t TaskMsg
+		if json.Unmarshal(e.Body, &t) == nil {
+			r.onTask(t)
 		}
 	case TypeChannel:
 		var p ChannelPost
@@ -244,7 +259,7 @@ func (r *Remote) noteDecided(d Decided) {
 	if d.Allow {
 		text = i18n.T("another attached terminal allowed an approval request")
 	}
-	r.moons[0].events <- moon.Event{Moon: r.moons[0].spec.Name, Kind: moon.EventWarning, Text: text}
+	r.moons[0].events <- moon.Event{Moon: r.moons[0].name, Kind: moon.EventWarning, Text: text}
 }
 
 // onApproval asks this TUI; called with r.mu held.
@@ -270,10 +285,8 @@ func (r *Remote) onApproval(a Approval) {
 		if a.Perm == nil {
 			return
 		}
-		for _, m := range r.moons {
-			if m.spec.Name == a.Perm.Moon {
-				m.events <- a.Perm.Event(r.replier(a.ID))
-			}
+		if m := r.anyMoon(a.Perm.Moon); m != nil {
+			m.events <- a.Perm.Event(r.replier(a.ID))
 		}
 	}
 }
@@ -332,11 +345,126 @@ func (r *Remote) call(typ string, req, out any) error {
 
 func (r *Remote) moon(name string) *remoteMoon {
 	for _, m := range r.moons {
-		if m.spec.Name == name {
+		if m.name == name {
 			return m
 		}
 	}
 	return nil
+}
+
+// anyMoon is the moon or task named name.
+func (r *Remote) anyMoon(name string) *remoteMoon {
+	if m := r.moon(name); m != nil {
+		return m
+	}
+	r.tmu.Lock()
+	defer r.tmu.Unlock()
+	if t, ok := r.tasks[name]; ok {
+		return t.remoteMoon
+	}
+	return nil
+}
+
+func (r *Remote) newMoon(name string, mi MoonInfo) *remoteMoon {
+	return &remoteMoon{r: r, name: name, spec: mi.Spec, state: mi.State, usage: mi.Usage, events: make(chan moon.Event, 1024)}
+}
+
+// task returns the task ti describes, made if this client didn't have it,
+// and reports whether it is new.
+func (r *Remote) task(ti TaskInfo) (*remoteTask, bool) {
+	r.tmu.Lock()
+	defer r.tmu.Unlock()
+	if t, ok := r.tasks[ti.ID]; ok {
+		return t, false
+	}
+	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status}
+	r.tasks[ti.ID] = t
+	r.torder = append(r.torder, ti.ID)
+	return t, true
+}
+
+// onTask follows a change the server sent.
+func (r *Remote) onTask(msg TaskMsg) {
+	var t *remoteTask
+	if msg.Info != nil {
+		t, _ = r.task(*msg.Info)
+	} else {
+		r.tmu.Lock()
+		t = r.tasks[msg.ID]
+		r.tmu.Unlock()
+	}
+	if t != nil {
+		t.mu.Lock()
+		t.status = msg.Status
+		t.mu.Unlock()
+	}
+	if msg.Removed {
+		r.tmu.Lock()
+		delete(r.tasks, msg.ID)
+		r.torder = slices.DeleteFunc(r.torder, func(id string) bool { return id == msg.ID })
+		r.tmu.Unlock()
+	}
+	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed}
+	if t != nil && !msg.Removed {
+		u.Task = t
+	}
+	select {
+	case r.tupdates <- u:
+	default: // the TUI isn't reading
+	}
+}
+
+// Delegator lets an attached TUI delegate and follow tasks (US-39).
+func (r *Remote) Delegator() tui.Delegator { return remoteTasks{r} }
+
+type remoteTasks struct{ r *Remote }
+
+func (d remoteTasks) Delegate(_ context.Context, name, prompt, chat string) (tui.Moon, string, error) {
+	var res Delegated
+	if err := d.r.call(ReqDelegate, DelegateReq{Moon: name, Prompt: prompt, Chat: chat}, &res); err != nil {
+		return nil, "", err
+	}
+	t, _ := d.r.task(res.Task)
+	return t, res.Note, nil
+}
+
+func (d remoteTasks) Tasks() []tui.Moon {
+	d.r.tmu.Lock()
+	defer d.r.tmu.Unlock()
+	out := make([]tui.Moon, 0, len(d.r.torder))
+	for _, id := range d.r.torder {
+		out = append(out, d.r.tasks[id])
+	}
+	return out
+}
+
+func (d remoteTasks) Updates() <-chan tui.TaskUpdate { return d.r.tupdates }
+
+func (d remoteTasks) Cancel(_ context.Context, id string) error {
+	return d.r.call(ReqTaskCancel, TaskReq{Task: id}, nil)
+}
+
+func (d remoteTasks) Discard(_ context.Context, id string) error {
+	return d.r.call(ReqTaskDiscard, TaskReq{Task: id}, nil)
+}
+
+func (d remoteTasks) Resume(_ context.Context, id string) error {
+	return d.r.call(ReqTaskResume, TaskReq{Task: id}, nil)
+}
+
+// remoteTask is a task on the server.
+type remoteTask struct {
+	*remoteMoon
+	of, chat string
+	status   string // guarded by remoteMoon.mu
+}
+
+func (t *remoteTask) TaskOf() string   { return t.of }
+func (t *remoteTask) TaskChat() string { return t.chat }
+func (t *remoteTask) TaskStatus() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.status
 }
 
 // Moons implements Session.
@@ -385,6 +513,7 @@ func (r *Remote) Close() error {
 
 type remoteMoon struct {
 	r      *Remote
+	name   string // the spec's name, or a task's id
 	spec   moonspec.Moon
 	mu     sync.Mutex
 	state  moon.State
@@ -392,7 +521,7 @@ type remoteMoon struct {
 	events chan moon.Event
 }
 
-func (m *remoteMoon) Name() string        { return m.spec.Name }
+func (m *remoteMoon) Name() string        { return m.name }
 func (m *remoteMoon) Spec() moonspec.Moon { return m.spec }
 func (m *remoteMoon) State() moon.State {
 	m.mu.Lock()
@@ -405,10 +534,10 @@ func (m *remoteMoon) Usage() provider.Usage {
 	return m.usage
 }
 func (m *remoteMoon) Send(_ context.Context, text string) error {
-	return m.r.call(ReqSend, SendReq{Moon: m.spec.Name, Text: text}, nil)
+	return m.r.call(ReqSend, SendReq{Moon: m.name, Text: text}, nil)
 }
 func (m *remoteMoon) Cancel() {
-	go func() { _ = m.r.call(ReqCancel, MoonReq{Moon: m.spec.Name}, nil) }()
+	go func() { _ = m.r.call(ReqCancel, MoonReq{Moon: m.name}, nil) }()
 }
 func (m *remoteMoon) Events() <-chan moon.Event { return m.events }
 

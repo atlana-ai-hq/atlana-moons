@@ -191,13 +191,21 @@ Passe um trabalho para uma nova instância de um moon, de qualquer chat:
 /delegate @moon-dev --prompt "Adicione um botão de modo escuro na página de configurações"
 ```
 
-Ou digite `/delegate @moon-dev` e dê o pedido quando ele perguntar. A tarefa abre no próprio chat, listada abaixo dos moons como `t_…` com `tarefa · moon-dev` embaixo, e começa pelo pedido.
+Ou digite `/delegate @moon-dev` e dê o pedido quando ele perguntar. A tarefa abre no próprio chat, listada abaixo do moon dela como `t_…` com o status embaixo, e começa pelo pedido.
 
 - Cada tarefa tem o próprio contexto, o próprio branch `moons/task-<id>` e a própria worktree, feita a partir do commit em que você está. Delegue de novo ao mesmo moon e as duas tarefas rodam lado a lado, sem dividir nada. O projeto precisa ser um repositório git com um commit, e o git precisa ser 2.38 ou mais novo.
 - Uma tarefa guarda o arquivo do moon como estava quando ela começou: mudanças nele valem para a próxima tarefa.
 - Quando um turno termina com mudanças, elas vão para um commit no branch da tarefa como `task <id>: <primeira linha da resposta>`. Os hooks do git não rodam e o commit não é assinado. O seu checkout não muda.
 - Antes do commit, a checagem de segredos do vigia olha as linhas adicionadas. Uma chave conhecida pausa a tarefa e nada vai para o commit: tire a chave da pasta da tarefa e troque-a, depois rode `moons resume <id>`. Um possível segredo só gera um alerta.
 - Um moon sem `access: ask` ou `write`, ou cujo papel não muda nada, ainda começa a tarefa: ele lê e conta o que achou, e o chat avisa.
+
+Acompanhe suas tarefas:
+
+- A barra lateral mostra cada tarefa abaixo do moon dela: ✓ com relatório, ⏸ pausada, ✗ falhou, · cancelada. Selecione uma para abrir o chat; uma mensagem ali a faz trabalhar de novo.
+- Quando um turno termina, a tarefa manda um relatório ao chat de onde você delegou: a resposta, o commit e os arquivos mudados. Um turno que falha faz a tarefa falhar, e diz por quê.
+- `/cancel [tarefa]` para uma tarefa: o que ela mudou até ali vai para um commit `wip` e o branch fica. `/discard [tarefa]` depois apaga o branch, a worktree e o chat. No chat de uma tarefa você pode deixar a tarefa de fora.
+- Quando você sai, as tarefas abertas param; o próximo `moons` as traz de volta pausadas, com os chats. `/resume` no chat de uma tarefa (ou `moons resume <id>`) a deixa continuar.
+- Um terminal conectado ao `moons serve` vê as mesmas tarefas e também pode delegar.
 
 
 Em qualquer moon, digite:
