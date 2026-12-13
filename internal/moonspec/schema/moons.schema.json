@@ -31,6 +31,13 @@
         "max_proposals_per_hour": {"type": "integer", "minimum": 1, "maximum": 60}
       }
     },
+    "tasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_running": {"type": "integer", "minimum": 1, "maximum": 100}
+      }
+    },
     "defaults": {
       "type": "object",
       "additionalProperties": false,

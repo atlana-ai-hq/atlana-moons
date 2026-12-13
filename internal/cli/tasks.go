@@ -156,7 +156,7 @@ func (t *appTasks) start(ctx context.Context, name, prompt string, parent task.P
 	case !l.Valid:
 		return nil, "", errors.New(i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", name))
 	}
-	run, err := t.sup.Start(ctx, task.Template{Spec: l.Moon, Build: t.build(l)}, prompt, parent)
+	run, err := t.sup.Start(ctx, task.Template{Spec: l.Moon, Build: t.build(l), MaxRunning: res.Settings.Tasks.MaxRunning}, prompt, parent)
 	if err != nil {
 		return nil, "", err
 	}

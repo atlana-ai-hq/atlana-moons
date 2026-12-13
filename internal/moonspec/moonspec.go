@@ -210,6 +210,7 @@ type Settings struct {
 	Channels   []Channel `yaml:"channels" json:"channels,omitempty"`
 	Defaults   Defaults  `yaml:"defaults" json:"defaults,omitempty"`
 	Groups     Groups    `yaml:"groups" json:"groups,omitempty"`
+	Tasks      Tasks     `yaml:"tasks" json:"tasks,omitempty"`
 	// Constellations are the catalogues of shared moons and packs (US-17,
 	// US-18): github: sources, searched in order; none means the public one.
 	Constellations Catalogues `yaml:"constellations" json:"constellations,omitempty"`
@@ -236,6 +237,12 @@ func (c *Catalogues) UnmarshalYAML(n *yaml.Node) error {
 type Groups struct {
 	// MaxProposalsPerHour caps each moon's group proposals; 0 means 2.
 	MaxProposalsPerHour int `yaml:"max_proposals_per_hour" json:"max_proposals_per_hour,omitempty"`
+}
+
+// Tasks are limits on delegated work (US-49).
+type Tasks struct {
+	// MaxRunning caps the tasks working at once; 0 means no cap.
+	MaxRunning int `yaml:"max_running" json:"max_running,omitempty"`
 }
 
 // Channel is a long-lived room declared in moons.yaml.
@@ -542,6 +549,9 @@ func loadSettings(dir string, res *Result) {
 	}
 	if s.Groups.MaxProposalsPerHour != 0 {
 		res.Settings.Groups.MaxProposalsPerHour = s.Groups.MaxProposalsPerHour
+	}
+	if s.Tasks.MaxRunning != 0 {
+		res.Settings.Tasks.MaxRunning = s.Tasks.MaxRunning
 	}
 }
 

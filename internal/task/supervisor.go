@@ -51,6 +51,8 @@ type Supervisor struct {
 	runs    map[string]*Run
 	updates chan Update
 	auto    atomic.Bool // merges are approved at once (US-41), from AutoApprove on
+	// startMu makes counting and starting one step when a cap is set (US-49).
+	startMu sync.Mutex
 }
 
 // Update is a change to a task, for the TUI and attached clients.
@@ -100,6 +102,24 @@ type Template struct {
 	// Spec, Store, Worktree, Task, Label, Alerts and AfterTurn set; root is
 	// the project folder in the task's worktree, where its scripts run.
 	Build func(root string, cfg moon.Config) (moon.Config, error)
+	// MaxRunning, when set, refuses the task while that many tasks are
+	// working (moons.yaml tasks.max_running, US-49). Reported and paused
+	// tasks don't count.
+	MaxRunning int
+}
+
+// CodeTooManyTasks is the refusal when tasks.max_running are working.
+const CodeTooManyTasks = "too_many_tasks"
+
+// Working counts the tasks that are working now.
+func (s *Supervisor) Working() int {
+	n := 0
+	for _, r := range s.Runs() {
+		if r.TaskStatus() == string(Working) {
+			n++
+		}
+	}
+	return n
 }
 
 // ChangesFiles reports whether a task of spec may change files: its access
@@ -115,6 +135,13 @@ func ChangesFiles(spec moonspec.Moon) bool {
 // a store of its own with a copy of the template, and a moon that starts on
 // the prompt.
 func (s *Supervisor) Start(ctx context.Context, tpl Template, prompt string, parent Parent) (*Run, error) {
+	if tpl.MaxRunning > 0 {
+		s.startMu.Lock()
+		defer s.startMu.Unlock()
+		if n := s.Working(); n >= tpl.MaxRunning {
+			return nil, &Error{CodeTooManyTasks, i18n.Sprintf("%d tasks are working, the most tasks.max_running allows; wait for one to report, or raise it in moons.yaml", n)}
+		}
+	}
 	t, err := New(tpl.Spec.Name, prompt, parent, s.cfg.Now())
 	if err != nil {
 		return nil, err
