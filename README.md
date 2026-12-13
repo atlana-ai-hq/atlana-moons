@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/logo.png" alt="Moons logo" width="128" height="128"></p>
+<p align="center"><img src="docs/assets/readme-logo.png" alt="Moons" width="96" height="96"></p>
 
 <h1 align="center">Moons</h1>
 
