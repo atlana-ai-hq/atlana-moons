@@ -129,6 +129,7 @@ func (a *App) ls(args []string) int {
 		Source    string `json:"source"`
 		Role      string `json:"role"`
 		Enforced  bool   `json:"role_enforced"`
+		Access    string `json:"access"` // "" when unset (US-37)
 		Provider  string `json:"provider"`
 		Status    string `json:"status"`
 		Dir       string `json:"dir"`
@@ -140,7 +141,7 @@ func (a *App) ls(args []string) int {
 		if !m.Valid {
 			st = "invalid"
 		}
-		rows = append(rows, row{m.Moon.Name, string(m.Source), string(m.Moon.EffectiveRole()), m.Moon.RoleEnforced(), m.Moon.Provider, st, m.Dir, m.Overrides})
+		rows = append(rows, row{m.Moon.Name, string(m.Source), string(m.Moon.EffectiveRole()), m.Moon.RoleEnforced(), m.Moon.Access, m.Moon.Provider, st, m.Dir, m.Overrides})
 	}
 	if *asJSON {
 		a.printJSON(rows)
@@ -151,7 +152,8 @@ func (a *App) ls(args []string) int {
 		return ExitOK
 	}
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, i18n.T("NAME\tSOURCE\tROLE\tPROVIDER\tSTATUS"))
+	fmt.Fprintln(tw, i18n.T("NAME\tSOURCE\tROLE\tACCESS\tPROVIDER\tSTATUS"))
+	unset := false
 	for _, r := range rows {
 		src := i18n.T(r.Source)
 		if r.Overrides != "" {
@@ -161,9 +163,16 @@ func (a *App) ls(args []string) int {
 		if !r.Enforced {
 			role = i18n.Sprintf("%s (not enforced)", role)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.Name, src, role, r.Provider, i18n.T(r.Status))
+		access := r.Access
+		if access == "" {
+			access, unset = "-", true
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Name, src, role, access, r.Provider, i18n.T(r.Status))
 	}
 	tw.Flush()
+	if unset {
+		fmt.Fprintln(a.Stdout, i18n.T("ACCESS -: set access: to let it change files (read, ask or write)"))
+	}
 	if !res.OK() {
 		fmt.Fprintln(a.Stdout, i18n.T("some moons are invalid; run `moons validate` for details"))
 	}

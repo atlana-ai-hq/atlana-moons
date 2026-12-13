@@ -32,6 +32,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec/schema"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 )
 
 // APIVersion is the only format version this build reads.
@@ -49,7 +50,10 @@ type Moon struct {
 	Lead     bool   `yaml:"lead" json:"lead,omitempty"`
 	// Role is the moon's job as written in the file; read it through
 	// EffectiveRole, which applies the default. It doesn't depend on Lead.
-	Role     Role     `yaml:"role" json:"role,omitempty"`
+	Role Role `yaml:"role" json:"role,omitempty"`
+	// Access is what the moon may change with its provider's built-in tools
+	// (US-37); "" keeps them off.
+	Access   string   `yaml:"access" json:"access,omitempty"`
 	Context  Context  `yaml:"context" json:"context"`
 	Goals    Goals    `yaml:"goals" json:"goals"`
 	Skills   []string `yaml:"skills" json:"skills,omitempty"`
@@ -75,6 +79,13 @@ const (
 
 // CodeInvalidRole marks the issue for a role outside the enum.
 const CodeInvalidRole = "invalid_role"
+
+// Access codes (US-37): a value outside the enum or a role that can't have
+// it, and a provider that can't do it.
+const (
+	CodeInvalidAccess     = "invalid_access"
+	CodeAccessUnsupported = "access_unsupported"
+)
 
 // EffectiveRole is the moon's role, worker when the file sets none. An
 // invalid role comes back as written, never as worker.
@@ -430,6 +441,11 @@ func decode(file string, sch *jsonschema.Schema, out any, res *Result) bool {
 						Message: i18n.T("invalid role: use worker, orchestrator or watcher, or leave it out for worker")})
 					continue
 				}
+				if sch == moonSch && slices.Equal(leaf.InstanceLocation, []string{"access"}) {
+					res.Issues = append(res.Issues, Issue{File: file, Field: "access", Code: CodeInvalidAccess,
+						Message: i18n.T("invalid access: use read, ask or write, or leave it out")})
+					continue
+				}
 				res.add(file, strings.Join(leaf.InstanceLocation, "."), leaf.ErrorKind.LocalizedString(printer))
 			}
 		} else {
@@ -500,6 +516,7 @@ func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
 	if m.Auth == "" {
 		m.Auth = "subscription"
 	}
+	checkAccess(file, m, res)
 	if m.Context.CompactAt == 0 {
 		m.Context.CompactAt = 0.8
 	}
@@ -709,6 +726,42 @@ func checkProvider(file string, m *Moon, res *Result) {
 	}
 	if m.Auth == "local" {
 		res.add(file, "auth", i18n.Sprintf("`auth: local` is only for `provider: local`, not %s", m.Provider))
+	}
+}
+
+// checkAccess checks access against the role and every model the moon may
+// run on (US-37): write only for a worker, a watcher or an orchestrator at
+// most read, and only what the provider's CLI can do. It runs after the
+// auth defaults are filled in.
+func checkAccess(file string, m *Moon, res *Result) {
+	level := m.Access
+	if level != provider.AccessRead && level != provider.AccessAsk && level != provider.AccessWrite {
+		return // absent, or already refused by the schema
+	}
+	role := m.EffectiveRole()
+	limited := role == RoleWatcher || role == RoleOrchestrator // an invalid role is reported already
+	switch {
+	case level == provider.AccessWrite && limited:
+		res.Issues = append(res.Issues, Issue{File: file, Field: "access", Code: CodeInvalidAccess,
+			Message: i18n.Sprintf("`access: write` is only for a worker, not a %s; use read or ask", role)})
+	case level == provider.AccessAsk && limited:
+		res.Issues = append(res.Issues, Issue{File: file, Field: "access", Code: CodeInvalidAccess,
+			Message: i18n.Sprintf("a %s may only read: use `access: read` or leave it out", role)})
+	}
+	check := func(field, prov, auth string) {
+		if slices.Contains(provider.AccessLevels(prov, provider.Mode(auth)), level) {
+			return
+		}
+		can := strings.Join(provider.AccessProviders(level), ", ")
+		msg := i18n.Sprintf("%s can't do `access: %s`; use a subscription of %s, or leave access out", prov, level, can)
+		if slices.Contains(provider.AccessLevels(prov, provider.ModeSubscription), level) {
+			msg = i18n.Sprintf("`access: %s` works only through a subscription CLI (%s), not auth %s", level, can, auth)
+		}
+		res.Issues = append(res.Issues, Issue{File: file, Field: field, Code: CodeAccessUnsupported, Message: msg})
+	}
+	check("access", m.Provider, m.Auth)
+	for i, f := range m.Fallback {
+		check(fmt.Sprintf("fallback.%d", i), f.Provider, f.Auth)
 	}
 }
 

@@ -82,6 +82,29 @@ tools:
 
 O moons não consegue conferir a marca: ele confia no que o arquivo diz. Com o Codex, um moon com papel não recebe servidores MCP além da memória, porque não dá para dizer ao Codex quais ferramentas deixar de fora.
 
+### Escolha o que um moon pode mudar
+
+Por padrão um moon só conversa e usa as ferramentas MCP dele: as ferramentas de arquivo e de shell do próprio provider ficam desligadas. Defina `access:` (acesso) para dar essas ferramentas a um worker sem configurar um servidor MCP:
+
+| `access` | O moon pode | Pergunta a você |
+| --- | --- | --- |
+| `read` | ler arquivos da sua pasta | nunca; ele não muda nada |
+| `ask` | também editar, criar e apagar arquivos e rodar comandos | antes de cada mudança ou comando |
+| `write` | editar arquivos da sua pasta | só antes de comandos |
+
+```yaml
+role: worker
+access: ask
+```
+
+O assistente do `moons new` pergunta o acesso depois do papel (`ask`, a menos que você escolha outro), e `moons new <nome> --access <nível>` define pela linha de comando. O `moons ls` mostra na coluna ACESSO (`-` quando não definido).
+
+- A pasta dele é o worktree do worker (abaixo) quando ele tem um, senão o projeto. `write` só funciona em um worktree: sem um, toda mudança é perguntada, como no `ask`. Quando o arquivo define `role:`, um worker só muda arquivos no worktree dele, então fora de um ele só lê.
+- `write` é só para um worker; um watcher ou um orchestrator só pode `read`.
+- Só as CLIs de assinatura fazem isso: o Claude Code faz os três, o Codex (`provider: openai`) faz `read` e `write` (no sandbox `workspace-write`; ele não consegue perguntar). Chaves de API e outros providers continuam só no chat, e o `moons validate` recusa o arquivo com `access_unsupported`, dizendo quais providers conseguem. Os modelos de reserva são conferidos do mesmo jeito.
+- O que o moon lê e muda vai para o provider dele, como o resto da conversa.
+- O `moons add` mostra o acesso de um moon compartilhado antes de instalar.
+
 ### Dê a um worker o próprio worktree
 
 Um moon com `role: worker` só pode alterar arquivos em um worktree do git só dele, para que workers em streams diferentes não mexam nos arquivos uns dos outros nem nos seus:

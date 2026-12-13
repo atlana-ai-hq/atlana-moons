@@ -51,6 +51,10 @@ func For(m moonspec.Moon, root string) Gate {
 
 // limited reports whether the moon may use only what is marked read_only: any
 // enforced role, except a worker that has its worktree.
+// Limited reports whether the role keeps the moon to changing nothing: any
+// role but a worker in its worktree, once the file sets a role.
+func (g Gate) Limited() bool { return g.limited() }
+
 func (g Gate) limited() bool {
 	return g.Enforced && (g.Role != moonspec.RoleWorker || g.Worktree == "")
 }

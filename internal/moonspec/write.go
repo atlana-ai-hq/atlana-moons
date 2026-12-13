@@ -22,11 +22,14 @@ type InvalidError struct{ Issues []Issue }
 func (e *InvalidError) Error() string {
 	var b []string
 	for _, is := range e.Issues {
-		if is.Field != "" {
-			b = append(b, is.Field+": "+is.Message)
-		} else {
-			b = append(b, is.Message)
+		msg := is.Message
+		if is.Code != "" {
+			msg = is.Code + ": " + msg
 		}
+		if is.Field != "" {
+			msg = is.Field + ": " + msg
+		}
+		b = append(b, msg)
 	}
 	return i18n.Sprintf("the moon isn't valid: %s", strings.Join(b, "; "))
 }
@@ -45,6 +48,7 @@ type moonYAML struct {
 	Model      string     `yaml:"model,omitempty"`
 	Lead       bool       `yaml:"lead,omitempty"`
 	Role       Role       `yaml:"role,omitempty"`
+	Access     string     `yaml:"access,omitempty"`
 	Context    ctxYAML    `yaml:"context"`
 	Goals      Goals      `yaml:"goals"`
 	Channels   []string   `yaml:"channels,omitempty"`
@@ -60,7 +64,7 @@ type ctxYAML struct {
 // Marshal renders a new moon (no skills, tools or scripts yet) as YAML.
 func Marshal(m Moon) ([]byte, error) {
 	y := moonYAML{
-		APIVersion: APIVersion, Name: m.Name, Provider: m.Provider, Endpoint: m.Endpoint, Model: m.Model, Lead: m.Lead, Role: m.Role,
+		APIVersion: APIVersion, Name: m.Name, Provider: m.Provider, Endpoint: m.Endpoint, Model: m.Model, Lead: m.Lead, Role: m.Role, Access: m.Access,
 		Context: ctxYAML{MaxTokens: m.Context.MaxTokens, CompactAt: m.Context.CompactAt},
 		Goals:   m.Goals, Channels: m.Channels, Fallback: m.Fallback,
 	}
@@ -138,6 +142,7 @@ func Write(root string, m Moon, declared []string, overwrite bool) (string, erro
 	var check Moon
 	ok := decode(tmp.Name(), sch, &check, res)
 	checkFallback(tmp.Name(), &check, res)
+	checkAccess(tmp.Name(), withDefaultAuth(check), res)
 	if !ok || len(res.Issues) > 0 {
 		for i := range res.Issues {
 			res.Issues[i].File = file
@@ -148,6 +153,21 @@ func Write(root string, m Moon, declared []string, overwrite bool) (string, erro
 		return "", err
 	}
 	return file, nil
+}
+
+// withDefaultAuth is m with the auth Load would give it.
+func withDefaultAuth(m Moon) *Moon {
+	if m.Auth == "" {
+		switch m.Provider {
+		case "local":
+			m.Auth = "local"
+		case "openrouter":
+			m.Auth = "api_key"
+		default:
+			m.Auth = "subscription"
+		}
+	}
+	return &m
 }
 
 // IsInvalid reports whether err is an *InvalidError.

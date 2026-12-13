@@ -82,6 +82,29 @@ tools:
 
 moons can't check the mark: it trusts what the file says. With Codex, a moon with a role gets no MCP servers except its memory, because Codex can't be told which tools to leave out.
 
+### Choose what a moon may change
+
+By default a moon only chats and uses its MCP tools: the provider's own file and shell tools are off. Set `access:` to give a worker those tools without setting up an MCP server:
+
+| `access` | The moon may | Asks you |
+| --- | --- | --- |
+| `read` | read files in its folder | never; it changes nothing |
+| `ask` | also edit, create and delete files, and run commands | before each change or command |
+| `write` | edit files in its folder | only before commands |
+
+```yaml
+role: worker
+access: ask
+```
+
+The `moons new` wizard asks for it after the role (`ask` unless you choose otherwise), and `moons new <name> --access <level>` sets it from the command line. `moons ls` shows it in the ACCESS column (`-` when unset).
+
+- Its folder is the worker's own worktree (below) when it has one, else the project. `write` only works in a worktree: without one, every change is asked, as with `ask`. Once the file sets `role:`, a worker changes files only in its worktree, so outside one it only reads.
+- `write` is only for a worker; a watcher or an orchestrator may only `read`.
+- Only the subscription CLIs can do it: Claude Code does all three, Codex (`provider: openai`) `read` and `write` (in its `workspace-write` sandbox; it can't ask). API keys and other providers stay chat only, and `moons validate` refuses the file with `access_unsupported`, naming the providers that can. Backup models are checked the same way.
+- What the moon reads and changes is sent to its provider, like the rest of the chat.
+- `moons add` shows a shared moon's access before installing it.
+
 ### Give a worker its own worktree
 
 A `role: worker` moon can change files only in a git worktree of its own, so workers on different streams don't touch each other's files or yours:

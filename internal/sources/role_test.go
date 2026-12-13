@@ -32,7 +32,7 @@ func TestSetRoleEdges(t *testing.T) {
 	if err := SetRole(f, "worker"); err != nil {
 		t.Fatal(err)
 	}
-	if r := MoonRoles(f); len(r) != 1 || r[0] != (MoonRole{"a", "worker"}) {
+	if r := MoonRoles(f); len(r) != 1 || r[0] != (MoonRole{Name: "a", Role: "worker"}) {
 		t.Fatalf("roles %v", r)
 	}
 }
