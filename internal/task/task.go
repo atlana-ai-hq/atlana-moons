@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
 
@@ -63,10 +64,15 @@ func IsCode(err error, c string) bool {
 type Parent struct {
 	Kind string `json:"kind"` // "user" or "goal"
 	ID   string `json:"id,omitempty"`
+	// Chat is the chat /delegate was typed in; the reports go there.
+	Chat string `json:"chat,omitempty"`
 }
 
 // User is a task the user delegated with /delegate.
 var User = Parent{Kind: "user"}
+
+// FromChat is a task the user delegated from chat.
+func FromChat(chat string) Parent { return Parent{Kind: "user", Chat: chat} }
 
 // Task is task.json.
 type Task struct {
@@ -204,6 +210,43 @@ func (s Store) Load(id string) (Task, error) {
 		return Task{}, &Error{CodeInvalidTask, i18n.Sprintf("tasks/%s/task.json is for %s", id, t.ID)}
 	}
 	return t, nil
+}
+
+// SaveSpec keeps the template as task id started from it (moon.json), so a
+// restored task runs the same moon.
+func (s Store) SaveSpec(id string, spec moonspec.Moon) error {
+	if !ValidID(id) {
+		return &Error{CodeInvalidTask, i18n.Sprintf("invalid task id %q", id)}
+	}
+	b, err := json.MarshalIndent(spec, "", "  ")
+	if err != nil {
+		return err
+	}
+	return store.ReplaceFile(s.Dir, dir(id)+"/moon.json", append(b, '\n'))
+}
+
+// LoadSpec reads the template task id started from.
+func (s Store) LoadSpec(id string) (moonspec.Moon, error) {
+	var m moonspec.Moon
+	if !ValidID(id) {
+		return m, &Error{CodeUnknownTask, i18n.Sprintf("invalid task id %q", id)}
+	}
+	b, err := store.ReadFile(s.Dir, dir(id)+"/moon.json")
+	if err != nil {
+		return m, errors.New(i18n.Sprintf("can't read the moon of task %s: %v", id, err))
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		return m, errors.New(i18n.Sprintf("can't read the moon of task %s: %v", id, err))
+	}
+	return m, nil
+}
+
+// Remove deletes task id's folder: its record, chat and template copy.
+func (s Store) Remove(id string) error {
+	if !ValidID(id) {
+		return &Error{CodeInvalidTask, i18n.Sprintf("invalid task id %q", id)}
+	}
+	return os.RemoveAll(s.Path(id))
 }
 
 // List returns every task that can be read, oldest first.

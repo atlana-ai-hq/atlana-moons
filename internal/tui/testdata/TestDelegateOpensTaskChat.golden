@@ -4,8 +4,8 @@
 │  claude                ││                                                    │
 │○ moon-b-dev            ││t_3f2a9c01ab2c                                      │
 │  claude                ││▍                                                   │
-│○ t_3f2a9c01ab2c        ││                                                    │
-│  task · moon-b-dev     ││                                                    │
+│  ○ t_3f2a9c01ab2c      ││                                                    │
+│    task · working      ││                                                    │
 │                        ││                                                    │
 │←/→ switch              ││                                                    │
 │ctrl+c quit             ││                                                    │

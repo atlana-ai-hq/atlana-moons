@@ -62,7 +62,7 @@ func TestDelegateThroughTheApp(t *testing.T) {
 	}()
 	ctx := context.Background()
 	d := s.Delegator()
-	if _, _, err := d.Delegate(ctx, "nope", "go"); err == nil || !strings.HasPrefix(err.Error(), "unknown_moon") {
+	if _, _, err := d.Delegate(ctx, "nope", "go", "dev"); err == nil || !strings.HasPrefix(err.Error(), "unknown_moon") {
 		t.Fatalf("unknown moon: %v", err)
 	}
 	idle := func(m tui.Moon) {
@@ -74,7 +74,7 @@ func TestDelegateThroughTheApp(t *testing.T) {
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	dev, note, err := d.Delegate(ctx, "dev", "change a.txt")
+	dev, note, err := d.Delegate(ctx, "dev", "change a.txt", "dev")
 	if err != nil || note != "" {
 		t.Fatalf("%v %q", err, note)
 	}
@@ -98,7 +98,7 @@ func TestDelegateThroughTheApp(t *testing.T) {
 	}
 
 	// A moon that can't change files still starts, with a note.
-	ro, note, err := d.Delegate(ctx, "eye", "read a.txt")
+	ro, note, err := d.Delegate(ctx, "eye", "read a.txt", "dev")
 	if err != nil || !strings.Contains(note, "access: read") {
 		t.Fatalf("%v %q", err, note)
 	}
@@ -140,5 +140,130 @@ func TestAccessNote(t *testing.T) {
 		if got := spec(c.access, c.role); (c.want == "" && got != "") || !strings.Contains(got, c.want) {
 			t.Errorf("%q %q: %q", c.access, c.role, got)
 		}
+	}
+}
+
+// US-39 through the app: a task reports to the chat that delegated it, a
+// cancel keeps its branch with a wip commit, /discard deletes it, and after
+// a restart open tasks come back paused with their chats.
+func TestFollowTasksThroughTheApp(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
+		t.Setenv(k, "t")
+	}
+	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
+		t.Setenv(k, "t@example.com")
+	}
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: exec.LookPath, Run: SystemRunner, Getenv: os.Getenv}
+	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{
+		"../a.txt":            "main\n",
+		"moons/dev/moon.yaml": moonFile("dev", "sonnet") + "access: write\nscripts:\n  - {name: edit, run: sh -c 'echo task >> a.txt'}\n",
+	})
+	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"commit", "-qm", "x"}} {
+		if out, err := exec.Command("git", append([]string{"-C", env.Cwd}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	open := func() (*App, tui.Delegator, func()) {
+		var out bytes.Buffer
+		a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+		s, ok := a.localSession(slog.New(slog.DiscardHandler))
+		if !ok {
+			t.Fatal(out.String())
+		}
+		go func() {
+			for r := range s.Approvals().Requests() {
+				r.Reply <- true
+			}
+		}()
+		return a, s.Delegator(), func() { s.Close() }
+	}
+	report := func(d tui.Delegator, id string) tui.TaskUpdate {
+		t.Helper()
+		timeout := time.After(10 * time.Second)
+		for {
+			select {
+			case u := <-d.Updates():
+				if u.ID == id && u.Report != nil {
+					return u
+				}
+			case <-timeout:
+				t.Fatalf("no report from %s", id)
+			}
+		}
+	}
+	drain := func(m tui.Moon) {
+		go func() {
+			for range m.Events() {
+			}
+		}()
+	}
+	ctx := context.Background()
+	a, d, closeApp := open()
+	keep, _, err := d.Delegate(ctx, "dev", "first job", "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drain(keep)
+	u := report(d, keep.Name())
+	if u.Chat != "dev" || u.Status != "reported" || u.Report.Commit == "" || len(u.Report.Files) != 1 || u.Report.Files[0] != "a.txt" {
+		t.Fatalf("report %+v %+v", u, u.Report)
+	}
+	gone, _, err := d.Delegate(ctx, "dev", "second job", "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drain(gone)
+	report(d, gone.Name())
+	// Cancel keeps the branch; discard deletes it.
+	if err := d.Discard(ctx, gone.Name()); err == nil {
+		t.Fatal("discarded a task that isn't cancelled")
+	}
+	if err := d.Cancel(ctx, gone.Name()); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "-C", env.Cwd, "rev-parse", "--verify", task.Branch(gone.Name())).Run(); err != nil {
+		t.Fatal("cancel lost the branch")
+	}
+	if err := d.Discard(ctx, gone.Name()); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "-C", env.Cwd, "rev-parse", "--verify", task.Branch(gone.Name())).Run(); err == nil {
+		t.Error("discard kept the branch")
+	}
+	closeApp()
+
+	// Restart: the open task comes back paused, with its chat.
+	_, d, closeApp = open()
+	defer closeApp()
+	tasks := d.Tasks()
+	if len(tasks) != 1 || tasks[0].Name() != keep.Name() {
+		t.Fatalf("restored %v", tasks)
+	}
+	back := tasks[0]
+	drain(back)
+	if st := back.(interface{ TaskStatus() string }).TaskStatus(); st != "paused" {
+		t.Errorf("restored %s", st)
+	}
+	if err := back.Send(ctx, "go on"); err == nil {
+		t.Error("a restored task went on before resume")
+	}
+	log, _ := os.ReadFile(filepath.Join(a.tasksDir().Path(keep.Name()), "log.jsonl"))
+	if !strings.Contains(string(log), "first job") {
+		t.Errorf("chat lost: %s", log)
+	}
+	if err := d.Resume(ctx, keep.Name()); err != nil {
+		t.Fatal(err)
+	}
+	if err := back.Send(ctx, "go on"); err != nil {
+		t.Fatal(err)
+	}
+	if u := report(d, keep.Name()); u.Report.Commit == "" {
+		t.Errorf("resumed turn %+v", u.Report)
 	}
 }
