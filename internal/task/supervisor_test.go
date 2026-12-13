@@ -472,3 +472,58 @@ func TestCommitMessage(t *testing.T) {
 		}
 	}
 }
+
+// US-45: a task's alerts carry its id and are heard, from its changes and
+// from its turns; the watcher is looked up as the task starts.
+func TestTaskAlertsAreHeard(t *testing.T) {
+	turns := 0
+	f := setup(t, func(req provider.Request) string {
+		if turns++; turns == 1 {
+			write(t, req.Dir, "config.go", "const key = \""+awsKey+"\"\n")
+			return "Added the config."
+		}
+		return "The key was " + awsKey
+	})
+	heard := make(chan watch.Alert, 4)
+	f.sup.cfg.Alerts = ""
+	f.sup.cfg.AlertsDir = func() string { return f.state }
+	f.sup.cfg.OnAlert = func(id string, a watch.Alert) {
+		if id != a.Task {
+			t.Errorf("id %s, alert %+v", id, a)
+		}
+		heard <- a
+	}
+	r, err := f.sup.Start(context.Background(), f.tpl(template()), "add config", User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := func() watch.Alert {
+		t.Helper()
+		select {
+		case a := <-heard:
+			return a
+		case <-time.After(5 * time.Second):
+			t.Fatal("no alert heard")
+		}
+		return watch.Alert{}
+	}
+	a := next()
+	if a.Task != r.Name() || a.Rule != watch.SecretLeak || a.Action != watch.Paused || strings.Contains(a.Summary, awsKey) {
+		t.Fatalf("alert %+v", a)
+	}
+	waitIdle(t, r)
+	write(t, r.Tree().Dir, "config.go", "const key = os.Getenv(\"KEY\")\n")
+	if err := f.sup.Resume(r.Name()); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Send(context.Background(), "go on"); err != nil {
+		t.Fatal(err)
+	}
+	if a := next(); a.Task != r.Name() || a.Rule != watch.SecretLeak {
+		t.Fatalf("reply alert %+v", a)
+	}
+	saved, _ := watch.Last(f.state, 5)
+	if len(saved) != 2 || saved[0].Task != r.Name() || saved[1].Task != r.Name() {
+		t.Errorf("saved %+v", saved)
+	}
+}

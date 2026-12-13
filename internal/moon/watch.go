@@ -176,8 +176,14 @@ func (m *Moon) report(h watch.Hit, where string) {
 		}
 		note = i18n.Sprintf("watcher: %s. %s is paused. Replace that key: the provider may already have it. Then run `moons resume %s`", text, m.label, m.label)
 	}
+	if m.task {
+		a.Task = m.label
+	}
 	if err := watch.Append(m.alerts, a); err != nil {
 		m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't save the alert: %v", err)})
+	}
+	if m.onAlert != nil {
+		m.onAlert(a)
 	}
 	m.record(store.RoleSystem, note, nil)
 	m.emit(Event{Kind: EventWarning, Text: note})

@@ -85,6 +85,8 @@ type Config struct {
 	// Alerts is the state folder the watcher's alerts go to (US-28); "" when
 	// nothing watches this moon.
 	Alerts string
+	// OnAlert hears each alert once it is saved (US-45); nil for none.
+	OnAlert func(watch.Alert)
 
 	// Context, when set, adds to each turn: System is appended to the system
 	// prompt, Messages go right before the user input, and Usage (for
@@ -167,6 +169,7 @@ type Moon struct {
 	pending   int // permission requests not answered yet
 
 	alerts     string // see Config.Alerts
+	onAlert    func(watch.Alert)
 	seen       map[watch.Hit]bool
 	turnTokens int
 	burned     int    // the budget limit token_burn was reported for
@@ -186,7 +189,7 @@ func New(cfg Config) (*Moon, error) {
 		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts, mcp: cfg.MCP,
 		extra: cfg.Context, afterTurn: cfg.AfterTurn, autoAllow: cfg.AutoAllow, tools: cfg.Tools,
 		role: role.For(cfg.Spec, ""), tree: cfg.Worktree, alerts: cfg.Alerts,
-		task: cfg.Task, label: cfg.Label,
+		task: cfg.Task, label: cfg.Label, onAlert: cfg.OnAlert,
 	}
 	if m.label == "" {
 		m.label = cfg.Spec.Name

@@ -105,6 +105,17 @@ func (a *App) alertsDir(moons []moonspec.Loaded) (dir string, on bool) {
 	return "", false
 }
 
+// watcherDir is where the alerts go now: the state folder of the
+// project's watcher as the files are now, or "" (US-45).
+func (a *App) watcherDir() string {
+	res, err := moonspec.Load(a.roots(""))
+	if err != nil {
+		return ""
+	}
+	dir, _ := a.alertsDir(res.Moons)
+	return dir
+}
+
 func isWatcher(l moonspec.Loaded) bool {
 	return l.Valid && l.Moon.RoleEnforced() && l.Moon.EffectiveRole() == moonspec.RoleWatcher
 }
