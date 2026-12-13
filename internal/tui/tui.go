@@ -109,7 +109,11 @@ type Model struct {
 	gviews      map[string]*groupView
 
 	tasks Delegator // nil: /delegate is off (US-38)
-	after []tea.Cmd // commands a slash command started, run after this update
+	// merges are the tasks whose merge waits (US-40); askSeq orders them
+	// with the group proposals.
+	merges []waiting
+	askSeq int
+	after  []tea.Cmd // commands a slash command started, run after this update
 
 	roles       Roles               // nil: no role badges or /pause (US-30)
 	roleInfo    map[string]RoleInfo // the last poll

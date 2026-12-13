@@ -207,6 +207,15 @@ Follow your tasks:
 - When you quit, open tasks stop; the next `moons` brings them back paused, with their chats. `/resume` in a task's chat (or `moons resume <id>`) lets one go on.
 - A terminal attached to `moons serve` sees the same tasks and can delegate too.
 
+Approve or reject a finished task:
+
+- When a task reports, it waits for you. `/approve` merges its branch into the branch checked out in your project (`git merge --no-ff`), then removes its worktree and branch. A task that changed nothing just closes.
+- `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn.
+- In a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
+- The merge is refused, and nothing is touched, when tracked files have uncommitted changes, when an untracked file is where the task adds one, or when HEAD is detached. Your git hooks and signing apply to the merge commit.
+- A conflict changes nothing: the merge is aborted and the task gets the conflicting files as its next prompt.
+- Every answer is logged in `.moons/state/approvals.jsonl`.
+
 
 From any moon, type:
 

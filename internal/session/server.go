@@ -156,7 +156,7 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 			if !ok {
 				return
 			}
-			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed}
+			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed, Pending: u.Pending}
 			if u.Task != nil {
 				s.addTask(ctx, u.Task)
 				info := taskInfo(u.Task)
@@ -416,7 +416,7 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		}
 		s.addTask(ctx, t)
 		return Delegated{Task: taskInfo(t), Note: note}, nil
-	case ReqTaskCancel, ReqTaskDiscard, ReqTaskResume:
+	case ReqTaskCancel, ReqTaskDiscard, ReqTaskResume, ReqTaskApprove, ReqTaskReject:
 		r, err := decode[TaskReq](e)
 		if err != nil {
 			return nil, err
@@ -430,6 +430,10 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, d.Cancel(ctx, r.Task)
 		case ReqTaskDiscard:
 			return nil, d.Discard(ctx, r.Task)
+		case ReqTaskApprove:
+			return d.Approve(ctx, r.Task, r.Text)
+		case ReqTaskReject:
+			return nil, d.Reject(ctx, r.Task, r.Text)
 		}
 		return nil, d.Resume(ctx, r.Task)
 	case ReqUsage:

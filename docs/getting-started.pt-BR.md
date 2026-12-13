@@ -207,6 +207,15 @@ Acompanhe suas tarefas:
 - Quando você sai, as tarefas abertas param; o próximo `moons` as traz de volta pausadas, com os chats. `/resume` no chat de uma tarefa (ou `moons resume <id>`) a deixa continuar.
 - Um terminal conectado ao `moons serve` vê as mesmas tarefas e também pode delegar.
 
+Aprove ou recuse uma tarefa pronta:
+
+- Quando uma tarefa manda o relatório, ela espera por você. `/approve` faz o merge do branch dela no branch em uso no seu projeto (`git merge --no-ff`) e depois remove a worktree e o branch. Uma tarefa que não mudou nada só fecha.
+- `/reject <o que mudar>` a devolve: a mesma instância continua, com suas palavras como próximo turno.
+- No chat de uma tarefa, esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
+- O merge é recusado, sem mexer em nada, quando arquivos rastreados têm mudanças sem commit, quando um arquivo não rastreado está onde a tarefa cria um, ou quando o HEAD está destacado. Seus hooks do git e sua assinatura valem para o commit de merge.
+- Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido.
+- Cada resposta fica registrada em `.moons/state/approvals.jsonl`.
+
 
 Em qualquer moon, digite:
 

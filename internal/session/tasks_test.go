@@ -54,6 +54,12 @@ func (d *fakeTasks) do(what string) error {
 func (d *fakeTasks) Cancel(_ context.Context, id string) error  { return d.do("cancel " + id) }
 func (d *fakeTasks) Discard(_ context.Context, id string) error { return d.do("discard " + id) }
 func (d *fakeTasks) Resume(_ context.Context, id string) error  { return d.do("resume " + id) }
+func (d *fakeTasks) Approve(_ context.Context, id, note string) (tui.TaskMerge, error) {
+	return tui.TaskMerge{Into: "main", Commit: "abc"}, d.do("approve " + id + " " + note)
+}
+func (d *fakeTasks) Reject(_ context.Context, id, text string) error {
+	return d.do("reject " + id + " " + text)
+}
 
 // US-39 over serve/attach: the snapshot has the tasks; their chats, status
 // changes and reports reach the client; it delegates, sends and cancels.
@@ -82,11 +88,21 @@ func TestTasksOverTheWire(t *testing.T) {
 		t.Errorf("event %+v", e)
 	}
 	// A status change and a report.
-	ft.updates <- tui.TaskUpdate{ID: "t_aaaaaaaaaaaa", Moon: "moon-a", Status: "reported", Chat: "moon-a", Task: restored,
+	ft.updates <- tui.TaskUpdate{ID: "t_aaaaaaaaaaaa", Moon: "moon-a", Status: "reported", Chat: "moon-a", Task: restored, Pending: true,
 		Report: &tui.TaskReport{Reply: "done", Commit: "abc", Files: []string{"a.go"}}}
 	u := next(t, d.Updates())
-	if u.Status != "reported" || u.Report == nil || u.Report.Commit != "abc" || u.Report.Files[0] != "a.go" || u.Task == nil {
+	if u.Status != "reported" || u.Report == nil || u.Report.Commit != "abc" || u.Report.Files[0] != "a.go" || u.Task == nil || !u.Pending {
 		t.Fatalf("update %+v", u)
+	}
+	if !got[0].(interface{ TaskPending() bool }).TaskPending() {
+		t.Error("not pending on the client")
+	}
+	// US-40: approve and reject from the client.
+	if m, err := d.Approve(context.Background(), "t_aaaaaaaaaaaa", "ok"); err != nil || m.Into != "main" || m.Commit != "abc" {
+		t.Fatalf("%+v %v", m, err)
+	}
+	if err := d.Reject(context.Background(), "t_aaaaaaaaaaaa", "smaller"); err != nil {
+		t.Fatal(err)
 	}
 	if tr.TaskStatus() != "reported" {
 		t.Errorf("status %s", tr.TaskStatus())
@@ -113,7 +129,7 @@ func TestTasksOverTheWire(t *testing.T) {
 		}
 	}
 	ft.mu.Lock()
-	if len(ft.done) != 3 || ft.done[0] != "cancel t_bbbbbbbbbbbb" || ft.done[2] != "discard t_bbbbbbbbbbbb" {
+	if len(ft.done) != 5 || ft.done[0] != "approve t_aaaaaaaaaaaa ok" || ft.done[1] != "reject t_aaaaaaaaaaaa smaller" || ft.done[4] != "discard t_bbbbbbbbbbbb" {
 		t.Errorf("done %v", ft.done)
 	}
 	ft.mu.Unlock()
