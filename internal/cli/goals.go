@@ -7,7 +7,9 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
 	"github.com/atlana-ai-hq/atlana-moons/internal/goal"
@@ -15,6 +17,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchmcp"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -66,18 +69,25 @@ type appGoals struct {
 	log     *slog.Logger
 	planner *goal.Planner
 	ln      *orchmcp.Listener
-	updates chan tui.PlanAsk
+	updates chan tui.GoalAsk
+	tasks   *appTasks   // set once, before the first turn
+	turns   chan string // the orchestrator's turns from moons, in order (US-43)
+	stop    chan struct{}
 
 	mu      sync.Mutex
-	name    string // the orchestrator's moon file, valid
-	running bool   // its moon runs in this session
-	why     error  // why there is none
+	name    string     // the orchestrator's moon file, valid
+	running bool       // its moon runs in this session
+	why     error      // why there is none
+	orch    *moon.Moon // its moon, once running
 }
+
+// notifyPoll is how often a turn for the orchestrator checks it is free.
+var notifyPoll = 100 * time.Millisecond
 
 // newGoals finds the project's orchestrator in res and opens the socket its
 // tools reach. Its moon still has to start: see tools and started.
 func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Queue) *appGoals {
-	g := &appGoals{a: a, log: log, updates: make(chan tui.PlanAsk, 256)}
+	g := &appGoals{a: a, log: log, updates: make(chan tui.GoalAsk, 256), turns: make(chan string, 64), stop: make(chan struct{})}
 	g.why = errors.New(CodeOrchestratorMissing + ": " + i18n.T("this project has no orchestrator; create one with `moons new` (role orchestrator, on a claude or openai subscription)"))
 	for _, l := range res.Moons {
 		if !l.Moon.RoleEnforced() || l.Moon.EffectiveRole() != moonspec.RoleOrchestrator {
@@ -97,6 +107,7 @@ func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Qu
 	g.planner = goal.NewPlanner()
 	g.planner.Store, g.planner.Queue, g.planner.Moon = a.goalsDir(), queue, g.name
 	g.planner.Templates, g.planner.Known = g.templates, g.known
+	g.planner.Start, g.planner.Task, g.planner.Notify = g.startTask, g.taskInfo, g.notify
 	ln, err := orchmcp.Listen("", g.planner.Handle)
 	if err != nil {
 		log.Warn("orchestrator tools", "err", err.Error())
@@ -106,6 +117,7 @@ func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Qu
 	}
 	g.ln = ln
 	go g.pump()
+	go g.deliver()
 	return g
 }
 
@@ -127,19 +139,21 @@ func (g *appGoals) tools(name string) func(string) moon.Tools {
 		return nil
 	}
 	return func(input string) moon.Tools {
-		g.planner.SetRequest(input)
+		if !strings.HasPrefix(input, "moons: ") { // a turn from moons isn't the user's request
+			g.planner.SetRequest(input)
+		}
 		return moon.Tools{Servers: orchmcp.Servers(orchCommand(), g.ln.Socket()), Allowed: orchmcp.Allowed(), System: orchmcp.Brief}
 	}
 }
 
 // started records that the orchestrator's moon runs, or why it doesn't.
-func (g *appGoals) started(name string, err error) {
+func (g *appGoals) started(name string, m *moon.Moon, err error) {
 	if g == nil || name != g.name {
 		return
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.running = err == nil
+	g.running, g.orch = err == nil, m
 	if err != nil {
 		g.why = errors.New(CodeOrchestratorMissing + ": " + i18n.Sprintf("the orchestrator %s isn't running: %v", name, err))
 	}
@@ -149,7 +163,101 @@ func (g *appGoals) started(name string, err error) {
 func (g *appGoals) close() {
 	if g != nil && g.ln != nil {
 		_ = g.ln.Close()
+		close(g.stop)
 	}
+}
+
+// notify queues a turn for the orchestrator.
+func (g *appGoals) notify(text string) {
+	select {
+	case g.turns <- text:
+	default:
+		g.log.Warn("orchestrator turn dropped")
+	}
+}
+
+// deliver gives the orchestrator its turns from moons, one at a time, each
+// once it is free: a turn of its own, or one waiting for the user, comes
+// first.
+func (g *appGoals) deliver() {
+	for {
+		select {
+		case <-g.stop:
+			return
+		case text := <-g.turns:
+			for !g.send(text) {
+				select {
+				case <-g.stop:
+					return
+				case <-time.After(notifyPoll):
+				}
+			}
+		}
+	}
+}
+
+// send tries one turn; false means try again later.
+func (g *appGoals) send(text string) bool {
+	g.mu.Lock()
+	m := g.orch
+	g.mu.Unlock()
+	if m == nil {
+		g.log.Warn("orchestrator turn dropped: it isn't running")
+		return true
+	}
+	if s := m.State(); s == moon.Running || s == moon.WaitingApproval {
+		return false
+	}
+	err := m.Send(context.Background(), text)
+	if errors.Is(err, moon.ErrBusy) {
+		return false
+	}
+	if err != nil {
+		g.log.Warn("orchestrator turn", "err", err.Error())
+	}
+	return true
+}
+
+// startTask starts a step's task: an instance of template, whose reports
+// go to the orchestrator's chat.
+func (g *appGoals) startTask(ctx context.Context, goalID, template, prompt string) (string, error) {
+	if g.tasks == nil {
+		return "", errors.New(i18n.T("tasks aren't available in this session"))
+	}
+	run, _, err := g.tasks.start(ctx, template, prompt, task.Parent{Kind: "goal", ID: goalID, Chat: g.name})
+	if err != nil {
+		return "", err
+	}
+	return run.Name(), nil
+}
+
+// taskInfo is task_status's answer.
+func (g *appGoals) taskInfo(id string) (goal.TaskInfo, error) {
+	t, err := g.a.tasksDir().Load(id)
+	if err != nil {
+		return goal.TaskInfo{}, err
+	}
+	info := goal.TaskInfo{Status: string(t.Status), Report: t.Report, Commits: t.Commits}
+	if t.Parent.Kind == "goal" {
+		info.Goal = t.Parent.ID
+	}
+	return info, nil
+}
+
+// onTask passes a step's task update to the planner.
+func (g *appGoals) onTask(t task.Task, why string, rejected bool) {
+	if g == nil || g.planner == nil || t.Parent.Kind != "goal" {
+		return
+	}
+	g.planner.OnTask(t.Parent.ID, goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected})
+}
+
+// Resume implements tui.Goals.
+func (g *appGoals) Resume(id string) error {
+	if g.planner == nil {
+		return i18n.Errorf("there is no goal %s", id)
+	}
+	return g.planner.Resume(id)
 }
 
 func (g *appGoals) pump() {
@@ -172,23 +280,23 @@ func (g *appGoals) Orchestrator() (string, error) {
 	return g.name, nil
 }
 
-// Plans implements tui.Goals.
-func (g *appGoals) Plans() []tui.PlanAsk {
+// Asks implements tui.Goals.
+func (g *appGoals) Asks() []tui.GoalAsk {
 	if g.planner == nil {
 		return nil
 	}
-	var out []tui.PlanAsk
+	var out []tui.GoalAsk
 	for _, a := range g.planner.Waiting() {
 		out = append(out, planAsk(a))
 	}
 	return out
 }
 
-// PlanUpdates implements tui.Goals.
-func (g *appGoals) PlanUpdates() <-chan tui.PlanAsk { return g.updates }
+// AskUpdates implements tui.Goals.
+func (g *appGoals) AskUpdates() <-chan tui.GoalAsk { return g.updates }
 
-// AnswerPlan implements tui.Goals.
-func (g *appGoals) AnswerPlan(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {
+// Answer implements tui.Goals.
+func (g *appGoals) Answer(ctx context.Context, id, answer, note string, steps []tui.PlanStep) error {
 	if g.planner == nil {
 		return &approve.Error{Code: approve.CodeGone, Message: i18n.T("nothing to approve")}
 	}
@@ -196,11 +304,11 @@ func (g *appGoals) AnswerPlan(_ context.Context, id, answer, note string, steps 
 	for _, s := range steps {
 		gs = append(gs, goal.Step{N: s.N, Title: s.Title, Template: s.Template, Prompt: s.Prompt})
 	}
-	return g.planner.Answer(id, approve.Answer(answer), note, gs)
+	return g.planner.Answer(ctx, id, approve.Answer(answer), note, gs)
 }
 
-func planAsk(a goal.Ask) tui.PlanAsk {
-	out := tui.PlanAsk{ID: a.ID, Goal: a.Goal, Moon: a.Moon, Done: a.Done, Note: a.Note}
+func planAsk(a goal.Ask) tui.GoalAsk {
+	out := tui.GoalAsk{ID: a.ID, Kind: a.Kind, Goal: a.Goal, Moon: a.Moon, Changed: a.Changed, Done: a.Done, Note: a.Note}
 	for _, s := range a.Steps {
 		out.Steps = append(out.Steps, tui.PlanStep{N: s.N, Title: s.Title, Template: s.Template, Prompt: s.Prompt})
 	}

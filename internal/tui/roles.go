@@ -161,6 +161,9 @@ func init() {
 		if _, ok := m.currentGroup(); ok && m.grp != nil {
 			return resumeGroup(m, args)
 		}
+		if ok, err := m.resumeGoal(args); ok || err != nil { // US-43
+			return err
+		}
 		if ok, err := m.resumeTask(args); ok || err != nil { // US-39
 			return err
 		}

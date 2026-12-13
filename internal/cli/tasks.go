@@ -33,14 +33,18 @@ type appTasks struct {
 	drivers   map[string]provider.Driver
 	approvals *tui.ScriptApprovals
 	queue     *approve.Queue
+	goals     *appGoals // steps of goals report to it (US-43); may be nil
 	updates   chan tui.TaskUpdate
 }
 
 // newTasks starts the supervisor and brings back the project's tasks from
 // the last run, paused (US-39).
-func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string, queue *approve.Queue) *appTasks {
+func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string, queue *approve.Queue, goals *appGoals) *appTasks {
 	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: queue})
-	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, updates: make(chan tui.TaskUpdate, 1024)}
+	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024)}
+	if goals != nil {
+		goals.tasks = t
+	}
 	failed := sup.Restore(context.Background(), func(tk task.Task, spec moonspec.Moon) task.Template {
 		l := moonspec.Loaded{Moon: spec, Valid: true}
 		if res, err := moonspec.Load(a.roots("")); err == nil { // the template's folder, for its scripts and MCP servers
@@ -67,6 +71,13 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 // pump turns the supervisor's updates into the TUI's.
 func (t *appTasks) pump() {
 	for u := range t.sup.Updates() {
+		if !u.Removed {
+			why := ""
+			if u.Report != nil {
+				why = u.Report.Err
+			}
+			t.goals.onTask(u.Task, why, false)
+		}
 		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
 		if u.Run != nil {
 			tu.Task = u.Run
@@ -108,7 +119,13 @@ func (t *appTasks) Approve(ctx context.Context, id, note string) (tui.TaskMerge,
 
 // Reject implements tui.Delegator.
 func (t *appTasks) Reject(ctx context.Context, id, text string) error {
-	return t.sup.Reject(ctx, id, text)
+	if err := t.sup.Reject(ctx, id, text); err != nil {
+		return err
+	}
+	if tk, err := t.a.tasksDir().Load(id); err == nil {
+		t.goals.onTask(tk, "", true)
+	}
+	return nil
 }
 
 // Resume implements tui.Delegator.
@@ -116,6 +133,11 @@ func (t *appTasks) Resume(_ context.Context, id string) error { return t.sup.Res
 
 // Delegate starts a task of the moon named name, as its file is now.
 func (t *appTasks) Delegate(ctx context.Context, name, prompt, chat string) (tui.Moon, string, error) {
+	return t.start(ctx, name, prompt, task.FromChat(chat))
+}
+
+// start starts a task of the moon named name for parent.
+func (t *appTasks) start(ctx context.Context, name, prompt string, parent task.Parent) (*task.Run, string, error) {
 	res, err := moonspec.Load(t.a.roots(""))
 	if err != nil {
 		return nil, "", err
@@ -132,7 +154,7 @@ func (t *appTasks) Delegate(ctx context.Context, name, prompt, chat string) (tui
 	case !l.Valid:
 		return nil, "", errors.New(i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", name))
 	}
-	run, err := t.sup.Start(ctx, task.Template{Spec: l.Moon, Build: t.build(l)}, prompt, task.FromChat(chat))
+	run, err := t.sup.Start(ctx, task.Template{Spec: l.Moon, Build: t.build(l)}, prompt, parent)
 	if err != nil {
 		return nil, "", err
 	}

@@ -155,7 +155,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		}
 		d, ok := a.driverFor(drivers, l.Moon)
 		if !ok {
-			goals.started(l.Moon.Name, i18n.Errorf("provider %s with auth %s isn't supported yet", l.Moon.Provider, l.Moon.Auth))
+			goals.started(l.Moon.Name, nil, i18n.Errorf("provider %s with auth %s isn't supported yet", l.Moon.Provider, l.Moon.Auth))
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: provider %s with auth %s isn't supported yet", l.Moon.Name, l.Moon.Provider, l.Moon.Auth))
 			continue
 		}
@@ -183,7 +183,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 				return moon.Worktree{Dir: t.Dir, Branch: t.Branch, Brief: a.brief(log, t.StreamID)}, nil
 			},
 		})
-		goals.started(l.Moon.Name, err)
+		goals.started(l.Moon.Name, m, err)
 		if err != nil {
 			fmt.Fprintln(a.Stderr, i18n.Sprintf("skipping %s: %v", l.Moon.Name, err))
 			continue
@@ -215,7 +215,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	}
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
-	tasks := a.newTasks(log, drivers, approvals, alerts, queue)
+	tasks := a.newTasks(log, drivers, approvals, alerts, queue, goals)
 	return &session.Local{
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },

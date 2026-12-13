@@ -53,8 +53,8 @@ type Remote struct {
 
 	goals    bool          // the server has /goal (US-42)
 	pmu      sync.Mutex    // guards plans
-	plans    []tui.PlanAsk // waiting, oldest first
-	pupdates chan tui.PlanAsk
+	plans    []tui.GoalAsk // waiting, oldest first
+	pupdates chan tui.GoalAsk
 
 	approvals *tui.ScriptApprovals
 	gevents   chan group.Event
@@ -69,7 +69,7 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 		subs: map[string]map[int]chan bus.ChannelMsg{}, groups: map[string]group.Info{},
 		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{},
 		approvals: tui.NewScriptApprovals(), gevents: make(chan group.Event, 256), done: make(chan struct{}),
-		tasks: map[string]*remoteTask{}, tupdates: make(chan tui.TaskUpdate, 1024), pupdates: make(chan tui.PlanAsk, 256)}
+		tasks: map[string]*remoteTask{}, tupdates: make(chan tui.TaskUpdate, 1024), pupdates: make(chan tui.GoalAsk, 256)}
 	if err := r.c.send("", TypeHello, Hello{Client: client}, ""); err != nil {
 		rw.Close()
 		return nil, err
@@ -197,8 +197,8 @@ func (r *Remote) dispatch(e Envelope) {
 		if json.Unmarshal(e.Body, &t) == nil {
 			r.onTask(t)
 		}
-	case TypePlan:
-		var a tui.PlanAsk
+	case TypeGoalAsk:
+		var a tui.GoalAsk
 		if json.Unmarshal(e.Body, &a) == nil {
 			r.onPlan(a)
 		}
@@ -440,9 +440,9 @@ func (r *Remote) GoalState() tui.Goals {
 	return remoteGoals{r}
 }
 
-func (r *Remote) onPlan(a tui.PlanAsk) {
+func (r *Remote) onPlan(a tui.GoalAsk) {
 	r.pmu.Lock()
-	r.plans = slices.DeleteFunc(r.plans, func(p tui.PlanAsk) bool { return p.ID == a.ID })
+	r.plans = slices.DeleteFunc(r.plans, func(p tui.GoalAsk) bool { return p.ID == a.ID })
 	if !a.Done {
 		r.plans = append(r.plans, a)
 	}
@@ -461,16 +461,20 @@ func (g remoteGoals) Orchestrator() (string, error) {
 	return o.Name, err
 }
 
-func (g remoteGoals) Plans() []tui.PlanAsk {
+func (g remoteGoals) Asks() []tui.GoalAsk {
 	g.r.pmu.Lock()
 	defer g.r.pmu.Unlock()
 	return slices.Clone(g.r.plans)
 }
 
-func (g remoteGoals) PlanUpdates() <-chan tui.PlanAsk { return g.r.pupdates }
+func (g remoteGoals) AskUpdates() <-chan tui.GoalAsk { return g.r.pupdates }
 
-func (g remoteGoals) AnswerPlan(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {
-	return g.r.call(ReqPlanAnswer, PlanAnswerReq{ID: id, Answer: answer, Note: note, Steps: steps}, nil)
+func (g remoteGoals) Resume(id string) error {
+	return g.r.call(ReqGoalResume, GoalResumeReq{ID: id}, nil)
+}
+
+func (g remoteGoals) Answer(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {
+	return g.r.call(ReqGoalAnswer, GoalAnswerReq{ID: id, Answer: answer, Note: note, Steps: steps}, nil)
 }
 
 // Delegator lets an attached TUI delegate and follow tasks (US-39).

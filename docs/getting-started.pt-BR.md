@@ -241,6 +241,13 @@ O `/goal` abre o chat do orquestrador e envia a meta; digitar lá também funcio
 - Com `--auto-approve` o plano é aprovado na hora. Cada resposta fica registrada em `approvals.jsonl`.
 - Sem orquestrador, ou com um que não chama ferramentas: o `/goal` diz como corrigir.
 
+Com o plano aprovado, o orquestrador delega um passo de cada vez:
+
+- Cada passo pede sua aprovação antes, no chat dele: o passo, o moon e o prompt, marcado "mudou em relação ao plano" quando for diferente. `/approve` inicia a tarefa na própria worktree; `/approve-rest` também aprova os próximos passos da meta (cada um continua registrado); `/reject <texto>` devolve com o que mudar.
+- Os relatórios da tarefa chegam ao chat do orquestrador, e você aprova ou rejeita o merge como sempre. Depois do merge (ou se ela falhar, ou você a cancelar), o orquestrador recebe o relatório, marcado como não confiável, e escreve o próximo passo a partir dele. Ele pode mudar um passo ou acrescentar um: você vê cada mudança antes de começar.
+- Um passo rejeitado ou com falha duas vezes para a meta: o orquestrador pergunta o que fazer, e `/resume <id da meta>` deixa continuar.
+- Quando todos os passos tiverem merge, a meta está concluída e o orquestrador avisa.
+
 
 Em qualquer moon, digite:
 

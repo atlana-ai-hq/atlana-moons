@@ -136,7 +136,7 @@ type Snapshot struct {
 	Tasks     []TaskInfo    `json:"tasks"`                  // US-39
 	Auto      bool          `json:"auto_approve,omitempty"` // the server runs with --auto-approve (US-41)
 	Goals     bool          `json:"goals,omitempty"`        // /goal works (US-42)
-	Plans     []tui.PlanAsk `json:"plans,omitempty"`        // plans waiting for an answer
+	Plans     []tui.GoalAsk `json:"plans,omitempty"`        // plans waiting for an answer
 }
 
 // Requests from clients.
@@ -238,19 +238,24 @@ type TaskReq struct {
 }
 
 // Goals (US-42): a plan that starts or stops waiting travels as a
-// tui.PlanAsk (TypePlan).
+// tui.GoalAsk (TypeGoalAsk).
 
 // Orchestrator is what ReqOrchestrator returns.
 type Orchestrator struct {
 	Name string `json:"name"`
 }
 
-// PlanAnswerReq answers a plan (ReqPlanAnswer).
-type PlanAnswerReq struct {
+// GoalAnswerReq answers a plan (ReqGoalAnswer).
+type GoalAnswerReq struct {
 	ID     string         `json:"id"`
 	Answer string         `json:"answer"`
 	Note   string         `json:"note,omitempty"`
 	Steps  []tui.PlanStep `json:"steps,omitempty"`
+}
+
+// GoalResumeReq lets a stopped goal go on (US-43).
+type GoalResumeReq struct {
+	ID string `json:"id"`
 }
 
 // taskInfo describes the task t.
