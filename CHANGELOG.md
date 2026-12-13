@@ -4,10 +4,24 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+One merge flow, Atlana plans on tasks, and tasks from the command line.
+
+### Check before you update
+
+- **Upgrade both ends of `moons attach` together.** The `serve`/`attach` protocol is now v7, and an older client or server is refused with the upgrade message.
+- **`moons roles distribute` without `--dry-run` needs a running `moons serve`.** It now starts streams as tasks in the app instead of giving out worktrees. Without a serve, it prints the dry run and exits 1. In the app, type `/distribute`.
+- **`moons roles integrate` prints a deprecation warning on stderr**, then works as before.
+
 ### New
 
-- **Plans run on tasks** (US-47). `/distribute` in the app, or `moons roles distribute` through `moons serve`, starts each ready stream of an Atlana plan as a task of a free worker, with its part of the plan as the prompt. Approving the task finishes the stream; no `roles done`. The `serve`/`attach` protocol is now v7: upgrade both ends together.
+- **Plans run on tasks** (US-47). `/distribute` in the app, or `moons roles distribute` through `moons serve`, starts each ready stream of an Atlana plan as a task of a free worker, with its part of the plan as the prompt. Approving the task finishes the stream; no `roles done`. Streams that become ready wait for the next `/distribute`. Workers that already have a worktree keep it.
 - **`moons tasks`** (US-48) lists delegated tasks, with `--all` and `--json`. `show <id>` and `log <id>` print a task's prompt, report, commits and chat. `prune` removes ended tasks older than 30 days. With `moons serve` running, `approve`, `reject`, `cancel`, `discard` and `resume` answer a task from a shell.
+
+### Fixed
+
+- `moons attach` and `moons tasks` no longer fail with `unexpected "moon" from the server` when they connect to a busy server.
 
 ### Deprecated
 
@@ -116,6 +130,7 @@ First public release: the MVP (US-1 to US-9).
 - Each moon is configured in one moon.yaml
 
 
+[0.3.0]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.3.0
 [0.2.0]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.2.0
 [0.1.6]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.6
 [0.1.5]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.5
