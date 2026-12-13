@@ -108,6 +108,9 @@ type Model struct {
 	groupIDs    []string
 	gviews      map[string]*groupView
 
+	tasks Delegator // nil: /delegate is off (US-38)
+	after []tea.Cmd // commands a slash command started, run after this update
+
 	roles       Roles               // nil: no role badges or /pause (US-30)
 	roleInfo    map[string]RoleInfo // the last poll
 	resumeAsked string              // the watcher-paused moon /resume warned about
@@ -221,6 +224,15 @@ func (m *Model) tick() tea.Cmd {
 
 // Update implements tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	if len(m.after) > 0 { // work a command started (US-38 /delegate)
+		cmd = tea.Batch(append([]tea.Cmd{cmd}, m.after...)...)
+		m.after = nil
+	}
+	return next, cmd
+}
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if cmd, ok := m.updateUS6(msg); ok {
 		return m, cmd
 	}
@@ -246,6 +258,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case rolesMsg:
 		return m, m.onRoles(msg)
+
+	case delegatedMsg:
+		return m, m.onDelegated(msg)
 
 	case frameMsg:
 		m.ticking = false

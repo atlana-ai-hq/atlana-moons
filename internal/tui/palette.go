@@ -53,6 +53,7 @@ var commandInfos = map[string]commandInfo{
 	"summarize":  {"write or retry a closed group's decision summary", []ArgSpec{{"topic", ArgText, true}}},
 	"new":        {"create a moon with a short wizard", nil},
 	"usage":      {"show tokens used per moon, channel or group", []ArgSpec{{"moon, channel or group", ArgText, true}}},
+	"delegate":   {"start a task on a new instance of a moon", []ArgSpec{{"moon", ArgMoon, false}, {"prompt", ArgText, false}}},
 }
 
 func init() {
@@ -213,6 +214,15 @@ func (m *Model) startAsking(name string, args []string) bool {
 	p := &argPrompt{cmd: name, specs: specs, values: make([][]string, len(specs))}
 	used := make([]bool, len(args))
 	isFlagValue := func(i int) bool { return i > 0 && strings.HasPrefix(args[i-1], "--") }
+	// A flag named after a text argument gives it: /delegate @a --prompt "…".
+	for i := 0; i+1 < len(args); i++ {
+		for s, spec := range specs {
+			if spec.Kind == ArgText && args[i] == "--"+spec.Name && p.values[s] == nil {
+				p.values[s] = []string{args[i+1]}
+				used[i], used[i+1] = true, true
+			}
+		}
+	}
 	for s, spec := range specs {
 		for i, a := range args {
 			if used[i] || isFlagValue(i) || !takes(spec.Kind, a) {
@@ -260,7 +270,9 @@ func (m *Model) nextQuestion(p *argPrompt) bool {
 		switch p.specs[p.at].Kind {
 		case ArgMoon, ArgMoons:
 			for _, mo := range m.moons {
-				p.options = append(p.options, "@"+mo.Name())
+				if !isTask(mo) { // a task isn't a moon commands work on
+					p.options = append(p.options, "@"+mo.Name())
+				}
 			}
 		case ArgChannel:
 			for _, c := range m.channels {

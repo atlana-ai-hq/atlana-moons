@@ -26,13 +26,13 @@ func (s *Store) Pause(moon string, p Pause) error {
 	if err != nil {
 		return err
 	}
-	return s.replaceFile(moonFile(moon, "pause.json"), append(b, '\n'))
+	return s.replaceFile(s.moonFile(moon, "pause.json"), append(b, '\n'))
 }
 
 // Paused reports whether a moon is paused. A file that can't be read still
 // means paused: only Resume ends a pause.
 func (s *Store) Paused(moon string) (Pause, bool) {
-	b, err := ReadFile(s.Dir, moonFile(moon, "pause.json"))
+	b, err := ReadFile(s.Dir, s.moonFile(moon, "pause.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return Pause{}, false
 	}
@@ -53,7 +53,7 @@ func (s *Store) Resume(moon string) (was bool, err error) {
 		return true, err
 	}
 	defer r.Close()
-	return true, r.Remove(moonFile(moon, "pause.json"))
+	return true, r.Remove(s.moonFile(moon, "pause.json"))
 }
 
 // ReadFile reads rel (slash separated) inside the state folder dir through an

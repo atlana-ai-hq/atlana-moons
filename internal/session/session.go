@@ -41,6 +41,9 @@ func Options(ctx context.Context, s Session) []tui.Option {
 	if r, ok := s.(interface{ RoleState() tui.Roles }); ok && r.RoleState() != nil {
 		opts = append(opts, tui.WithRoles(r.RoleState()))
 	}
+	if d, ok := s.(interface{ Delegator() tui.Delegator }); ok && d.Delegator() != nil {
+		opts = append(opts, tui.WithDelegate(d.Delegator()))
+	}
 	return opts
 }
 
@@ -52,10 +55,14 @@ type Local struct {
 	GroupLimits  group.Limits
 	ScriptAsk    *tui.ScriptApprovals
 	Report       tui.UsageReport
-	Roles        tui.Roles // nil: no role badges or /pause (US-30)
+	Roles        tui.Roles     // nil: no role badges or /pause (US-30)
+	Tasks        tui.Delegator // nil: no /delegate (US-38)
 	// Stop runs on Close (cancel turns, close logs); may be nil.
 	Stop func()
 }
+
+// Delegator returns what starts tasks; nil turns /delegate off.
+func (l *Local) Delegator() tui.Delegator { return l.Tasks }
 
 // RoleState returns the role badges' source; nil turns them off.
 func (l *Local) RoleState() tui.Roles { return l.Roles }
