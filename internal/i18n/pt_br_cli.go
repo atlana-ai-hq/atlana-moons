@@ -67,6 +67,11 @@ Commands:
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
   roles status [--json]       show the streams and who works on them, pauses and alerts
+  tasks [--all] [--json]      list delegated tasks; tasks show|log <id> for one
+  tasks prune [--older-than 30d] [--dry-run]
+                              remove the folders of tasks that ended
+  tasks approve <id> [note] | reject <id> <text> | cancel|discard|resume <id>
+                              answer a task through the running "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   help                        show this help
@@ -115,6 +120,11 @@ Comandos:
   roles done <moon>           libera um worker cujo stream já foi mesclado
   roles release <moon>        remove o worktree de um worker e mantém o branch
   roles status [--json]       mostra os streams e quem trabalha neles, pausas e alertas
+  tasks [--all] [--json]      lista as tarefas delegadas; tasks show|log <id> para uma
+  tasks prune [--older-than 30d] [--dry-run]
+                              apaga as pastas das tarefas que terminaram
+  tasks approve <id> [nota] | reject <id> <texto> | cancel|discard|resume <id>
+                              responde a uma tarefa pelo "moons serve" em execução
   pause <moon>                para um moon agora; ele não começa turnos até você retomar
   resume <moon>               deixa um moon pausado continuar
   help                        mostra esta ajuda
