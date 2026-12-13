@@ -184,6 +184,8 @@ func (a *App) Run(args []string) int {
 		return a.memory(rest[1:])
 	case "roles":
 		return a.roles(rest[1:])
+	case "tasks":
+		return a.tasksCmd(rest[1:])
 	case "pause":
 		return a.pause(rest[1:], false)
 	case "resume":
@@ -243,6 +245,9 @@ Commands:
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
   roles status [--json]       show the streams and who works on them, pauses and alerts
+  tasks [--all] [--json]      list delegated tasks; tasks show|log <id> for one
+  tasks prune [--older-than 30d] [--dry-run]
+                              remove the folders of tasks that ended
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   help                        show this help
