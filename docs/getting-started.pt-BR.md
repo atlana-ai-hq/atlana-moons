@@ -250,6 +250,8 @@ Com o plano aprovado, o orquestrador delega um passo de cada vez:
 
 Quando nenhum moon serve para um passo, o orquestrador pode propor um novo, worker ou watcher: nome, provedor, propósito, tarefas e acesso aparecem no chat dele. `/approve` abre o assistente do `/new` na revisão, já preenchido, e o Enter escreve `.moons/moons/<nome>/moon.yaml`; `/edit` abre no primeiro passo; `/reject <texto>`, ou sair do assistente, recusa. Um nome já usado abre o assistente no nome. Só você cria um orquestrador. No `moons attach`, `/approve` escreve o moon como proposto, no servidor.
 
+Se o projeto não tem watcher, o orquestrador pode criar um, só de leitura, sem perguntar: o chat dele avisa, e as tarefas iniciadas a partir daí são vigiadas (os moons que já estão rodando, depois de reiniciar). Um alerta numa tarefa de um passo chega ao orquestrador como regra, gravidade e tarefa, nunca o texto encontrado, e ele decide se continua, muda os próximos passos ou pergunta a você. Um segredo vazado ainda pausa a tarefa, e só você a retoma (`moons resume <tarefa>`), mesmo com `--auto-approve`.
+
 
 Em qualquer moon, digite:
 

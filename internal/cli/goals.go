@@ -19,6 +19,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchmcp"
 	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
+	"github.com/atlana-ai-hq/atlana-moons/internal/watch"
 )
 
 // Codes /goal answers with when there is no orchestrator to give it to.
@@ -108,7 +109,7 @@ func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Qu
 	g.planner.Store, g.planner.Queue, g.planner.Moon = a.goalsDir(), queue, g.name
 	g.planner.Templates, g.planner.Known = g.templates, g.known
 	g.planner.Start, g.planner.Task, g.planner.Notify = g.startTask, g.taskInfo, g.notify
-	g.planner.Exists, g.planner.WriteMoon = g.exists, g.writeMoon
+	g.planner.Exists, g.planner.WriteMoon, g.planner.AddWatcher = g.exists, g.writeMoon, g.addWatcher
 	ln, err := orchmcp.Listen("", g.planner.Handle)
 	if err != nil {
 		log.Warn("orchestrator tools", "err", err.Error())
@@ -338,6 +339,55 @@ func (g *appGoals) templates() ([]goal.Template, error) {
 		out = append(out, goal.Template{Name: l.Moon.Name, Role: string(l.Moon.EffectiveRole()), Access: access, Provider: l.Moon.Provider, Purpose: l.Moon.Goals.Purpose})
 	}
 	return out, nil
+}
+
+// onAlert passes an alert about a task of a goal to the planner (US-45),
+// on its own goroutine: the task's run may be holding its lock.
+func (g *appGoals) onAlert(taskID string, a watch.Alert) {
+	if g == nil || g.planner == nil || taskID == "" {
+		return
+	}
+	go func() {
+		t, err := g.a.tasksDir().Load(taskID)
+		if err != nil || t.Parent.Kind != "goal" {
+			return
+		}
+		g.planner.OnAlert(t.Parent.ID, goal.Alert{Task: taskID, Rule: string(a.Rule), Severity: string(a.Severity), Paused: a.Action == watch.Paused})
+	}()
+}
+
+// addWatcher writes a read-only watcher on the orchestrator's provider,
+// unless the project has a watcher or the name is taken (US-45).
+func (g *appGoals) addWatcher(name string) error {
+	res, err := moonspec.Load(g.a.roots(""))
+	if err != nil {
+		return err
+	}
+	if _, taken := res.Find(name); taken {
+		return goal.ErrExists
+	}
+	for _, l := range res.Moons {
+		if l.Moon.EffectiveRole() == moonspec.RoleWatcher && l.Moon.RoleEnforced() {
+			return goal.ErrExists
+		}
+	}
+	orch, ok := res.Find(g.name)
+	if !ok {
+		return i18n.Errorf("the orchestrator %s has no moon file", g.name)
+	}
+	cfg, ok := g.a.newMoonConfig(false)
+	if !ok {
+		return errors.New(i18n.T("the moon files don't load; run `moons validate`"))
+	}
+	m := tui.BuildMoon(tui.Answers{Name: name, Provider: orch.Moon.Provider, Auth: orch.Moon.Auth, Model: orch.Moon.Model, Endpoint: orch.Moon.Endpoint,
+		Purpose: "watches the other moons and their tasks for leaked secrets, dangerous commands and failing tests",
+		Tasks:   []string{"raise an alert on what the rules find", "pause a moon or a task that leaks a secret"},
+		Role:    string(moonspec.RoleWatcher), Access: "read"})
+	_, err = moonspec.Write(cfg.Root, m, cfg.Channels, false)
+	if errors.Is(err, moonspec.ErrExists) {
+		return goal.ErrExists
+	}
+	return err
 }
 
 // exists says whether a moon named name is in the project or global roots.

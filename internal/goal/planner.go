@@ -78,6 +78,9 @@ type Planner struct {
 	Exists func(name string) bool
 	// WriteMoon writes a proposed moon as it is (US-44).
 	WriteMoon func(MoonProposal) (string, error)
+	// AddWatcher writes a read-only watcher named name; ErrExists when the
+	// project has one, or the name is taken (US-45).
+	AddWatcher func(name string) error
 
 	mu      sync.Mutex
 	request string
@@ -166,6 +169,8 @@ func (p *Planner) Handle(ctx context.Context, r orchmcp.Request) orchmcp.Result 
 		return p.taskStatus(r.Input)
 	case orchmcp.ToolProposeMoon:
 		return p.proposeMoon(ctx, r.Input)
+	case orchmcp.ToolAddWatcher:
+		return p.addWatcher(r.Input)
 	}
 	return orchmcp.Errorf("unknown_tool", "unknown tool %q", r.Tool)
 }

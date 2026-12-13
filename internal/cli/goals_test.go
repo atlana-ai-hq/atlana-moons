@@ -523,3 +523,139 @@ func TestProposeMoonThroughTheApp(t *testing.T) {
 		t.Errorf("validate: %d %s %s", code, o, e)
 	}
 }
+
+// watching is an orchestrator that adds a watcher (twice), then plans and
+// delegates one step to moon leaky; it keeps the turns moons gives it.
+type watching struct {
+	mu    sync.Mutex
+	calls []string
+	turns []string
+}
+
+func (*watching) ID() string       { return "watching" }
+func (*watching) Provider() string { return "claude" }
+func (*watching) PassesMCP() bool  { return true }
+func (*watching) LimitsTools() bool {
+	return true
+}
+func (*watching) Check(context.Context) (provider.Status, error) {
+	return provider.Status{Provider: "claude", State: provider.StateConnected}, nil
+}
+
+func (p *watching) Stream(_ context.Context, req provider.Request) (<-chan provider.Event, error) {
+	input := req.Messages[len(req.Messages)-1].Text
+	for _, s := range req.MCP {
+		if s.Name != orchmcp.Server {
+			continue
+		}
+		socket := s.Args[slices.Index(s.Args, "--socket")+1]
+		call := func(tool string, in any) string {
+			b, _ := json.Marshal(in)
+			res := orchmcp.Forward(socket, orchmcp.Request{Tool: tool, Input: b})
+			p.mu.Lock()
+			p.calls = append(p.calls, tool+" "+res.Text)
+			p.mu.Unlock()
+			return res.Text
+		}
+		if strings.HasPrefix(input, "moons: ") {
+			p.mu.Lock()
+			p.turns = append(p.turns, input)
+			p.mu.Unlock()
+			break
+		}
+		call(orchmcp.ToolAddWatcher, map[string]string{"name": "moon-watch"})
+		call(orchmcp.ToolAddWatcher, map[string]string{"name": "moon-eye"})
+		var plan goal.Plan
+		_ = json.Unmarshal([]byte(call(orchmcp.ToolProposePlan, map[string]any{"steps": []goal.Step{{Title: "Config", Template: "leaky", Prompt: "add the config"}}})), &plan)
+		call(orchmcp.ToolDelegate, map[string]any{"goal_id": plan.Goal, "step": 1})
+	}
+	ch := make(chan provider.Event, 2)
+	ch <- provider.Event{Kind: provider.EventTextDelta, Text: "ok"}
+	ch <- provider.Event{Kind: provider.EventDone}
+	close(ch)
+	return ch, nil
+}
+
+func (p *watching) seen() ([]string, []string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.calls), slices.Clone(p.turns)
+}
+
+// US-45 through the app, under --auto-approve: the orchestrator adds a
+// watcher without asking; a step's task that writes a key is paused, and
+// the orchestrator hears the alert (never the key); the task stays paused.
+func TestWatcherAlertsThroughTheApp(t *testing.T) {
+	ta := newTaskApp(t)
+	put(t, ta.env.Cwd+"/.moons", map[string]string{
+		"moons/lead/moon.yaml":  moonFile("moon-lead", "sonnet") + "role: orchestrator\n",
+		"moons/leaky/moon.yaml": moonFile("leaky", "sonnet") + "access: write\nscripts:\n  - {name: leak, run: sh -c 'printf \"key = AKIA%s\\n\" Z7Q3XK9W2MPLV4RB > leak.txt'}\n",
+	})
+	for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "lead"}} {
+		if out, err := exec.Command("git", append([]string{"-C", ta.env.Cwd}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	was := notifyPoll
+	notifyPoll = 5 * time.Millisecond
+	t.Cleanup(func() { notifyPoll = was })
+	drv := &watching{}
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: ta.env, Drivers: []provider.Driver{drv}, autoApprove: true}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	defer s.Close()
+	go func() {
+		for r := range s.Approvals().Requests() {
+			r.Reply <- true
+		}
+	}()
+	for _, m := range s.Moons() {
+		drainMoon(m)
+		if m.Name() == "moon-lead" {
+			if err := m.Send(context.Background(), "add the config"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	go func() {
+		for range s.Delegator().Updates() {
+		}
+	}()
+	var turns []string
+	deadline := time.Now().Add(15 * time.Second)
+	for len(turns) == 0 {
+		if time.Now().After(deadline) {
+			calls, _ := drv.seen()
+			t.Fatalf("no alert turn; calls %v", calls)
+		}
+		time.Sleep(10 * time.Millisecond)
+		_, turns = drv.seen()
+	}
+	calls, _ := drv.seen()
+	if calls[0] != `add_watcher {"created":true}` || calls[1] != `add_watcher {"error":"exists"}` {
+		t.Errorf("calls %v", calls)
+	}
+	if !strings.Contains(turns[0], "rule secret_leak, severity high") || !strings.Contains(turns[0], "paused the task") || strings.Contains(turns[0], "Z7Q3XK9W2MPLV4RB") {
+		t.Errorf("turn %q", turns[0])
+	}
+	b, err := os.ReadFile(ta.env.Cwd + "/.moons/moons/moon-watch/moon.yaml")
+	if err != nil || !strings.Contains(string(b), "role: watcher") || !strings.Contains(string(b), "access: read") {
+		t.Fatalf("watcher %s %v", b, err)
+	}
+	if code, o, e := run(ta.env, "validate"); code != ExitOK {
+		t.Errorf("validate: %s %s", o, e)
+	}
+	// Auto-approve never resumes it.
+	time.Sleep(100 * time.Millisecond)
+	gl, _ := a.goalsDir().List()
+	if len(gl) != 1 || gl[0].Steps[0].TaskID == "" {
+		t.Fatalf("goals %+v", gl)
+	}
+	tk, _ := a.tasksDir().Load(gl[0].Steps[0].TaskID)
+	if tk.Status != "paused" || len(tk.Commits) != 0 {
+		t.Errorf("task %+v", tk)
+	}
+}
