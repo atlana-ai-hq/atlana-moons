@@ -224,6 +224,27 @@ Execuções sem espera: inicie com `moons --auto-approve` (ou `moons serve --aut
 - Scripts novos e propostas de grupo ainda perguntam a você.
 - É uma escolha só desta execução: nenhum arquivo liga isso, nem o `moons attach`. Cada resposta fica registrada com `"by":"auto"`.
 
+#### Tarefas pela linha de comando
+
+`moons tasks` funciona sem o app:
+
+```bash
+moons tasks                       # tarefas abertas (--all para as encerradas, --json para scripts)
+moons tasks show t_1a2b3c4d5e6f   # prompt, relatório, branch e commits
+moons tasks log t_1a2b3c4d5e6f    # a conversa da tarefa
+moons tasks prune --dry-run       # tarefas encerradas há mais de 30 dias (--older-than)
+```
+
+Com o `moons serve` rodando, você também responde a uma tarefa pelo terminal, como `/approve` e os outros comandos do chat:
+
+```bash
+moons tasks approve t_1a2b3c4d5e6f "ficou bom"
+moons tasks reject  t_1a2b3c4d5e6f "mantenha a API antiga"
+moons tasks cancel|discard|resume t_1a2b3c4d5e6f
+```
+
+Sem um `moons serve` rodando, esses comandos saem com uma mensagem. Use então os comandos do chat no app: o `moons` comum não recebe pedidos de outros terminais. O `prune` se recusa a rodar enquanto o `moons serve` roda.
+
 ### Dê uma meta ao orquestrador
 
 Um orquestrador divide uma meta em tarefas para você. Crie um com `moons new` e escolha o papel orchestrator. Um projeto tem um orquestrador, numa assinatura claude ou openai (ou num modelo local): ele trabalha com ferramentas, e um provedor que não chama ferramentas é recusado, assim como um segundo orquestrador.

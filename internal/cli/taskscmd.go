@@ -25,6 +25,8 @@ func (a *App) tasksCmd(args []string) int {
 			return a.taskLog(args[1:])
 		case "prune":
 			return a.tasksPrune(args[1:])
+		case "approve", "reject", "cancel", "discard", "resume":
+			return a.taskAction(args[0], args[1:])
 		}
 		if !strings.HasPrefix(args[0], "-") {
 			a.tasksUsage()

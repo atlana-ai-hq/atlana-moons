@@ -224,6 +224,27 @@ Hands-off runs: start with `moons --auto-approve` (or `moons serve --auto-approv
 - New scripts and group proposals still ask you.
 - It is a choice for this run only: no file can turn it on, and `moons attach` can't either. Every answer is logged with `"by":"auto"`.
 
+#### Tasks from the command line
+
+`moons tasks` works without the app:
+
+```bash
+moons tasks                       # open tasks (--all for ended ones, --json for scripts)
+moons tasks show t_1a2b3c4d5e6f   # prompt, report, branch and commits
+moons tasks log t_1a2b3c4d5e6f    # the task's chat
+moons tasks prune --dry-run       # ended tasks older than 30 days (--older-than)
+```
+
+With `moons serve` running, you can also answer a task from a shell, as `/approve` and the other chat commands do:
+
+```bash
+moons tasks approve t_1a2b3c4d5e6f "looks good"
+moons tasks reject  t_1a2b3c4d5e6f "keep the old API"
+moons tasks cancel|discard|resume t_1a2b3c4d5e6f
+```
+
+Without a running `moons serve`, these exit with a message. Use the chat commands in the app instead: the plain `moons` app doesn't take requests from other terminals. `prune` refuses to run while `moons serve` is running.
+
 ### Give the orchestrator a goal
 
 An orchestrator splits a goal into tasks for you. Create one with `moons new` and pick the role orchestrator. A project has one orchestrator, on a claude or openai subscription (or a local model): it works through tools, and a provider that can't call tools is refused, as is a second orchestrator.
