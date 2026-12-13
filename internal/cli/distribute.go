@@ -69,7 +69,7 @@ func (a *App) distributeServe(p *plan.Plan, workers []string) int {
 	c, err := net.DialTimeout("unix", a.socketPath(), 2*time.Second)
 	if err != nil {
 		e := a.engine()
-			if jobs, given, err := e.Distribute(context.Background(), p, workers, true); err == nil {
+		if jobs, given, err := e.Distribute(context.Background(), p, workers, true); err == nil {
 			fmt.Fprint(a.Stdout, distributeText(jobs, given, true))
 		}
 		a.errorf(i18n.T("streams start as tasks in the running app: open moons and type /distribute, or start moons serve and run this again"))
