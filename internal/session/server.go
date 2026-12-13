@@ -181,11 +181,11 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 func (s *Server) pumpPlans(ctx context.Context, g tui.Goals) {
 	for {
 		select {
-		case a, ok := <-g.PlanUpdates():
+		case a, ok := <-g.AskUpdates():
 			if !ok {
 				return
 			}
-			s.broadcast(TypePlan, a)
+			s.broadcast(TypeGoalAsk, a)
 		case <-ctx.Done():
 			return
 		}
@@ -291,7 +291,7 @@ func (s *Server) snapshot() Snapshot {
 	}
 	snap.Auto = s.Sess.AutoApprove
 	if g := s.Sess.Goals; g != nil {
-		snap.Goals, snap.Plans = true, g.Plans()
+		snap.Goals, snap.Plans = true, g.Asks()
 	}
 	snap.Tasks = []TaskInfo{}
 	if d := s.Sess.Tasks; d != nil {
@@ -452,8 +452,8 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		}
 		name, err := g.Orchestrator()
 		return Orchestrator{Name: name}, err
-	case ReqPlanAnswer:
-		r, err := decode[PlanAnswerReq](e)
+	case ReqGoalAnswer:
+		r, err := decode[GoalAnswerReq](e)
 		if err != nil {
 			return nil, err
 		}
@@ -461,7 +461,17 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return nil, g.AnswerPlan(ctx, r.ID, r.Answer, r.Note, r.Steps)
+		return nil, g.Answer(ctx, r.ID, r.Answer, r.Note, r.Steps)
+	case ReqGoalResume:
+		r, err := decode[GoalResumeReq](e)
+		if err != nil {
+			return nil, err
+		}
+		g, err := s.goals()
+		if err != nil {
+			return nil, err
+		}
+		return nil, g.Resume(r.ID)
 	case ReqTaskCancel, ReqTaskDiscard, ReqTaskResume, ReqTaskApprove, ReqTaskReject:
 		r, err := decode[TaskReq](e)
 		if err != nil {

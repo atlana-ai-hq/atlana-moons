@@ -75,9 +75,9 @@ func TestLiveGoal(t *testing.T) {
 	if err := mo.Send(context.Background(), goal); err != nil {
 		t.Fatal(err)
 	}
-	var p tui.PlanAsk
+	var p tui.GoalAsk
 	select {
-	case p = <-g.PlanUpdates():
+	case p = <-g.AskUpdates():
 	case e := <-done:
 		t.Fatalf("the turn ended without a plan: %s %v", e.Text, e.Err)
 	case <-time.After(3 * time.Minute):
@@ -93,7 +93,7 @@ func TestLiveGoal(t *testing.T) {
 		t.Fatalf("the turn ended while the plan waited: %s %v", e.Text, e.Err)
 	case <-time.After(20 * time.Second):
 	}
-	if err := g.AnswerPlan(context.Background(), p.ID, tui.PlanYes, "", nil); err != nil {
+	if err := g.Answer(context.Background(), p.ID, tui.PlanYes, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	select {

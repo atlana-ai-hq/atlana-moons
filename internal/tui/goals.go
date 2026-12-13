@@ -25,22 +25,32 @@ type PlanStep struct {
 	Prompt   string `json:"prompt"`
 }
 
-// PlanAsk is a plan waiting for the user, or the news that it doesn't wait
-// any more (Done; Note says what happened, if anything).
-type PlanAsk struct {
-	ID    string     `json:"id"`
-	Goal  string     `json:"goal"`
-	Moon  string     `json:"moon"`
-	Steps []PlanStep `json:"steps"`
-	Done  bool       `json:"done,omitempty"`
-	Note  string     `json:"note,omitempty"`
+// GoalAsk is a plan (US-42) or a delegation (US-43) waiting for the user,
+// or the news that it doesn't wait any more (Done; Note says what
+// happened, if anything). A note kind is only news for the chat.
+type GoalAsk struct {
+	ID      string     `json:"id"`
+	Kind    string     `json:"kind"` // "plan", "delegate" or "note"
+	Goal    string     `json:"goal"`
+	Moon    string     `json:"moon"`
+	Steps   []PlanStep `json:"steps"`
+	Changed bool       `json:"changed,omitempty"` // a delegation that isn't the plan's step as it was
+	Done    bool       `json:"done,omitempty"`
+	Note    string     `json:"note,omitempty"`
 }
 
-// Plan answers.
+// Ask kinds.
+const (
+	AskPlan     = "plan"
+	AskDelegate = "delegate"
+)
+
+// Plan answers; PlanRest approves a delegation and the goal's later ones.
 const (
 	PlanYes  = "yes"
 	PlanNo   = "no"
 	PlanEdit = "edit"
+	PlanRest = "rest"
 )
 
 // Goals reaches the project's orchestrator.
@@ -48,12 +58,16 @@ type Goals interface {
 	// Orchestrator is the running orchestrator's name, or why there is
 	// none and how to fix it.
 	Orchestrator() (string, error)
-	// Plans are the plans waiting now.
-	Plans() []PlanAsk
-	// PlanUpdates tell each plan that starts or stops waiting. One reader.
-	PlanUpdates() <-chan PlanAsk
-	// AnswerPlan answers plan id: yes, no with note, or edit with steps.
-	AnswerPlan(ctx context.Context, id, answer, note string, steps []PlanStep) error
+	// Asks are the plans and delegations waiting now.
+	Asks() []GoalAsk
+	// AskUpdates tell each ask that starts or stops waiting, and each
+	// note. One reader.
+	AskUpdates() <-chan GoalAsk
+	// Answer answers ask id: yes, no with note, edit with steps (a plan),
+	// or rest (a delegation and the goal's later ones).
+	Answer(ctx context.Context, id, answer, note string, steps []PlanStep) error
+	// Resume lets a stopped goal go on (US-43).
+	Resume(id string) error
 }
 
 // WithGoals turns on /goal and plan approvals.
@@ -61,11 +75,11 @@ func WithGoals(g Goals) Option { return func(m *Model) { m.goals = g } }
 
 // waitingPlan is a plan whose answer waits; seq orders it with the others.
 type waitingPlan struct {
-	ask PlanAsk
+	ask GoalAsk
 	seq int
 }
 
-type planUpdateMsg struct{ a PlanAsk }
+type planUpdateMsg struct{ a GoalAsk }
 
 // planDoneMsg ends an answer sent in the background.
 type planDoneMsg struct {
@@ -123,7 +137,7 @@ func (m *Model) loadPlans() {
 	if m.goals == nil {
 		return
 	}
-	for _, a := range m.goals.Plans() {
+	for _, a := range m.goals.Asks() {
 		m.onPlan(a)
 	}
 }
@@ -132,7 +146,7 @@ func (m *Model) listenPlans() tea.Cmd {
 	if m.goals == nil {
 		return nil
 	}
-	ch := m.goals.PlanUpdates()
+	ch := m.goals.AskUpdates()
 	return func() tea.Msg {
 		a, ok := <-ch
 		if !ok {
@@ -144,7 +158,7 @@ func (m *Model) listenPlans() tea.Cmd {
 
 // onPlan shows a new plan in the orchestrator's chat, or forgets one that
 // was answered or withdrawn.
-func (m *Model) onPlan(a PlanAsk) {
+func (m *Model) onPlan(a GoalAsk) {
 	i := slices.IndexFunc(m.plans, func(w waitingPlan) bool { return w.ask.ID == a.ID })
 	if a.Done {
 		if i >= 0 {
@@ -163,11 +177,33 @@ func (m *Model) onPlan(a PlanAsk) {
 	}
 	m.askSeq++
 	m.plans = append(m.plans, waitingPlan{ask: a, seq: m.askSeq})
+	if a.Kind == AskDelegate {
+		m.note(a.Moon, roleNote, delegateText(a))
+		return
+	}
 	m.note(a.Moon, roleNote, planText(a))
 }
 
+// delegateText is a delegation as the orchestrator's chat shows it.
+func delegateText(a GoalAsk) string {
+	if len(a.Steps) == 0 {
+		return ""
+	}
+	s := a.Steps[0]
+	var b strings.Builder
+	b.WriteString(i18n.Sprintf("%s asks to delegate step %d of goal %s to @%s: %s", a.Moon, s.N, a.Goal, s.Template, s.Title))
+	if a.Changed {
+		b.WriteString(" " + i18n.T("(changed from the plan)"))
+	}
+	if p := oneLine(s.Prompt, 400); p != "" {
+		b.WriteString("\n   " + p)
+	}
+	b.WriteString("\n" + i18n.T("/approve starts the task; /approve-rest also approves the goal's later steps; /reject <text> sends it back with what to change."))
+	return b.String()
+}
+
 // planText is a plan as the orchestrator's chat shows it.
-func planText(a PlanAsk) string {
+func planText(a GoalAsk) string {
 	var b strings.Builder
 	b.WriteString(i18n.Sprintf("%s proposes a plan of %d steps:", a.Moon, len(a.Steps)))
 	for _, s := range a.Steps {
@@ -192,9 +228,9 @@ func oneLine(text string, n int) string {
 // planTarget is the plan an answer goes to: the open chat's, unless the
 // open chat is a task waiting for its merge; else the oldest waiting
 // approval, when that is a plan.
-func (m *Model) planTarget() (PlanAsk, bool) {
+func (m *Model) planTarget() (GoalAsk, bool) {
 	if len(m.plans) == 0 {
-		return PlanAsk{}, false
+		return GoalAsk{}, false
 	}
 	cur := m.currentName()
 	for _, w := range m.plans {
@@ -203,25 +239,31 @@ func (m *Model) planTarget() (PlanAsk, bool) {
 		}
 	}
 	if slices.ContainsFunc(m.merges, func(w waiting) bool { return w.id == cur }) {
-		return PlanAsk{}, false
+		return GoalAsk{}, false
 	}
 	oldest := m.plans[0].seq
 	if len(m.merges) > 0 && m.merges[0].seq < oldest || len(m.props.queue) > 0 && m.props.queue[0].seq < oldest {
-		return PlanAsk{}, false
+		return GoalAsk{}, false
 	}
 	return m.plans[0].ask, true
 }
 
 // answerPlan sends an answer in the background.
-func (m *Model) answerPlan(a PlanAsk, answer, note string, steps []PlanStep, edit string) {
+func (m *Model) answerPlan(a GoalAsk, answer, note string, steps []PlanStep, edit string) {
 	from, g, ctx := m.currentName(), m.goals, m.ctx
 	m.after = append(m.after, func() tea.Msg {
-		err := g.AnswerPlan(ctx, a.ID, answer, note, steps)
+		err := g.Answer(ctx, a.ID, answer, note, steps)
 		var text string
-		switch answer {
-		case PlanYes:
+		switch {
+		case a.Kind == AskDelegate && answer == PlanRest:
+			text = i18n.Sprintf("step approved, with the rest of goal %s; %s goes on", a.Goal, a.Moon)
+		case a.Kind == AskDelegate && answer == PlanYes:
+			text = i18n.Sprintf("step approved; %s goes on", a.Moon)
+		case a.Kind == AskDelegate:
+			text = i18n.Sprintf("step rejected; %s has what you said", a.Moon)
+		case answer == PlanYes:
 			text = i18n.Sprintf("plan approved: goal %s is stored, and %s goes on", a.Goal, a.Moon)
-		case PlanEdit:
+		case answer == PlanEdit:
 			text = i18n.Sprintf("edited plan approved: goal %s is stored, and %s goes on", a.Goal, a.Moon)
 		default:
 			text = i18n.Sprintf("plan rejected; %s has what you said", a.Moon)
@@ -230,12 +272,12 @@ func (m *Model) answerPlan(a PlanAsk, answer, note string, steps []PlanStep, edi
 	})
 }
 
-func (m *Model) approvePlan(a PlanAsk, note string) {
+func (m *Model) approvePlan(a GoalAsk, note string) {
 	m.planEdit = ""
 	m.answerPlan(a, PlanYes, note, nil, "")
 }
 
-func (m *Model) rejectPlan(a PlanAsk, text string) error {
+func (m *Model) rejectPlan(a GoalAsk, text string) error {
 	if strings.TrimSpace(text) == "" {
 		return i18n.New("say why, so the orchestrator can do better: /reject <text>")
 	}
@@ -246,11 +288,40 @@ func (m *Model) rejectPlan(a PlanAsk, text string) error {
 
 // editPlan puts the plan's steps in the prompt, one per line; sending them
 // approves the edited plan.
-func (m *Model) editPlan(a PlanAsk) {
+func (m *Model) editPlan(a GoalAsk) error {
+	if a.Kind == AskDelegate {
+		return i18n.New("/edit changes a plan or a group; to change a delegation, /reject it with what to change")
+	}
 	m.planEdit = a.ID
 	m.SelectMoon(a.Moon)
 	m.props.prefill = planLines(a.Steps)
 	m.note(a.Moon, roleNote, i18n.T("Edit the steps, one per line as `n. template | title | prompt`, and send them. /approve or /reject still answer the plan as it was."))
+	return nil
+}
+
+// resumeGoal answers /resume g_…: the goal goes on (US-43).
+func (m *Model) resumeGoal(args []string) (bool, error) {
+	if m.goals == nil || len(args) != 1 || !strings.HasPrefix(args[0], "g_") {
+		return false, nil
+	}
+	id, from, g := args[0], m.currentName(), m.goals
+	m.after = append(m.after, func() tea.Msg {
+		err := g.Resume(id)
+		return planDoneMsg{from: from, err: err, text: i18n.Sprintf("goal %s goes on", id)}
+	})
+	return true, nil
+}
+
+func init() {
+	commandInfos["approve-rest"] = commandInfo{"approve the orchestrator's delegation and the rest of its goal", []ArgSpec{{"note", ArgText, true}}}
+	registerCommand("approve-rest", "/approve-rest [text]", func(m *Model, args []string) error {
+		a, ok := m.planTarget()
+		if !ok || a.Kind != AskDelegate {
+			return i18n.New("no delegation waits; /approve-rest answers the orchestrator's delegate request")
+		}
+		m.answerPlan(a, PlanRest, strings.Join(args, " "), nil, "")
+		return nil
+	})
 }
 
 // planLines writes steps as `n. template | title | prompt` lines.

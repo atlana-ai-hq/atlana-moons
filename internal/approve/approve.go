@@ -133,6 +133,16 @@ func (q *Queue) Ask(kind Kind, taskID, goalID, summary string) (a Approval, aske
 	return a, true
 }
 
+// Add queues a new approval, even when one of the same kind waits for the
+// same goal: the orchestrator may ask for two steps at once (US-43).
+func (q *Queue) Add(kind Kind, taskID, goalID, summary string) Approval {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	a := q.newApproval(kind, taskID, goalID, summary)
+	q.pending = append(q.pending, a)
+	return a
+}
+
 // Record logs an approval answered as soon as it was asked, without
 // queuing it: an ask prompt --auto-approve allowed (US-41).
 func (q *Queue) Record(kind Kind, taskID, goalID, summary string, ans Answer, by By, note string) error {

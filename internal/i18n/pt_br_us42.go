@@ -22,7 +22,7 @@ func init() {
 		"step %d names no template":        "o passo %d não indica um template",
 		"step %d: %v":                      "passo %d: %v",
 		"goal %s is stored":                "a meta %s foi guardada",
-		"the orchestrator stopped waiting; its plan is withdrawn":    "o orquestrador parou de esperar; o plano dele foi retirado",
+		"the orchestrator stopped waiting; its request is withdrawn": "o orquestrador parou de esperar; o pedido dele foi retirado",
 		"say why, so the orchestrator can do better: /reject <text>": "diga o porquê, para o orquestrador fazer melhor: /reject <texto>",
 
 		// the TUI
