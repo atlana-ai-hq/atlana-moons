@@ -31,6 +31,18 @@ type Delegator interface {
 	Cancel(ctx context.Context, id string) error
 	Discard(ctx context.Context, id string) error
 	Resume(ctx context.Context, id string) error
+	// Approve merges a reported task into the checked-out branch (US-40);
+	// note goes to the approval log.
+	Approve(ctx context.Context, id, note string) (TaskMerge, error)
+	// Reject sends a reported task back to work with text as its next turn.
+	Reject(ctx context.Context, id, text string) error
+}
+
+// TaskMerge is what approving a task did.
+type TaskMerge struct {
+	Into   string `json:"into"`
+	Commit string `json:"commit,omitempty"` // "" when the task changed nothing
+	Note   string `json:"note,omitempty"`
 }
 
 // TaskUpdate is a change to a task.
@@ -39,6 +51,7 @@ type TaskUpdate struct {
 	Task                   Moon        // the task, for one this view may not have yet
 	Report                 *TaskReport // set when a turn ended or failed
 	Removed                bool        // discarded
+	Pending                bool        // its merge waits for /approve or /reject (US-40)
 }
 
 // TaskReport is what a task tells the chat that delegated it.
@@ -56,6 +69,9 @@ type taskRun interface {
 	TaskOf() string     // the template's name
 	TaskStatus() string // working, reported, approved, cancelled, failed, paused
 }
+
+// pendingTask is a task that can tell whether its merge waits.
+type pendingTask interface{ TaskPending() bool }
 
 func isTask(mo Moon) bool {
 	_, ok := mo.(taskRun)
@@ -213,6 +229,9 @@ func (m *Model) loadTasks() {
 	}
 	for _, t := range m.tasks.Tasks() {
 		m.addTask(t)
+		if p, ok := t.(pendingTask); ok && p.TaskPending() {
+			m.waitMerge(t.Name())
+		}
 	}
 }
 
@@ -312,6 +331,11 @@ func (m *Model) onTaskUpdate(u TaskUpdate) tea.Cmd {
 	case u.Task != nil && m.addTask(u.Task):
 		cmds = append(cmds, listen(u.Task))
 	}
+	if u.Pending && !u.Removed {
+		m.waitMerge(u.ID)
+	} else {
+		m.dropMerge(u.ID)
+	}
 	if u.Report != nil {
 		to := u.Chat
 		if m.chats[to] == nil {
@@ -321,7 +345,11 @@ func (m *Model) onTaskUpdate(u TaskUpdate) tea.Cmd {
 		if u.Report.Err != "" {
 			r = roleError
 		}
-		m.note(to, r, reportText(u))
+		text := reportText(u)
+		if u.Pending {
+			text += "\n" + i18n.Sprintf("/approve merges it into your branch; /reject <text> sends it back with what to change (in %s's chat, or the oldest waiting).", u.ID)
+		}
+		m.note(to, r, text)
 	}
 	m.refresh()
 	return tea.Batch(cmds...)
@@ -371,4 +399,76 @@ func taskStatus(t taskRun) string {
 	default:
 		return fmt.Sprint(s)
 	}
+}
+
+// US-40: a reported task's merge waits for /approve or /reject, in one
+// queue with the group proposals: the oldest goes first, unless the open
+// chat is a waiting task.
+
+// waitMerge queues task id's merge, once.
+func (m *Model) waitMerge(id string) {
+	if !slices.ContainsFunc(m.merges, func(w waiting) bool { return w.id == id }) {
+		m.askSeq++
+		m.merges = append(m.merges, waiting{id: id, seq: m.askSeq})
+	}
+}
+
+func (m *Model) dropMerge(id string) {
+	m.merges = slices.DeleteFunc(m.merges, func(w waiting) bool { return w.id == id })
+}
+
+// waiting is a task whose merge waits; seq orders it among the proposals.
+type waiting struct {
+	id  string
+	seq int
+}
+
+// mergeTarget is the task an answer goes to: the open chat's, when it
+// waits, else the oldest waiting approval when that is a task.
+func (m *Model) mergeTarget() (string, bool) {
+	if len(m.merges) == 0 {
+		return "", false
+	}
+	cur := m.currentName()
+	for _, w := range m.merges {
+		if w.id == cur {
+			return w.id, true
+		}
+	}
+	if len(m.props.queue) > 0 && m.props.queue[0].seq < m.merges[0].seq {
+		return "", false
+	}
+	return m.merges[0].id, true
+}
+
+func (m *Model) approveTask(id, note string) {
+	from, d, ctx := m.currentName(), m.tasks, m.ctx
+	m.note(from, roleNote, i18n.Sprintf("merging task %s…", id))
+	m.after = append(m.after, func() tea.Msg {
+		res, err := d.Approve(ctx, id, note)
+		text := i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
+		if res.Commit != "" {
+			short := res.Commit
+			if len(short) > 7 {
+				short = short[:7]
+			}
+			text = i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, res.Into, short)
+		}
+		if res.Note != "" {
+			text += "\n" + res.Note
+		}
+		return taskDoneMsg{from: from, err: err, text: text}
+	})
+}
+
+func (m *Model) rejectTask(id, text string) error {
+	if strings.TrimSpace(text) == "" {
+		return i18n.New("say what to change: /reject <text>")
+	}
+	from, d, ctx := m.currentName(), m.tasks, m.ctx
+	m.after = append(m.after, func() tea.Msg {
+		err := d.Reject(ctx, id, text)
+		return taskDoneMsg{from: from, err: err, text: i18n.Sprintf("task %s is back at work with what you said", id)}
+	})
+	return nil
 }

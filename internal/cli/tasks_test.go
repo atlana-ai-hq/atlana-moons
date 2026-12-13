@@ -143,10 +143,15 @@ func TestAccessNote(t *testing.T) {
 	}
 }
 
-// US-39 through the app: a task reports to the chat that delegated it, a
-// cancel keeps its branch with a wip commit, /discard deletes it, and after
-// a restart open tasks come back paused with their chats.
-func TestFollowTasksThroughTheApp(t *testing.T) {
+// taskApp is the app on a temp git repo whose moon "dev" appends to a.txt
+// each turn (US-39, US-40).
+type taskApp struct {
+	t   *testing.T
+	env Env
+}
+
+func newTaskApp(t *testing.T) *taskApp {
+	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
@@ -169,40 +174,57 @@ func TestFollowTasksThroughTheApp(t *testing.T) {
 			t.Fatalf("%v: %s", err, out)
 		}
 	}
-	open := func() (*App, tui.Delegator, func()) {
-		var out bytes.Buffer
-		a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
-		s, ok := a.localSession(slog.New(slog.DiscardHandler))
-		if !ok {
-			t.Fatal(out.String())
+	return &taskApp{t: t, env: env}
+}
+
+// open starts a local session, as the TUI does.
+func (ta *taskApp) open() (*App, tui.Delegator, func()) {
+	t := ta.t
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: ta.env, Drivers: []provider.Driver{quiet{}}}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	go func() {
+		for r := range s.Approvals().Requests() {
+			r.Reply <- true
 		}
-		go func() {
-			for r := range s.Approvals().Requests() {
-				r.Reply <- true
+	}()
+	return a, s.Delegator(), func() { s.Close() }
+}
+
+// report waits for task id's next report.
+func (ta *taskApp) report(d tui.Delegator, id string) tui.TaskUpdate {
+	t := ta.t
+	t.Helper()
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case u := <-d.Updates():
+			if u.ID == id && u.Report != nil {
+				return u
 			}
-		}()
-		return a, s.Delegator(), func() { s.Close() }
-	}
-	report := func(d tui.Delegator, id string) tui.TaskUpdate {
-		t.Helper()
-		timeout := time.After(10 * time.Second)
-		for {
-			select {
-			case u := <-d.Updates():
-				if u.ID == id && u.Report != nil {
-					return u
-				}
-			case <-timeout:
-				t.Fatalf("no report from %s", id)
-			}
+		case <-timeout:
+			t.Fatalf("no report from %s", id)
 		}
 	}
-	drain := func(m tui.Moon) {
-		go func() {
-			for range m.Events() {
-			}
-		}()
-	}
+}
+
+func drainMoon(m tui.Moon) {
+	go func() {
+		for range m.Events() {
+		}
+	}()
+}
+
+// US-39 through the app: a task reports to the chat that delegated it, a
+// cancel keeps its branch with a wip commit, /discard deletes it, and after
+// a restart open tasks come back paused with their chats.
+func TestFollowTasksThroughTheApp(t *testing.T) {
+	ta := newTaskApp(t)
+	env := ta.env
+	open, report, drain := ta.open, ta.report, drainMoon
 	ctx := context.Background()
 	a, d, closeApp := open()
 	keep, _, err := d.Delegate(ctx, "dev", "first job", "dev")
@@ -265,5 +287,92 @@ func TestFollowTasksThroughTheApp(t *testing.T) {
 	}
 	if u := report(d, keep.Name()); u.Report.Commit == "" {
 		t.Errorf("resumed turn %+v", u.Report)
+	}
+}
+
+// US-40 through the app, in a temp repo: approve merges into the checked-out
+// branch, uncommitted changes and a detached HEAD are refused, a conflict
+// goes back to the task, and a rejection continues the same instance.
+func TestApproveTasksThroughTheApp(t *testing.T) {
+	ta := newTaskApp(t)
+	root := ta.env.Cwd
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	ctx := context.Background()
+	_, d, closeApp := ta.open()
+	defer closeApp()
+	start := func(prompt string) tui.Moon {
+		t.Helper()
+		m, _, err := d.Delegate(ctx, "dev", prompt, "dev")
+		if err != nil {
+			t.Fatal(err)
+		}
+		drainMoon(m)
+		if u := ta.report(d, m.Name()); !u.Pending || u.Report.Commit == "" {
+			t.Fatalf("not waiting: %+v", u)
+		}
+		return m
+	}
+	first, second := start("first"), start("second") // both append to a.txt
+	branch := git("symbolic-ref", "--short", "HEAD")
+	head := git("rev-parse", "HEAD")
+
+	// Refused: uncommitted changes, then a detached HEAD; nothing moves.
+	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Approve(ctx, first.Name(), ""); err == nil || !strings.Contains(err.Error(), "dirty_checkout") {
+		t.Fatalf("dirty: %v", err)
+	}
+	git("checkout", "--", "a.txt")
+	git("checkout", "-q", "--detach")
+	if _, err := d.Approve(ctx, first.Name(), ""); err == nil || !strings.Contains(err.Error(), "check out a branch") {
+		t.Fatalf("detached: %v", err)
+	}
+	git("checkout", "-q", branch)
+	if git("rev-parse", "HEAD") != head {
+		t.Fatal("a refused merge moved HEAD")
+	}
+
+	// Approved: merged --no-ff, worktree and branch gone.
+	m, err := d.Approve(ctx, first.Name(), "")
+	if err != nil || m.Into != branch || m.Commit != git("rev-parse", "HEAD") {
+		t.Fatalf("%+v %v", m, err)
+	}
+	if git("branch", "--list", "moons/task-"+first.Name()) != "" || git("rev-parse", "HEAD^1") != head {
+		t.Error("not a clean --no-ff merge")
+	}
+
+	// The user changes the line the second task changed: a conflict,
+	// aborted, and the task's next turn.
+	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("main\nuser\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("commit", "-qam", "user change")
+	userHead := git("rev-parse", "HEAD")
+	if _, err := d.Approve(ctx, second.Name(), ""); err == nil || !strings.Contains(err.Error(), "merge_conflict") {
+		t.Fatalf("conflict: %v", err)
+	}
+	if git("rev-parse", "HEAD") != userHead || git("status", "--porcelain", "--untracked-files=no") != "" {
+		t.Error("the conflict wasn't aborted")
+	}
+	ta.report(d, second.Name())
+
+	// Rejected: the text is the same instance's next turn.
+	if err := d.Reject(ctx, second.Name(), "try again, smaller"); err != nil {
+		t.Fatal(err)
+	}
+	if u := ta.report(d, second.Name()); !u.Pending {
+		t.Errorf("after reject: %+v", u)
+	}
+	log, _ := os.ReadFile(filepath.Join(root, ".moons", "state", "approvals.jsonl"))
+	if n := strings.Count(string(log), "\n"); n != 3 || !strings.Contains(string(log), `"answer":"no"`) || !strings.Contains(string(log), "try again, smaller") {
+		t.Errorf("log:\n%s", log)
 	}
 }
