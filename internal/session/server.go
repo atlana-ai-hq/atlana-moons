@@ -156,7 +156,7 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 			if !ok {
 				return
 			}
-			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed, Pending: u.Pending}
+			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
 			if u.Task != nil {
 				s.addTask(ctx, u.Task)
 				info := taskInfo(u.Task)
@@ -264,6 +264,7 @@ func (s *Server) snapshot() Snapshot {
 	if g := s.Sess.GroupManager; g != nil {
 		snap.Groups = append(snap.Groups, g.List()...)
 	}
+	snap.Auto = s.Sess.AutoApprove
 	snap.Tasks = []TaskInfo{}
 	if d := s.Sess.Tasks; d != nil {
 		for _, t := range d.Tasks() {

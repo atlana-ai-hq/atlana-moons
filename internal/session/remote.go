@@ -45,6 +45,7 @@ type Remote struct {
 	scripts  map[string]context.CancelFunc
 	answered map[string]bool
 
+	auto     bool                   // the server runs with --auto-approve (US-41)
 	tmu      sync.Mutex             // guards tasks and torder
 	tasks    map[string]*remoteTask // delegated tasks by id (US-39)
 	torder   []string
@@ -100,6 +101,7 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 
 func (r *Remote) load(s Snapshot) {
 	r.limits = s.Limits
+	r.auto = s.Auto
 	r.chans = s.Channels
 	for _, mi := range s.Moons {
 		r.moons = append(r.moons, r.newMoon(mi.Spec.Name, mi))
@@ -404,7 +406,7 @@ func (r *Remote) onTask(msg TaskMsg) {
 		r.torder = slices.DeleteFunc(r.torder, func(id string) bool { return id == msg.ID })
 		r.tmu.Unlock()
 	}
-	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed, Pending: msg.Pending}
+	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed, Pending: msg.Pending, Note: msg.Note}
 	if t != nil && !msg.Removed {
 		u.Task = t
 	}
@@ -413,6 +415,10 @@ func (r *Remote) onTask(msg TaskMsg) {
 	default: // the TUI isn't reading
 	}
 }
+
+// AutoApproving reports whether the server answers approvals at once; an
+// attached TUI can't change it.
+func (r *Remote) AutoApproving() bool { return r.auto }
 
 // Delegator lets an attached TUI delegate and follow tasks (US-39).
 func (r *Remote) Delegator() tui.Delegator { return remoteTasks{r} }

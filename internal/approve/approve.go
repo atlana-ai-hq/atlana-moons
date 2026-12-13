@@ -86,6 +86,23 @@ type Queue struct {
 
 	mu      sync.Mutex
 	pending []Approval
+	auto    bool // --auto-approve (US-41)
+}
+
+// SetAuto turns automatic answers on or off: the start flag
+// --auto-approve, never a file (D6).
+func (q *Queue) SetAuto(on bool) {
+	q.mu.Lock()
+	q.auto = on
+	q.mu.Unlock()
+}
+
+// Auto reports whether approvals are answered yes at once (US-41). Whoever
+// asks does what yes means, then answers with ByAuto.
+func (q *Queue) Auto() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.auto
 }
 
 // New returns an empty queue that logs answers to stateDir/approvals.jsonl
@@ -102,18 +119,31 @@ func New(stateDir string, now func() time.Time) *Queue {
 }
 
 // Ask queues an approval, unless one of the same kind waits for the same
-// task already: then it returns that one.
-func (q *Queue) Ask(kind Kind, taskID, goalID, summary string) Approval {
+// task already: then it returns that one, and asked is false.
+func (q *Queue) Ask(kind Kind, taskID, goalID, summary string) (a Approval, asked bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for _, a := range q.pending {
 		if a.Kind == kind && a.TaskID == taskID && a.GoalID == goalID {
-			return a
+			return a, false
 		}
 	}
-	a := Approval{ID: newID(), Kind: kind, TaskID: taskID, GoalID: goalID, Summary: summary, AskedAt: q.now().UTC()}
+	a = q.newApproval(kind, taskID, goalID, summary)
 	q.pending = append(q.pending, a)
-	return a
+	return a, true
+}
+
+// Record logs an approval answered as soon as it was asked, without
+// queuing it: an ask prompt --auto-approve allowed (US-41).
+func (q *Queue) Record(kind Kind, taskID, goalID, summary string, ans Answer, by By, note string) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	a := q.newApproval(kind, taskID, goalID, summary)
+	return q.log(Record{V: 1, Approval: a, Answer: ans, By: by, AnsweredAt: a.AskedAt, Note: note})
+}
+
+func (q *Queue) newApproval(kind Kind, taskID, goalID, summary string) Approval {
+	return Approval{ID: newID(), Kind: kind, TaskID: taskID, GoalID: goalID, Summary: summary, AskedAt: q.now().UTC()}
 }
 
 // Pending are the waiting approvals, oldest first.

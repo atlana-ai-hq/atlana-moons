@@ -133,7 +133,8 @@ type Snapshot struct {
 	Groups    []group.Info  `json:"groups"`
 	Limits    group.Limits  `json:"limits"`
 	Approvals []Approval    `json:"approvals"`
-	Tasks     []TaskInfo    `json:"tasks"` // US-39
+	Tasks     []TaskInfo    `json:"tasks"`                  // US-39
+	Auto      bool          `json:"auto_approve,omitempty"` // the server runs with --auto-approve (US-41)
 }
 
 // Requests from clients.
@@ -208,6 +209,7 @@ type TaskMsg struct {
 	Status  string          `json:"status"`
 	Chat    string          `json:"chat,omitempty"`
 	Info    *TaskInfo       `json:"info,omitempty"` // set when the task is new to the client
+	Note    string          `json:"note,omitempty"` // what --auto-approve did
 	Report  *tui.TaskReport `json:"report,omitempty"`
 	Removed bool            `json:"removed,omitempty"`
 	Pending bool            `json:"pending,omitempty"`

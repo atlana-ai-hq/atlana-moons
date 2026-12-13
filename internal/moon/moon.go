@@ -102,6 +102,11 @@ type Config struct {
 	// AfterTurn, when set, gets each completed reply (for example to post
 	// to channels). An error is shown as a warning.
 	AfterTurn func(moon, reply string) error
+	// AutoAllow, when set (--auto-approve, US-41), answers a permission
+	// prompt at once when it returns true. It is asked only while the moon
+	// works in a worktree, isn't paused, and the watcher found nothing in
+	// the request; it logs the answer.
+	AutoAllow func(summary string) bool
 }
 
 // Worktree is a worker's place of work. Without a Dir it has none.
@@ -146,6 +151,7 @@ type Moon struct {
 
 	extra     func(ctx context.Context, moon string) (TurnContext, error)
 	afterTurn func(moon, reply string) error
+	autoAllow func(summary string) bool
 	pending   int // permission requests not answered yet
 
 	alerts     string // see Config.Alerts
@@ -166,7 +172,7 @@ func New(cfg Config) (*Moon, error) {
 	m := &Moon{
 		spec: cfg.Spec, drv: cfg.Driver, st: cfg.Store, now: cfg.Now,
 		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts, mcp: cfg.MCP,
-		extra: cfg.Context, afterTurn: cfg.AfterTurn,
+		extra: cfg.Context, afterTurn: cfg.AfterTurn, autoAllow: cfg.AutoAllow,
 		role: role.For(cfg.Spec, ""), tree: cfg.Worktree, alerts: cfg.Alerts,
 		task: cfg.Task, label: cfg.Label,
 	}

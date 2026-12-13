@@ -60,10 +60,12 @@ func (a *App) serve(args []string) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
 	root := fs.String("root", "", i18n.T("the project folder (default: the current one)"))
+	auto := fs.Bool("auto-approve", false, i18n.T("answer every approval yes for this run"))
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
-		a.errorf(i18n.T("usage: moons serve [--root dir]"))
+		a.errorf(i18n.T("usage: moons serve [--root dir] [--auto-approve]"))
 		return ExitInvalid
 	}
+	a.autoApprove = a.autoApprove || *auto
 	if !a.rootFlag(*root) {
 		return ExitInvalid
 	}
