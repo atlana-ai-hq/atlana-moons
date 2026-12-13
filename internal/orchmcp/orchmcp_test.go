@@ -55,8 +55,8 @@ func TestServe(t *testing.T) {
 		t.Errorf("version %v", v)
 	}
 	tools := lines[1]["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 4 || tools[0].(map[string]any)["name"] != ToolListTemplates || tools[1].(map[string]any)["name"] != ToolProposePlan ||
-		tools[2].(map[string]any)["name"] != ToolDelegate || tools[3].(map[string]any)["name"] != ToolTaskStatus {
+	if len(tools) != 5 || tools[0].(map[string]any)["name"] != ToolListTemplates || tools[1].(map[string]any)["name"] != ToolProposePlan ||
+		tools[2].(map[string]any)["name"] != ToolDelegate || tools[3].(map[string]any)["name"] != ToolProposeMoon || tools[4].(map[string]any)["name"] != ToolTaskStatus {
 		t.Errorf("tools %v", tools)
 	}
 	text := func(i int) (string, bool) {
@@ -158,7 +158,7 @@ func TestServers(t *testing.T) {
 	if Servers(nil, "x") != nil {
 		t.Error("no command, no server")
 	}
-	if a := Allowed(); len(a) != 4 || a[1] != "mcp__moons_orchestrator__propose_plan" || a[2] != "mcp__moons_orchestrator__delegate" || a[3] != "mcp__moons_orchestrator__task_status" {
+	if a := Allowed(); len(a) != 5 || a[1] != "mcp__moons_orchestrator__propose_plan" || a[3] != "mcp__moons_orchestrator__propose_moon" || a[4] != "mcp__moons_orchestrator__task_status" {
 		t.Errorf("allowed %v", a)
 	}
 }

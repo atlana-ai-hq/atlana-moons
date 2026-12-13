@@ -248,6 +248,8 @@ Once the plan is approved, the orchestrator delegates it one step at a time:
 - A step rejected or failed twice stops the goal: the orchestrator asks you what to do, and `/resume <goal id>` lets it go on.
 - When every step is merged, the goal is done and the orchestrator tells you.
 
+When no moon fits a step, the orchestrator may propose a new one, a worker or a watcher: its name, provider, purpose, tasks and access show in its chat. `/approve` opens the `/new` wizard on its review, prefilled, so Enter writes `.moons/moons/<name>/moon.yaml`; `/edit` opens it at the first step; `/reject <text>`, or leaving the wizard, turns it down. A name in use opens the wizard on the name. Only you create an orchestrator. From `moons attach`, `/approve` writes the moon as proposed on the server.
+
 
 From any moon, type:
 

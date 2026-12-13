@@ -99,6 +99,11 @@ func TestGoalsOverTheWire(t *testing.T) {
 		t.Errorf("answers %v resumed %v", fg.answers, fg.resumed)
 	}
 	fg.mu.Unlock()
+	// US-44: a proposed moon crosses with its proposal.
+	fg.updates <- tui.GoalAsk{ID: "ap_4", Kind: tui.AskMoon, Moon: "moon-a", Clash: true, Proposal: &tui.MoonProposal{Name: "moon-docs", Provider: "claude", Purpose: "docs", Tasks: []string{"README"}, Role: "worker"}}
+	if a := next(t, g.AskUpdates()); a.Proposal == nil || a.Proposal.Tasks[0] != "README" || !a.Clash {
+		t.Fatalf("proposal %+v", a)
+	}
 	fg.err = errors.New("orchestrator_tools_needed: moon-a runs on grok")
 	if _, err := g.Orchestrator(); err == nil || !strings.HasPrefix(err.Error(), "orchestrator_tools_needed") {
 		t.Errorf("error %v", err)

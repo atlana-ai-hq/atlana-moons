@@ -14,8 +14,8 @@ import (
 // Version is the wire protocol version. Both sides must speak the same one.
 // v2 (US-39) adds tasks; v3 (US-40) approving and rejecting them; v4
 // (US-42) the orchestrator's plans; v5 (US-43) its delegations and goal
-// resume.
-const Version = 5
+// resume; v6 (US-44) proposed moons.
+const Version = 6
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
 type Envelope struct {
