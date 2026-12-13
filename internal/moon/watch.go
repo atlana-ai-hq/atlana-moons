@@ -30,9 +30,9 @@ func (m *Moon) paused() error {
 		return nil
 	}
 	if p.Reason == "" {
-		return errors.New(i18n.Sprintf("%s is paused; run `moons resume %s` to let it go on", m.spec.Name, m.spec.Name))
+		return errors.New(i18n.Sprintf("%s is paused; run `moons resume %s` to let it go on", m.label, m.label))
 	}
-	return errors.New(i18n.Sprintf("%s is paused: %s; run `moons resume %s` to let it go on", m.spec.Name, termtext.Clean(p.Reason), m.spec.Name))
+	return errors.New(i18n.Sprintf("%s is paused: %s; run `moons resume %s` to let it go on", m.spec.Name, termtext.Clean(p.Reason), m.label))
 }
 
 // Guard returns a context that ends when the moon is paused, for work that
@@ -168,7 +168,7 @@ func (m *Moon) report(h watch.Hit, where string) {
 		if err != nil {
 			m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't save the pause, so it ends when moons restarts: %v", err)})
 		}
-		note = i18n.Sprintf("watcher: %s. %s is paused. Replace that key: the provider may already have it. Then run `moons resume %s`", text, m.spec.Name, m.spec.Name)
+		note = i18n.Sprintf("watcher: %s. %s is paused. Replace that key: the provider may already have it. Then run `moons resume %s`", text, m.label, m.label)
 	}
 	if err := watch.Append(m.alerts, a); err != nil {
 		m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't save the alert: %v", err)})

@@ -209,9 +209,11 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	}
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
+	tasks := a.newTasks(log, drivers, approvals, alerts)
 	return &session.Local{
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
+		Tasks:  tasks, Stop: tasks.sup.Stop,
 	}, true
 }
 

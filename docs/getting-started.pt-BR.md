@@ -183,7 +183,22 @@ Rode `moons`. A barra lateral lista os moons, depois os canais, depois os grupos
 
 Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações fica apertada no celular: o que você mudaria?". Cada moon tem a própria janela de contexto e resume os turnos antigos quando ela enche.
 
-## 4. Abra um grupo
+### Delegue uma tarefa
+
+Passe um trabalho para uma nova instância de um moon, de qualquer chat:
+
+```
+/delegate @moon-dev --prompt "Adicione um botão de modo escuro na página de configurações"
+```
+
+Ou digite `/delegate @moon-dev` e dê o pedido quando ele perguntar. A tarefa abre no próprio chat, listada abaixo dos moons como `t_…` com `tarefa · moon-dev` embaixo, e começa pelo pedido.
+
+- Cada tarefa tem o próprio contexto, o próprio branch `moons/task-<id>` e a própria worktree, feita a partir do commit em que você está. Delegue de novo ao mesmo moon e as duas tarefas rodam lado a lado, sem dividir nada. O projeto precisa ser um repositório git com um commit, e o git precisa ser 2.38 ou mais novo.
+- Uma tarefa guarda o arquivo do moon como estava quando ela começou: mudanças nele valem para a próxima tarefa.
+- Quando um turno termina com mudanças, elas vão para um commit no branch da tarefa como `task <id>: <primeira linha da resposta>`. Os hooks do git não rodam e o commit não é assinado. O seu checkout não muda.
+- Antes do commit, a checagem de segredos do vigia olha as linhas adicionadas. Uma chave conhecida pausa a tarefa e nada vai para o commit: tire a chave da pasta da tarefa e troque-a, depois rode `moons resume <id>`. Um possível segredo só gera um alerta.
+- Um moon sem `access: ask` ou `write`, ou cujo papel não muda nada, ainda começa a tarefa: ele lê e conta o que achou, e o chat avisa.
+
 
 Em qualquer moon, digite:
 
@@ -211,5 +226,6 @@ Grupos encerrados ficam na barra lateral como histórico somente leitura, també
 | --- | --- |
 | Arquivos dos moons | `.moons/` (projeto) ou `~/.config/atlana-moons/` (global) |
 | Conversas, canais, grupos | `.moons/state/` (projeto) ou `~/.local/share/atlana-moons/` |
+| Tarefas delegadas | `.moons/state/tasks/<id>/`; as worktrees delas em `.moons/state/worktrees/` |
 | Log | `~/.local/state/atlana-moons/moons.log` |
 | Chaves de API | só no chaveiro do sistema |

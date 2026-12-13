@@ -16,7 +16,7 @@ type approvalsFile struct {
 
 // LoadApprovals reads a moon's approved script hashes; a missing file is none.
 func (s *Store) LoadApprovals(moon string) (map[string]string, error) {
-	b, err := s.readFile(moonFile(moon, "scripts.lock.json"))
+	b, err := s.readFile(s.moonFile(moon, "scripts.lock.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]string{}, nil
 	}
@@ -41,5 +41,5 @@ func (s *Store) SaveApprovals(moon string, approved map[string]string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.replaceFile(moonFile(moon, "scripts.lock.json"), append(b, '\n'))
+	return s.replaceFile(s.moonFile(moon, "scripts.lock.json"), append(b, '\n'))
 }

@@ -91,6 +91,14 @@ type Config struct {
 	// example a channel summary refresh) is charged to this moon. An error
 	// is shown as a warning; what was returned is still used.
 	Context func(ctx context.Context, moon string) (TurnContext, error)
+	// Task marks the instance of a delegated task (US-38): it works in the
+	// folder Worktree returns whatever its role, and a role that changes
+	// nothing still only reads.
+	Task bool
+	// Label is what messages call the moon, for example in `moons resume
+	// <label>`; "" is the spec's name. A task is called by its id.
+	Label string
+
 	// AfterTurn, when set, gets each completed reply (for example to post
 	// to channels). An error is shown as a warning.
 	AfterTurn func(moon, reply string) error
@@ -124,6 +132,8 @@ type Moon struct {
 	meter  *budget.Meter
 	role   role.Gate // what the moon's role allows (US-25); changed only by a turn
 	tree   func(ctx context.Context) (Worktree, error)
+	task   bool   // see Config.Task
+	label  string // see Config.Label
 
 	mu      sync.Mutex
 	state   State
@@ -158,6 +168,10 @@ func New(cfg Config) (*Moon, error) {
 		events: make(chan Event, 256), state: Idle, gate: cfg.Scripts, mcp: cfg.MCP,
 		extra: cfg.Context, afterTurn: cfg.AfterTurn,
 		role: role.For(cfg.Spec, ""), tree: cfg.Worktree, alerts: cfg.Alerts,
+		task: cfg.Task, label: cfg.Label,
+	}
+	if m.label == "" {
+		m.label = cfg.Spec.Name
 	}
 	if m.gate != nil {
 		m.role.Root = m.gate.Runner.Root
@@ -610,7 +624,8 @@ func IsBusy(err error) bool { return errors.Is(err, ErrBusy) }
 // and MCP servers run there. It returns a note for the system prompt. Without a
 // worktree the worker keeps to what is marked read_only, in the project.
 func (m *Moon) useWorktree(ctx context.Context) string {
-	if m.tree == nil || !m.role.Enforced || m.role.Role != moonspec.RoleWorker {
+	worker := m.role.Enforced && m.role.Role == moonspec.RoleWorker
+	if m.tree == nil || !(worker || m.task) {
 		return ""
 	}
 	w, err := m.tree(ctx)

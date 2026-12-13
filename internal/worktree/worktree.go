@@ -58,6 +58,9 @@ type Assignment struct {
 	Base      string    `json:"base,omitempty"` // the commit the work starts from (US-27)
 	CreatedAt time.Time `json:"created_at"`
 	Status    string    `json:"status"`
+	// Kind is "task" for a delegated task's worktree (US-38), whose StreamID
+	// is the task id; "" for a worker's stream.
+	Kind string `json:"kind,omitempty"`
 	// Dir is the project folder inside the worktree: Path, or a folder below
 	// it when the project isn't at the top of its repository. Active sets it.
 	Dir string `json:"-"`
@@ -204,6 +207,12 @@ func (m *Manager) Remove(ctx context.Context, moon string) (Assignment, error) {
 	if !ok {
 		return a, &Error{CodeMissing, i18n.Sprintf("%s has no worktree", moon)}
 	}
+	return m.remove(ctx, a)
+}
+
+// remove takes a's worktree away and keeps its branch, refusing when work
+// would be lost.
+func (m *Manager) remove(ctx context.Context, a Assignment) (Assignment, error) {
 	listed, err := m.listed(ctx, a)
 	if err != nil {
 		return a, wrap(CodeRemoveFailed, err)
@@ -261,19 +270,24 @@ func (m *Manager) List() []Assignment {
 		if err != nil || json.Unmarshal(b, &a) != nil {
 			continue
 		}
-		if a.Status != Active || a.ID+".json" != e.Name() || !streamRe.MatchString(a.StreamID) {
+		if a.Status != Active || a.Kind != "" || a.ID+".json" != e.Name() || !streamRe.MatchString(a.StreamID) {
 			continue
 		}
 		a.Path, a.Branch = m.path(a.ID), Branch(a.StreamID)
 		out = append(out, a)
 	}
-	slices.SortFunc(out, func(a, b Assignment) int {
+	sortAssignments(out)
+	return out
+}
+
+// sortAssignments orders a oldest first.
+func sortAssignments(a []Assignment) {
+	slices.SortFunc(a, func(a, b Assignment) int {
 		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
 			return c
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return out
 }
 
 func (m *Manager) find(moon string) (Assignment, bool) {
