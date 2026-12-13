@@ -104,6 +104,8 @@ type Model struct {
 	props       proposals      // group proposals waiting for the user (US-14)
 	newMoon     *NewMoonConfig // nil: /new is off (US-10)
 	wiz         *Wizard        // the /new wizard while it's open
+	wizAsk      GoalAsk        // the proposed moon it was opened for (US-44)
+	wizEdit     bool           // opened by /edit
 	groupLimits group.Limits
 	groupIDs    []string
 	gviews      map[string]*groupView
@@ -347,6 +349,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		cmd := m.wiz.Key(msg)
 		if m.wiz.Done() {
 			m.note(m.currentName(), roleNote, m.wiz.DoneMessage())
+			m.wizardDone()
 			m.wiz = nil
 		}
 		m.refresh()

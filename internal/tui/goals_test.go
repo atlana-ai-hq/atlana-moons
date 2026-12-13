@@ -3,10 +3,12 @@ package tui
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/charmbracelet/x/exp/golden"
 )
 
@@ -256,5 +258,85 @@ func TestResumeGoal(t *testing.T) {
 	run("/resume g_0123456789ab")
 	if strings.Join(g.resumed, ",") != "g_0123456789ab" || !strings.Contains(entriesText(m.chats["moon-dev"]), "goal g_0123456789ab goes on") {
 		t.Errorf("resumed %v", g.resumed)
+	}
+}
+
+var aMoon = GoalAsk{ID: "ap_3", Kind: AskMoon, Moon: "moon-lead", Proposal: &MoonProposal{
+	Name: "moon-docs", Provider: "claude", Purpose: "writes the docs", Tasks: []string{"README"}, Access: "write", Role: "worker"}}
+
+// US-44: /approve opens the wizard at its review, prefilled; one Enter
+// writes the file and answers created. /edit opens it at the name; Esc
+// answers no. A clash opens it on the name, in error.
+func TestProposedMoon(t *testing.T) {
+	g := &fakeGoals{name: "moon-lead"}
+	m, _, run := goalsModel(g, nil)
+	cfg := wizardConfig(t)
+	WithNewMoon(cfg)(m)
+	m.Update(planUpdateMsg{aMoon})
+	if got := entriesText(m.chats["moon-lead"]); !strings.Contains(got, "moon-lead proposes a new moon @moon-docs (worker, claude, access write): writes the docs") || !strings.Contains(got, "- README") {
+		t.Fatalf("chat %q", got)
+	}
+	m.SelectMoon("moon-lead")
+	run("/approve")
+	if m.wiz == nil || m.wiz.step != stepReview {
+		t.Fatal("the wizard isn't at its review")
+	}
+	_, cmd := m.Update(press("enter"))
+	runAfter(m, cmd)
+	if m.wiz != nil || strings.Join(g.answers, ",") != "created ap_3 moon-docs" {
+		t.Fatalf("answers %v", g.answers)
+	}
+	b, err := os.ReadFile(moonspec.File(cfg.Root, "moon-docs"))
+	if err != nil || !strings.Contains(string(b), "access: write") || !strings.Contains(string(b), "writes the docs") || !strings.Contains(string(b), "role: worker") {
+		t.Fatalf("file %s %v", b, err)
+	}
+
+	// /edit, then Esc: no.
+	m.Update(planUpdateMsg{GoalAsk{ID: "ap_3", Kind: AskMoon, Moon: "moon-lead", Done: true}})
+	other := aMoon
+	other.ID = "ap_4"
+	m.Update(planUpdateMsg{other})
+	run("/edit")
+	if m.wiz == nil || m.wiz.step != stepName || m.wiz.in.Value() != "moon-docs" {
+		t.Fatal("not at the name")
+	}
+	_, cmd = m.Update(press("esc"))
+	runAfter(m, cmd)
+	if g.answers[1] != "no ap_4 the user closed the wizard without creating the moon" {
+		t.Fatalf("answers %v", g.answers)
+	}
+
+	// A clash: the name step, in error; a new name is an edit.
+	m.Update(planUpdateMsg{GoalAsk{ID: "ap_4", Kind: AskMoon, Moon: "moon-lead", Done: true}})
+	clash := aMoon
+	clash.ID, clash.Clash = "ap_5", true
+	m.Update(planUpdateMsg{clash})
+	run("/approve")
+	if m.wiz == nil || m.wiz.step != stepName || !strings.Contains(m.wiz.err, "exists already") {
+		t.Fatalf("clash: %+v", m.wiz)
+	}
+	m.wiz.in.SetValue("moon-docs2")
+	for i := 0; i < 12 && m.wiz != nil; i++ {
+		_, cmd = m.Update(press("enter"))
+		runAfter(m, cmd)
+	}
+	if g.answers[2] != "edit ap_5 moon-docs2" {
+		t.Fatalf("answers %v", g.answers)
+	}
+}
+
+// Attached (no wizard): /approve writes it on the server; /edit can't.
+func TestProposedMoonAttached(t *testing.T) {
+	g := &fakeGoals{name: "moon-lead"}
+	m, _, run := goalsModel(g, nil)
+	m.Update(planUpdateMsg{aMoon})
+	m.SelectMoon("moon-lead")
+	run("/edit")
+	if len(g.answers) != 0 || !strings.Contains(entriesText(m.chats["moon-lead"]), "the server's terminal") {
+		t.Fatalf("edit %v", g.answers)
+	}
+	run("/approve")
+	if strings.Join(g.answers, ",") != "yes ap_3" || !strings.Contains(entriesText(m.chats["moon-lead"]), "moon moon-docs created; moon-lead goes on") {
+		t.Fatalf("answers %v", g.answers)
 	}
 }

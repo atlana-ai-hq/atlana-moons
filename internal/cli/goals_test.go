@@ -438,3 +438,88 @@ func TestGoalDelegatesThroughTheApp(t *testing.T) {
 		t.Errorf("log %v", kinds)
 	}
 }
+
+// proposing is an orchestrator that proposes moon-docs, then lists the
+// templates.
+type proposing struct{ planning }
+
+func (p *proposing) Stream(_ context.Context, req provider.Request) (<-chan provider.Event, error) {
+	reply := "ok"
+	for _, s := range req.MCP {
+		if s.Name != orchmcp.Server {
+			continue
+		}
+		socket := s.Args[slices.Index(s.Args, "--socket")+1]
+		in, _ := json.Marshal(map[string]any{"name": "moon-docs", "provider": "claude", "purpose": "writes the docs", "tasks": []string{"README"}, "access": "read"})
+		res := orchmcp.Forward(socket, orchmcp.Request{Tool: orchmcp.ToolProposeMoon, Input: in})
+		list := orchmcp.Forward(socket, orchmcp.Request{Tool: orchmcp.ToolListTemplates, Input: json.RawMessage(`{}`)})
+		reply = res.Text + "\n" + list.Text
+	}
+	ch := make(chan provider.Event, 2)
+	ch <- provider.Event{Kind: provider.EventTextDelta, Text: reply}
+	ch <- provider.Event{Kind: provider.EventDone}
+	close(ch)
+	return ch, nil
+}
+
+// US-44 through the app: a proposed moon approved as it is (what an
+// attached terminal does) is written in the project and is a template at
+// once; a proposed orchestrator is refused.
+func TestProposeMoonThroughTheApp(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+	put(t, env.Cwd+"/.moons", map[string]string{"moons/lead/moon.yaml": moonFile("moon-lead", "sonnet") + "role: orchestrator\n"})
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{&proposing{}}}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	defer s.Close()
+	g := s.GoalState()
+	var lead tui.Moon
+	for _, m := range s.Moons() {
+		if m.Name() == "moon-lead" {
+			lead = m
+		}
+	}
+	replies := make(chan string, 2)
+	go func() {
+		for e := range lead.Events() {
+			if e.Kind == moon.EventTurnDone {
+				replies <- e.Text
+			}
+		}
+	}()
+	if err := lead.Send(context.Background(), "document the project"); err != nil {
+		t.Fatal(err)
+	}
+	var ask tui.GoalAsk
+	select {
+	case ask = <-g.AskUpdates():
+	case <-time.After(5 * time.Second):
+		t.Fatal("no proposal")
+	}
+	if ask.Kind != tui.AskMoon || ask.Proposal == nil || ask.Proposal.Name != "moon-docs" || ask.Clash {
+		t.Fatalf("ask %+v", ask)
+	}
+	if err := g.Answer(context.Background(), ask.ID, tui.PlanYes, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	var reply string
+	select {
+	case reply = <-replies:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no reply")
+	}
+	if !strings.Contains(reply, `{"created":true,"name":"moon-docs"}`) || !strings.Contains(reply, `"name":"moon-docs","role":"worker","access":"read"`) {
+		t.Errorf("reply %q", reply)
+	}
+	b, err := os.ReadFile(env.Cwd + "/.moons/moons/moon-docs/moon.yaml")
+	if err != nil || !strings.Contains(string(b), "writes the docs") || !strings.Contains(string(b), "access: read") {
+		t.Fatalf("file %s %v", b, err)
+	}
+	if code, o, e := run(env, "validate"); code != ExitOK {
+		t.Errorf("validate: %d %s %s", code, o, e)
+	}
+}

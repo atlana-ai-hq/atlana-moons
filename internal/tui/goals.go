@@ -35,15 +35,33 @@ type GoalAsk struct {
 	Moon    string     `json:"moon"`
 	Steps   []PlanStep `json:"steps"`
 	Changed bool       `json:"changed,omitempty"` // a delegation that isn't the plan's step as it was
-	Done    bool       `json:"done,omitempty"`
-	Note    string     `json:"note,omitempty"`
+	// A proposed moon (US-44); Clash: a moon has its name already.
+	Proposal *MoonProposal `json:"proposal,omitempty"`
+	Clash    bool          `json:"clash,omitempty"`
+	Done     bool          `json:"done,omitempty"`
+	Note     string        `json:"note,omitempty"`
+}
+
+// MoonProposal is a moon the orchestrator proposes (US-44).
+type MoonProposal struct {
+	Name     string   `json:"name"`
+	Provider string   `json:"provider"`
+	Purpose  string   `json:"purpose"`
+	Tasks    []string `json:"tasks,omitempty"`
+	Access   string   `json:"access,omitempty"`
+	Role     string   `json:"role"`
 }
 
 // Ask kinds.
 const (
 	AskPlan     = "plan"
 	AskDelegate = "delegate"
+	AskMoon     = "moon"
 )
+
+// MoonCreated answers a proposed moon the wizard wrote unchanged; PlanEdit
+// with the name, one it changed.
+const MoonCreated = "created"
 
 // Plan answers; PlanRest approves a delegation and the goal's later ones.
 const (
@@ -177,11 +195,79 @@ func (m *Model) onPlan(a GoalAsk) {
 	}
 	m.askSeq++
 	m.plans = append(m.plans, waitingPlan{ask: a, seq: m.askSeq})
-	if a.Kind == AskDelegate {
+	switch a.Kind {
+	case AskDelegate:
 		m.note(a.Moon, roleNote, delegateText(a))
+		return
+	case AskMoon:
+		m.note(a.Moon, roleNote, moonText(a))
 		return
 	}
 	m.note(a.Moon, roleNote, planText(a))
+}
+
+// moonText is a proposed moon as the orchestrator's chat shows it.
+func moonText(a GoalAsk) string {
+	p := a.Proposal
+	if p == nil {
+		return ""
+	}
+	access := p.Access
+	if access == "" {
+		access = "none"
+	}
+	var b strings.Builder
+	b.WriteString(i18n.Sprintf("%s proposes a new moon @%s (%s, %s, access %s): %s", a.Moon, p.Name, p.Role, p.Provider, access, p.Purpose))
+	for _, t := range p.Tasks {
+		b.WriteString("\n   - " + oneLine(t, 160))
+	}
+	if a.Clash {
+		b.WriteString("\n" + i18n.Sprintf("a moon named %s exists already: /approve opens the wizard on the name", p.Name))
+	}
+	b.WriteString("\n" + i18n.T("/approve opens the new-moon wizard with it; /edit opens it at the first step; /reject <text> turns it down."))
+	return b.String()
+}
+
+// openMoonWizard answers a proposed moon through the /new wizard (US-44);
+// without one (attached), /approve writes it on the server as proposed.
+func (m *Model) openMoonWizard(a GoalAsk, edit bool) error {
+	if m.newMoon == nil {
+		if edit {
+			return i18n.New("the wizard runs where the moon files are: /edit from the server's terminal, or /approve to write it as proposed")
+		}
+		m.answerPlan(a, PlanYes, "", nil, "")
+		return nil
+	}
+	p := a.Proposal
+	m.wiz = NewWizard(*m.newMoon)
+	at, why := "", ""
+	switch {
+	case a.Clash:
+		at, why = "name", i18n.Sprintf("a moon named %s exists already; pick another name", p.Name)
+	case edit:
+		at = "name"
+	}
+	m.wiz.Prefill(Answers{Name: p.Name, Provider: p.Provider, Purpose: p.Purpose, Tasks: p.Tasks, Role: p.Role, Access: p.Access}, at, why)
+	m.wizAsk, m.wizEdit = a, edit
+	return nil
+}
+
+// wizardDone answers the proposed moon the wizard was opened for.
+func (m *Model) wizardDone() {
+	a := m.wizAsk
+	m.wizAsk = GoalAsk{}
+	if a.ID == "" || m.wiz == nil {
+		return
+	}
+	if m.wiz.Cancelled {
+		m.answerPlan(a, PlanNo, "the user closed the wizard without creating the moon", nil, "")
+		return
+	}
+	name, ans := m.wiz.Moon().Name, MoonCreated
+	if m.wizEdit || name != a.Proposal.Name {
+		ans = PlanEdit
+	}
+	m.answerPlan(a, ans, name, nil, "")
 }
 
 // delegateText is a delegation as the orchestrator's chat shows it.
@@ -255,6 +341,13 @@ func (m *Model) answerPlan(a GoalAsk, answer, note string, steps []PlanStep, edi
 		err := g.Answer(ctx, a.ID, answer, note, steps)
 		var text string
 		switch {
+		case a.Kind == AskMoon && answer == PlanNo:
+			text = i18n.Sprintf("moon not created; %s has what you said", a.Moon)
+		case a.Kind == AskMoon:
+			text = i18n.Sprintf("moon %s created; %s goes on", note, a.Moon)
+			if note == "" {
+				text = i18n.Sprintf("moon %s created; %s goes on", a.Proposal.Name, a.Moon)
+			}
 		case a.Kind == AskDelegate && answer == PlanRest:
 			text = i18n.Sprintf("step approved, with the rest of goal %s; %s goes on", a.Goal, a.Moon)
 		case a.Kind == AskDelegate && answer == PlanYes:
@@ -274,6 +367,12 @@ func (m *Model) answerPlan(a GoalAsk, answer, note string, steps []PlanStep, edi
 
 func (m *Model) approvePlan(a GoalAsk, note string) {
 	m.planEdit = ""
+	if a.Kind == AskMoon {
+		if err := m.openMoonWizard(a, false); err != nil {
+			m.note(m.currentName(), roleError, err.Error())
+		}
+		return
+	}
 	m.answerPlan(a, PlanYes, note, nil, "")
 }
 
@@ -289,6 +388,9 @@ func (m *Model) rejectPlan(a GoalAsk, text string) error {
 // editPlan puts the plan's steps in the prompt, one per line; sending them
 // approves the edited plan.
 func (m *Model) editPlan(a GoalAsk) error {
+	if a.Kind == AskMoon {
+		return m.openMoonWizard(a, true)
+	}
 	if a.Kind == AskDelegate {
 		return i18n.New("/edit changes a plan or a group; to change a delegation, /reject it with what to change")
 	}
