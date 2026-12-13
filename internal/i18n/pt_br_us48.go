@@ -6,7 +6,7 @@ func init() {
 		"also list approved, cancelled and failed tasks": "lista também as tarefas aprovadas, canceladas e com falha",
 		"no tasks":                            "nenhuma tarefa",
 		"ID\tMOON\tSTATUS\tBRANCH\tAGE\tFROM": "ID\tMOON\tESTADO\tBRANCH\tIDADE\tORIGEM",
-		"usage: moons tasks [--all] [--json] | show <id> [--json] | log <id> | prune [--older-than 30d] [--dry-run] | approve <id> [note] | reject <id> <text> | cancel <id> | discard <id> | resume <id>": "uso: moons tasks [--all] [--json] | show <id> [--json] | log <id> | prune [--older-than 30d] [--dry-run] | approve <id> [nota] | reject <id> <texto> | cancel <id> | discard <id> | resume <id>",
+		"usage: moons tasks [--all] [--json] | show <id> [--json] | log <id> | prune [--older-than 30d] [--dry-run] | approve <id> [note] | reject <id> <text> | cancel <id> | discard <id> | resume <id> | resolve <id> [@moon]": "uso: moons tasks [--all] [--json] | show <id> [--json] | log <id> | prune [--older-than 30d] [--dry-run] | approve <id> [nota] | reject <id> <texto> | cancel <id> | discard <id> | resume <id> | resolve <id> [@moon]",
 		"goal %s":                    "meta %s",
 		"usage: moons tasks %s <id>": "uso: moons tasks %s <id>",
 		"task":                       "tarefa",

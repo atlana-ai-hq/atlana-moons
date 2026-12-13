@@ -32,6 +32,15 @@ type fakeTasks struct {
 	done    []string
 }
 
+func (d *fakeTasks) Resolve(_ context.Context, id, name string) (tui.Moon, string, error) {
+	t := &fakeTask{fakeMoon: &fakeMoon{name: "t_cccccccccccc", events: make(chan moon.Event, 16)}, of: name, status: "working"}
+	d.mu.Lock()
+	d.tasks = append(d.tasks, t)
+	d.done = append(d.done, "resolve "+id+" "+name)
+	d.mu.Unlock()
+	return t, "", nil
+}
+
 func (d *fakeTasks) Delegate(_ context.Context, name, prompt, chat string) (tui.Moon, string, error) {
 	t := &fakeTask{fakeMoon: &fakeMoon{name: "t_bbbbbbbbbbbb", events: make(chan moon.Event, 16)}, of: name, chat: chat, status: "working"}
 	d.mu.Lock()
@@ -148,6 +157,19 @@ func TestTasksOverTheWire(t *testing.T) {
 	}
 	if len(d.Tasks()) != 1 {
 		t.Errorf("tasks %v", d.Tasks())
+	}
+	// US-50: /resolve crosses, and its task joins the client's.
+	rt, _, err := d.Resolve(context.Background(), "t_aaaaaaaaaaaa", "moon-a")
+	if err != nil || rt == nil || rt.Name() != "t_cccccccccccc" {
+		t.Fatalf("resolve %v %v", rt, err)
+	}
+	ft.mu.Lock()
+	if last := ft.done[len(ft.done)-1]; last != "resolve t_aaaaaaaaaaaa moon-a" {
+		t.Errorf("done %v", ft.done)
+	}
+	ft.mu.Unlock()
+	if len(d.Tasks()) != 2 {
+		t.Errorf("tasks after resolve %v", d.Tasks())
 	}
 	// Tasks show in an attached TUI's options.
 	if len(Options(context.Background(), c)) == 0 {

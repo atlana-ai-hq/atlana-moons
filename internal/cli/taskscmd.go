@@ -26,7 +26,7 @@ func (a *App) tasksCmd(args []string) int {
 			return a.taskLog(args[1:])
 		case "prune":
 			return a.tasksPrune(args[1:])
-		case "approve", "reject", "cancel", "discard", "resume":
+		case "approve", "reject", "cancel", "discard", "resume", "resolve":
 			return a.taskAction(args[0], args[1:])
 		}
 		if !strings.HasPrefix(args[0], "-") {
@@ -66,7 +66,7 @@ func (a *App) tasksCmd(args []string) int {
 }
 
 func (a *App) tasksUsage() {
-	a.errorf(i18n.T("usage: moons tasks [--all] [--json] | show <id> [--json] | log <id> | prune [--older-than 30d] [--dry-run] | approve <id> [note] | reject <id> <text> | cancel <id> | discard <id> | resume <id>"))
+	a.errorf(i18n.T("usage: moons tasks [--all] [--json] | show <id> [--json] | log <id> | prune [--older-than 30d] [--dry-run] | approve <id> [note] | reject <id> <text> | cancel <id> | discard <id> | resume <id> | resolve <id> [@moon]"))
 }
 
 func (a *App) now() time.Time { return time.Now() }

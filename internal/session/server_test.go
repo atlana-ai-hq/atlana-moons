@@ -280,7 +280,7 @@ func TestVersionMismatch(t *testing.T) {
 	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v8, the other v9") {
 		t.Errorf("%+v %v", e, err)
 	}
-	// An attach from before goal budgets (v7) is refused with the version message.
+	// An attach from before goal budgets and /resolve (v7) is refused with the version message.
 	a, b = net.Pipe()
 	go r.srv.Serve(r.ctx, a)
 	c = newConn(b, maxServerLine)

@@ -15,7 +15,7 @@ import (
 // v2 (US-39) adds tasks; v3 (US-40) approving and rejecting them; v4
 // (US-42) the orchestrator's plans; v5 (US-43) its delegations and goal
 // resume; v6 (US-44) proposed moons; v7 (US-47) distributing a plan's
-// streams as tasks; v8 (US-49) goal budgets.
+// streams as tasks; v8 (US-49, US-50) goal budgets and /resolve.
 const Version = 8
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
@@ -66,9 +66,10 @@ const (
 	ReqTaskReject      = "task_reject"
 	ReqOrchestrator    = "orchestrator"
 	ReqGoalAnswer      = "plan_answer"
-	ReqGoalResume      = "goal_resume" // US-43
-	ReqDistribute      = "distribute"  // US-47
-	ReqGoalBudget      = "goal_budget" // US-49
+	ReqGoalResume      = "goal_resume"  // US-43
+	ReqDistribute      = "distribute"   // US-47
+	ReqTaskResolve     = "task_resolve" // US-50
+	ReqGoalBudget      = "goal_budget"  // US-49
 )
 
 // Hello opens a connection.
