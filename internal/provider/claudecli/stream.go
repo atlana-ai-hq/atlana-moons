@@ -39,20 +39,24 @@ const emptyMCP = `{"mcpServers":{}}`
 //   - write: Edit and Write allowed inside dir; Bash still asked.
 //
 // Read rules also cover Grep and Glob; Edit rules cover Write. A path rule
-// that starts with // is absolute.
+// that starts with // is absolute. claude runs some Bash commands unasked on
+// its own (read-only ones like `ls`, and output redirected into a path an
+// Edit rule allows), so a flag setting puts Bash on the ask list: every
+// command is asked (checked live, claude 2.1.346).
 //
 // Approvals: with permTool set, a tool call outside --allowedTools goes to
 // moons' permission MCP server (package permmcp), which asks the user in the
 // TUI through a PermissionRequest event. Without it, claude denies the call
 // on its own and the result's permission_denials become a warning.
 func streamArgs(req provider.Request, mcpConfig, permTool, dir string) []string {
-	tools, allowed := "", append([]string(nil), req.AllowedTools...)
+	tools, allowed, settings := "", append([]string(nil), req.AllowedTools...), ""
 	if req.Access != "" {
 		inDir := "(/" + filepath.ToSlash(dir) + "/**)"
 		tools = "Read,Grep,Glob"
 		allowed = append(allowed, "Read"+inDir)
 		if req.Access != provider.AccessRead {
 			tools += ",Edit,Write,Bash"
+			settings = askBash
 		}
 		if req.Access == provider.AccessWrite {
 			allowed = append(allowed, "Edit"+inDir, "Write"+inDir)
@@ -70,6 +74,9 @@ func streamArgs(req provider.Request, mcpConfig, permTool, dir string) []string 
 	if len(allowed) > 0 {
 		args = append(args, "--allowedTools", strings.Join(allowed, ","))
 	}
+	if settings != "" {
+		args = append(args, "--settings", settings)
+	}
 	if permTool != "" {
 		args = append(args, "--permission-prompt-tool", permTool)
 	}
@@ -79,6 +86,10 @@ func streamArgs(req provider.Request, mcpConfig, permTool, dir string) []string 
 	}
 	return args
 }
+
+// askBash makes claude ask before every Bash command, even one it would
+// otherwise run unasked.
+const askBash = `{"permissions":{"ask":["Bash"]}}`
 
 // mcpFile is the `--mcp-config` file format.
 type mcpFile struct {

@@ -47,6 +47,9 @@ func TestAccessFlags(t *testing.T) {
 		if strings.Contains(got, "Bash") {
 			t.Errorf("%q: Bash must always be asked: %q", c.access, got)
 		}
+		if s, ok := flag(args, "--settings"); ok != c.asks || (ok && s != `{"permissions":{"ask":["Bash"]}}`) {
+			t.Errorf("%q: --settings %q (set %v), want Bash on the ask list only when Bash is on", c.access, s, ok)
+		}
 		_, prompts := flag(args, "--permission-prompt-tool")
 		if prompts != c.asks {
 			t.Errorf("%q: permission prompt tool %v, want %v", c.access, prompts, c.asks)
