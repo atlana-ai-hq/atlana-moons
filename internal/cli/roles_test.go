@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"log/slog"
 	"os"
@@ -139,5 +140,17 @@ func TestRolesDistribute(t *testing.T) {
 	}
 	if b := (&App{Env: env}).brief(slog.New(slog.DiscardHandler), "us-1-s1"); !strings.Contains(b, "- [ ] t") {
 		t.Errorf("brief %q", b)
+	}
+}
+
+// US-51: roles integrate is removed and says what to do instead.
+func TestRolesIntegrateRemoved(t *testing.T) {
+	var out, errb bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &errb, Env: Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: exec.LookPath, Run: SystemRunner}}
+	if code := a.Run([]string{"roles", "integrate", "dev"}); code != ExitInvalid {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(errb.String(), "`roles integrate` was removed") || !strings.Contains(errb.String(), "moons tasks approve") || out.Len() != 0 {
+		t.Errorf("stderr %q stdout %q", errb.String(), out.String())
 	}
 }

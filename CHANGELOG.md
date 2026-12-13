@@ -8,6 +8,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 - The session protocol is v8: `moons attach` and `moons serve` must both be updated.
 
+### Removed
+
+- `moons roles integrate` and the `moons/integrate` branch (US-51), deprecated in v0.3.0. Approve a stream's task instead: `/approve` in the app, or `moons tasks approve <id>`. `roles done` still finishes a stream an older version merged on `moons/integrate`, and new worker worktrees start from your branch alone.
+
 ### New
 
 - Limits on delegated work (US-49). `tasks.max_running` in `moons.yaml` caps the tasks working at once; past it, `/delegate` and the orchestrator get `too_many_tasks` and `/distribute` starts up to the cap. A goal can have a token budget, from `/goal --budget 200k <text>` or `tasks.goal_budget`: when its tasks have used it, the goal stops, a running task finishes its turn, and `/resume <goal id> --budget 400k` gives it more.

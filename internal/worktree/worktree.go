@@ -121,7 +121,7 @@ func (m *Manager) Add(ctx context.Context, moon, stream string) (Assignment, err
 	}
 	a := Assignment{V: 1, ID: "wt_" + hex.EncodeToString(rnd[:]), Moon: moon, StreamID: stream, Branch: branch, CreatedAt: now().UTC(), Status: Active}
 	a.Path = m.path(a.ID)
-	start, err := m.start(ctx)
+	start, err := m.git(ctx, m.Root, "rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
 		return Assignment{}, wrap(CodeCreateFailed, err)
 	}
