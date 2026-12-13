@@ -141,26 +141,9 @@ Um stream pode começar quando os streams de que ele depende estão concluídos:
 Workers que ganharam um worktree com `roles assign` (antes da v0.3.0) ficam com ele até `roles done` ou `roles release`, e os streams deles não começam duas vezes.
 
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
-### Confira e mescle um stream pronto
+### Concluir um stream
 
-> **Obsoleto:** `roles integrate` e o branch `moons/integrate` saem na versão depois da v0.3.0. Aceite o trabalho aprovando uma tarefa: `/approve` no app, ou `moons tasks approve <id>`.
-
-Quando um worker já fez commit do trabalho, o modelo do orquestrador pode compará-lo com a spec do plano:
-
-```bash
-moons roles integrate moon-a-ui   # confere o stream e mescla em moons/integrate
-git diff HEAD...moons/integrate   # revise
-git merge moons/integrate         # quando estiver satisfeito
-```
-
-Primeiro o moons mescla o stream com o trabalho concluído, sem mexer nos seus arquivos, e lê as specs que o plano aponta para o stream (as linhas `**Spec:**`, ou a lista `## Spec` da história). Depois o modelo do orquestrador responde se passa ou não em cada arquivo. Se passar em todos, a mesclagem vai para o branch local `moons/integrate`, o worker fica livre, e worktrees novos partem desse branch mais os seus commits. Nada é enviado ao remoto.
-
-Qualquer outra coisa é uma falha: um conflito, uma spec que falta, uma resposta que não é clara, um segredo conhecido nas mudanças ou mais de 200 KB para ler. Nesse caso nenhum branch muda, o worker continua com o stream e `moons roles status` mostra o motivo. Corrija e rode o comando de novo, ou mescle o branch você mesmo e use `roles done`.
-
-- **Passar é uma segunda opinião, não uma prova.** O modelo pode errar e não roda os seus testes. Rode-os em `moons/integrate` antes de mesclar.
-- Cada conferência gasta tokens (veja `moons usage`) e envia as mudanças e as specs ao provedor do orquestrador.
-- É preciso git 2.38 ou mais novo. Rode com o seu branch de sempre ativo, porque ele também entra na mesclagem.
-- Se você fizer squash de `moons/integrate` no seu branch, apague-o depois com `git branch -D moons/integrate`.
+A tarefa de um stream faz o merge quando você a aprova (`/approve`, ou `moons tasks approve <id>`), e isso conclui o stream. O `roles integrate` e o branch `moons/integrate` foram removidos na v0.4.0. Um worker com worktree de antes da v0.3.0 termina com `roles done` depois que o branch dele estiver no seu. Um stream que uma versão antiga já pôs em `moons/integrate` também conta como mesclado; apague esse branch depois de mesclá-lo (`git branch -D moons/integrate`).
 
 ### Deixe um watcher barrar vazamentos
 
