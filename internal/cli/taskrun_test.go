@@ -20,3 +20,15 @@ func TestTaskRunCommand(t *testing.T) {
 		t.Errorf("exit %d: %s", code, out.String())
 	}
 }
+
+// A fresh worker has no state folder yet: task-run makes it for the clone.
+func TestTaskRunMakesItsFolder(t *testing.T) {
+	dir := t.TempDir()
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: Env{Cwd: dir, LogDir: dir + "/state"}}
+	a.Stdin = strings.NewReader(`{"v":9,"type":"task","body":{"id":"t_0123456789ab","branch":"moons/task-t_0123456789ab","repo_url":"/nowhere","base":"0123456789abcdef0123456789abcdef01234567","moon":"moon-b","prompt":"x"}}` + "\n")
+	a.Run([]string{"task-run"})
+	if strings.Contains(out.String(), "no such file") || !strings.Contains(out.String(), "clone") {
+		t.Errorf("%s", out.String())
+	}
+}

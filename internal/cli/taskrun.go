@@ -43,6 +43,12 @@ func (a *App) taskRun(args []string) int {
 	}
 	log, closeLog := a.logger()
 	defer closeLog()
+	if dir := a.runDir(); dir != "" { // the clone goes there; a fresh host has none yet
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			a.errorf(err.Error())
+			return ExitError
+		}
+	}
 	run := a.Env.Run
 	if run == nil {
 		run = SystemRunner

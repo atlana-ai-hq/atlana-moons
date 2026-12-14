@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/worktree"
@@ -21,16 +22,42 @@ import (
 // fetches it and merges here. Needs ssh to localhost without a password
 // (macOS: System Settings › General › Sharing › Remote Login) and claude
 // logged in. HOME stays real: ssh and claude need it.
+//
+// Another worker, a container for example: MOONS_LIVE_HOST names it,
+// MOONS_LIVE_SSH_CONFIG is the ssh config that reaches it, MOONS_LIVE_BIN
+// is moons there (default: moons on its PATH), and MOONS_LIVE_SHARED a
+// folder both machines see at the same path, for the git remote.
 func TestLiveRemote(t *testing.T) {
-	if _, err := exec.LookPath("claude"); err != nil {
-		t.Skip("claude not installed")
+	host, sshArgs := "localhost", []string{"-T", "-o", "BatchMode=yes"}
+	if h := os.Getenv("MOONS_LIVE_HOST"); h != "" {
+		host = h
 	}
-	if out, err := exec.Command("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "localhost", "true").CombinedOutput(); err != nil {
-		t.Skipf("ssh localhost doesn't work: %v %s", err, out)
+	if c := os.Getenv("MOONS_LIVE_SSH_CONFIG"); c != "" {
+		sshArgs = append(sshArgs, "-F", c)
 	}
-	bin := filepath.Join(t.TempDir(), "moons")
-	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/moons").CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
+	if out, err := exec.Command("ssh", append(sshArgs, "-o", "ConnectTimeout=5", host, "true")...).CombinedOutput(); err != nil {
+		t.Skipf("ssh %s doesn't work: %v %s", host, err, out)
+	}
+	bin := os.Getenv("MOONS_LIVE_BIN")
+	if bin == "" && host != "localhost" {
+		bin = "moons"
+	}
+	if bin == "" {
+		if _, err := exec.LookPath("claude"); err != nil {
+			t.Skip("claude not installed")
+		}
+		bin = filepath.Join(t.TempDir(), "moons")
+		if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/moons").CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	shared := t.TempDir()
+	if d := os.Getenv("MOONS_LIVE_SHARED"); d != "" {
+		var err error
+		if shared, err = os.MkdirTemp(d, "live-"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(shared) })
 	}
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
@@ -39,7 +66,7 @@ func TestLiveRemote(t *testing.T) {
 	for _, k := range []string{"GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"} {
 		t.Setenv(k, "t@example.com")
 	}
-	bare := filepath.Join(t.TempDir(), "origin.git")
+	bare := filepath.Join(shared, "origin.git")
 	if out, err := exec.Command("git", "init", "-q", "--bare", "-b", "main", bare).CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
@@ -77,7 +104,7 @@ goals:
 	run(t, work, "push", "-q", "-u", "origin", "main")
 
 	dial := func(_ context.Context, host string) (*task.Pipe, error) {
-		cmd := exec.Command("ssh", "-T", "-o", "BatchMode=yes", "--", host, bin, "task-run")
+		cmd := exec.Command("ssh", append(sshArgs, "--", host, bin, "task-run")...)
 		in, err := cmd.StdinPipe()
 		if err != nil {
 			return nil, err
@@ -98,12 +125,15 @@ goals:
 	})
 	defer s.Stop()
 	spec := moonspec.Moon{Name: "moon-dev", Provider: "claude", Model: "haiku", Access: "write"}
-	r, err := s.StartOn(context.Background(), task.Template{Spec: spec}, "Create a file named hello.txt containing exactly the word hi. Reply with one short sentence.", task.User, moonspec.Worker{Host: "localhost", Repo: "origin"})
+	r, err := s.StartOn(context.Background(), task.Template{Spec: spec}, "Use your Write tool (not Bash) to create a file named hello.txt containing exactly the word hi. Reply with one short sentence.", task.User, moonspec.Worker{Host: host, Repo: "origin"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	go func() { // the chat: nobody reads it otherwise
-		for range r.Events() {
+		for e := range r.Events() {
+			if e.Kind == moon.EventWarning || e.Kind == moon.EventToolCall {
+				t.Logf("event %d: %s %+v", e.Kind, e.Text, e.Tool)
+			}
 		}
 	}()
 	u := waitForLong(t, s, r.Name(), func(u task.Update) bool {

@@ -266,7 +266,7 @@ workers:
 Then `/delegate @moon-dev --on build-box --prompt "…"`. moons runs `ssh -T -o BatchMode=yes build-box moons task-run`, with your own ssh, and the task shows `working on build-box`.
 
 - On the worker, `moons task-run` clones `repo` into a temporary folder, runs the moon on the worker's own provider CLI login, and after each turn commits (after the secret check) and pushes the task's branch `moons/task-<id>`, never another branch and never with force. The worker needs moons (same version), git access to `repo` and its provider CLI logged in.
-- The moon comes from the project's committed `.moons` or the worker's global moons. API-key moons don't run remotely, and nothing asks for approval there: a script, MCP server or tool permission that would ask is refused.
+- The moon comes from the project's committed `.moons` or the worker's global moons. API-key moons don't run remotely, and nothing asks for approval there: a script, MCP server or tool permission that would ask is refused. That includes every shell command: a remote task edits files with its file tools.
 - Your commit must be pushed first: the task starts from it, and is refused with `base_not_pushed` otherwise.
 - `/approve` fetches the branch, checks it is the commit the worker last pushed (`fetch_mismatch` otherwise), runs the secret check again on everything fetched, then merges as usual. The branch on `repo` stays for you to delete.
 - A lost connection fails the task and keeps what was pushed; `/resume` (or `moons tasks resume <id>`) starts it again from there. Quitting moons does the same to remote tasks.
