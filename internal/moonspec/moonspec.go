@@ -20,6 +20,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -293,9 +294,36 @@ type Settings struct {
 	// Watch configures the watcher's rules by name (US-36); a project root
 	// overrides a global rule of the same name.
 	Watch map[string]WatchRule `yaml:"watch" json:"watch,omitempty"`
+	// Workers are the machines a task may run on over ssh (US-33); a project
+	// root overrides a global worker of the same host.
+	Workers []Worker `yaml:"workers" json:"workers,omitempty"`
 	// Constellations are the catalogues of shared moons and packs (US-17,
 	// US-18): github: sources, searched in order; none means the public one.
 	Constellations Catalogues `yaml:"constellations" json:"constellations,omitempty"`
+}
+
+// Worker is a machine a delegated task may run on (US-33): an ssh
+// destination, and the git remote both machines push to and fetch from.
+type Worker struct {
+	Host string `yaml:"host" json:"host"`
+	Repo string `yaml:"repo" json:"repo"`
+}
+
+// workerRE keeps host and repo from reading as ssh or git options, or
+// reaching a shell.
+var workerRE = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._@:/-]{0,200}$`)
+
+// ValidWorkerName reports whether v may be a worker's host or repo.
+func ValidWorkerName(v string) bool { return workerRE.MatchString(v) }
+
+// Worker returns the worker on host.
+func (s Settings) Worker(host string) (Worker, bool) {
+	for _, w := range s.Workers {
+		if w.Host == host {
+			return w, true
+		}
+	}
+	return Worker{}, false
 }
 
 // Catalogues is a list of catalogue sources; YAML may give one string.
@@ -657,6 +685,23 @@ func loadSettings(dir string, res *Result) {
 		}
 		res.Settings.Roles[name] = r
 		res.roleFiles = setKey(res.roleFiles, name, file)
+	}
+	for i, w := range s.Workers {
+		field := fmt.Sprintf("workers.%d", i)
+		switch {
+		case !ValidWorkerName(w.Host):
+			res.add(file, field+".host", i18n.Sprintf("worker host %q must be an ssh destination: letters, digits and . _ @ : / -, not starting with -", w.Host))
+			continue
+		case !ValidWorkerName(w.Repo):
+			res.add(file, field+".repo", i18n.Sprintf("worker repo %q must be a git remote name: letters, digits and . _ / -, not starting with -", w.Repo))
+			continue
+		}
+		if j := slices.IndexFunc(s.Workers[:i], func(o Worker) bool { return o.Host == w.Host }); j >= 0 {
+			res.add(file, field+".host", i18n.Sprintf("worker %s is listed twice", w.Host))
+			continue
+		}
+		res.Settings.Workers = slices.DeleteFunc(res.Settings.Workers, func(o Worker) bool { return o.Host == w.Host })
+		res.Settings.Workers = append(res.Settings.Workers, w)
 	}
 	for rule, w := range s.Watch {
 		if rule != "secret_leak" && !slices.Contains(FixRules, rule) {

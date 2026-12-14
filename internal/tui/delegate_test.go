@@ -486,3 +486,22 @@ func TestResolveCommand(t *testing.T) {
 		t.Errorf("chat %q", got)
 	}
 }
+
+// US-33: /delegate --on <host> picks a worker; --on needs a host.
+func TestOnArg(t *testing.T) {
+	for _, c := range []struct {
+		args       []string
+		host, rest string
+		ok         bool
+	}{
+		{[]string{"@moon-b", "--on", "box", "--prompt", "x"}, "box", "@moon-b --prompt x", true},
+		{[]string{"@moon-b", "fix", "it"}, "", "@moon-b fix it", true},
+		{[]string{"@moon-b", "--on"}, "", "", false},
+		{[]string{"@moon-b", "--on", "a", "--on", "b", "x"}, "", "", false},
+	} {
+		host, rest, ok := onArg(c.args)
+		if host != c.host || strings.Join(rest, " ") != c.rest || ok != c.ok {
+			t.Errorf("%v: %q %q %v", c.args, host, rest, ok)
+		}
+	}
+}
