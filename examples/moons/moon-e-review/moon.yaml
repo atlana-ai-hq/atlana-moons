@@ -1,0 +1,19 @@
+apiVersion: moons/v1
+name: moon-e-review
+provider: claude
+role: reviewer
+access: read
+context:
+  max_tokens: 80000
+goals:
+  purpose: Reviews the team's changes before they are merged.
+  tasks:
+    - Read the diff and point out bugs and missing tests
+scripts:
+  - name: diff
+    run: sh -c "git diff --stat"
+    read_only: true
+  - name: format
+    run: sh -c "gofmt -w ."
+channels:
+  - "#frontend"

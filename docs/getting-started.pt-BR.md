@@ -108,6 +108,25 @@ O assistente do `moons new` pergunta o acesso depois do papel (`ask`, a menos qu
 - O que o moon lê e muda vai para o provider dele, como o resto da conversa.
 - O `moons add` mostra o acesso de um moon compartilhado antes de instalar.
 
+### Defina seus próprios papéis
+
+Além de worker, watcher e orchestrator, você pode definir tipos de papel no `moons.yaml`, como um revisor que só lê pull requests:
+
+```yaml
+roles:
+  reviewer:
+    base: watcher          # worker ou watcher; nunca orchestrator
+    tools: [github/get_pull_request, github/list_pull_requests]
+    scripts: [lint]
+    purpose: Revise mudanças e relate problemas; nunca mude nada.
+```
+
+Depois coloque `role: reviewer` em um moon. O moon recebe os limites da base, estreitados às ferramentas MCP (`<servidor>/<ferramenta>`) e scripts listados: o que não está na lista é recusado, sem perguntar ao usuário. `purpose` entra no prompt do moon.
+
+- Um papel não pode fazer mais que a base. Com `base: watcher`, ou `read_only: true` em uma base worker, toda ferramenta e script listado que o moon tiver deve estar marcado `read_only`, ou o `moons validate` o recusa com `role_widens` e a linha em `roles:`. Um papel de base worker mantém a lista também no worktree.
+- Um nome de papel desconhecido falha com `invalid_role`. O `moons.yaml` do projeto sobrepõe um papel global de mesmo nome.
+- `moons ls`, `roles status` e o app mostram o nome do próprio papel.
+
 ### Dê a um worker o próprio worktree
 
 Um moon com `role: worker` só pode alterar arquivos em um worktree do git só dele, para que workers em streams diferentes não mexam nos arquivos uns dos outros nem nos seus:
