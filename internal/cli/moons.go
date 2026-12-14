@@ -67,7 +67,7 @@ func (a *App) validate(args []string) int {
 		if res.OK() {
 			fmt.Fprintln(a.Stdout, i18n.Sprintf("ok: %d moon(s) valid", len(res.Moons)))
 			for _, m := range res.Moons {
-				fmt.Fprintf(a.Stdout, "  %s (%s, %s, %s)\n", m.Moon.Name, m.Moon.EffectiveRole(), m.Moon.Provider, i18n.T(string(m.Source)))
+				fmt.Fprintf(a.Stdout, "  %s (%s, %s, %s)\n", m.Moon.Name, m.Moon.RoleName(), m.Moon.Provider, i18n.T(string(m.Source)))
 			}
 		} else {
 			fmt.Fprintln(a.Stdout, i18n.Sprintf("%d error(s)", len(res.Issues)))
@@ -91,7 +91,7 @@ func names(res *moonspec.Result) []string {
 func roles(res *moonspec.Result) map[string]moonspec.Role {
 	out := map[string]moonspec.Role{}
 	for _, m := range res.Moons {
-		out[m.Moon.Name] = m.Moon.EffectiveRole()
+		out[m.Moon.Name] = m.Moon.RoleName()
 	}
 	return out
 }
@@ -141,7 +141,7 @@ func (a *App) ls(args []string) int {
 		if !m.Valid {
 			st = "invalid"
 		}
-		rows = append(rows, row{m.Moon.Name, string(m.Source), string(m.Moon.EffectiveRole()), m.Moon.RoleEnforced(), m.Moon.Access, m.Moon.Provider, st, m.Dir, m.Overrides})
+		rows = append(rows, row{m.Moon.Name, string(m.Source), string(m.Moon.RoleName()), m.Moon.RoleEnforced(), m.Moon.Access, m.Moon.Provider, st, m.Dir, m.Overrides})
 	}
 	if *asJSON {
 		a.printJSON(rows)

@@ -51,6 +51,9 @@ type Moon struct {
 	// Role is the moon's job as written in the file; read it through
 	// EffectiveRole, which applies the default. It doesn't depend on Lead.
 	Role Role `yaml:"role" json:"role,omitempty"`
+	// Custom is the definition of a custom role (US-34), filled by Load from
+	// moons.yaml `roles:`; nil for a built-in role.
+	Custom *CustomRole `yaml:"-" json:"custom_role,omitempty"`
 	// Access is what the moon may change with its provider's built-in tools
 	// (US-37); "" keeps them off.
 	Access   string   `yaml:"access" json:"access,omitempty"`
@@ -77,6 +80,40 @@ const (
 	RoleWatcher      Role = "watcher"
 )
 
+// CustomRole is a role type defined in moons.yaml `roles:` (US-34): a
+// built-in base (worker or watcher) narrowed to the listed tools and scripts.
+// It can never do more than its base.
+type CustomRole struct {
+	Base Role `yaml:"base" json:"base"`
+	// Tools are the MCP tools the role may use, as "<server>/<tool>"; none
+	// listed means none.
+	Tools []string `yaml:"tools" json:"tools,omitempty"`
+	// Scripts are the declared scripts it may run, by name; none means none.
+	Scripts []string `yaml:"scripts" json:"scripts,omitempty"`
+	// ReadOnly keeps the role to what is marked read_only, even a worker in
+	// its worktree. A watcher base always is.
+	ReadOnly bool `yaml:"read_only" json:"read_only,omitempty"`
+	// Purpose is added to the system prompt of every moon with the role.
+	Purpose string `yaml:"purpose" json:"purpose,omitempty"`
+}
+
+// AllowsTool reports whether the role lists tool of server.
+func (c *CustomRole) AllowsTool(server, tool string) bool {
+	return slices.Contains(c.Tools, server+"/"+tool)
+}
+
+// AllowsScript reports whether the role lists the script.
+func (c *CustomRole) AllowsScript(name string) bool { return slices.Contains(c.Scripts, name) }
+
+// Limited reports whether the role keeps the moon to what is marked
+// read_only wherever it works.
+func (c *CustomRole) Limited() bool { return c.ReadOnly || c.Base != RoleWorker }
+
+// Builtin reports whether r is one of the three built-in roles.
+func (r Role) Builtin() bool {
+	return r == RoleWorker || r == RoleOrchestrator || r == RoleWatcher
+}
+
 // CodeInvalidRole marks the issue for a role outside the enum.
 const CodeInvalidRole = "invalid_role"
 
@@ -87,9 +124,22 @@ const (
 	CodeAccessUnsupported = "access_unsupported"
 )
 
-// EffectiveRole is the moon's role, worker when the file sets none. An
-// invalid role comes back as written, never as worker.
+// EffectiveRole is the moon's built-in role, worker when the file sets none;
+// a custom role gives its base. An invalid or unresolved role comes back as
+// written, never as worker, so it is limited like any role but a worker.
 func (m Moon) EffectiveRole() Role {
+	if m.Role == "" {
+		return RoleWorker
+	}
+	if m.Custom != nil && !m.Role.Builtin() {
+		return m.Custom.Base
+	}
+	return m.Role
+}
+
+// RoleName is the role as the user named it, for display: a custom role's
+// own name, worker when the file sets none.
+func (m Moon) RoleName() Role {
 	if m.Role == "" {
 		return RoleWorker
 	}
@@ -211,6 +261,9 @@ type Settings struct {
 	Defaults   Defaults  `yaml:"defaults" json:"defaults,omitempty"`
 	Groups     Groups    `yaml:"groups" json:"groups,omitempty"`
 	Tasks      Tasks     `yaml:"tasks" json:"tasks,omitempty"`
+	// Roles are custom role types by name (US-34); a project root overrides
+	// a global one of the same name.
+	Roles map[string]CustomRole `yaml:"roles" json:"roles,omitempty"`
 	// Constellations are the catalogues of shared moons and packs (US-17,
 	// US-18): github: sources, searched in order; none means the public one.
 	Constellations Catalogues `yaml:"constellations" json:"constellations,omitempty"`
@@ -311,6 +364,8 @@ type Result struct {
 	Moons    []Loaded `json:"moons"`
 	Settings Settings `json:"settings"`
 	Issues   []Issue  `json:"issues,omitempty"`
+	// roleFiles is the moons.yaml each custom role came from.
+	roleFiles map[string]string
 }
 
 // OK reports whether there are no issues.
@@ -407,6 +462,7 @@ func Load(roots []Root) (*Result, error) {
 		}
 	}
 	checkChannels(res)
+	checkCustomRoles(res)
 	sort.Slice(res.Moons, func(i, j int) bool { return res.Moons[i].Moon.Name < res.Moons[j].Moon.Name })
 	checkOrchestrators(res)
 	return res, nil
@@ -488,7 +544,7 @@ func decode(file string, sch *jsonschema.Schema, out any, res *Result) bool {
 			for _, leaf := range leaves(ve) {
 				if sch == moonSch && slices.Equal(leaf.InstanceLocation, []string{"role"}) {
 					res.Issues = append(res.Issues, Issue{File: file, Field: "role", Code: CodeInvalidRole,
-						Message: i18n.T("invalid role: use worker, orchestrator or watcher, or leave it out for worker")})
+						Message: i18n.T("invalid role: use worker, orchestrator, watcher or a role from roles: in moons.yaml, or leave it out for worker")})
 					continue
 				}
 				if sch == moonSch && slices.Equal(leaf.InstanceLocation, []string{"access"}) {
@@ -559,6 +615,25 @@ func loadSettings(dir string, res *Result) {
 	if s.Tasks.GoalBudget != 0 {
 		res.Settings.Tasks.GoalBudget = s.Tasks.GoalBudget
 	}
+	for name, r := range s.Roles {
+		if Role(name).Builtin() || !roleNameRE(name) || len(name) > 41 {
+			res.add(file, "roles."+name, i18n.Sprintf("role name %q must be lowercase letters, digits and dashes, and not worker, orchestrator or watcher", name))
+			continue
+		}
+		if res.Settings.Roles == nil {
+			res.Settings.Roles = map[string]CustomRole{}
+		}
+		res.Settings.Roles[name] = r
+		res.roleFiles = setKey(res.roleFiles, name, file)
+	}
+}
+
+func setKey(m map[string]string, k, v string) map[string]string {
+	if m == nil {
+		m = map[string]string{}
+	}
+	m[k] = v
+	return m
 }
 
 func loadMoon(file, mdir string, src Source, res *Result) (Loaded, bool) {
@@ -794,15 +869,8 @@ func checkAccess(file string, m *Moon, res *Result) {
 	if level != provider.AccessRead && level != provider.AccessAsk && level != provider.AccessWrite {
 		return // absent, or already refused by the schema
 	}
-	role := m.EffectiveRole()
-	limited := role == RoleWatcher || role == RoleOrchestrator // an invalid role is reported already
-	switch {
-	case level == provider.AccessWrite && limited:
-		res.Issues = append(res.Issues, Issue{File: file, Field: "access", Code: CodeInvalidAccess,
-			Message: i18n.Sprintf("`access: write` is only for a worker, not a %s; use read or ask", role)})
-	case level == provider.AccessAsk && limited:
-		res.Issues = append(res.Issues, Issue{File: file, Field: "access", Code: CodeInvalidAccess,
-			Message: i18n.Sprintf("a %s may only read: use `access: read` or leave it out", role)})
+	if m.Role.Builtin() || m.Role == "" {
+		checkAccessRole(file, m, res) // a custom role is checked once resolved
 	}
 	check := func(field, prov, auth string) {
 		if slices.Contains(provider.AccessLevels(prov, provider.Mode(auth)), level) {
@@ -916,4 +984,82 @@ func ParseFallback(specs []string, m Moon) ([]Fallback, error) {
 		out = append(out, f)
 	}
 	return out, nil
+}
+
+// checkAccessRole refuses an access level the moon's role can't have: write
+// only for a worker, and only read for a role limited to read_only (a
+// watcher, an orchestrator, a read_only custom role).
+func checkAccessRole(file string, m *Moon, res *Result) {
+	level := m.Access
+	role := m.EffectiveRole()
+	limited := role == RoleWatcher || role == RoleOrchestrator || m.Custom != nil && m.Custom.Limited()
+	switch {
+	case level == provider.AccessWrite && limited:
+		res.Issues = append(res.Issues, Issue{File: file, Field: "access", Code: CodeInvalidAccess,
+			Message: i18n.Sprintf("`access: write` is only for a worker, not a %s; use read or ask", m.RoleName())})
+	case level == provider.AccessAsk && limited:
+		res.Issues = append(res.Issues, Issue{File: file, Field: "access", Code: CodeInvalidAccess,
+			Message: i18n.Sprintf("a %s may only read: use `access: read` or leave it out", m.RoleName())})
+	}
+}
+
+// CodeRoleWidens marks a custom role that would give a moon more than its
+// base allows (US-34). An unknown role name is CodeInvalidRole.
+const CodeRoleWidens = "role_widens"
+
+// checkCustomRoles resolves each moon's custom role from moons.yaml `roles:`
+// (US-34). An unknown name makes the moon invalid, and so does a role that
+// would give the moon more than its base allows: with a watcher base or
+// read_only, every listed tool and script the moon has must be marked
+// read_only. A moon without a custom role is left as it was.
+func checkCustomRoles(res *Result) {
+	for i := range res.Moons {
+		l := &res.Moons[i]
+		m := &l.Moon
+		if m.Role == "" || m.Role.Builtin() || !roleNameRE(string(m.Role)) {
+			continue // built-in, or already refused by the schema
+		}
+		before := len(res.Issues)
+		def, ok := res.Settings.Roles[string(m.Role)]
+		if !ok {
+			res.Issues = append(res.Issues, Issue{File: l.definition, Field: "role", Code: CodeInvalidRole,
+				Message: i18n.Sprintf("unknown role %q: use worker, orchestrator or watcher, or a role defined under roles: in moons.yaml", m.Role)})
+			l.Valid = false
+			continue
+		}
+		m.Custom = &def
+		rfile := res.roleFiles[string(m.Role)]
+		if def.Limited() {
+			for j, t := range def.Tools {
+				srv, tool, _ := strings.Cut(t, "/")
+				for _, s := range m.Tools.MCP {
+					if s.Server == srv && !slices.Contains(s.ReadOnly, tool) {
+						res.Issues = append(res.Issues, Issue{File: rfile, Field: fmt.Sprintf("roles.%s.tools.%d", m.Role, j), Code: CodeRoleWidens,
+							Message: i18n.Sprintf("role %s can only read, but %s doesn't mark tool %s of server %s read_only", m.Role, m.Name, tool, srv)})
+					}
+				}
+			}
+			for j, name := range def.Scripts {
+				for _, s := range m.Scripts {
+					if s.Name == name && !s.ReadOnly {
+						res.Issues = append(res.Issues, Issue{File: rfile, Field: fmt.Sprintf("roles.%s.scripts.%d", m.Role, j), Code: CodeRoleWidens,
+							Message: i18n.Sprintf("role %s can only read, but %s doesn't mark script %s read_only", m.Role, m.Name, name)})
+					}
+				}
+			}
+		}
+		if m.Access != "" {
+			checkAccessRole(l.definition, m, res)
+		}
+		if len(res.Issues) != before {
+			l.Valid = false
+		}
+	}
+}
+
+func roleNameRE(s string) bool {
+	if s == "" || s[0] < 'a' || s[0] > 'z' {
+		return false
+	}
+	return strings.IndexFunc(s, func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') }) < 0
 }

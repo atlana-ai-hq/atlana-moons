@@ -143,12 +143,22 @@ func (m *Moon) checkTool(name string) error {
 	if !m.role.Enforced || m.memoryOn() && strings.HasPrefix(name, tools.ToolName(moonspec.MemoryServerName, "")) {
 		return nil
 	}
+	// The name maps to a server and tool of the file; a custom role (US-34)
+	// lists them by both. An unknown name is checked against no server.
+	var first error
 	for _, s := range m.spec.Tools.MCP {
-		for _, t := range s.ReadOnly {
-			if tools.ToolName(s.Server, t) == name {
+		if t, ok := strings.CutPrefix(name, tools.ToolName(s.Server, "")); ok {
+			err := m.role.CheckTool(s, t)
+			if err == nil {
 				return nil
 			}
+			if first == nil {
+				first = err
+			}
 		}
+	}
+	if first != nil {
+		return first
 	}
 	return m.role.CheckTool(moonspec.MCPServer{}, name)
 }

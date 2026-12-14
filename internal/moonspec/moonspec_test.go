@@ -193,8 +193,9 @@ func TestExamplesAreValid(t *testing.T) {
 	if !res.OK() {
 		t.Errorf("examples/: %v", res.Issues)
 	}
-	// One moon per role, plus one that leaves the role out.
-	want := map[string]Role{"moon-a-ui": RoleWorker, "moon-b-dev": RoleWorker, "moon-c-lead": RoleOrchestrator, "moon-d-watch": RoleWatcher}
+	// One moon per role, one that leaves the role out, and a custom reviewer
+	// (US-34) on a watcher base.
+	want := map[string]Role{"moon-a-ui": RoleWorker, "moon-b-dev": RoleWorker, "moon-c-lead": RoleOrchestrator, "moon-d-watch": RoleWatcher, "moon-e-review": RoleWatcher}
 	if len(res.Moons) != len(want) {
 		t.Errorf("examples/ has %d moons, want %d", len(res.Moons), len(want))
 	}

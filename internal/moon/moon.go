@@ -320,7 +320,11 @@ func (m *Moon) Cancel() {
 func SystemPrompt(s moonspec.Moon) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "You are %s, one of the moons: an AI agent in a team of agents working for the user.\n\n", s.Name)
-	fmt.Fprintf(&b, "## Purpose\n%s\n\n## Tasks\n", s.Goals.Purpose)
+	fmt.Fprintf(&b, "## Purpose\n%s\n\n", s.Goals.Purpose)
+	if s.Custom != nil && s.Custom.Purpose != "" {
+		fmt.Fprintf(&b, "## Role: %s\n%s\n\n", s.Role, s.Custom.Purpose)
+	}
+	b.WriteString("## Tasks\n")
 	for _, t := range s.Goals.Tasks {
 		fmt.Fprintf(&b, "- %s\n", t)
 	}
