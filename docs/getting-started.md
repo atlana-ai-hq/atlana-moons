@@ -185,6 +185,22 @@ A paused moon's reply is cancelled, and it starts no turn, not even after a rest
 
 The rules know common kinds of secrets, so they miss others. They don't check what you post in a channel or what memory brings back. A tool that needs no approval may already have run when its alert shows. A pause isn't a sandbox either: a script you approved could remove it.
 
+#### Let an alert start a fix
+
+An alert on a delegated task can start a fix. In `moons.yaml`, name the worker that fixes each rule:
+
+```yaml
+watch:
+  test_fail:     {fix: {moon: moon-b-dev, max: 2}}
+  dangerous_cmd: {fix: {moon: moon-b-dev}}   # max defaults to 1
+```
+
+When the rule alerts on a task, moons starts a task of that worker in its own worktree. Its prompt has the alert, as untrusted information, and the branch of the task it is about, which it may read but not merge. The watcher itself still changes nothing.
+
+- A fix is a normal task: it waits for `/approve` and counts toward `tasks.max_running`. `--auto-approve` never merges it.
+- One fix per alert, at most `max` per task, and none for an alert on a fix. The alerted task's chat says when a fix starts, or why it didn't.
+- `secret_leak` never starts a fix: it pauses the moon. `moons validate` refuses a fix on it, and a fixing moon that isn't a worker with `access: ask` or `write`.
+
 [docs/manual-test.md](manual-test.md) checks every feature step by step. [examples/](../examples/) has complete moons with skills, MCP tools, scripts and a budget.
 
 ## 3. Talk to each moon

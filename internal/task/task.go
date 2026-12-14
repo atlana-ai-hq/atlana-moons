@@ -62,7 +62,7 @@ func IsCode(err error, c string) bool {
 
 // Parent is who delegated the task: the user, or a goal (US-42).
 type Parent struct {
-	Kind string `json:"kind"` // "user", "goal", or "plan" (ID is the stream, US-47)
+	Kind string `json:"kind"` // "user", "goal", "plan" (ID is the stream, US-47), or "fix" (ID is the alerted task, US-36)
 	ID   string `json:"id,omitempty"`
 	// Chat is the chat /delegate was typed in; the reports go there.
 	Chat string `json:"chat,omitempty"`
@@ -92,10 +92,14 @@ type Task struct {
 	Conflicts int `json:"conflicts,omitempty"`
 	// Resolves is the task whose conflict this one resolves (US-50);
 	// ResolvedBy is the resolver whose merge brought this one in.
-	Resolves   string    `json:"resolves,omitempty"`
-	ResolvedBy string    `json:"resolved_by,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	Resolves   string `json:"resolves,omitempty"`
+	ResolvedBy string `json:"resolved_by,omitempty"`
+	// FixAlert is the alert a fix task answers (US-36); FixedBy lists the
+	// fix tasks an alerted task got.
+	FixAlert  string    `json:"fix_alert,omitempty"`
+	FixedBy   []string  `json:"fixed_by,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 var idRe = regexp.MustCompile(`^t_[0-9a-f]{12}$`)

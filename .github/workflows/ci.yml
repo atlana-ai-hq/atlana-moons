@@ -4,12 +4,16 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+  schedule:
+    - cron: "0 6 * * *" # daily macOS run on develop, see test-macos
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   lint:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -40,12 +44,31 @@ jobs:
           install-go: false
 
   test:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: test (ubuntu-latest)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: go test
+        run: go test -race -cover ./...
+      - name: moons validate examples
+        run: go run ./cmd/moons validate examples
+
+  # macOS runners are scarce, so macOS runs only where it guards a release:
+  # pull requests into main, pushes to main, a daily run on develop, and by
+  # hand. Elsewhere the job is skipped, which counts as passed for the
+  # required "test (macos-latest)" check.
+  test-macos:
+    name: test (macos-latest)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
@@ -69,6 +92,7 @@ jobs:
 
   fuzz:
     # Each committed fuzz test runs for 60 s on every pull request and push.
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:
