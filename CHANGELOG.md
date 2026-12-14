@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
+A watcher's alert can start a fix.
+
 ### New
 
 - A watcher's alert can start a fix (US-36). In `moons.yaml`, `watch.<rule>.fix: {moon: <worker>, max: <n>}` makes an alert on a delegated task start a task of that worker in its own worktree, with the alert as untrusted information and the alerted task's branch to read. The fix waits for `/approve` like any task, counts toward `tasks.max_running`, and `--auto-approve` never merges it. One fix per alert, at most `max` (default 1) per task, and none for `secret_leak`, which still pauses the moon. `moons validate` refuses a fix on `secret_leak` and a fixing moon that isn't a worker with `access: ask` or `write`. See "Let an alert start a fix" in the getting-started guide.
