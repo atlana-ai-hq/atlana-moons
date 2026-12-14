@@ -37,6 +37,10 @@ type Config struct {
 	// OnAlert hears each alert about a task (US-45); nil for none. It must
 	// not call back into the task's run.
 	OnAlert func(taskID string, a watch.Alert)
+	// Fix gives the fix of a watcher rule (US-36): the fixing moon's
+	// template and how many fixes one task may get. ok is false when the
+	// rule has none.
+	Fix func(rule string) (tpl Template, limit int, ok bool, err error)
 	// Approvals is the approval queue a reported task's merge waits in
 	// (US-40); nil makes one that logs nothing.
 	Approvals *approve.Queue
@@ -53,6 +57,7 @@ type Supervisor struct {
 	auto    atomic.Bool // merges are approved at once (US-41), from AutoApprove on
 	// startMu makes counting and starting one step when a cap is set (US-49).
 	startMu sync.Mutex
+	fixMu   sync.Mutex // one fix decision at a time (US-36)
 }
 
 // Update is a change to a task, for the TUI and attached clients.
@@ -453,8 +458,12 @@ func (s *Supervisor) autoMerge(id string) {
 			return
 		}
 		r.mu.Lock()
-		stuck, resolver := r.t.Conflicts >= maxAutoConflicts, r.t.Resolves != ""
+		stuck, resolver, fix := r.t.Conflicts >= maxAutoConflicts, r.t.Resolves != "", r.t.Parent.Kind == KindFix
 		r.mu.Unlock()
+		if fix { // US-36: a fix the watcher asked for is merged only by the user
+			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s is a fix for a watcher alert; auto-approve leaves its merge to you: /approve or /reject", id)})
+			return
+		}
 		if resolver { // US-50: a resolved conflict is merged only by the user
 			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s resolves a conflict; auto-approve leaves its merge to you: /approve or /reject", id)})
 			return
@@ -585,6 +594,9 @@ type Run struct {
 
 // heard passes an alert about the task on (US-45).
 func (r *Run) heard(a watch.Alert) {
+	if r.s.cfg.Fix != nil && a.Task != "" {
+		go r.s.fixAlert(a) // heard may run while r.mu is held
+	}
 	if r.s.cfg.OnAlert != nil {
 		r.s.cfg.OnAlert(a.Task, a) // a.Task, not r.t: heard may run while r.mu is held
 	}
@@ -641,6 +653,7 @@ func (r *Run) Task() Task {
 func (r *Run) copyLocked() Task {
 	t := r.t
 	t.Commits = append([]string(nil), r.t.Commits...)
+	t.FixedBy = slices.Clone(r.t.FixedBy)
 	return t
 }
 

@@ -11,3 +11,6 @@ roles:
     base: watcher
     scripts: [diff]
     purpose: Review changes and report problems; never change anything.
+watch:
+  test_fail:
+    fix: {moon: moon-b-dev, max: 2}
