@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Fixed
+
+- A task whose merge conflicts is now told that the other side is approved work to keep, and that its report must say anything it drops. Before, it could drop the other task's change. A trial of v0.4.0 on a real project found this.
+
 ## [0.4.0] - 2026-12-13
 
 Limits on delegated work, help with conflicts between parallel tasks, and one merge flow.
