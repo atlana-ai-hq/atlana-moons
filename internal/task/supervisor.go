@@ -44,7 +44,10 @@ type Config struct {
 	// Approvals is the approval queue a reported task's merge waits in
 	// (US-40); nil makes one that logs nothing.
 	Approvals *approve.Queue
-	Now       func() time.Time // nil uses time.Now
+	// Dial starts `moons task-run` on a worker (US-33); nil runs no task
+	// remotely.
+	Dial Dialer
+	Now  func() time.Time // nil uses time.Now
 }
 
 // Supervisor runs delegated tasks: one goroutine per task, around its own
@@ -152,6 +155,21 @@ func (s *Supervisor) Start(ctx context.Context, tpl Template, prompt string, par
 	return s.begin(ctx, tpl, t, nil)
 }
 
+// StartAs starts t, a working task made elsewhere with its own id: the
+// task `moons task-run` runs for another machine (US-33). Its branch must
+// be the task's own.
+func (s *Supervisor) StartAs(ctx context.Context, tpl Template, t Task) (*Run, error) {
+	if !ValidID(t.ID) || t.Branch != Branch(t.ID) || t.Status != Working {
+		return nil, &Error{CodeInvalidTask, i18n.Sprintf("task %s can't start here: it needs its own branch %s and to be working", t.ID, Branch(t.ID))}
+	}
+	unlock, err := s.capped(tpl)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return s.begin(ctx, tpl, t, nil)
+}
+
 // capped refuses a task past tpl.MaxRunning (US-49). Call unlock once the
 // task works, so counting and starting are one step.
 func (s *Supervisor) capped(tpl Template) (unlock func(), err error) {
@@ -222,9 +240,11 @@ func (s *Supervisor) launch(t Task, tree worktree.Assignment, tpl Template) (*Ru
 			return nil, err
 		}
 	}
-	if r.mo, err = moon.New(mcfg); err != nil {
+	mo, err := moon.New(mcfg)
+	if err != nil {
 		return nil, err
 	}
+	r.mo = mo
 	s.mu.Lock()
 	s.runs[t.ID] = r
 	s.mu.Unlock()
@@ -255,6 +275,17 @@ func (s *Supervisor) Restore(ctx context.Context, tpl func(Task, moonspec.Moon) 
 			continue
 		}
 		now := s.cfg.Now()
+		if t.Host != "" { // US-33: its task-run stopped with the app
+			if !t.Ended() {
+				t.Status, t.ResumeTo, t.UpdatedAt = Failed, "", now.UTC()
+			}
+			if err := s.cfg.Store.Save(t); err != nil {
+				failed[t.ID] = err
+				continue
+			}
+			s.launchRemote(t, spec)
+			continue
+		}
 		tree, ok, err := s.cfg.Trees.TaskTree(ctx, t.ID)
 		switch {
 		case (!ok || err != nil) && !t.Ended():
@@ -329,6 +360,11 @@ func (s *Supervisor) Resume(id string) error {
 	if err != nil {
 		return err
 	}
+	if r.remote() != nil && r.TaskStatus() == string(Failed) { // US-33: try again
+		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+		defer cancel()
+		return s.retry(ctx, r)
+	}
 	if _, err := s.cfg.Store.Moon(id).Resume(r.t.Moon); err != nil {
 		return errors.New(i18n.Sprintf("can't resume %s: %v", id, err))
 	}
@@ -388,6 +424,12 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 	if err := r.readyLocked(); err != nil {
 		r.mu.Unlock()
 		return worktree.Merged{}, err
+	}
+	if r.t.Host != "" { // US-33: fetch what the worker pushed and check it
+		if err := r.checkFetchedLocked(ctx); err != nil {
+			r.mu.Unlock()
+			return worktree.Merged{}, err
+		}
 	}
 	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t))
 	var conflict *worktree.ConflictError
@@ -572,6 +614,9 @@ func (s *Supervisor) waiting(id string) (*Run, approve.Approval, error) {
 func (s *Supervisor) Stop() {
 	for _, r := range s.Runs() {
 		r.mo.Cancel()
+		if rm := r.remote(); rm != nil {
+			rm.hangUp()
+		}
 		r.once.Do(func() { close(r.stop) })
 	}
 }
@@ -580,7 +625,7 @@ func (s *Supervisor) Stop() {
 // name is the task id.
 type Run struct {
 	s    *Supervisor
-	mo   *moon.Moon
+	mo   actor // a *moon.Moon, or a *remoteMoon (US-33)
 	tree worktree.Assignment
 	out  chan moon.Event
 	stop chan struct{}
@@ -817,6 +862,9 @@ func (r *Run) afterTurn(reply string) error {
 
 // cancel stops the task, keeping its changes in a wip commit.
 func (r *Run) cancel(ctx context.Context) error {
+	if rm := r.remote(); rm != nil { // the worker commits and pushes the wip
+		rm.end(ctx)
+	}
 	r.mo.Cancel()
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
 		if st := r.mo.State(); st != moon.Running && st != moon.WaitingApproval {
@@ -984,3 +1032,6 @@ func firstLine(s string) string {
 	}
 	return ""
 }
+
+// afterShort is a short poll's wait.
+func afterShort() <-chan time.Time { return time.After(20 * time.Millisecond) }

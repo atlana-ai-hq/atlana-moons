@@ -96,8 +96,14 @@ type Task struct {
 	ResolvedBy string `json:"resolved_by,omitempty"`
 	// FixAlert is the alert a fix task answers (US-36); FixedBy lists the
 	// fix tasks an alerted task got.
-	FixAlert  string    `json:"fix_alert,omitempty"`
-	FixedBy   []string  `json:"fixed_by,omitempty"`
+	FixAlert string   `json:"fix_alert,omitempty"`
+	FixedBy  []string `json:"fixed_by,omitempty"`
+	// Host is the worker the task runs on (US-33), "" for this machine;
+	// Repo is the git remote it pushes to, and Pushed the last commit the
+	// worker said it pushed there.
+	Host      string    `json:"host,omitempty"`
+	Repo      string    `json:"repo,omitempty"`
+	Pushed    string    `json:"pushed,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

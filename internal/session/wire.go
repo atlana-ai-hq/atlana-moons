@@ -201,6 +201,7 @@ type TaskInfo struct {
 	Status  string `json:"status"`
 	Chat    string `json:"chat,omitempty"`
 	Pending bool   `json:"pending,omitempty"` // its merge waits (US-40)
+	Host    string `json:"host,omitempty"`    // the worker it runs on (US-33, v9)
 	MoonInfo
 }
 
@@ -222,6 +223,7 @@ type DelegateReq struct {
 	Moon   string `json:"moon"`
 	Prompt string `json:"prompt"`
 	Chat   string `json:"chat"`
+	On     string `json:"on,omitempty"` // a worker's host (US-33, v9)
 }
 
 // Delegated is the task a DelegateReq started.
@@ -296,6 +298,9 @@ func taskInfo(t tui.Moon) TaskInfo {
 	}
 	if p, ok := t.(interface{ TaskPending() bool }); ok {
 		ti.Pending = p.TaskPending()
+	}
+	if h, ok := t.(interface{ TaskHost() string }); ok {
+		ti.Host = h.TaskHost()
 	}
 	return ti
 }

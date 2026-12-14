@@ -50,6 +50,19 @@
         }
       }
     },
+    "workers": {
+      "description": "Machines a delegated task may run on over ssh (US-33).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["host", "repo"],
+        "properties": {
+          "host": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9._@:/-]{0,200}$"},
+          "repo": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9._@:/-]{0,200}$"}
+        }
+      }
+    },
     "roles": {
       "description": "Custom role types (US-34): a built-in base narrowed to the listed tools and scripts.",
       "type": "object",

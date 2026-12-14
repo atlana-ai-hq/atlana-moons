@@ -440,7 +440,17 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		t, note, err := d.Delegate(ctx, r.Moon, r.Prompt, r.Chat)
+		var t tui.Moon
+		var note string
+		if r.On != "" { // US-33
+			rd, ok := d.(tui.RemoteDelegator)
+			if !ok {
+				return nil, errors.New(i18n.T("remote workers aren't available in this session"))
+			}
+			t, note, err = rd.DelegateOn(ctx, r.Moon, r.Prompt, r.Chat, r.On)
+		} else {
+			t, note, err = d.Delegate(ctx, r.Moon, r.Prompt, r.Chat)
+		}
 		if err != nil {
 			return nil, err
 		}

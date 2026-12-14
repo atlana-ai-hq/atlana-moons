@@ -59,7 +59,11 @@ func (a *App) tasksCmd(args []string) int {
 	fmt.Fprintln(w, i18n.T("ID\tMOON\tSTATUS\tBRANCH\tAGE\tFROM"))
 	now := a.now()
 	for _, t := range list {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Moon, t.Status, t.Branch, age(now.Sub(t.CreatedAt)), parentText(t.Parent))
+		st := string(t.Status)
+		if t.Host != "" { // US-33
+			st = i18n.Sprintf("%s on %s", st, t.Host)
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Moon, st, t.Branch, age(now.Sub(t.CreatedAt)), parentText(t.Parent))
 	}
 	w.Flush()
 	return ExitOK
