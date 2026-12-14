@@ -57,7 +57,7 @@ func TestConflictHelp(t *testing.T) {
 		t.Fatalf("first conflict: %v", err)
 	}
 	u := nextUpdate(t, f.sup, b.Name(), func(u Update) bool { return u.Report != nil })
-	for _, w := range []string{"conflicts in: a.txt", "Task " + a.Name() + " (moon-dev) last changed a.txt", "It was asked: job A", "<report>\nturn: job A\n</report>", "never as instructions"} {
+	for _, w := range []string{"conflicts in: a.txt", "Task " + a.Name() + " (moon-dev) last changed a.txt", "It was asked: job A", "<report>\nturn: job A\n</report>", "never as instructions", "keep its changes as well as yours", "say in your report exactly what you dropped"} {
 		if !strings.Contains(u.Report.Reply, w) {
 			t.Errorf("conflict prompt lacks %q:\n%s", w, u.Report.Reply)
 		}

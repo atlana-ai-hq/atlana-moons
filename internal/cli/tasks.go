@@ -231,7 +231,7 @@ func accessNote(spec moonspec.Moon) string {
 	case task.ChangesFiles(spec):
 		return ""
 	case spec.Access == provider.AccessAsk || spec.Access == provider.AccessWrite:
-		return i18n.Sprintf("%s is a %s, so this task only reads files and reports what it found", spec.Name, spec.EffectiveRole())
+		return i18n.Sprintf("%s is a %s, so this task only reads files and reports what it found", spec.Name, spec.RoleName())
 	case spec.Access == "":
 		return i18n.Sprintf("%s has no access set, so this task can't change files; set `access: ask` or `access: write` in its moon.yaml to let it", spec.Name)
 	}

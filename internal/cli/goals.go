@@ -347,7 +347,7 @@ func (g *appGoals) templates() ([]goal.Template, error) {
 		if access == "" {
 			access = "none"
 		}
-		out = append(out, goal.Template{Name: l.Moon.Name, Role: string(l.Moon.EffectiveRole()), Access: access, Provider: l.Moon.Provider, Purpose: l.Moon.Goals.Purpose})
+		out = append(out, goal.Template{Name: l.Moon.Name, Role: string(l.Moon.RoleName()), Access: access, Provider: l.Moon.Provider, Purpose: l.Moon.Goals.Purpose})
 	}
 	return out, nil
 }
