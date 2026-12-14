@@ -77,7 +77,7 @@ func (t *appTasks) pump() {
 			if u.Report != nil {
 				why = u.Report.Err
 			}
-			t.goals.onTask(u.Task, why, false)
+			t.goals.onTask(u.Task, why, false, tokens(u.Run))
 			t.onStreamTask(u.Task)
 		}
 		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
@@ -125,9 +125,19 @@ func (t *appTasks) Reject(ctx context.Context, id, text string) error {
 		return err
 	}
 	if tk, err := t.a.tasksDir().Load(id); err == nil {
-		t.goals.onTask(tk, "", true)
+		r, _ := t.sup.Get(id)
+		t.goals.onTask(tk, "", true, tokens(r))
 	}
 	return nil
+}
+
+// tokens is what a task used so far, in and out; 0 without its run.
+func tokens(r *task.Run) int {
+	if r == nil {
+		return 0
+	}
+	u := r.Usage()
+	return u.In + u.Out
 }
 
 // Resume implements tui.Delegator.
@@ -140,9 +150,42 @@ func (t *appTasks) Delegate(ctx context.Context, name, prompt, chat string) (tui
 
 // start starts a task of the moon named name for parent.
 func (t *appTasks) start(ctx context.Context, name, prompt string, parent task.Parent) (*task.Run, string, error) {
-	res, err := moonspec.Load(t.a.roots(""))
+	tpl, err := t.template(name)
 	if err != nil {
 		return nil, "", err
+	}
+	run, err := t.sup.Start(ctx, tpl, prompt, parent)
+	if err != nil {
+		return nil, "", err
+	}
+	return run, accessNote(tpl.Spec), nil
+}
+
+// Resolve implements tui.Delegator (US-50).
+func (t *appTasks) Resolve(ctx context.Context, id, name string) (tui.Moon, string, error) {
+	orig, err := t.a.tasksDir().Load(id)
+	if err != nil {
+		return nil, "", err
+	}
+	if name == "" {
+		name = orig.Moon
+	}
+	tpl, err := t.template(name)
+	if err != nil {
+		return nil, "", err
+	}
+	run, err := t.sup.Resolve(ctx, id, tpl)
+	if err != nil {
+		return nil, "", err
+	}
+	return run, accessNote(tpl.Spec), nil
+}
+
+// template is the moon named name as a task's template.
+func (t *appTasks) template(name string) (task.Template, error) {
+	res, err := moonspec.Load(t.a.roots(""))
+	if err != nil {
+		return task.Template{}, err
 	}
 	var l moonspec.Loaded
 	for _, m := range res.Moons {
@@ -152,15 +195,11 @@ func (t *appTasks) start(ctx context.Context, name, prompt string, parent task.P
 	}
 	switch {
 	case l.Moon.Name == "":
-		return nil, "", errors.New(CodeUnknownMoon + ": " + i18n.Sprintf("there is no moon named %s", name))
+		return task.Template{}, errors.New(CodeUnknownMoon + ": " + i18n.Sprintf("there is no moon named %s", name))
 	case !l.Valid:
-		return nil, "", errors.New(i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", name))
+		return task.Template{}, errors.New(i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", name))
 	}
-	run, err := t.sup.Start(ctx, task.Template{Spec: l.Moon, Build: t.build(l)}, prompt, parent)
-	if err != nil {
-		return nil, "", err
-	}
-	return run, accessNote(l.Moon), nil
+	return task.Template{Spec: l.Moon, Build: t.build(l), MaxRunning: res.Settings.Tasks.MaxRunning}, nil
 }
 
 // build gives a task's moon the template's driver and gates, with its

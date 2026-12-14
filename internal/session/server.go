@@ -446,6 +446,21 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		}
 		s.addTask(ctx, t)
 		return Delegated{Task: taskInfo(t), Note: note}, nil
+	case ReqTaskResolve:
+		r, err := decode[TaskResolveReq](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		t, note, err := d.Resolve(ctx, r.Task, r.Moon)
+		if err != nil {
+			return nil, err
+		}
+		s.addTask(ctx, t)
+		return Delegated{Task: taskInfo(t), Note: note}, nil
 	case ReqOrchestrator:
 		g, err := s.goals()
 		if err != nil {
@@ -472,7 +487,17 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return nil, g.Resume(r.ID)
+		return nil, g.Resume(r.ID, r.Budget)
+	case ReqGoalBudget:
+		r, err := decode[GoalBudgetReq](e)
+		if err != nil {
+			return nil, err
+		}
+		g, err := s.goals()
+		if err != nil {
+			return nil, err
+		}
+		return nil, g.SetBudget(r.Tokens)
 	case ReqTaskCancel, ReqTaskDiscard, ReqTaskResume, ReqTaskApprove, ReqTaskReject:
 		r, err := decode[TaskReq](e)
 		if err != nil {

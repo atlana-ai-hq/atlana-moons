@@ -135,7 +135,7 @@ Moons live in `./.moons/` (for the project) or `~/.config/atlana-moons/` (for al
 
 ## Configuring a moon
 
-`.moons/moons.yaml` declares the channels and the group limits:
+`.moons/moons.yaml` declares the channels, the group limits and the limits on delegated work:
 
 ```yaml
 apiVersion: moons/v1
@@ -146,6 +146,9 @@ defaults:
   group:
     max_turns: 12
     max_tokens: 200000
+tasks:
+  max_running: 3        # tasks working at once; leave out for no cap
+  goal_budget: 500000   # tokens a goal's tasks may use; /goal --budget overrides
 ```
 
 `.moons/moons/moon-ui/moon.yaml` describes one moon:
@@ -239,13 +242,14 @@ A task is a fresh instance of a moon working in its own git worktree, on branch 
 - The task shows under its moon in the sidebar, and its reports come back to the chat you delegated from.
 - `/approve` merges a finished task into your checked-out branch. `/reject <text>` sends it back with what to change. `/cancel` keeps its branch; `/discard` deletes it.
 - Every approval waits in one queue and is logged in `.moons/state/approvals.jsonl`. `moons --auto-approve` answers them all yes for that run only. It never forces a conflicting merge, and never lifts a watcher's pause.
+- A report warns when another open task changes the same files. After two conflicts, `/resolve` starts a task on both sides merged, conflicts in place; approving it merges both.
 
 **With an orchestrator.** Create a moon with `role: orchestrator` on a claude or openai subscription (`moons new`), then type `/goal <text>`:
 
 1. It lists the moons that can do the work and proposes a numbered plan. `/approve`, `/edit` or `/reject <text>` answer it.
 2. It delegates one step at a time, each after your `/approve`. `/approve-rest` approves the goal's later steps.
 3. Once a step's task is merged, it reads the report and writes the next step from it.
-4. A step rejected or failed twice stops the goal until you `/resume <goal id>`.
+4. A step rejected or failed twice stops the goal until you `/resume <goal id>`. So does a goal whose tasks used its token budget (`/goal --budget 200k <text>`, or `tasks.goal_budget`): `/resume <goal id> --budget 400k` gives it more.
 5. When no moon fits a step, it can propose a new one, which you create in the `/new` wizard. It can also add a read-only watcher, whose alerts on its tasks it handles. Only you resume a paused task.
 
 See [Getting started](docs/getting-started.md) for the details.
@@ -268,7 +272,6 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons memory [--json]` | Show each moon's Basalto memory and how its model reads it |
 | `moons roles assign <moon> --stream <id>` | Give a worker its own git worktree (`roles status`, `roles release <moon>`) |
 | `moons roles distribute [--dry-run]` | Start a plan's ready streams as tasks of the free workers, through `moons serve` (`/distribute` in the app) |
-| `moons roles integrate <moon>` | Deprecated, removed in the release after v0.3.0: approve a task instead (`/approve`). Checks a worker's stream against the plan's spec and merges it on the local branch `moons/integrate` |
 | `moons pause <moon>`, `moons resume <moon>` | Stop a moon until you resume it; a `role: watcher` moon makes moons do this when a secret leaks |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
 | `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
@@ -290,9 +293,10 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | `/approve [text]`, `/reject <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
 | `/approve-rest` | Approve the orchestrator's delegation and the rest of its goal |
 | `/cancel [task]`, `/discard [task]` | Stop a task (its branch stays), or delete a cancelled one |
+| `/resolve [task] [@moon]` | Start a task that resolves a task's merge conflict |
 | `/distribute [--dry-run]` | Start the plan's ready streams as tasks of the free workers |
-| `/goal <text>` | Give the orchestrator a goal; it proposes a plan |
-| `/resume <goal id>` | Let a stopped goal go on |
+| `/goal [--budget <tokens>] <text>` | Give the orchestrator a goal; it proposes a plan |
+| `/resume <goal id> [--budget <tokens>]` | Let a stopped goal go on |
 
 ## Keyboard shortcuts
 

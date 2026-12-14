@@ -474,8 +474,12 @@ func (g remoteGoals) Asks() []tui.GoalAsk {
 
 func (g remoteGoals) AskUpdates() <-chan tui.GoalAsk { return g.r.pupdates }
 
-func (g remoteGoals) Resume(id string) error {
-	return g.r.call(ReqGoalResume, GoalResumeReq{ID: id}, nil)
+func (g remoteGoals) Resume(id string, budget int) error {
+	return g.r.call(ReqGoalResume, GoalResumeReq{ID: id, Budget: budget}, nil)
+}
+
+func (g remoteGoals) SetBudget(tokens int) error {
+	return g.r.call(ReqGoalBudget, GoalBudgetReq{Tokens: tokens}, nil)
 }
 
 func (g remoteGoals) Answer(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {
@@ -490,6 +494,15 @@ type remoteTasks struct{ r *Remote }
 func (d remoteTasks) Delegate(_ context.Context, name, prompt, chat string) (tui.Moon, string, error) {
 	var res Delegated
 	if err := d.r.call(ReqDelegate, DelegateReq{Moon: name, Prompt: prompt, Chat: chat}, &res); err != nil {
+		return nil, "", err
+	}
+	t, _ := d.r.task(res.Task)
+	return t, res.Note, nil
+}
+
+func (d remoteTasks) Resolve(_ context.Context, id, name string) (tui.Moon, string, error) {
+	var res Delegated
+	if err := d.r.call(ReqTaskResolve, TaskResolveReq{Task: id, Moon: name}, &res); err != nil {
 		return nil, "", err
 	}
 	t, _ := d.r.task(res.Task)

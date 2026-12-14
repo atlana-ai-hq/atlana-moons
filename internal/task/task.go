@@ -87,9 +87,15 @@ type Task struct {
 	Commits []string `json:"commits"`
 	Report  string   `json:"report"`
 	// ResumeTo is the status a paused task goes back to.
-	ResumeTo  Status    `json:"resume_to,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ResumeTo Status `json:"resume_to,omitempty"`
+	// Conflicts is how many merges in a row conflicted (US-41, US-50).
+	Conflicts int `json:"conflicts,omitempty"`
+	// Resolves is the task whose conflict this one resolves (US-50);
+	// ResolvedBy is the resolver whose merge brought this one in.
+	Resolves   string    `json:"resolves,omitempty"`
+	ResolvedBy string    `json:"resolved_by,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 var idRe = regexp.MustCompile(`^t_[0-9a-f]{12}$`)

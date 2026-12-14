@@ -43,6 +43,9 @@ type Delegator interface {
 	Approve(ctx context.Context, id, note string) (TaskMerge, error)
 	// Reject sends a reported task back to work with text as its next turn.
 	Reject(ctx context.Context, id, text string) error
+	// Resolve starts a task of the moon named name ("" for id's own) that
+	// resolves task id's merge conflict (US-50).
+	Resolve(ctx context.Context, id, name string) (task Moon, note string, err error)
 }
 
 // TaskMerge is what approving a task did.

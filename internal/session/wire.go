@@ -265,8 +265,21 @@ type GoalAnswerReq struct {
 }
 
 // GoalResumeReq lets a stopped goal go on (US-43).
+// TaskResolveReq is /resolve: a task of Moon ("" for the task's own) that
+// resolves Task's conflict (US-50).
+type TaskResolveReq struct {
+	Task string `json:"task"`
+	Moon string `json:"moon,omitempty"`
+}
+
 type GoalResumeReq struct {
-	ID string `json:"id"`
+	ID     string `json:"id"`
+	Budget int    `json:"budget,omitempty"` // US-49: the new token budget
+}
+
+// GoalBudgetReq is /goal --budget: the next goal's token budget (US-49).
+type GoalBudgetReq struct {
+	Tokens int `json:"tokens"`
 }
 
 // taskInfo describes the task t.

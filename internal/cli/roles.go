@@ -13,6 +13,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchestrator"
 	"github.com/atlana-ai-hq/atlana-moons/internal/plan"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/worktree"
 )
 
@@ -20,7 +21,7 @@ func (a *App) worktrees() *worktree.Manager {
 	return &worktree.Manager{Root: a.Env.Cwd, LookPath: a.Env.LookPath, Run: a.Env.Run}
 }
 
-// roles is `moons roles assign|distribute|integrate|done|release|status` (US-26, US-27, US-29): which worker works in
+// roles is `moons roles assign|distribute|done|release|status` (US-26, US-27, US-29): which worker works in
 // which git worktree. A running session sees a change on the moon's next turn.
 func (a *App) roles(args []string) int {
 	if len(args) > 0 {
@@ -31,15 +32,16 @@ func (a *App) roles(args []string) int {
 			return a.rolesRelease(args[1:])
 		case "distribute":
 			return a.rolesDistribute(args[1:])
-		case "integrate":
-			return a.rolesIntegrate(args[1:])
+		case "integrate": // removed in v0.4.0 (US-51)
+			a.errorf(i18n.T("`roles integrate` was removed: approve the stream's task instead (/approve in the app, or moons tasks approve <id>)"))
+			return ExitInvalid
 		case "done":
 			return a.rolesDone(args[1:])
 		case "status":
 			return a.rolesStatus(args[1:])
 		}
 	}
-	a.errorf(i18n.T("usage: moons roles assign <moon> --stream <id> | distribute [--dry-run] | integrate <moon> | done <moon> | release <moon> | status [--json]"))
+	a.errorf(i18n.T("usage: moons roles assign <moon> --stream <id> | distribute [--dry-run] | done <moon> | release <moon> | status [--json]"))
 	return ExitInvalid
 }
 
@@ -140,7 +142,6 @@ func (a *App) rolesDistribute(args []string) int {
 		return a.distributeServe(p, workers)
 	}
 	e := a.engine()
-	e.Tasks = a.tasksDir().List
 	jobs, given, err := e.Distribute(context.Background(), p, workers, true)
 	if err != nil {
 		return a.worktreeError(err)
@@ -176,12 +177,12 @@ func pendingText(jobs []orchestrator.Job) string {
 	var b strings.Builder
 	for _, j := range jobs {
 		switch j.Status {
-		case orchestrator.Assigned:
-			if j.Report != nil && j.Report.Status != orchestrator.Pass {
-				fmt.Fprintln(&b, i18n.Sprintf("stream %s failed its check on %s: %s", j.ID, j.Report.CheckedAt.Local().Format("2006-01-02 15:04"), j.Report.Reason))
-			}
 		case orchestrator.Queued:
-			fmt.Fprintln(&b, i18n.Sprintf("stream %s is ready and waits for a free worker (no_free_worker)", j.ID))
+			if j.Reason == task.CodeTooManyTasks {
+				fmt.Fprintln(&b, i18n.Sprintf("stream %s is ready and waits for a working task to report (tasks.max_running)", j.ID))
+			} else {
+				fmt.Fprintln(&b, i18n.Sprintf("stream %s is ready and waits for a free worker (no_free_worker)", j.ID))
+			}
 		case orchestrator.Waiting:
 			fmt.Fprintln(&b, i18n.Sprintf("stream %s waits for %s", j.ID, strings.Join(j.WaitsFor, ", ")))
 		case orchestrator.Blocked:
@@ -192,7 +193,9 @@ func pendingText(jobs []orchestrator.Job) string {
 }
 
 func (a *App) engine() *orchestrator.Engine {
-	return &orchestrator.Engine{Root: a.Env.Cwd, Trees: a.worktrees()}
+	// Every command sees the streams' tasks (US-47), not only queue.json,
+	// which the app writes a moment after an approval.
+	return &orchestrator.Engine{Root: a.Env.Cwd, Trees: a.worktrees(), Tasks: a.tasksDir().List}
 }
 
 // plan loads the project's plan; nil when it has none.

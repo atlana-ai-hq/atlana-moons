@@ -62,8 +62,6 @@ Commands:
                               give a worker its own git worktree for a stream
   roles distribute [--dry-run]
                               start the plan's ready streams as tasks, through moons serve
-  roles integrate <moon>      deprecated: approve a task instead (/approve, moons tasks
-                              approve); checks a stream and merges it on moons/integrate
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
   roles status [--json]       show the streams and who works on them, pauses and alerts
@@ -72,6 +70,7 @@ Commands:
                               remove the folders of tasks that ended
   tasks approve <id> [note] | reject <id> <text> | cancel|discard|resume <id>
                               answer a task through the running "moons serve"
+  tasks resolve <id> [@moon]  resolve a task's merge conflict in a new task, through "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   help                        show this help
@@ -115,8 +114,6 @@ Comandos:
                               dá a um worker um worktree git próprio para um stream
   roles distribute [--dry-run]
                               inicia os streams prontos do plano como tarefas, pelo moons serve
-  roles integrate <moon>      obsoleto: aprove uma tarefa (/approve, moons tasks
-                              approve); confere um stream e mescla em moons/integrate
   roles done <moon>           libera um worker cujo stream já foi mesclado
   roles release <moon>        remove o worktree de um worker e mantém o branch
   roles status [--json]       mostra os streams e quem trabalha neles, pausas e alertas
@@ -125,6 +122,7 @@ Comandos:
                               apaga as pastas das tarefas que terminaram
   tasks approve <id> [nota] | reject <id> <texto> | cancel|discard|resume <id>
                               responde a uma tarefa pelo "moons serve" em execução
+  tasks resolve <id> [@moon]  resolve o conflito de merge de uma tarefa numa tarefa nova, pelo "moons serve"
   pause <moon>                para um moon agora; ele não começa turnos até você retomar
   resume <moon>               deixa um moon pausado continuar
   help                        mostra esta ajuda

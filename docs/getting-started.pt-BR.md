@@ -27,7 +27,7 @@ No seu projeto:
   moons/moon-dev/moon.yaml
 ```
 
-`.moons/moons.yaml` declara um canal e os limites dos grupos:
+`.moons/moons.yaml` declara um canal, os limites dos grupos e os limites do trabalho delegado:
 
 ```yaml
 apiVersion: moons/v1
@@ -38,6 +38,9 @@ defaults:
   group:
     max_turns: 12
     max_tokens: 200000
+tasks:
+  max_running: 3        # tarefas trabalhando ao mesmo tempo; omita para não limitar
+  goal_budget: 500000   # tokens que as tarefas de uma meta podem usar; /goal --budget substitui
 ```
 
 `.moons/moons/moon-ui/moon.yaml`:
@@ -138,26 +141,9 @@ Um stream pode começar quando os streams de que ele depende estão concluídos:
 Workers que ganharam um worktree com `roles assign` (antes da v0.3.0) ficam com ele até `roles done` ou `roles release`, e os streams deles não começam duas vezes.
 
 [examples/](../examples/) tem moons completos com skills, ferramentas MCP, scripts e orçamento.
-### Confira e mescle um stream pronto
+### Concluir um stream
 
-> **Obsoleto:** `roles integrate` e o branch `moons/integrate` saem na versão depois da v0.3.0. Aceite o trabalho aprovando uma tarefa: `/approve` no app, ou `moons tasks approve <id>`.
-
-Quando um worker já fez commit do trabalho, o modelo do orquestrador pode compará-lo com a spec do plano:
-
-```bash
-moons roles integrate moon-a-ui   # confere o stream e mescla em moons/integrate
-git diff HEAD...moons/integrate   # revise
-git merge moons/integrate         # quando estiver satisfeito
-```
-
-Primeiro o moons mescla o stream com o trabalho concluído, sem mexer nos seus arquivos, e lê as specs que o plano aponta para o stream (as linhas `**Spec:**`, ou a lista `## Spec` da história). Depois o modelo do orquestrador responde se passa ou não em cada arquivo. Se passar em todos, a mesclagem vai para o branch local `moons/integrate`, o worker fica livre, e worktrees novos partem desse branch mais os seus commits. Nada é enviado ao remoto.
-
-Qualquer outra coisa é uma falha: um conflito, uma spec que falta, uma resposta que não é clara, um segredo conhecido nas mudanças ou mais de 200 KB para ler. Nesse caso nenhum branch muda, o worker continua com o stream e `moons roles status` mostra o motivo. Corrija e rode o comando de novo, ou mescle o branch você mesmo e use `roles done`.
-
-- **Passar é uma segunda opinião, não uma prova.** O modelo pode errar e não roda os seus testes. Rode-os em `moons/integrate` antes de mesclar.
-- Cada conferência gasta tokens (veja `moons usage`) e envia as mudanças e as specs ao provedor do orquestrador.
-- É preciso git 2.38 ou mais novo. Rode com o seu branch de sempre ativo, porque ele também entra na mesclagem.
-- Se você fizer squash de `moons/integrate` no seu branch, apague-o depois com `git branch -D moons/integrate`.
+A tarefa de um stream faz o merge quando você a aprova (`/approve`, ou `moons tasks approve <id>`), e isso conclui o stream. O `roles integrate` e o branch `moons/integrate` foram removidos na v0.4.0. Um worker com worktree de antes da v0.3.0 termina com `roles done` depois que o branch dele estiver no seu. Um stream que uma versão antiga já pôs em `moons/integrate` também conta como mesclado; apague esse branch depois de mesclá-lo (`git branch -D moons/integrate`).
 
 ### Deixe um watcher barrar vazamentos
 
@@ -211,6 +197,7 @@ Acompanhe suas tarefas:
 - `/cancel [tarefa]` para uma tarefa: o que ela mudou até ali vai para um commit `wip` e o branch fica. `/discard [tarefa]` depois apaga o branch, a worktree e o chat. No chat de uma tarefa você pode deixar a tarefa de fora.
 - Quando você sai, as tarefas abertas param; o próximo `moons` as traz de volta pausadas, com os chats. `/resume` no chat de uma tarefa (ou `moons resume <id>`) a deixa continuar.
 - Um terminal conectado ao `moons serve` vê as mesmas tarefas e também pode delegar.
+- `tasks.max_running` no `moons.yaml` limita as tarefas trabalhando ao mesmo tempo. Acima dele, `/delegate` e o orquestrador recebem `too_many_tasks`, e `/distribute` inicia até o limite: os outros streams esperam. Uma tarefa que relatou ou está pausada não conta.
 
 Aprove ou recuse uma tarefa pronta:
 
@@ -218,14 +205,16 @@ Aprove ou recuse uma tarefa pronta:
 - `/reject <o que mudar>` a devolve: a mesma instância continua, com suas palavras como próximo turno.
 - No chat de uma tarefa, esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
 - O merge é recusado, sem mexer em nada, quando arquivos rastreados têm mudanças sem commit, quando um arquivo não rastreado está onde a tarefa cria um, ou quando o HEAD está destacado. Seus hooks do git e sua assinatura valem para o commit de merge.
-- Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido.
+- Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido. Quando a última mudança veio do merge de outra tarefa, o pedido também diz o que foi pedido a ela e o relatório dela, marcado como não confiável.
+- Um relatório avisa quando outra tarefa aberta muda os mesmos arquivos, e qual aprovar primeiro (a que relatou antes). A aprovação mostra isso também.
+- Depois de o merge de uma tarefa conflitar duas vezes, `/resolve [tarefa] [@moon]` (ou `moons tasks resolve <id>`) inicia uma tarefa nova numa worktree nova: o seu branch com o branch da tarefa mesclado, e os conflitos no lugar. O pedido dela tem os dois lados. Aprove como qualquer tarefa: o merge traz os dois e fecha a primeira tarefa. O `--auto-approve` nunca faz o merge de uma tarefa que resolve conflito.
 - Cada resposta fica registrada em `.moons/state/approvals.jsonl`.
 
 Execuções sem espera: inicie com `moons --auto-approve` (ou `moons serve --auto-approve`). A barra de status mostra `auto-approve ligado`.
 
 - Uma tarefa faz o merge assim que manda o relatório, e o chat de onde você delegou recebe uma linha `aprovado automaticamente: merge …` com o resultado.
 - Moons que trabalham numa worktree (tarefas, workers) têm seus pedidos, edição de arquivos e comandos de shell, permitidos na hora, cada um com uma linha no chat. Um moon que trabalha na pasta do projeto ainda pergunta a você.
-- Nada é forçado: um merge recusado (mudanças sem commit, HEAD destacado) espera um `/approve`; um conflito volta para a tarefa, e depois de dois seguidos espera por você; o watcher ainda pausa, e uma pausa não é levantada; um pedido que o watcher marca vai para você.
+- Nada é forçado: um merge recusado (mudanças sem commit, HEAD destacado) espera um `/approve`; um conflito volta para a tarefa, e depois de dois seguidos espera por você (ou por um `/resolve`); o watcher ainda pausa, e uma pausa não é levantada; um pedido que o watcher marca vai para você.
 - Scripts novos e propostas de grupo ainda perguntam a você.
 - É uma escolha só desta execução: nenhum arquivo liga isso, nem o `moons attach`. Cada resposta fica registrada com `"by":"auto"`.
 
@@ -272,6 +261,7 @@ Com o plano aprovado, o orquestrador delega um passo de cada vez:
 - Cada passo pede sua aprovação antes, no chat dele: o passo, o moon e o prompt, marcado "mudou em relação ao plano" quando for diferente. `/approve` inicia a tarefa na própria worktree; `/approve-rest` também aprova os próximos passos da meta (cada um continua registrado); `/reject <texto>` devolve com o que mudar.
 - Os relatórios da tarefa chegam ao chat do orquestrador, e você aprova ou rejeita o merge como sempre. Depois do merge (ou se ela falhar, ou você a cancelar), o orquestrador recebe o relatório, marcado como não confiável, e escreve o próximo passo a partir dele. Ele pode mudar um passo ou acrescentar um: você vê cada mudança antes de começar.
 - Um passo rejeitado ou com falha duas vezes para a meta: o orquestrador pergunta o que fazer, e `/resume <id da meta>` deixa continuar.
+- Uma meta pode ter um orçamento de tokens: `/goal --budget 200k <texto>`, ou `tasks.goal_budget` no `moons.yaml` para todas. Quando as tarefas dela o usam, a meta para: uma tarefa em andamento termina o turno e relata, e nenhum passo novo começa. `/resume <id da meta> --budget 400k` dá mais. `moons tasks show <tarefa>` mostra os tokens e o orçamento da meta.
 - Quando todos os passos tiverem merge, a meta está concluída e o orquestrador avisa.
 
 Quando nenhum moon serve para um passo, o orquestrador pode propor um novo, worker ou watcher: nome, provedor, propósito, tarefas e acesso aparecem no chat dele. `/approve` abre o assistente do `/new` na revisão, já preenchido, e o Enter escreve `.moons/moons/<nome>/moon.yaml`; `/edit` abre no primeiro passo; `/reject <texto>`, ou sair do assistente, recusa. Um nome já usado abre o assistente no nome. Só você cria um orquestrador. No `moons attach`, `/approve` escreve o moon como proposto, no servidor.

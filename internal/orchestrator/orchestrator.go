@@ -46,7 +46,6 @@ type Job struct {
 	Branch    string   `json:"branch,omitempty"`
 	Path      string   `json:"path,omitempty"`
 	Task      string   `json:"task_id,omitempty"` // the stream's task (US-47)
-	Report    *Report  `json:"report,omitempty"`  // the last check, of an assigned job (US-29)
 }
 
 // Engine works on the project at Root.
@@ -153,7 +152,6 @@ func (e *Engine) Jobs(p *plan.Plan) ([]Job, error) {
 	}
 	var out []Job
 	assign := func(j *Job, t worktree.Assignment) {
-		j.Report = e.LastReport(t.StreamID)
 		j.Status, j.Worker, j.Worktree, j.Branch, j.Path = Assigned, t.Moon, t.ID, t.Branch, t.Path
 	}
 	if p != nil {
@@ -210,8 +208,12 @@ func (e *Engine) Distribute(ctx context.Context, p *plan.Plan, workers []string,
 	for _, j := range jobs {
 		free = slices.DeleteFunc(free, func(w string) bool { return w == j.Worker })
 	}
+	capped := false
 	for i := range jobs {
-		if len(free) == 0 || jobs[i].Status != Queued {
+		if jobs[i].Status == Queued && capped {
+			jobs[i].Reason = task.CodeTooManyTasks
+		}
+		if len(free) == 0 || capped || jobs[i].Status != Queued {
 			continue
 		}
 		j := &jobs[i]
@@ -226,6 +228,11 @@ func (e *Engine) Distribute(ctx context.Context, p *plan.Plan, workers []string,
 				return jobs, given, err
 			}
 			id, err := e.Start(ctx, free[0], j.ID, StreamPrompt(j.ID, j.Title, brief))
+			if task.IsCode(err, task.CodeTooManyTasks) {
+				// tasks.max_running (US-49): the rest wait, not an error.
+				capped, j.Reason = true, task.CodeTooManyTasks
+				continue
+			}
 			if err != nil {
 				return jobs, given, err
 			}

@@ -240,8 +240,6 @@ Commands:
                               give a worker its own git worktree for a stream
   roles distribute [--dry-run]
                               start the plan's ready streams as tasks, through moons serve
-  roles integrate <moon>      deprecated: approve a task instead (/approve, moons tasks
-                              approve); checks a stream and merges it on moons/integrate
   roles done <moon>           free a worker whose stream is merged
   roles release <moon>        remove a worker's worktree and keep its branch
   roles status [--json]       show the streams and who works on them, pauses and alerts
@@ -250,6 +248,7 @@ Commands:
                               remove the folders of tasks that ended
   tasks approve <id> [note] | reject <id> <text> | cancel|discard|resume <id>
                               answer a task through the running "moons serve"
+  tasks resolve <id> [@moon]  resolve a task's merge conflict in a new task, through "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   help                        show this help

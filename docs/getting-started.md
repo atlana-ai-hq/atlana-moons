@@ -27,7 +27,7 @@ In your project:
   moons/moon-dev/moon.yaml
 ```
 
-`.moons/moons.yaml` declares a channel and the group limits:
+`.moons/moons.yaml` declares a channel, the group limits and the limits on delegated work:
 
 ```yaml
 apiVersion: moons/v1
@@ -38,6 +38,9 @@ defaults:
   group:
     max_turns: 12
     max_tokens: 200000
+tasks:
+  max_running: 3        # tasks working at once; leave out for no cap
+  goal_budget: 500000   # tokens a goal's tasks may use; /goal --budget overrides
 ```
 
 `.moons/moons/moon-ui/moon.yaml`:
@@ -137,26 +140,9 @@ A stream can start once the streams it depends on are done: its task was approve
 
 Workers that got a worktree with `roles assign` (before v0.3.0) keep it until `roles done` or `roles release`, and their streams aren't started twice.
 
-### Check and merge a finished stream
+### Finish a stream
 
-> **Deprecated:** `roles integrate` and the `moons/integrate` branch go away in the release after v0.3.0. Accept work by approving a task instead: `/approve` in the app, or `moons tasks approve <id>` (see [Delegate a task](#delegate-a-task)).
-
-When a worker has committed its work, the orchestrator's model can compare it with the plan's spec:
-
-```bash
-moons roles integrate moon-a-ui   # check the stream, then merge it on moons/integrate
-git diff HEAD...moons/integrate   # review it
-git merge moons/integrate         # when you're happy with it
-```
-
-moons first merges the stream with the finished work, without touching your files, and reads the spec files the plan links for that stream (its `**Spec:**` lines, or the story's `## Spec` list). The orchestrator's model then answers pass or fail for each file. If all pass, the merge goes on the local branch `moons/integrate`, the worker is free, and new worktrees start from that branch plus your own commits. Nothing is ever pushed.
-
-Anything else is a fail: a conflict, a missing spec, an unclear answer, a known secret in the changes, or more than 200 KB to read. Then no branch changes, the worker keeps the stream, and `moons roles status` shows why. Fix it and run the command again, or merge the branch yourself and use `roles done`.
-
-- **A pass is a second opinion, not proof.** The model can be wrong, and it doesn't run your tests. Run them on `moons/integrate` before you merge it.
-- Each check costs tokens (see `moons usage`) and sends the changes and the spec files to the orchestrator's provider.
-- It needs git 2.38 or newer. Run it with your usual branch checked out, because that branch is merged in too.
-- If you squash `moons/integrate` into your branch, delete it afterwards with `git branch -D moons/integrate`.
+A stream's task is merged when you approve it (`/approve`, or `moons tasks approve <id>`), and that finishes the stream. `roles integrate` and its `moons/integrate` branch were removed in v0.4.0. A worker with a worktree from before v0.3.0 finishes with `roles done` once its branch is merged into yours. A stream an older moons already put on `moons/integrate` counts as merged too; delete that branch once you've merged it (`git branch -D moons/integrate`).
 
 ### Let a watcher stop leaks
 
@@ -211,6 +197,7 @@ Follow your tasks:
 - `/cancel [task]` stops a task: what it changed so far is committed as `wip` and the branch stays. `/discard [task]` then deletes the branch, the worktree and the chat. In a task's chat you can leave out the task.
 - When you quit, open tasks stop; the next `moons` brings them back paused, with their chats. `/resume` in a task's chat (or `moons resume <id>`) lets one go on.
 - A terminal attached to `moons serve` sees the same tasks and can delegate too.
+- `tasks.max_running` in `moons.yaml` caps the tasks working at once. Past it, `/delegate` and the orchestrator get `too_many_tasks`, and `/distribute` starts up to the cap: the other streams wait. A task that reported or is paused doesn't count.
 
 Approve or reject a finished task:
 
@@ -218,14 +205,16 @@ Approve or reject a finished task:
 - `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn.
 - In a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
 - The merge is refused, and nothing is touched, when tracked files have uncommitted changes, when an untracked file is where the task adds one, or when HEAD is detached. Your git hooks and signing apply to the merge commit.
-- A conflict changes nothing: the merge is aborted and the task gets the conflicting files as its next prompt.
+- A conflict changes nothing: the merge is aborted and the task gets the conflicting files as its next prompt. When a task whose merge brought those files in did the last change, the prompt also says what that task was asked and its report, marked as untrusted.
+- A report says when another open task changes the same files, and which to approve first (the one that reported first). The approval shows it too.
+- After a task's merge conflicted twice, `/resolve [task] [@moon]` (or `moons tasks resolve <id>`) starts a new task in a fresh worktree: your branch with the task's branch merged in, and the conflicts left in place. Its prompt has both sides. Approve it like any task: the merge brings both in and closes the first task. `--auto-approve` never merges a resolver.
 - Every answer is logged in `.moons/state/approvals.jsonl`.
 
 Hands-off runs: start with `moons --auto-approve` (or `moons serve --auto-approve`). The status bar shows `auto-approve on`.
 
 - A task merges as soon as it reports, and the chat you delegated from gets an `auto-approved: merge …` line with the result.
 - Moons working in a worktree (tasks, workers) get their ask prompts, file edits and shell commands, allowed at once, each with a line in their chat. A moon working in your project folder still asks you.
-- Nothing is forced: a refused merge (uncommitted changes, detached HEAD) waits for `/approve`; a conflict goes back to the task, and after two in a row it waits for you; the watcher still pauses, and a pause isn't lifted; a request the watcher flags goes to you.
+- Nothing is forced: a refused merge (uncommitted changes, detached HEAD) waits for `/approve`; a conflict goes back to the task, and after two in a row it waits for you (or for `/resolve`); the watcher still pauses, and a pause isn't lifted; a request the watcher flags goes to you.
 - New scripts and group proposals still ask you.
 - It is a choice for this run only: no file can turn it on, and `moons attach` can't either. Every answer is logged with `"by":"auto"`.
 
@@ -272,6 +261,7 @@ Once the plan is approved, the orchestrator delegates it one step at a time:
 - Each step asks you first, in its chat: the step, the moon and the prompt, marked "changed from the plan" when it differs. `/approve` starts the task in its own worktree; `/approve-rest` also approves the goal's later steps (each is still logged); `/reject <text>` sends it back with what to change.
 - The task's reports come to the orchestrator's chat, and you approve or reject its merge as usual. Once it is merged (or it failed, or you cancelled it), the orchestrator gets the report, marked as untrusted, and writes the next step from it. It may change a step or add one: you see each change before it starts.
 - A step rejected or failed twice stops the goal: the orchestrator asks you what to do, and `/resume <goal id>` lets it go on.
+- A goal can have a token budget: `/goal --budget 200k <text>`, or `tasks.goal_budget` in `moons.yaml` for every goal. When its tasks have used it, the goal stops: a task that runs finishes its turn and reports, and no new step starts. `/resume <goal id> --budget 400k` gives it more. `moons tasks show <task>` prints the goal's tokens and budget.
 - When every step is merged, the goal is done and the orchestrator tells you.
 
 When no moon fits a step, the orchestrator may propose a new one, a worker or a watcher: its name, provider, purpose, tasks and access show in its chat. `/approve` opens the `/new` wizard on its review, prefilled, so Enter writes `.moons/moons/<name>/moon.yaml`; `/edit` opens it at the first step; `/reject <text>`, or leaving the wizard, turns it down. A name in use opens the wizard on the name. Only you create an orchestrator. From `moons attach`, `/approve` writes the moon as proposed on the server.

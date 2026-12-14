@@ -240,9 +240,10 @@ func (m *Manager) CommitTask(ctx context.Context, a Assignment, msg string) (str
 	return m.git(ctx, a.Path, "rev-parse", "HEAD")
 }
 
-// FilesOf lists the files commit sha changed, in a's worktree.
+// FilesOf lists the files commit sha changed, in a's worktree. A merge
+// commit (a resolver's, US-50) lists what it brings to its first parent.
 func (m *Manager) FilesOf(ctx context.Context, a Assignment, sha string) ([]string, error) {
-	out, err := m.git(ctx, a.Path, "show", "--name-only", "--format=", sha)
+	out, err := m.git(ctx, a.Path, "diff", "--name-only", "--no-renames", sha+"^1", sha, "--")
 	if err != nil || out == "" {
 		return nil, err
 	}
