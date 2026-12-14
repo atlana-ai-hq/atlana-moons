@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -79,6 +80,31 @@ const (
 	RoleOrchestrator Role = "orchestrator"
 	RoleWatcher      Role = "watcher"
 )
+
+// WatchRule is what happens on a watcher rule's alert beyond the alert
+// itself (US-36).
+type WatchRule struct {
+	// Fix starts a fix task when the rule alerts on a task; nil for none.
+	Fix *Fix `yaml:"fix" json:"fix,omitempty"`
+}
+
+// Fix names the worker that fixes what a rule found, and how many fixes one
+// task may get.
+type Fix struct {
+	Moon string `yaml:"moon" json:"moon"`
+	// Max is the most fix tasks one alerted task starts; 0 means 1.
+	Max int `yaml:"max" json:"max,omitempty"`
+}
+
+// Limit is the most fix tasks one alerted task starts.
+func (f Fix) Limit() int { return max(f.Max, 1) }
+
+// Watcher rules a fix may follow (US-36). secret_leak never starts one: it
+// pauses the moon instead.
+var FixRules = []string{"dangerous_cmd", "test_fail", "token_burn"}
+
+// CodeInvalidFix marks a `watch:` fix that can't run (US-36).
+const CodeInvalidFix = "invalid_fix"
 
 // CustomRole is a role type defined in moons.yaml `roles:` (US-34): a
 // built-in base (worker or watcher) narrowed to the listed tools and scripts.
@@ -264,6 +290,9 @@ type Settings struct {
 	// Roles are custom role types by name (US-34); a project root overrides
 	// a global one of the same name.
 	Roles map[string]CustomRole `yaml:"roles" json:"roles,omitempty"`
+	// Watch configures the watcher's rules by name (US-36); a project root
+	// overrides a global rule of the same name.
+	Watch map[string]WatchRule `yaml:"watch" json:"watch,omitempty"`
 	// Constellations are the catalogues of shared moons and packs (US-17,
 	// US-18): github: sources, searched in order; none means the public one.
 	Constellations Catalogues `yaml:"constellations" json:"constellations,omitempty"`
@@ -366,6 +395,8 @@ type Result struct {
 	Issues   []Issue  `json:"issues,omitempty"`
 	// roleFiles is the moons.yaml each custom role came from.
 	roleFiles map[string]string
+	// watchFiles is the moons.yaml each watch rule came from.
+	watchFiles map[string]string
 }
 
 // OK reports whether there are no issues.
@@ -463,6 +494,7 @@ func Load(roots []Root) (*Result, error) {
 	}
 	checkChannels(res)
 	checkCustomRoles(res)
+	checkFixes(res)
 	sort.Slice(res.Moons, func(i, j int) bool { return res.Moons[i].Moon.Name < res.Moons[j].Moon.Name })
 	checkOrchestrators(res)
 	return res, nil
@@ -625,6 +657,17 @@ func loadSettings(dir string, res *Result) {
 		}
 		res.Settings.Roles[name] = r
 		res.roleFiles = setKey(res.roleFiles, name, file)
+	}
+	for rule, w := range s.Watch {
+		if rule != "secret_leak" && !slices.Contains(FixRules, rule) {
+			res.add(file, "watch."+rule, i18n.Sprintf("unknown watcher rule %q: use secret_leak, %s", rule, strings.Join(FixRules, ", ")))
+			continue
+		}
+		if res.Settings.Watch == nil {
+			res.Settings.Watch = map[string]WatchRule{}
+		}
+		res.Settings.Watch[rule] = w
+		res.watchFiles = setKey(res.watchFiles, rule, file)
 	}
 }
 
@@ -1062,4 +1105,41 @@ func roleNameRE(s string) bool {
 		return false
 	}
 	return strings.IndexFunc(s, func(r rune) bool { return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') }) < 0
+}
+
+// checkFixes refuses a `watch:` fix that can't run (US-36): one on
+// secret_leak, which pauses instead, and a fixing moon that isn't a valid
+// worker able to change files. A refused rule is dropped, so no alert
+// starts a fix it names.
+func checkFixes(res *Result) {
+	for _, rule := range slices.Sorted(maps.Keys(res.Settings.Watch)) {
+		w := res.Settings.Watch[rule]
+		if w.Fix == nil {
+			continue
+		}
+		file, field := res.watchFiles[rule], "watch."+rule+".fix"
+		msg := ""
+		if !slices.Contains(FixRules, rule) {
+			msg = i18n.Sprintf("%s can't start a fix: a leaked secret pauses the moon instead; fixes are for %s", rule, strings.Join(FixRules, ", "))
+		} else if l, ok := res.Find(w.Fix.Moon); !ok {
+			msg = i18n.Sprintf("there is no moon named %s", w.Fix.Moon)
+		} else if !l.Valid {
+			msg = i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", w.Fix.Moon)
+		} else if !FixerOK(l.Moon) {
+			msg = i18n.Sprintf("%s can't fix: a fix needs a worker with `access: ask` or `write` whose role may change files", w.Fix.Moon)
+		}
+		if msg != "" {
+			res.Issues = append(res.Issues, Issue{File: file, Field: field, Code: CodeInvalidFix, Message: msg})
+			delete(res.Settings.Watch, rule)
+		}
+	}
+}
+
+// FixerOK reports whether m may run a fix task: a worker (or a custom role
+// on a worker base that isn't read_only) whose access lets it change files.
+func FixerOK(m Moon) bool {
+	if m.Access != provider.AccessAsk && m.Access != provider.AccessWrite {
+		return false
+	}
+	return m.EffectiveRole() == RoleWorker && (m.Custom == nil || !m.Custom.Limited())
 }

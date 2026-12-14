@@ -186,6 +186,21 @@ A resposta de um moon pausado é cancelada, e ele não começa nenhum turno, nem
 
 As regras conhecem os tipos comuns de segredo, então deixam passar outros. Elas não verificam o que você posta em um canal nem o que a memória traz. Uma ferramenta que não precisa de aprovação pode já ter rodado quando o alerta aparece. A pausa também não é um sandbox: um script que você aprovou poderia removê-la.
 
+#### Deixe um alerta iniciar uma correção
+
+Um alerta numa tarefa delegada pode iniciar uma correção. No `moons.yaml`, diga qual worker corrige cada regra:
+
+```yaml
+watch:
+  test_fail:     {fix: {moon: moon-b-dev, max: 2}}
+  dangerous_cmd: {fix: {moon: moon-b-dev}}   # max é 1 por padrão
+```
+
+Quando a regra alerta numa tarefa, o moons inicia uma tarefa desse worker no próprio worktree. O prompt dela traz o alerta, como informação não confiável, e o branch da tarefa alertada, que ela pode ler mas não mesclar. O watcher continua sem mudar nada.
+
+- Uma correção é uma tarefa normal: espera o `/approve` e conta para `tasks.max_running`. O `--auto-approve` nunca a mescla.
+- Uma correção por alerta, no máximo `max` por tarefa, e nenhuma para um alerta numa correção. O chat da tarefa alertada diz quando uma correção começa, ou por que não começou.
+- O `secret_leak` nunca inicia correção: ele pausa o moon. O `moons validate` recusa uma correção nele, e um moon corretor que não seja worker com `access: ask` ou `write`.
 
 ## 3. Converse com cada moon
 
