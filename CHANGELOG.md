@@ -4,6 +4,14 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Check before you update
+
+- **Attached terminals need the same version.** The session protocol is now v9: `moons attach` from an older moons is refused with a message saying which side to upgrade. A worker host needs the same moons version too.
+
+### New
+
+- Run a delegated task on another machine (US-33). List workers in `moons.yaml` (`workers: [{host: build-box, repo: origin}]`) and use `/delegate @moon --on build-box`. moons runs `ssh -T -o BatchMode=yes <host> moons task-run` with your own ssh. On the worker, `moons task-run` clones `repo`, runs the moon on the worker's own provider CLI login, and pushes only `moons/task-<id>` after each commit, never with force. Your commit must be pushed first (`base_not_pushed`). `/approve` fetches the branch, checks it is the commit the worker last pushed (`fetch_mismatch`), runs the secret check again and merges here. Nothing merges on the worker. API-key moons don't run remotely, and nothing asks for approval there, so shell commands are refused. A lost connection fails the task and keeps its branch; `/resume` starts it again from the last pushed commit. See "Run a task on another machine" in the getting-started guide.
+
 ## [0.6.0] - 2026-12-14
 
 A watcher's alert can start a fix.
