@@ -112,7 +112,9 @@ func TestDistributeThroughServe(t *testing.T) {
 	if !strings.Contains(string(b), `"us-1-s1"`) {
 		t.Errorf("queue %s", b)
 	}
-	cli(ExitOK, "dev started on stream us-1-s2: Second", "roles", "distribute")
+	out = cli(ExitOK, "dev started on stream us-1-s2: Second", "roles", "distribute")
+	// Let the second task report, so it doesn't write while the folder goes.
+	waitReport(t, d, out[strings.Index(out, "(task ")+6:][:14])
 }
 
 // An approved stream task makes `roles status` count the stream as done

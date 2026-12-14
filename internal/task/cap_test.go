@@ -41,19 +41,28 @@ func TestMaxRunning(t *testing.T) {
 	}
 	// No cap on the template: starts anyway.
 	free := f.tpl(template())
-	if _, err := f.sup.Start(ctx, free, "uncapped", User); err != nil {
+	uncapped, err := f.sup.Start(ctx, free, "uncapped", User)
+	if err != nil {
 		t.Fatal(err)
 	}
 	close(f.drv.gate)
-	for _, r := range runs {
+	for _, r := range append(runs, uncapped) {
 		if r != nil {
 			wait(t, r, moon.EventTurnDone)
 			waitIdle(t, r)
 		}
 	}
+	var again []*Run
 	for i := 0; i < 2; i++ {
-		if _, err := f.sup.Start(ctx, tpl, "again", User); err != nil {
+		r, err := f.sup.Start(ctx, tpl, "again", User)
+		if err != nil {
 			t.Fatalf("after reports: %v", err)
 		}
+		again = append(again, r)
+	}
+	// Let every task finish its turn, so none writes while the folder goes.
+	for _, r := range again {
+		wait(t, r, moon.EventTurnDone)
+		waitIdle(t, r)
 	}
 }
