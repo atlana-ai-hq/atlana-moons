@@ -152,6 +152,21 @@ func (s *Supervisor) Start(ctx context.Context, tpl Template, prompt string, par
 	return s.begin(ctx, tpl, t, nil)
 }
 
+// StartAs starts t, a working task made elsewhere with its own id: the
+// task `moons task-run` runs for another machine (US-33). Its branch must
+// be the task's own.
+func (s *Supervisor) StartAs(ctx context.Context, tpl Template, t Task) (*Run, error) {
+	if !ValidID(t.ID) || t.Branch != Branch(t.ID) || t.Status != Working {
+		return nil, &Error{CodeInvalidTask, i18n.Sprintf("task %s can't start here: it needs its own branch %s and to be working", t.ID, Branch(t.ID))}
+	}
+	unlock, err := s.capped(tpl)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return s.begin(ctx, tpl, t, nil)
+}
+
 // capped refuses a task past tpl.MaxRunning (US-49). Call unlock once the
 // task works, so counting and starting are one step.
 func (s *Supervisor) capped(tpl Template) (unlock func(), err error) {
