@@ -87,7 +87,12 @@ func TestAlertStartsFix(t *testing.T) {
 			t.Errorf("prompt lacks %q:\n%s", want, ft.Prompt)
 		}
 	}
-	if got := orig.Task().FixedBy; len(got) != 1 || got[0] != fix.Name() {
+	// fixed_by is set just after the fix starts.
+	got := orig.Task().FixedBy
+	for deadline := time.Now().Add(5 * time.Second); len(got) == 0 && time.Now().Before(deadline); got = orig.Task().FixedBy {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(got) != 1 || got[0] != fix.Name() {
 		t.Errorf("fixed_by %v", got)
 	}
 	// The fix waits for approval like any task.
