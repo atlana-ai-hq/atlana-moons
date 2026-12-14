@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
+Run a delegated task on another machine.
+
 ### Check before you update
 
 - **Attached terminals need the same version.** The session protocol is now v9: `moons attach` from an older moons is refused with a message saying which side to upgrade. A worker host needs the same moons version too.
