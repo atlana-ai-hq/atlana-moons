@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
@@ -151,4 +152,10 @@ goals:
 	if b, err := os.ReadFile(filepath.Join(work, "hello.txt")); err != nil || len(b) == 0 {
 		t.Errorf("hello.txt: %q %v", b, err)
 	}
+}
+
+// waitForLong is waitFor for a real model.
+func waitForLong(t *testing.T, s *task.Supervisor, id string, ok func(task.Update) bool) task.Update {
+	t.Helper()
+	return waitWithin(t, s, id, 5*time.Minute, ok)
 }

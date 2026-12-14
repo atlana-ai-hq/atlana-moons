@@ -192,12 +192,6 @@ func waitFor(t *testing.T, s *task.Supervisor, id string, ok func(task.Update) b
 	return waitWithin(t, s, id, 20*time.Second, ok)
 }
 
-// waitForLong is waitFor for a real model.
-func waitForLong(t *testing.T, s *task.Supervisor, id string, ok func(task.Update) bool) task.Update {
-	t.Helper()
-	return waitWithin(t, s, id, 5*time.Minute, ok)
-}
-
 func waitWithin(t *testing.T, s *task.Supervisor, id string, d time.Duration, ok func(task.Update) bool) task.Update {
 	t.Helper()
 	timeout := time.After(d)

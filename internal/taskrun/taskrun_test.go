@@ -329,3 +329,22 @@ func TestTaskRunVersion(t *testing.T) {
 		t.Errorf("err %v", err)
 	}
 }
+
+// A follow-up turn that can't start says why, as a warning.
+func TestTaskRunSendErrorIsShown(t *testing.T) {
+	bare, base := origin(t)
+	s := serve(t, writes("b.txt", "two\n"))
+	s.send(t, remote.TypeTask, newSpec(bare, base))
+	s.next(t, remote.TypeReported, nil)
+	if _, err := s.in.Write([]byte(`{"v":9,"type":"send","body":"not an object"}` + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	var e remote.Event
+	for e.Kind != moon.EventWarning {
+		s.next(t, remote.TypeEvent, &e)
+	}
+	if !strings.Contains(e.Text, "send") {
+		t.Errorf("warning %q", e.Text)
+	}
+	_ = s.end(t)
+}

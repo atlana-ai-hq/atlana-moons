@@ -136,7 +136,8 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, cfg Config) error {
 			switch e.Type {
 			case remote.TypeSend:
 				var s remote.Send
-				if err := remote.Decode(e, &s); err == nil {
+				err := remote.Decode(e, &s)
+				if err == nil {
 					err = r.Send(ctx, s.Text)
 				}
 				if err != nil {
