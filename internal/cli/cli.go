@@ -172,6 +172,8 @@ func (a *App) Run(args []string) int {
 		return a.attach(rest[1:])
 	case "serve":
 		return a.serve(rest[1:])
+	case "task-run": // US-33: started by moons over ssh
+		return a.taskRun(rest[1:])
 	case "publish":
 		return a.publish(rest[1:])
 	case "constellations":
