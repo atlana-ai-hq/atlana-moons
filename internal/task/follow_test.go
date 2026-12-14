@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/worktree"
@@ -199,7 +200,7 @@ func TestRestore(t *testing.T) {
 		t.Errorf("restored from the edited template: %q", got)
 	}
 	// The chat is back.
-	turns, _ := ra.mo.Turns()
+	turns, _ := ra.mo.(*moon.Moon).Turns()
 	if len(turns) != 2 || turns[0].Text != "first prompt" || turns[1].Text != "answer to first prompt" {
 		t.Errorf("chat %+v", turns)
 	}
