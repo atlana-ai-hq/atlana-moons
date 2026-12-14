@@ -42,55 +42,89 @@ type Gate struct {
 	// Worktree is the project folder in the worker's git worktree (US-26); ""
 	// means none.
 	Worktree string
+	// Custom is the moon's custom role (US-34): Role is then its base, Name
+	// its own name, and only the tools and scripts it lists may be used.
+	Custom *moonspec.CustomRole
+	// Name is the role named in messages; "" means Role.
+	Name moonspec.Role
 }
 
 // For returns the gate of m in the project at root.
 func For(m moonspec.Moon, root string) Gate {
-	return Gate{Role: m.EffectiveRole(), Enforced: m.RoleEnforced(), Root: root}
+	return Gate{Role: m.EffectiveRole(), Enforced: m.RoleEnforced(), Root: root, Custom: m.Custom, Name: m.RoleName()}
 }
 
-// limited reports whether the moon may use only what is marked read_only: any
-// enforced role, except a worker that has its worktree.
+func (g Gate) name() moonspec.Role {
+	if g.Name != "" {
+		return g.Name
+	}
+	return g.Role
+}
+
 // Limited reports whether the role keeps the moon to changing nothing: any
 // role but a worker in its worktree, once the file sets a role.
 func (g Gate) Limited() bool { return g.limited() }
 
 func (g Gate) limited() bool {
-	return g.Enforced && (g.Role != moonspec.RoleWorker || g.Worktree == "")
+	return g.Enforced && (g.Role != moonspec.RoleWorker || g.Worktree == "" || g.Custom != nil && g.Custom.Limited())
 }
+
+// custom reports whether a custom role narrows the moon.
+func (g Gate) custom() bool { return g.Enforced && g.Custom != nil }
 
 // CheckScript reports whether the moon may run s.
 func (g Gate) CheckScript(s moonspec.Script) error {
-	if !g.limited() || s.ReadOnly {
-		return nil
+	if g.limited() && !s.ReadOnly {
+		return denied(i18n.Sprintf("a %s moon can't run script %s: it isn't marked read_only", g.name(), s.Name))
 	}
-	return denied(i18n.Sprintf("a %s moon can't run script %s: it isn't marked read_only", g.Role, s.Name))
+	if g.custom() && !g.Custom.AllowsScript(s.Name) {
+		return denied(i18n.Sprintf("a %s moon can't run script %s: its role doesn't list it", g.name(), s.Name))
+	}
+	return nil
 }
 
 // CheckTool reports whether the moon may call tool of srv. The allow list is
 // checked elsewhere.
 func (g Gate) CheckTool(srv moonspec.MCPServer, tool string) error {
-	if !g.limited() || slices.Contains(srv.ReadOnly, tool) {
-		return nil
+	if g.limited() && !slices.Contains(srv.ReadOnly, tool) {
+		return denied(i18n.Sprintf("a %s moon can't use tool %s: it isn't marked read_only", g.name(), tool))
 	}
-	return denied(i18n.Sprintf("a %s moon can't use tool %s: it isn't marked read_only", g.Role, tool))
+	if g.custom() && !g.Custom.AllowsTool(srv.Server, tool) {
+		return denied(i18n.Sprintf("a %s moon can't use tool %s: its role doesn't list it", g.name(), tool))
+	}
+	return nil
 }
 
 // Tools returns the tools of srv the moon may call without asking, as an
 // allow list. For a limited moon it is never empty when err is nil: an empty
 // list would mean every tool.
 func (g Gate) Tools(srv moonspec.MCPServer) ([]string, error) {
-	if !g.limited() {
+	if !g.limited() && !g.custom() {
 		return srv.Allow, nil
 	}
+	// The candidates: the read_only tools of a limited moon, else the allow
+	// list, else (every tool allowed) the ones the custom role lists.
+	cands := srv.Allow
+	if g.limited() {
+		cands = srv.ReadOnly
+	} else if len(cands) == 0 {
+		for _, t := range g.Custom.Tools {
+			if s, tool, _ := strings.Cut(t, "/"); s == srv.Server {
+				cands = append(cands, tool)
+			}
+		}
+	}
 	var out []string
-	for _, t := range srv.ReadOnly {
-		if len(srv.Allow) == 0 || slices.Contains(srv.Allow, t) {
+	for _, t := range cands {
+		if (len(srv.Allow) == 0 || slices.Contains(srv.Allow, t)) && (!g.custom() || g.Custom.AllowsTool(srv.Server, t)) {
 			out = append(out, t)
 		}
 	}
 	if len(out) == 0 {
-		return nil, denied(i18n.Sprintf("a %s moon can't use MCP server %s: none of its allowed tools is marked read_only", g.Role, srv.Server))
+		if !g.limited() {
+			return nil, denied(i18n.Sprintf("a %s moon can't use MCP server %s: its role lists none of its tools", g.name(), srv.Server))
+		}
+		return nil, denied(i18n.Sprintf("a %s moon can't use MCP server %s: none of its allowed tools is marked read_only", g.name(), srv.Server))
 	}
 	return out, nil
 }
@@ -115,7 +149,7 @@ func (g Gate) CheckWritePath(p string) error {
 		}
 	}
 	if base == "" || !under(g.Root, base, p) {
-		return denied(i18n.Sprintf("a %s moon can't write to %s", g.Role, p))
+		return denied(i18n.Sprintf("a %s moon can't write to %s", g.name(), p))
 	}
 	return nil
 }
@@ -133,7 +167,7 @@ func (g Gate) WorkingDir() (string, error) {
 }
 
 func (g Gate) noWorktree() error {
-	return denied(i18n.Sprintf("a %s moon can't write until it has a worktree", g.Role))
+	return denied(i18n.Sprintf("a %s moon can't write until it has a worktree", g.name()))
 }
 
 // under reports whether p is strictly inside base once links are followed.

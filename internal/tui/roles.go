@@ -86,7 +86,7 @@ func (m *Model) roleLine(mo Moon) string {
 	s := mo.Spec()
 	parts := []string{s.Provider}
 	if s.RoleEnforced() {
-		parts = append(parts, string(s.EffectiveRole()))
+		parts = append(parts, string(s.RoleName()))
 	}
 	if st := m.roleInfo[mo.Name()].Stream; st != "" {
 		// The stream matters more here; the status bar names the provider.

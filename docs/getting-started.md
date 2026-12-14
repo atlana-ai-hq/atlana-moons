@@ -108,6 +108,25 @@ The `moons new` wizard asks for it after the role (`ask` unless you choose other
 - What the moon reads and changes is sent to its provider, like the rest of the chat.
 - `moons add` shows a shared moon's access before installing it.
 
+### Define your own roles
+
+Besides worker, watcher and orchestrator you can define role types in `moons.yaml`, such as a reviewer that only reads pull requests:
+
+```yaml
+roles:
+  reviewer:
+    base: watcher          # worker or watcher; never orchestrator
+    tools: [github/get_pull_request, github/list_pull_requests]
+    scripts: [lint]
+    purpose: Review changes and report problems; never change anything.
+```
+
+Then set `role: reviewer` in a moon. The moon gets its base's limits, narrowed to the listed MCP tools (`<server>/<tool>`) and scripts: anything not listed is refused, and the user isn't asked. `purpose` is added to the moon's prompt.
+
+- A role can't do more than its base. With `base: watcher`, or `read_only: true` on a worker base, every listed tool and script the moon has must be marked `read_only`, or `moons validate` refuses it with `role_widens` and the line under `roles:`. A worker-based role keeps its list inside its worktree too.
+- An unknown role name fails with `invalid_role`. A project's `moons.yaml` overrides a global role of the same name.
+- `moons ls`, `roles status` and the app show the role's own name.
+
 ### Give a worker its own worktree
 
 A `role: worker` moon can change files only in a git worktree of its own, so workers on different streams don't touch each other's files or yours:

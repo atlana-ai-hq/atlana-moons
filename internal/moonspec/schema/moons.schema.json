@@ -31,6 +31,22 @@
         "max_proposals_per_hour": {"type": "integer", "minimum": 1, "maximum": 60}
       }
     },
+    "roles": {
+      "description": "Custom role types (US-34): a built-in base narrowed to the listed tools and scripts.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["base"],
+        "properties": {
+          "base": {"enum": ["worker", "watcher"]},
+          "tools": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[^/\\s,]+/[^/\\s,]+$"}},
+          "scripts": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+          "read_only": {"type": "boolean"},
+          "purpose": {"type": "string"}
+        }
+      }
+    },
     "tasks": {
       "type": "object",
       "additionalProperties": false,
