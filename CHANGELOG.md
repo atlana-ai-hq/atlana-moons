@@ -4,6 +4,18 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+Custom role types.
+
+### Check before you update
+
+- **Shared moons with a custom role need atlana 0.1.28 or newer.** Older atlana refuses a `moon.yaml` whose `role` isn't worker, orchestrator or watcher.
+
+### New
+
+- Custom role types (US-34). Define roles such as a reviewer under `roles:` in `moons.yaml`, on a `worker` or `watcher` base, with the MCP tools (`<server>/<tool>`) and scripts they may use, an optional `read_only`, and a `purpose` added to the moon's prompt. A moon with `role: reviewer` gets its base's limits, narrowed to that list on every turn, also in a worker's worktree. A role can never do more than its base: `moons validate` refuses an orchestrator base, an unknown role name, and a list with a tool or script the moon doesn't mark `read_only` when the role may only read (`role_widens`). A project's role overrides a global one of the same name. See "Define your own roles" in the getting-started guide.
+
 ### Fixed
 
 - A task whose merge conflicts is now told that the other side is approved work to keep, and that its report must say anything it drops. Before, it could drop the other task's change. A trial of v0.4.0 on a real project found this.
