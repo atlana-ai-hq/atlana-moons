@@ -48,6 +48,11 @@ type Delegator interface {
 	Resolve(ctx context.Context, id, name string) (task Moon, note string, err error)
 }
 
+// RemoteDelegator runs a task on a worker machine (US-33): /delegate --on.
+type RemoteDelegator interface {
+	DelegateOn(ctx context.Context, name, prompt, chat, host string) (task Moon, note string, err error)
+}
+
 // TaskMerge is what approving a task did.
 type TaskMerge struct {
 	Into   string `json:"into"`
@@ -107,9 +112,13 @@ type taskDoneMsg struct {
 }
 
 func init() {
-	registerCommand("delegate", "/delegate <@moon> --prompt <text>", func(m *Model, args []string) error {
+	registerCommand("delegate", "/delegate <@moon> [--on <host>] --prompt <text>", func(m *Model, args []string) error {
 		if m.tasks == nil {
 			return i18n.New("tasks aren't available in this session")
+		}
+		host, args, ok := onArg(args)
+		if !ok {
+			return usageErr(commands["delegate"])
 		}
 		name, prompt, ok := delegateArgs(args)
 		if !ok {
@@ -119,9 +128,21 @@ func init() {
 			return i18n.Errorf("unknown_moon: there is no moon named %s", name)
 		}
 		from, d, ctx := m.currentName(), m.tasks, m.ctx
-		m.note(from, roleNote, i18n.Sprintf("starting a task of %s…", name))
+		rd, remote := d.(RemoteDelegator)
+		if host != "" && !remote {
+			return i18n.New("remote workers aren't available in this session")
+		}
+		if host != "" {
+			m.note(from, roleNote, i18n.Sprintf("starting a task of %s on %s…", name, host))
+		} else {
+			m.note(from, roleNote, i18n.Sprintf("starting a task of %s…", name))
+		}
 		// git makes the worktree: off the update loop.
 		m.after = append(m.after, func() tea.Msg {
+			if host != "" {
+				t, note, err := rd.DelegateOn(ctx, name, prompt, from, host)
+				return delegatedMsg{task: t, note: note, from: from, err: err}
+			}
 			t, note, err := d.Delegate(ctx, name, prompt, from)
 			return delegatedMsg{task: t, note: note, from: from, err: err}
 		})
@@ -209,6 +230,22 @@ func (m *Model) resumeTask(args []string) (bool, error) {
 
 // delegateArgs reads `@moon --prompt "…"`, or `@moon` and the prompt as
 // the rest of the line.
+// onArg takes --on <host> out of args (US-33).
+func onArg(args []string) (host string, rest []string, ok bool) {
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--on" {
+			if i+1 >= len(args) || host != "" || strings.TrimSpace(args[i+1]) == "" {
+				return "", nil, false
+			}
+			host = args[i+1]
+			i++
+			continue
+		}
+		rest = append(rest, args[i])
+	}
+	return host, rest, true
+}
+
 func delegateArgs(args []string) (name, prompt string, ok bool) {
 	if len(args) == 0 {
 		return "", "", false
@@ -413,6 +450,9 @@ func (m *Model) onTaskDone(msg taskDoneMsg) tea.Cmd {
 func taskStatus(t taskRun) string {
 	switch s := t.TaskStatus(); s {
 	case "working", "reported", "approved", "cancelled", "failed", "paused":
+		if h, ok := t.(interface{ TaskHost() string }); ok && h.TaskHost() != "" {
+			return i18n.Sprintf("%s on %s", i18n.T(s), h.TaskHost())
+		}
 		return i18n.T(s)
 	default:
 		return fmt.Sprint(s)

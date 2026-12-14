@@ -395,7 +395,7 @@ func (r *Remote) task(ti TaskInfo) (*remoteTask, bool) {
 	if t, ok := r.tasks[ti.ID]; ok {
 		return t, false
 	}
-	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status, pending: ti.Pending}
+	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status, pending: ti.Pending, host: ti.Host}
 	r.tasks[ti.ID] = t
 	r.torder = append(r.torder, ti.ID)
 	return t, true
@@ -500,6 +500,16 @@ func (d remoteTasks) Delegate(_ context.Context, name, prompt, chat string) (tui
 	return t, res.Note, nil
 }
 
+// DelegateOn starts the task on a worker of the server's project (US-33).
+func (d remoteTasks) DelegateOn(_ context.Context, name, prompt, chat, host string) (tui.Moon, string, error) {
+	var res Delegated
+	if err := d.r.call(ReqDelegate, DelegateReq{Moon: name, Prompt: prompt, Chat: chat, On: host}, &res); err != nil {
+		return nil, "", err
+	}
+	t, _ := d.r.task(res.Task)
+	return t, res.Note, nil
+}
+
 func (d remoteTasks) Resolve(_ context.Context, id, name string) (tui.Moon, string, error) {
 	var res Delegated
 	if err := d.r.call(ReqTaskResolve, TaskResolveReq{Task: id, Moon: name}, &res); err != nil {
@@ -554,9 +564,13 @@ func (d remoteTasks) Reject(_ context.Context, id, text string) error {
 type remoteTask struct {
 	*remoteMoon
 	of, chat string
+	host     string // the worker it runs on (US-33)
 	status   string // guarded by remoteMoon.mu
 	pending  bool   // guarded by remoteMoon.mu
 }
+
+// TaskHost is the worker the task runs on.
+func (t *remoteTask) TaskHost() string { return t.host }
 
 func (t *remoteTask) TaskPending() bool {
 	t.mu.Lock()

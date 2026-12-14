@@ -43,7 +43,8 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 	var t *appTasks
 	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: queue,
 		AlertsDir: a.watcherDir, OnAlert: goals.onAlert,
-		Fix: func(rule string) (task.Template, int, bool, error) { return t.fix(rule) }})
+		Fix:  func(rule string) (task.Template, int, bool, error) { return t.fix(rule) },
+		Dial: a.sshDial})
 	t = &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024)}
 	if goals != nil {
 		goals.tasks = t
@@ -148,6 +149,30 @@ func (t *appTasks) Resume(_ context.Context, id string) error { return t.sup.Res
 // Delegate starts a task of the moon named name, as its file is now.
 func (t *appTasks) Delegate(ctx context.Context, name, prompt, chat string) (tui.Moon, string, error) {
 	return t.start(ctx, name, prompt, task.FromChat(chat))
+}
+
+// DelegateOn starts the task on a worker from moons.yaml workers: (US-33).
+func (t *appTasks) DelegateOn(ctx context.Context, name, prompt, chat, host string) (tui.Moon, string, error) {
+	res, err := moonspec.Load(t.a.roots(""))
+	if err != nil {
+		return nil, "", err
+	}
+	w, ok := res.Settings.Worker(host)
+	if !ok {
+		return nil, "", &task.Error{Code: task.CodeUnknownWorker, Message: i18n.Sprintf("there is no worker %s; add it to moons.yaml workers:", host)}
+	}
+	tpl, err := t.template(name)
+	if err != nil {
+		return nil, "", err
+	}
+	if tpl.Spec.Auth != "subscription" && tpl.Spec.Auth != "local" {
+		return nil, "", &task.Error{Code: task.CodeInvalidTask, Message: i18n.Sprintf("%s uses an API key; a remote task runs only on the worker's own subscription CLI or a local model", name)}
+	}
+	run, err := t.sup.StartOn(ctx, tpl, prompt, task.FromChat(chat), w)
+	if err != nil {
+		return nil, "", err
+	}
+	return run, accessNote(tpl.Spec), nil
 }
 
 // start starts a task of the moon named name for parent.

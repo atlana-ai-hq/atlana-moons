@@ -252,6 +252,25 @@ Execuções sem espera: inicie com `moons --auto-approve` (ou `moons serve --aut
 - Scripts novos e propostas de grupo ainda perguntam a você.
 - É uma escolha só desta execução: nenhum arquivo liga isso, nem o `moons attach`. Cada resposta fica registrada com `"by":"auto"`.
 
+#### Rode uma tarefa em outra máquina
+
+Uma tarefa pode rodar numa máquina que você alcança por ssh, uma máquina de build por exemplo. Liste-a no `moons.yaml`:
+
+```yaml
+workers:
+  - host: build-box   # um destino ssh: um Host do ~/.ssh/config, ou usuario@host
+    repo: origin      # o remoto git em que as duas máquinas enviam e buscam
+```
+
+Depois, `/delegate @moon-dev --on build-box --prompt "…"`. O moons roda `ssh -T -o BatchMode=yes build-box moons task-run`, com o seu próprio ssh, e a tarefa aparece como `trabalhando em build-box`.
+
+- No worker, `moons task-run` clona o `repo` numa pasta temporária, roda o moon com o login do CLI do provedor do próprio worker e, depois de cada turno, faz o commit (após a checagem de segredos) e envia o branch da tarefa `moons/task-<id>`, nunca outro branch e nunca à força. O worker precisa do moons (mesma versão), de acesso git ao `repo` e do CLI do provedor logado.
+- O moon vem do `.moons` commitado no projeto ou dos moons globais do worker. Moons com chave de API não rodam remotamente, e nada pede aprovação lá: um script, servidor MCP ou permissão de ferramenta que pediria é recusado. Isso inclui todo comando de shell: uma tarefa remota edita arquivos com suas ferramentas de arquivo.
+- O seu commit precisa estar enviado antes: a tarefa começa dele, e é recusada com `base_not_pushed` se não estiver.
+- `/approve` busca o branch, confere que é o commit que o worker enviou por último (`fetch_mismatch` se não for), roda de novo a checagem de segredos em tudo o que foi buscado e então mescla como sempre. O branch no `repo` fica para você apagar.
+- Uma conexão perdida faz a tarefa falhar e guarda o que foi enviado; `/resume` (ou `moons tasks resume <id>`) a inicia de novo dali. Sair do moons faz o mesmo com as tarefas remotas.
+- Um host desconhecido em `--on` é recusado com `unknown_worker`.
+
 #### Tarefas pela linha de comando
 
 `moons tasks` funciona sem o app:
