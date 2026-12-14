@@ -4,9 +4,14 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+Limits on delegated work, help with conflicts between parallel tasks, and one merge flow.
+
 ### Check before you update
 
-- The session protocol is v8: `moons attach` and `moons serve` must both be updated.
+- **Upgrade both ends of `moons attach` together.** The session protocol is now v8, and an older client or server is refused with the upgrade message.
+- **`moons roles integrate` is gone.** Approve a stream's task instead: `/approve` in the app, or `moons tasks approve <id>`. Merge anything left on `moons/integrate` yourself.
 
 ### Removed
 
@@ -148,6 +153,7 @@ First public release: the MVP (US-1 to US-9).
 - Each moon is configured in one moon.yaml
 
 
+[0.4.0]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.4.0
 [0.3.0]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.3.0
 [0.2.0]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.2.0
 [0.1.6]: https://github.com/atlana-ai-hq/atlana-moons/releases/tag/v0.1.6
