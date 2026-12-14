@@ -40,9 +40,11 @@ type appTasks struct {
 // newTasks starts the supervisor and brings back the project's tasks from
 // the last run, paused (US-39).
 func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string, queue *approve.Queue, goals *appGoals) *appTasks {
+	var t *appTasks
 	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: queue,
-		AlertsDir: a.watcherDir, OnAlert: goals.onAlert})
-	t := &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024)}
+		AlertsDir: a.watcherDir, OnAlert: goals.onAlert,
+		Fix: func(rule string) (task.Template, int, bool, error) { return t.fix(rule) }})
+	t = &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024)}
 	if goals != nil {
 		goals.tasks = t
 	}
@@ -200,6 +202,24 @@ func (t *appTasks) template(name string) (task.Template, error) {
 		return task.Template{}, errors.New(i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", name))
 	}
 	return task.Template{Spec: l.Moon, Build: t.build(l), MaxRunning: res.Settings.Tasks.MaxRunning}, nil
+}
+
+// fix is the fix of a watcher rule from moons.yaml `watch:` (US-36), read
+// when the alert comes, so an edit applies to the next alert.
+func (t *appTasks) fix(rule string) (task.Template, int, bool, error) {
+	res, err := moonspec.Load(t.a.roots(""))
+	if err != nil {
+		return task.Template{}, 0, false, err
+	}
+	w, ok := res.Settings.Watch[rule]
+	if !ok || w.Fix == nil {
+		return task.Template{}, 0, false, nil
+	}
+	tpl, err := t.template(w.Fix.Moon)
+	if err == nil && !moonspec.FixerOK(tpl.Spec) {
+		err = errors.New(i18n.Sprintf("%s can't fix: a fix needs a worker with `access: ask` or `write` whose role may change files", w.Fix.Moon))
+	}
+	return tpl, w.Fix.Limit(), true, err
 }
 
 // build gives a task's moon the template's driver and gates, with its
