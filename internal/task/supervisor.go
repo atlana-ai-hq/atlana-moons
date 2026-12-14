@@ -944,7 +944,7 @@ func mergeMessage(t Task) string {
 
 // conflictPrompt is the turn a conflicting merge sends the task.
 func conflictPrompt(id string, c *worktree.ConflictError) string {
-	return i18n.Sprintf("Merging this task's branch %s into %s conflicts in: %s. Nothing was merged. Merge %s into this branch (git merge %s), resolve the conflicts, and report again.",
+	return i18n.Sprintf("Merging this task's branch %s into %s conflicts in: %s. Nothing was merged. Merge %s into this branch (git merge %s) and resolve the conflicts. The other side is approved work: keep its changes as well as yours, so both intents survive. Drop part of it only if it truly contradicts your task, and then say in your report exactly what you dropped and why. Report again when done.",
 		worktree.TaskBranch(id), c.Into, strings.Join(c.Files, ", "), c.Into, c.Into)
 }
 
