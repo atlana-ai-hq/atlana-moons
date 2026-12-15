@@ -20,6 +20,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchmcp"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -91,7 +92,7 @@ func TestGoalThroughTheApp(t *testing.T) {
 	}
 	defer s.Close()
 	g := s.GoalState()
-	if name, err := g.Orchestrator(); err != nil || name != "moon-lead" {
+	if name, _, err := g.Orchestrator("", ""); err != nil || name != "moon-lead" {
 		t.Fatalf("orchestrator %q %v", name, err)
 	}
 	var lead, dev tui.Moon
@@ -151,7 +152,7 @@ func TestGoalThroughTheApp(t *testing.T) {
 	if !strings.Contains(reply, `"answer":"no"`) || !strings.Contains(reply, "one step is enough") {
 		t.Errorf("reply %q", reply)
 	}
-	if !strings.Contains(reply, `{"name":"moon-dev","role":"worker","access":"write","provider":"claude","purpose":"p"}`) || strings.Contains(reply, `"name":"moon-lead"`) {
+	if !strings.Contains(reply, `{"name":"moon-dev","role":"worker","access":"write","provider":"claude","purpose":"p","kind":"worker"}`) || strings.Contains(reply, `"name":"moon-lead"`) {
 		t.Errorf("templates in %q", reply)
 	}
 	if goals, _ := a.goalsDir().List(); len(goals) != 0 {
@@ -208,11 +209,216 @@ func TestNoOrchestrator(t *testing.T) {
 				t.Fatal(out.String())
 			}
 			defer s.Close()
-			_, err := s.GoalState().Orchestrator()
+			_, _, err := s.GoalState().Orchestrator("", "")
 			if err == nil || !strings.HasPrefix(err.Error(), c.want+": ") {
 				t.Errorf("%v", err)
 			}
 		})
+	}
+}
+
+// US-52: several orchestrators run, each with its own socket; a goal goes
+// to --to, the open chat's, the default or the only one, else the user
+// picks; a step's task updates reach only its goal's orchestrator.
+func TestManyOrchestrators(t *testing.T) {
+	for _, c := range []struct {
+		name, settings, to, open, want, code string
+		choose                               bool
+	}{
+		{name: "pick", choose: true},
+		{name: "to", to: "@moon-front", want: "moon-front"},
+		{name: "open chat", open: "moon-back", want: "moon-back"},
+		{name: "a worker's chat", open: "moon-dev", choose: true},
+		{name: "default", settings: "orchestrator:\n  default: moon-front\n", open: "moon-dev", want: "moon-front"},
+		{name: "unknown", to: "moon-dev", code: CodeUnknownOrchestrator},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+			files := map[string]string{
+				"moons/back/moon.yaml":  moonFile("moon-back", "sonnet") + "role: orchestrator\n",
+				"moons/front/moon.yaml": moonFile("moon-front", "sonnet") + "role: orchestrator\n",
+				"moons/dev/moon.yaml":   moonFile("moon-dev", "sonnet") + "access: write\n",
+			}
+			if c.settings != "" {
+				files["moons.yaml"] = c.settings
+			}
+			put(t, env.Cwd+"/.moons", files)
+			var out bytes.Buffer
+			a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+			s, ok := a.localSession(slog.New(slog.DiscardHandler))
+			if !ok {
+				t.Fatal(out.String())
+			}
+			defer s.Close()
+			name, choose, err := s.GoalState().Orchestrator(c.to, c.open)
+			switch {
+			case c.code != "":
+				if err == nil || !strings.HasPrefix(err.Error(), c.code+": ") || !strings.Contains(err.Error(), "moon-back, moon-front") {
+					t.Errorf("%q %v", name, err)
+				}
+			case c.choose:
+				if err != nil || name != "" || strings.Join(choose, ",") != "moon-back,moon-front" {
+					t.Errorf("%q %v %v", name, choose, err)
+				}
+			default:
+				if err != nil || name != c.want || choose != nil {
+					t.Errorf("%q %v %v", name, choose, err)
+				}
+			}
+		})
+	}
+}
+
+// US-52: each orchestrator has its own socket and planner; a task's
+// update changes only its own goal, and task_status on another
+// orchestrator's task is unknown_task.
+func TestOrchestratorsKeepTheirGoals(t *testing.T) {
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+	put(t, env.Cwd+"/.moons", map[string]string{
+		"moons/back/moon.yaml":  moonFile("moon-back", "sonnet") + "role: orchestrator\n",
+		"moons/front/moon.yaml": moonFile("moon-front", "sonnet") + "role: orchestrator\n",
+		"moons/dev/moon.yaml":   moonFile("moon-dev", "sonnet") + "access: write\n",
+	})
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	defer s.Close()
+	g := s.GoalState().(*appGoals)
+	back, front := g.orch("moon-back"), g.orch("moon-front")
+	if back == nil || front == nil || back.ln.Socket() == front.ln.Socket() {
+		t.Fatal("not one runtime each")
+	}
+	if g.tools("moon-dev") != nil || g.tools("moon-back") == nil {
+		t.Error("tools go to orchestrators only")
+	}
+	store := a.goalsDir()
+	for _, gl := range []goal.Goal{
+		{ID: "g_00000000000b", Orchestrator: "moon-back", Status: goal.Running, Steps: []goal.Step{{N: 1, Title: "api", Template: "moon-dev", Prompt: "p", Status: goal.Delegated, TaskID: "t_b"}}},
+		{ID: "g_00000000000f", Orchestrator: "moon-front", Status: goal.Running, Steps: []goal.Step{{N: 1, Title: "ui", Template: "moon-dev", Prompt: "p", Status: goal.Delegated, TaskID: "t_f"}, {N: 2, Title: "more", Template: "moon-dev", Prompt: "p"}}},
+	} {
+		if err := store.Save(gl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.onTask(task.Task{ID: "t_f", Moon: "moon-dev", Status: task.Approved, Parent: task.Parent{Kind: "goal", ID: "g_00000000000f"}}, "", false, 10)
+	if gl, _ := store.Get("g_00000000000f"); gl.Steps[0].Status != goal.StepDone || gl.Spent["t_f"] != 10 {
+		t.Errorf("front goal %+v", gl)
+	}
+	if gl, _ := store.Get("g_00000000000b"); gl.Steps[0].Status != goal.Delegated {
+		t.Errorf("back goal %+v", gl)
+	}
+	for _, c := range []struct {
+		o     *orchGoals
+		other string
+	}{{back, "moon-front"}, {front, "moon-back"}} {
+		tpl, err := c.o.templates()
+		var got []string
+		for _, x := range tpl {
+			got = append(got, x.Name+":"+x.Kind)
+		}
+		slices.Sort(got)
+		if want := c.other + ":orchestrator,moon-dev:worker"; err != nil || strings.Join(got, ",") != want && strings.Join(got, ",") != "moon-dev:worker,"+c.other+":orchestrator" {
+			t.Errorf("templates %v %v", got, err)
+		}
+	}
+	if err := g.Resume("g_00000000000b", 0); err == nil || !strings.Contains(err.Error(), "isn't stopped") {
+		t.Errorf("resume reaches the goal's orchestrator: %v", err)
+	}
+}
+
+// US-52 through the app: moon-back delegates a step to moon-front, the
+// user approves it; moon-front gets the sub-goal and plans it; when its
+// step's task is approved, moon-back's step is done.
+func TestSubGoalThroughTheApp(t *testing.T) {
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+	put(t, env.Cwd+"/.moons", map[string]string{
+		"moons/back/moon.yaml":  moonFile("moon-back", "sonnet") + "role: orchestrator\n",
+		"moons/front/moon.yaml": moonFile("moon-front", "sonnet") + "role: orchestrator\n",
+		"moons/dev/moon.yaml":   moonFile("moon-dev", "sonnet") + "access: write\n",
+	})
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	defer s.Close()
+	g := s.GoalState().(*appGoals)
+	back, front := g.orch("moon-back"), g.orch("moon-front")
+	store := a.goalsDir()
+	root := goal.Goal{ID: "g_00000000000a", Orchestrator: "moon-back", Status: goal.Running,
+		Steps: []goal.Step{{N: 1, Title: "ui", Template: "moon-front", Prompt: "build the settings UI", Status: goal.Planned}}}
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	call := func(o *orchGoals, tool string, in any) <-chan orchmcp.Result {
+		b, _ := json.Marshal(in)
+		ch := make(chan orchmcp.Result, 1)
+		go func() { ch <- o.planner.Handle(context.Background(), orchmcp.Request{Tool: tool, Input: b}) }()
+		return ch
+	}
+	answer := func() tui.GoalAsk {
+		t.Helper()
+		for {
+			select {
+			case p := <-g.AskUpdates():
+				if p.Done || p.ID == "" {
+					continue
+				}
+				if err := g.Answer(context.Background(), p.ID, tui.PlanYes, "", nil); err != nil {
+					t.Fatal(err)
+				}
+				return p
+			case <-time.After(5 * time.Second):
+				t.Fatal("nothing to approve")
+			}
+		}
+	}
+	result := func(ch <-chan orchmcp.Result) string {
+		t.Helper()
+		select {
+		case r := <-ch:
+			if r.IsError {
+				t.Fatalf("tool: %s", r.Text)
+			}
+			return r.Text
+		case <-time.After(5 * time.Second):
+			t.Fatal("the tool didn't return")
+		}
+		return ""
+	}
+
+	res := call(back, orchmcp.ToolDelegate, map[string]any{"goal_id": root.ID, "step": 1})
+	answer()
+	var started struct {
+		Goal string `json:"goal_id"`
+	}
+	_ = json.Unmarshal([]byte(result(res)), &started)
+	child, err := store.Get(started.Goal)
+	if err != nil || child.Orchestrator != "moon-front" || child.Parent == nil || child.Parent.Goal != root.ID || child.Status != goal.Proposed {
+		t.Fatalf("child %+v %v", child, err)
+	}
+
+	res = call(front, orchmcp.ToolProposePlan, map[string]any{"goal_id": child.ID, "steps": []goal.Step{{Title: "page", Template: "moon-dev", Prompt: "write it"}}})
+	if p := answer(); p.Parent != root.ID || p.Moon != "moon-front" {
+		t.Errorf("plan ask %+v", p)
+	}
+	result(res)
+	child, _ = store.Get(child.ID)
+	child.Steps[0].Status, child.Steps[0].TaskID = goal.Delegated, "t_000000000009"
+	if err := store.Save(child); err != nil {
+		t.Fatal(err)
+	}
+	g.onTask(task.Task{ID: "t_000000000009", Moon: "moon-dev", Status: task.Approved, Parent: task.Parent{Kind: "goal", ID: child.ID, Chat: "moon-front"}}, "", false, 70)
+	if c, _ := store.Get(child.ID); c.Status != goal.Done {
+		t.Fatalf("child %+v", c)
+	}
+	r, _ := store.Get(root.ID)
+	if r.Status != goal.Done || r.Steps[0].Status != goal.StepDone || r.Used() != 70 {
+		t.Fatalf("root %+v", r)
 	}
 }
 

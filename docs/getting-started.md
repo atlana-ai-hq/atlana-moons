@@ -316,13 +316,13 @@ Without a running `moons serve`, these exit with a message. Use the chat command
 
 ### Give the orchestrator a goal
 
-An orchestrator splits a goal into tasks for you. Create one with `moons new` and pick the role orchestrator. A project has one orchestrator, on a claude or openai subscription (or a local model): it works through tools, and a provider that can't call tools is refused, as is a second orchestrator.
+An orchestrator splits a goal into tasks for you. Create one with `moons new` and pick the role orchestrator. It runs on a claude or openai subscription (or a local model): it works through tools, and a provider that can't call tools is refused. A project may have several orchestrators, for example one per area (see [Several orchestrators](#several-orchestrators)).
 
 ```
 /goal Add a login page; the spec is in docs/login.md
 ```
 
-`/goal` opens the orchestrator's chat and sends it the goal; typing there works too. Point it to a file, a Notion page (with a Notion MCP server in its moon file) or an Atlana plan: it reads them with its own tools.
+`/goal` opens the orchestrator's chat and sends it the goal; typing there works too. With several orchestrators, `/goal --to <name> <text>` picks one. Point it to a file, a Notion page (with a Notion MCP server in its moon file) or an Atlana plan: it reads them with its own tools.
 
 - It lists the moons that can do the work and proposes a numbered plan in its chat: each step a title, the moon that does it, and its prompt.
 - `/approve` stores the plan as a goal (`.moons/state/goals/<id>/goal.json`) and the orchestrator goes on.
@@ -340,6 +340,31 @@ Once the plan is approved, the orchestrator delegates it one step at a time:
 - When every step is merged, the goal is done and the orchestrator tells you.
 
 When no moon fits a step, the orchestrator may propose a new one, a worker or a watcher: its name, provider, purpose, tasks and access show in its chat. `/approve` opens the `/new` wizard on its review, prefilled, so Enter writes `.moons/moons/<name>/moon.yaml`; `/edit` opens it at the first step; `/reject <text>`, or leaving the wizard, turns it down. A name in use opens the wizard on the name. Only you create an orchestrator. From `moons attach`, `/approve` writes the moon as proposed on the server.
+
+### Several orchestrators
+
+A project may have more than one orchestrator, for example `backend-lead` and `frontend-lead`. Each runs its own goals: a goal's tasks, their reports and the watcher's alerts on them reach only its own orchestrator. `/goal` gives a goal to:
+
+1. the orchestrator `--to` names: `/goal --to frontend-lead Add a settings page`;
+2. else the orchestrator whose chat is open;
+3. else `orchestrator.default` in `moons.yaml`;
+4. else the only one. With several and none of these, `/goal` asks you to pick.
+
+```yaml
+# .moons/moons.yaml
+orchestrator:
+  default: product-lead
+```
+
+`moons validate` refuses a default that isn't a valid orchestrator (`unknown_orchestrator`). Plans and approvals name their orchestrator, and `moons tasks` shows a task's goal as `goal g_… (frontend-lead)`.
+
+**Sub-goals.** An orchestrator can give a step of its plan to another orchestrator: `list_templates` lists the other orchestrators with `kind: orchestrator`. Delegating that step (after your `/approve`, as usual) makes it a sub-goal of the other orchestrator, which plans it: its plan shows as `… for sub-goal g_parent › g_child`, and you approve it like any plan. Then:
+
+- When every step of the sub-goal is merged, the parent's step is done and the parent orchestrator gets the sub-goal's reports, marked as untrusted.
+- A sub-goal's tokens count toward its own budget and every parent goal's. A goal that stops (two failures, or its budget) stops its sub-goals; `/resume` on the parent lets them go on. A sub-goal that stops on its own counts as a failed step for the parent, and the step goes back to the parent orchestrator.
+- A chain goes at most 3 goals deep (`goal_too_deep`), and never back to an orchestrator already in it (`orchestrator_cycle`).
+- With `remote:` set, a sub-goal opens no PR of its own: the goal at the top opens one when it is done.
+- Only you create an orchestrator; an orchestrator can't propose one.
 
 If the project has no watcher, the orchestrator may add one, read only, without asking: its chat says so, and the tasks started from then on are watched (the moons already running, after a restart). An alert on a step's task reaches the orchestrator as rule, severity and task, never the text found, and it decides whether to go on, change the next steps or ask you. A leaked secret still pauses the task, and only you resume it (`moons resume <task>`), even with `--auto-approve`.
 

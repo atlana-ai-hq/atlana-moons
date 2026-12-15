@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -63,65 +65,109 @@ func (a *App) goalsDir() goal.Store {
 	return goal.Store{Dir: filepath.Join(a.Env.Cwd, ".moons", "state")}
 }
 
-// appGoals is the project's orchestrator for the TUI and `moons serve`
-// (US-42): its planner, and the socket its tools reach.
+// appGoals is the project's orchestrators for the TUI and `moons serve`
+// (US-42): one goals runtime each, by name (US-52), and the plans they
+// wait on, in one stream.
 type appGoals struct {
 	a       *App
 	log     *slog.Logger
+	updates chan tui.GoalAsk
+	tasks   *appTasks // set once, before the first turn
+	orchs   map[string]*orchGoals
+	names   []string // orchs' names, sorted
+	def     string   // moons.yaml orchestrator.default, valid or ""
+	why     error    // why there is none, when names is empty
+}
+
+// orchGoals is one orchestrator (US-42): its planner, the socket its tools
+// reach, and its turns.
+type orchGoals struct {
+	g       *appGoals
 	planner *goal.Planner
 	ln      *orchmcp.Listener
-	updates chan tui.GoalAsk
-	tasks   *appTasks   // set once, before the first turn
 	turns   chan string // the orchestrator's turns from moons, in order (US-43)
 	stop    chan struct{}
+	name    string // the orchestrator's moon file, valid
 
 	mu      sync.Mutex
-	name    string     // the orchestrator's moon file, valid
 	running bool       // its moon runs in this session
-	why     error      // why there is none
+	why     error      // why it doesn't
 	orch    *moon.Moon // its moon, once running
 }
 
 // notifyPoll is how often a turn for the orchestrator checks it is free.
 var notifyPoll = 100 * time.Millisecond
 
-// newGoals finds the project's orchestrator in res and opens the socket its
-// tools reach. Its moon still has to start: see tools and started.
+// Codes of choosing an orchestrator (US-52).
+const (
+	CodeUnknownOrchestrator = moonspec.CodeUnknownOrchestrator
+	CodeOrchestratorChoose  = "orchestrator_choose"
+)
+
+// newGoals finds the project's orchestrators in res and opens the socket
+// each one's tools reach. Their moons still have to start: see tools and
+// started.
 func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Queue) *appGoals {
-	g := &appGoals{a: a, log: log, updates: make(chan tui.GoalAsk, 256), turns: make(chan string, 64), stop: make(chan struct{})}
+	g := &appGoals{a: a, log: log, updates: make(chan tui.GoalAsk, 256), orchs: map[string]*orchGoals{}}
 	g.why = errors.New(CodeOrchestratorMissing + ": " + i18n.T("this project has no orchestrator; create one with `moons new` (role orchestrator, on a claude or openai subscription)"))
 	for _, l := range res.Moons {
 		if !l.Moon.RoleEnforced() || l.Moon.EffectiveRole() != moonspec.RoleOrchestrator {
 			continue
 		}
-		if l.Valid {
-			g.name, g.why = l.Moon.Name, nil
-			break
+		if !l.Valid {
+			if len(g.names) == 0 && hasCode(res, l, CodeOrchestratorToolsNeeded) {
+				g.why = errors.New(CodeOrchestratorToolsNeeded + ": " + moonspec.OrchestratorToolsNeeded(l.Moon))
+			}
+			continue
 		}
-		if g.why != nil && hasCode(res, l, CodeOrchestratorToolsNeeded) {
-			g.why = errors.New(CodeOrchestratorToolsNeeded + ": " + moonspec.OrchestratorToolsNeeded(l.Moon))
+		o, err := g.open(l.Moon.Name, queue, res.Settings.Tasks.GoalBudget)
+		if err != nil {
+			log.Warn("orchestrator tools", "moon", l.Moon.Name, "err", err.Error())
+			if len(g.names) == 0 {
+				g.why = errors.New(CodeOrchestratorMissing + ": " + i18n.Sprintf("can't open the orchestrator's tools: %v", err))
+			}
+			continue
 		}
+		g.orchs[o.name] = o
+		g.names = append(g.names, o.name)
 	}
-	if g.name == "" {
-		return g
+	if len(g.names) > 0 {
+		g.why = nil
 	}
-	g.planner = goal.NewPlanner()
-	g.planner.Store, g.planner.Queue, g.planner.Moon = a.goalsDir(), queue, g.name
-	g.planner.Templates, g.planner.Known = g.templates, g.known
-	g.planner.Start, g.planner.Task, g.planner.Notify = g.startTask, g.taskInfo, g.notify
-	g.planner.Exists, g.planner.WriteMoon, g.planner.AddWatcher = g.exists, g.writeMoon, g.addWatcher
-	g.planner.DefaultBudget = res.Settings.Tasks.GoalBudget
-	ln, err := orchmcp.Listen("", g.planner.Handle)
-	if err != nil {
-		log.Warn("orchestrator tools", "err", err.Error())
-		g.why = errors.New(CodeOrchestratorMissing + ": " + i18n.Sprintf("can't open the orchestrator's tools: %v", err))
-		g.name, g.planner = "", nil
-		return g
+	sort.Strings(g.names)
+	if _, ok := g.orchs[res.Settings.Orchestrator.Default]; ok {
+		g.def = res.Settings.Orchestrator.Default
 	}
-	g.ln = ln
-	go g.pump()
-	go g.deliver()
 	return g
+}
+
+// open starts the goals runtime of the orchestrator named name.
+func (g *appGoals) open(name string, queue *approve.Queue, budget int) (*orchGoals, error) {
+	o := &orchGoals{g: g, name: name, turns: make(chan string, 64), stop: make(chan struct{})}
+	o.planner = goal.NewPlanner()
+	o.planner.Store, o.planner.Queue, o.planner.Moon = g.a.goalsDir(), queue, name
+	o.planner.Templates, o.planner.Known = o.templates, o.known
+	o.planner.Start, o.planner.Task, o.planner.Notify = o.startTask, g.taskInfo, o.notify
+	o.planner.Exists, o.planner.WriteMoon, o.planner.AddWatcher = g.exists, g.writeMoon, o.addWatcher
+	o.planner.DefaultBudget, o.planner.Tree = budget, tree{g}
+	ln, err := orchmcp.Listen("", o.planner.Handle)
+	if err != nil {
+		return nil, err
+	}
+	o.ln = ln
+	go o.pump()
+	go o.deliver()
+	return o, nil
+}
+
+// each runs f on every orchestrator, in name order.
+func (g *appGoals) each(f func(*orchGoals)) {
+	if g == nil {
+		return
+	}
+	for _, n := range g.names {
+		f(g.orchs[n])
+	}
 }
 
 // hasCode reports whether res has an issue with code for l's file.
@@ -135,62 +181,72 @@ func hasCode(res *moonspec.Result, l moonspec.Loaded, code string) bool {
 	return false
 }
 
-// tools is what the moon named name gets on each turn: the orchestrator's
-// tools, or nil for any other moon.
+// orch is the orchestrator named name, or nil.
+func (g *appGoals) orch(name string) *orchGoals {
+	if g == nil {
+		return nil
+	}
+	return g.orchs[name]
+}
+
+// tools is what the moon named name gets on each turn: its orchestrator's
+// tools, or nil for a moon that isn't an orchestrator.
 func (g *appGoals) tools(name string) func(string) moon.Tools {
-	if g == nil || g.planner == nil || name != g.name {
+	o := g.orch(name)
+	if o == nil {
 		return nil
 	}
 	return func(input string) moon.Tools {
 		if !strings.HasPrefix(input, "moons: ") { // a turn from moons isn't the user's request
-			g.planner.SetRequest(input)
+			o.planner.SetRequest(input)
 		}
-		return moon.Tools{Servers: orchmcp.Servers(orchCommand(), g.ln.Socket()), Allowed: orchmcp.Allowed(), System: orchmcp.Brief}
+		return moon.Tools{Servers: orchmcp.Servers(orchCommand(), o.ln.Socket()), Allowed: orchmcp.Allowed(), System: orchmcp.Brief}
 	}
 }
 
-// started records that the orchestrator's moon runs, or why it doesn't.
+// started records that an orchestrator's moon runs, or why it doesn't.
 func (g *appGoals) started(name string, m *moon.Moon, err error) {
-	if g == nil || name != g.name {
+	o := g.orch(name)
+	if o == nil {
 		return
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.running, g.orch = err == nil, m
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.running, o.orch = err == nil, m
 	if err != nil {
-		g.why = errors.New(CodeOrchestratorMissing + ": " + i18n.Sprintf("the orchestrator %s isn't running: %v", name, err))
+		o.why = errors.New(CodeOrchestratorMissing + ": " + i18n.Sprintf("the orchestrator %s isn't running: %v", name, err))
 	}
 }
 
-// close ends waiting plans and removes the socket.
+// close ends waiting plans and removes the sockets.
 func (g *appGoals) close() {
-	if g != nil && g.ln != nil {
-		_ = g.ln.Close()
-		close(g.stop)
-	}
+	g.each(func(o *orchGoals) {
+		_ = o.ln.Close()
+		close(o.stop)
+	})
 }
 
 // notify queues a turn for the orchestrator.
-func (g *appGoals) notify(text string) {
+func (o *orchGoals) notify(text string) {
 	select {
-	case g.turns <- text:
+	case o.turns <- text:
 	default:
-		g.log.Warn("orchestrator turn dropped")
+		o.g.log.Warn("orchestrator turn dropped", "moon", o.name)
 	}
 }
 
 // deliver gives the orchestrator its turns from moons, one at a time, each
 // once it is free: a turn of its own, or one waiting for the user, comes
 // first.
-func (g *appGoals) deliver() {
+func (o *orchGoals) deliver() {
 	for {
 		select {
-		case <-g.stop:
+		case <-o.stop:
 			return
-		case text := <-g.turns:
-			for !g.send(text) {
+		case text := <-o.turns:
+			for !o.send(text) {
 				select {
-				case <-g.stop:
+				case <-o.stop:
 					return
 				case <-time.After(notifyPoll):
 				}
@@ -200,12 +256,12 @@ func (g *appGoals) deliver() {
 }
 
 // send tries one turn; false means try again later.
-func (g *appGoals) send(text string) bool {
-	g.mu.Lock()
-	m := g.orch
-	g.mu.Unlock()
+func (o *orchGoals) send(text string) bool {
+	o.mu.Lock()
+	m := o.orch
+	o.mu.Unlock()
 	if m == nil {
-		g.log.Warn("orchestrator turn dropped: it isn't running")
+		o.g.log.Warn("orchestrator turn dropped: it isn't running", "moon", o.name)
 		return true
 	}
 	if s := m.State(); s == moon.Running || s == moon.WaitingApproval {
@@ -216,18 +272,18 @@ func (g *appGoals) send(text string) bool {
 		return false
 	}
 	if err != nil {
-		g.log.Warn("orchestrator turn", "err", err.Error())
+		o.g.log.Warn("orchestrator turn", "moon", o.name, "err", err.Error())
 	}
 	return true
 }
 
 // startTask starts a step's task: an instance of template, whose reports
 // go to the orchestrator's chat.
-func (g *appGoals) startTask(ctx context.Context, goalID, template, prompt string) (string, error) {
-	if g.tasks == nil {
+func (o *orchGoals) startTask(ctx context.Context, goalID, template, prompt string) (string, error) {
+	if o.g.tasks == nil {
 		return "", errors.New(i18n.T("tasks aren't available in this session"))
 	}
-	run, _, err := g.tasks.start(ctx, template, prompt, task.Parent{Kind: "goal", ID: goalID, Chat: g.name})
+	run, _, err := o.g.tasks.start(ctx, template, prompt, task.Parent{Kind: "goal", ID: goalID, Chat: o.name})
 	if err != nil {
 		return "", err
 	}
@@ -247,81 +303,130 @@ func (g *appGoals) taskInfo(id string) (goal.TaskInfo, error) {
 	return info, nil
 }
 
-// onTask passes a step's task update to the planner, with the tokens the
-// task used so far (US-49).
+// goalOrch is the orchestrator of goal id, from its goal.json.
+func (g *appGoals) goalOrch(id string) *orchGoals {
+	if g == nil || id == "" {
+		return nil
+	}
+	gl, err := g.a.goalsDir().Get(id)
+	if err != nil {
+		return nil
+	}
+	return g.orch(gl.Orchestrator)
+}
+
+// onTask passes a step's task update to its goal's orchestrator, with the
+// tokens the task used so far (US-49).
 func (g *appGoals) onTask(t task.Task, why string, rejected bool, tokens int) {
-	if g == nil || g.planner == nil || t.Parent.Kind != "goal" {
+	if t.Parent.Kind != "goal" {
 		return
 	}
-	g.planner.OnTask(t.Parent.ID, goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected, Tokens: tokens})
+	if o := g.goalOrch(t.Parent.ID); o != nil {
+		o.planner.OnTask(t.Parent.ID, goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected, Tokens: tokens})
+	}
 }
 
 // Resume implements tui.Goals.
 func (g *appGoals) Resume(id string, budget int) error {
-	if g.planner == nil {
+	o := g.goalOrch(id)
+	if o == nil {
 		return i18n.Errorf("there is no goal %s", id)
 	}
-	return g.planner.Resume(id, budget)
+	return o.planner.Resume(id, budget)
 }
 
 // SetBudget implements tui.Goals.
-func (g *appGoals) SetBudget(tokens int) error {
-	if g.planner == nil {
+func (g *appGoals) SetBudget(orch string, tokens int) error {
+	o := g.orch(orch)
+	if o == nil {
 		return errors.New(i18n.T("goals aren't available in this session"))
 	}
-	g.planner.SetBudget(tokens)
+	o.planner.SetBudget(tokens)
 	return nil
 }
 
-func (g *appGoals) pump() {
-	for a := range g.planner.Updates() {
+func (o *orchGoals) pump() {
+	for a := range o.planner.Updates() {
 		select {
-		case g.updates <- planAsk(a):
+		case o.g.updates <- planAsk(a):
 		default:
-			g.log.Warn("plan update dropped", "plan", a.ID)
+			o.g.log.Warn("plan update dropped", "plan", a.ID)
 		}
 	}
 }
 
-// Orchestrator implements tui.Goals.
-func (g *appGoals) Orchestrator() (string, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.name == "" || !g.running {
-		return "", g.why
+// Orchestrator implements tui.Goals: to, else the open chat's
+// orchestrator, else orchestrator.default, else the only one; with more
+// than one, choose lists them (US-52).
+func (g *appGoals) Orchestrator(to, open string) (string, []string, error) {
+	to = strings.TrimPrefix(strings.TrimSpace(to), "@")
+	var o *orchGoals
+	switch {
+	case to != "":
+		if o = g.orch(to); o == nil {
+			return "", nil, errors.New(CodeUnknownOrchestrator + ": " + i18n.Sprintf("%s isn't an orchestrator; the orchestrators are: %s", to, g.list()))
+		}
+	case g.orch(open) != nil:
+		o = g.orch(open)
+	case g.def != "":
+		o = g.orch(g.def)
+	case len(g.names) == 1:
+		o = g.orch(g.names[0])
+	case len(g.names) == 0:
+		return "", nil, g.why
+	default:
+		return "", slices.Clone(g.names), nil
 	}
-	return g.name, nil
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.running {
+		if o.why != nil {
+			return "", nil, o.why
+		}
+		return "", nil, errors.New(CodeOrchestratorMissing + ": " + i18n.Sprintf("the orchestrator %s isn't running", o.name))
+	}
+	return o.name, nil, nil
+}
+
+// list is the orchestrators' names for a message.
+func (g *appGoals) list() string {
+	if len(g.names) == 0 {
+		return i18n.T("none")
+	}
+	return strings.Join(g.names, ", ")
 }
 
 // Asks implements tui.Goals.
 func (g *appGoals) Asks() []tui.GoalAsk {
-	if g.planner == nil {
-		return nil
-	}
 	var out []tui.GoalAsk
-	for _, a := range g.planner.Waiting() {
-		out = append(out, planAsk(a))
-	}
+	g.each(func(o *orchGoals) {
+		for _, a := range o.planner.Waiting() {
+			out = append(out, planAsk(a))
+		}
+	})
 	return out
 }
 
 // AskUpdates implements tui.Goals.
 func (g *appGoals) AskUpdates() <-chan tui.GoalAsk { return g.updates }
 
-// Answer implements tui.Goals.
+// Answer implements tui.Goals: the orchestrator waiting on id answers it.
 func (g *appGoals) Answer(ctx context.Context, id, answer, note string, steps []tui.PlanStep) error {
-	if g.planner == nil {
-		return &approve.Error{Code: approve.CodeGone, Message: i18n.T("nothing to approve")}
-	}
 	var gs []goal.Step
 	for _, s := range steps {
 		gs = append(gs, goal.Step{N: s.N, Title: s.Title, Template: s.Template, Prompt: s.Prompt})
 	}
-	return g.planner.Answer(ctx, id, approve.Answer(answer), note, gs)
+	for _, n := range g.names {
+		o := g.orchs[n]
+		if slices.ContainsFunc(o.planner.Waiting(), func(a goal.Ask) bool { return a.ID == id }) {
+			return o.planner.Answer(ctx, id, approve.Answer(answer), note, gs)
+		}
+	}
+	return &approve.Error{Code: approve.CodeGone, Message: i18n.T("nothing to approve")}
 }
 
 func planAsk(a goal.Ask) tui.GoalAsk {
-	out := tui.GoalAsk{ID: a.ID, Kind: a.Kind, Goal: a.Goal, Moon: a.Moon, Changed: a.Changed, Clash: a.Clash, Done: a.Done, Note: a.Note}
+	out := tui.GoalAsk{ID: a.ID, Kind: a.Kind, Goal: a.Goal, Moon: a.Moon, Changed: a.Changed, Clash: a.Clash, Done: a.Done, Note: a.Note, Parent: a.Parent}
 	if p := a.Proposal; p != nil {
 		out.Proposal = &tui.MoonProposal{Name: p.Name, Provider: p.Provider, Purpose: p.Purpose, Tasks: p.Tasks, Access: p.Access, Role: p.Role}
 	}
@@ -332,22 +437,30 @@ func planAsk(a goal.Ask) tui.GoalAsk {
 }
 
 // templates lists the moons a step can use, as their files are now: every
-// valid moon but the orchestrator.
-func (g *appGoals) templates() ([]goal.Template, error) {
-	res, err := moonspec.Load(g.a.roots(""))
+// valid moon but this orchestrator; another one takes a sub-goal.
+func (o *orchGoals) templates() ([]goal.Template, error) {
+	res, err := moonspec.Load(o.g.a.roots(""))
 	if err != nil {
 		return nil, err
 	}
 	var out []goal.Template
 	for _, l := range res.Moons {
-		if !l.Valid || l.Moon.EffectiveRole() == moonspec.RoleOrchestrator {
+		kind := goal.KindWorker
+		if l.Moon.EffectiveRole() == moonspec.RoleOrchestrator {
+			// Another orchestrator takes a step as a sub-goal (US-52).
+			if l.Moon.Name == o.name || o.g.orch(l.Moon.Name) == nil {
+				continue
+			}
+			kind = goal.KindOrchestrator
+		}
+		if !l.Valid {
 			continue
 		}
 		access := l.Moon.Access
 		if access == "" {
 			access = "none"
 		}
-		out = append(out, goal.Template{Name: l.Moon.Name, Role: string(l.Moon.RoleName()), Access: access, Provider: l.Moon.Provider, Purpose: l.Moon.Goals.Purpose})
+		out = append(out, goal.Template{Name: l.Moon.Name, Role: string(l.Moon.RoleName()), Access: access, Provider: l.Moon.Provider, Purpose: l.Moon.Goals.Purpose, Kind: kind})
 	}
 	return out, nil
 }
@@ -355,7 +468,7 @@ func (g *appGoals) templates() ([]goal.Template, error) {
 // onAlert passes an alert about a task of a goal to the planner (US-45),
 // on its own goroutine: the task's run may be holding its lock.
 func (g *appGoals) onAlert(taskID string, a watch.Alert) {
-	if g == nil || g.planner == nil || taskID == "" {
+	if g == nil || len(g.names) == 0 || taskID == "" {
 		return
 	}
 	go func() {
@@ -363,13 +476,16 @@ func (g *appGoals) onAlert(taskID string, a watch.Alert) {
 		if err != nil || t.Parent.Kind != "goal" {
 			return
 		}
-		g.planner.OnAlert(t.Parent.ID, goal.Alert{Task: taskID, Rule: string(a.Rule), Severity: string(a.Severity), Paused: a.Action == watch.Paused})
+		if o := g.goalOrch(t.Parent.ID); o != nil {
+			o.planner.OnAlert(t.Parent.ID, goal.Alert{Task: taskID, Rule: string(a.Rule), Severity: string(a.Severity), Paused: a.Action == watch.Paused})
+		}
 	}()
 }
 
 // addWatcher writes a read-only watcher on the orchestrator's provider,
 // unless the project has a watcher or the name is taken (US-45).
-func (g *appGoals) addWatcher(name string) error {
+func (o *orchGoals) addWatcher(name string) error {
+	g := o.g
 	res, err := moonspec.Load(g.a.roots(""))
 	if err != nil {
 		return err
@@ -382,9 +498,9 @@ func (g *appGoals) addWatcher(name string) error {
 			return goal.ErrExists
 		}
 	}
-	orch, ok := res.Find(g.name)
+	orch, ok := res.Find(o.name)
 	if !ok {
-		return i18n.Errorf("the orchestrator %s has no moon file", g.name)
+		return i18n.Errorf("the orchestrator %s has no moon file", o.name)
 	}
 	cfg, ok := g.a.newMoonConfig(false)
 	if !ok {
@@ -431,8 +547,8 @@ func (g *appGoals) writeMoon(p goal.MoonProposal) (string, error) {
 }
 
 // known says whether a step may use the moon named name.
-func (g *appGoals) known(name string) error {
-	res, err := moonspec.Load(g.a.roots(""))
+func (o *orchGoals) known(name string) error {
+	res, err := moonspec.Load(o.g.a.roots(""))
 	if err != nil {
 		return err
 	}
@@ -442,8 +558,57 @@ func (g *appGoals) known(name string) error {
 		return i18n.Errorf("there is no moon named %s", name)
 	case !l.Valid:
 		return i18n.Errorf("%s has an invalid moon file (run `moons validate`)", name)
-	case l.Moon.EffectiveRole() == moonspec.RoleOrchestrator:
-		return i18n.Errorf("%s is the orchestrator; a step needs another moon", name)
+	case name == o.name:
+		return i18n.Errorf("%s is you; a step needs another moon", name)
+	case l.Moon.EffectiveRole() == moonspec.RoleOrchestrator && o.g.orch(name) == nil:
+		return i18n.Errorf("%s is an orchestrator that isn't running in this session", name)
 	}
 	return nil
+}
+
+// tree is goal.Tree over the project's orchestrators (US-52): each call
+// goes to the orchestrator of the goal it names.
+type tree struct{ g *appGoals }
+
+func (t tree) IsOrchestrator(name string) bool { return t.g.orch(name) != nil }
+
+func (t tree) StartGoal(_ context.Context, parent goal.Goal, step goal.Step) (string, error) {
+	o := t.g.orch(step.Template)
+	if o == nil {
+		return "", i18n.Errorf("%s is an orchestrator that isn't running in this session", step.Template)
+	}
+	child := goal.Goal{ID: goal.NewID(), Orchestrator: o.name, Request: step.Prompt, Status: goal.Proposed,
+		Parent: &goal.Ref{Goal: parent.ID, Step: step.N}}
+	if err := t.g.a.goalsDir().Save(child); err != nil {
+		return "", err
+	}
+	o.planner.Given(child, parent.Orchestrator)
+	return child.ID, nil
+}
+
+func (t tree) ChildOver(child goal.Goal) {
+	if child.Parent == nil {
+		return
+	}
+	if o := t.g.goalOrch(child.Parent.Goal); o != nil {
+		o.planner.OnSubGoal(child)
+	}
+}
+
+func (t tree) Spend(id, task string, tokens int) {
+	if o := t.g.goalOrch(id); o != nil {
+		o.planner.SpendFrom(id, task, tokens)
+	}
+}
+
+func (t tree) Stop(id string) {
+	if o := t.g.goalOrch(id); o != nil {
+		o.planner.StopByParent(id)
+	}
+}
+
+func (t tree) Resume(id string) {
+	if o := t.g.goalOrch(id); o != nil {
+		o.planner.ResumeByParent(id)
+	}
 }

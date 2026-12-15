@@ -65,7 +65,7 @@ func TestLiveGoal(t *testing.T) {
 		}
 	}()
 	g := s.GoalState()
-	name, err := g.Orchestrator()
+	name, _, err := g.Orchestrator("", "")
 	if err != nil {
 		t.Skipf("no orchestrator (is claude installed and logged in?): %v %s", err, out.String())
 	}

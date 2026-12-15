@@ -125,8 +125,8 @@ func (a *App) rolesDistribute(args []string) int {
 	if !ok {
 		return ExitError
 	}
-	if len(orchestrators) != 1 {
-		a.errorf(i18n.Sprintf("a project needs exactly one valid moon with `role: orchestrator` to distribute streams; it has %d", len(orchestrators)))
+	if len(orchestrators) == 0 { // any number since US-52
+		a.errorf(i18n.T("a project needs a valid moon with `role: orchestrator` to distribute streams"))
 		return ExitInvalid
 	}
 	p, err := a.plan()

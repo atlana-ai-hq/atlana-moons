@@ -25,8 +25,8 @@ func (t *appTasks) Distribute(ctx context.Context, dry bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(orchestrators) != 1 {
-		return "", errors.New(i18n.Sprintf("a project needs exactly one valid moon with `role: orchestrator` to distribute streams; it has %d", len(orchestrators)))
+	if len(orchestrators) == 0 { // any number since US-52
+		return "", errors.New(i18n.T("a project needs a valid moon with `role: orchestrator` to distribute streams"))
 	}
 	p, err := a.plan()
 	if err == nil && p == nil {

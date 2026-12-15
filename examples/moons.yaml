@@ -2,6 +2,8 @@ apiVersion: moons/v1
 channels:
   - name: "#frontend"
     purpose: UI work for the app
+orchestrator:
+  default: moon-c-lead   # /goal without --to goes here (US-52)
 defaults:
   group:
     max_turns: 12
