@@ -164,6 +164,10 @@ func (a *App) Run(args []string) int {
 		return a.ls(rest[1:])
 	case "new":
 		return a.newMoon(rest[1:])
+	case "init":
+		return a.initProject(rest[1:])
+	case "doctor":
+		return a.doctor(rest[1:])
 	case "add":
 		return a.add(rest[1:])
 	case "search":
@@ -220,6 +224,9 @@ Commands:
   new [--global]              create a moon with a short wizard
   new <name> --provider p --purpose "…" --task "…" [flags]
                               create a moon without the wizard (flags: moons new -h)
+  init --team <file> [--force] [--dry-run] [--json]
+                              write a whole team from one spec (made for AI agents)
+  doctor [--json]             what is installed, which providers work, and the project's state
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations

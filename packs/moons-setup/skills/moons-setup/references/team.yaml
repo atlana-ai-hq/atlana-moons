@@ -1,0 +1,36 @@
+# A team spec for `moons init --team examples/team.yaml` (US-53).
+# An AI agent writes one like it, then moons init turns it into
+# .moons/moons.yaml and one moon.yaml per moon.
+apiVersion: moons/v1
+kind: team
+orchestrator:
+  default: lead
+channels:
+  - name: "#web"
+    purpose: The website's work
+moons:
+  - name: lead
+    provider: claude
+    role: orchestrator
+    purpose: Plan the work into steps and hand each to the right worker.
+    tasks: [Turn a goal into a plan, Follow the tasks until the goal is done]
+  - name: frontend
+    provider: claude
+    role: worker
+    access: write
+    purpose: Build the pages and components of the website.
+    tasks: [Build pages, Fix UI bugs]
+    channels: ["#web"]
+  - name: content
+    provider: claude
+    role: worker
+    access: write
+    purpose: Write the lessons, exercises and copy.
+    tasks: [Write lessons, Write exercises]
+    channels: ["#web"]
+  - name: qa
+    provider: claude
+    role: watcher
+    access: read
+    purpose: Run the tests and report what fails; never change anything.
+    tasks: [Run the tests, Report failures]

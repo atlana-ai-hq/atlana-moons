@@ -114,6 +114,16 @@ To see a real debate, create two moons on different providers and open a group f
 
 The [getting started guide](docs/getting-started.md) walks through this end to end in about 20 minutes.
 
+### Start from your AI agent
+
+Already chatting with Claude Code, Codex or another agent about what to build? Install the `moons-setup` skill with [atlana](https://github.com/atlana-ai-hq/atlana-station):
+
+```sh
+atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup
+```
+
+The agent checks what is installed (`moons doctor`) and helps you as usual. When there is work to build, it proposes a team, writes it with `moons init` once you agree, and tells you what to run: `moons`, then `/goal …`. It never handles your logins or installs anything. To do the same by hand, write a team spec like [examples/team.yaml](examples/team.yaml) and run `moons init --team team.yaml`.
+
 ## How it works
 
 | Concept | What it is |
@@ -264,6 +274,8 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons logout <provider>` | Stop using a provider |
 | `moons new` | Create a moon with a wizard (`moons new -h` for the flags) |
 | `moons validate [root] [--json]` | Check moon files |
+| `moons init --team <file> [--dry-run] [--force] [--json]` | Write a whole team from one spec ([examples/team.yaml](examples/team.yaml)); all files or none |
+| `moons doctor [--json]` | What is installed, which providers work, and the project's state (`no_git`, `no_moons`, `invalid`, `ready`) |
 | `moons ls [--sources]` | List moons and where they come from |
 | `moons search [words]` | Find shared moons and packs in [Constellations](https://github.com/atlana-ai-hq/constellations) |
 | `moons add <source\|name>` | Install a moon, or a pack into a moon; it names the moon's role and access, and `--role` sets the role |

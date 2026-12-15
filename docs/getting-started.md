@@ -4,6 +4,31 @@
 
 This walkthrough takes about 20 minutes. At the end, two moons on different providers have discussed a real task in a group, and a decision summary sits in their channel, without you copying context between them.
 
+## Start from your AI agent
+
+If you start with an idea and an empty folder, you can let your AI agent set moons up for you. Install the `moons-setup` skill once:
+
+```bash
+atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex and the other agents atlana knows
+```
+
+Then talk to the agent as usual, for example "I want to build a language-learning workbench". When there is work to build, the agent:
+
+1. runs `moons doctor --json` to see what is installed and which providers you can use;
+2. proposes a team (an orchestrator and a few workers) and waits for your yes;
+3. writes it with `moons init --team <spec>`, which checks every moon first and writes all the files or none, starts git if needed, and links your plan folder when there is one;
+4. tells you the next step: open a terminal in the project, run `moons`, then `/goal <what to build>` (or `/distribute` for a linked plan).
+
+The agent never reads your logins and never installs software. To do the same yourself, copy [examples/team.yaml](../examples/team.yaml), edit it, and run:
+
+```bash
+moons init --team team.yaml --dry-run   # list the files, write nothing
+moons init --team team.yaml
+moons doctor
+```
+
+The rest of this guide sets moons up by hand.
+
 ## 1. Connect two providers
 
 moons uses the official CLIs you're already logged in to, or an API key kept in the OS keychain.

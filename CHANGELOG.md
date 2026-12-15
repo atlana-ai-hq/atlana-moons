@@ -4,6 +4,14 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-15
+
+Let your AI agent set up moons for you.
+
+### New
+
+- Let an AI agent set up moons (US-53). `moons init --team <file>` writes a whole team from one spec ([examples/team.yaml](examples/team.yaml), `internal/moonspec/schema/team.schema.json`): it checks every moon the way `moons validate` does and writes all the files or none, refuses an existing moon without `--force` (`moon_exists`) and a provider this machine can't use (`provider_unavailable`), starts git when needed, links a plan folder in `.atlana/plan`, and adds `.moons/state/` to `.gitignore`; `--dry-run` and `--json` are for agents. `moons doctor [--json]` reports the moons version, git and atlana, each provider's state, and the project's state (`no_git`, `no_moons`, `invalid`, `ready`), without account details. The `moons-setup` skill (`packs/moons-setup`, also a release asset) lets Claude Code, Codex and other agents use both: it checks the ecosystem, proposes a team when there is work to build, writes it once you agree, and tells you to open `moons`. See "Start from your AI agent" in the getting-started guide.
+
 ## [0.9.0] - 2026-12-14
 
 Run more than one orchestrator, and let them hand sub-goals to each other.

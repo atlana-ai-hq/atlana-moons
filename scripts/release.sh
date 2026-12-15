@@ -33,4 +33,6 @@ for p in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64; do
 		rm -rf "$name"
 	)
 done
-(cd "$out" && sha256sum moons_*.tar.gz moons_*.zip 2>/dev/null > checksums.txt || shasum -a 256 moons_*.tar.gz moons_*.zip > checksums.txt)
+# The moons-setup pack (US-53): the skill AI agents install to set up moons.
+tar czf "$out/moons-setup_${version}.tar.gz" -C packs moons-setup
+(cd "$out" && sha256sum moons_*.tar.gz moons_*.zip moons-setup_*.tar.gz 2>/dev/null > checksums.txt || shasum -a 256 moons_*.tar.gz moons_*.zip moons-setup_*.tar.gz > checksums.txt)
