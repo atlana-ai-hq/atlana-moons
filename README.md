@@ -251,6 +251,7 @@ A task is a fresh instance of a moon working in its own git worktree, on branch 
 3. Once a step's task is merged, it reads the report and writes the next step from it.
 4. A step rejected or failed twice stops the goal until you `/resume <goal id>`. So does a goal whose tasks used its token budget (`/goal --budget 200k <text>`, or `tasks.goal_budget`): `/resume <goal id> --budget 400k` gives it more.
 5. When no moon fits a step, it can propose a new one, which you create in the `/new` wizard. It can also add a read-only watcher, whose alerts on its tasks it handles. Only you resume a paused task.
+6. A project may have several orchestrators: `/goal --to <name>` picks one (else `orchestrator.default`). An orchestrator can give a step to another one as a sub-goal, which that one plans and you approve.
 
 See [Getting started](docs/getting-started.md) for the details.
 
@@ -295,7 +296,7 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | `/cancel [task]`, `/discard [task]` | Stop a task (its branch stays), or delete a cancelled one |
 | `/resolve [task] [@moon]` | Start a task that resolves a task's merge conflict |
 | `/distribute [--dry-run]` | Start the plan's ready streams as tasks of the free workers |
-| `/goal [--budget <tokens>] <text>` | Give the orchestrator a goal; it proposes a plan |
+| `/goal [--to <orchestrator>] [--budget <tokens>] <text>` | Give an orchestrator a goal; it proposes a plan |
 | `/resume <goal id> [--budget <tokens>]` | Let a stopped goal go on |
 
 ## Keyboard shortcuts

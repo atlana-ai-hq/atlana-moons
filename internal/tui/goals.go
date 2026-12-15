@@ -41,6 +41,7 @@ type GoalAsk struct {
 	Clash    bool          `json:"clash,omitempty"`
 	Done     bool          `json:"done,omitempty"`
 	Note     string        `json:"note,omitempty"`
+	Parent   string        `json:"parent,omitempty"` // a sub-goal's plan: its parent goal (US-52)
 }
 
 // MoonProposal is a moon the orchestrator proposes (US-44).
@@ -74,9 +75,12 @@ const (
 
 // Goals reaches the project's orchestrator.
 type Goals interface {
-	// Orchestrator is the running orchestrator's name, or why there is
-	// none and how to fix it.
-	Orchestrator() (string, error)
+	// Orchestrator picks the running orchestrator a goal goes to (US-52):
+	// to when given, else open (the chat's moon) when it is one, else the
+	// default, else the only one. With several and none of those, choose
+	// lists them for the user to pick. err says why there is none and how
+	// to fix it.
+	Orchestrator(to, open string) (name string, choose []string, err error)
 	// Asks are the plans and delegations waiting now.
 	Asks() []GoalAsk
 	// AskUpdates tell each ask that starts or stops waiting, and each
@@ -88,9 +92,9 @@ type Goals interface {
 	// Resume lets a stopped goal go on (US-43); a budget above 0 replaces
 	// its token budget (US-49).
 	Resume(id string, budget int) error
-	// SetBudget is /goal --budget: the token budget of the next goal
+	// SetBudget is /goal --budget: the token budget of orch's next goal
 	// approved; 0 means the project's default (US-49).
-	SetBudget(tokens int) error
+	SetBudget(orch string, tokens int) error
 }
 
 // WithGoals turns on /goal and plan approvals.
@@ -112,12 +116,16 @@ type planDoneMsg struct {
 }
 
 func init() {
-	commandInfos["goal"] = commandInfo{"give the orchestrator a goal; it proposes a plan", []ArgSpec{{"text", ArgText, false}}}
-	registerCommand("goal", "/goal [--budget <tokens>] <text>", func(m *Model, args []string) error {
+	commandInfos["goal"] = commandInfo{"give an orchestrator a goal; it proposes a plan", []ArgSpec{{"text", ArgText, false}}}
+	registerCommand("goal", "/goal [--to <orchestrator>] [--budget <tokens>] <text>", func(m *Model, args []string) error {
 		if m.goals == nil {
 			return i18n.New("goals aren't available in this session")
 		}
 		budget, args, err := budgetFlag(args)
+		if err != nil {
+			return err
+		}
+		to, args, err := toFlag(args)
 		if err != nil {
 			return err
 		}
@@ -127,14 +135,37 @@ func init() {
 		}
 		from, g := m.currentName(), m.goals
 		m.after = append(m.after, func() tea.Msg { // attached: a call to the server
-			if err := g.SetBudget(budget); err != nil {
+			name, choose, err := g.Orchestrator(to, from)
+			if err != nil || len(choose) > 0 {
+				return goalMsg{from: from, text: text, budget: budget, choose: choose, err: err}
+			}
+			if err := g.SetBudget(name, budget); err != nil {
 				return goalMsg{from: from, err: err}
 			}
-			name, err := g.Orchestrator()
-			return goalMsg{from: from, moon: name, text: text, err: err}
+			return goalMsg{from: from, moon: name, text: text}
 		})
 		return nil
 	})
+}
+
+// toFlag takes --to <orchestrator> (or --to=<orchestrator>) out of args
+// (US-52): "" when there is none.
+func toFlag(args []string) (string, []string, error) {
+	for i, a := range args {
+		v, val, eq := strings.Cut(a, "=")
+		if v != "--to" {
+			continue
+		}
+		end := i + 1
+		if !eq {
+			if end >= len(args) {
+				return "", nil, i18n.New("--to needs an orchestrator's name, like --to backend-lead")
+			}
+			val, end = args[end], end+1
+		}
+		return strings.TrimPrefix(val, "@"), append(slices.Clone(args[:i]), args[end:]...), nil
+	}
+	return "", args, nil
 }
 
 // budgetFlag takes --budget <tokens> (or --budget=<tokens>) out of args
@@ -162,18 +193,24 @@ func budgetFlag(args []string) (int, []string, error) {
 	return 0, args, nil
 }
 
-// goalMsg carries /goal's orchestrator back into Update.
+// goalMsg carries /goal's orchestrator back into Update; choose, the
+// orchestrators to pick from (US-52).
 type goalMsg struct {
 	from, moon, text string
+	budget           int
+	choose           []string
 	err              error
 }
 
-// onGoal sends the goal to the orchestrator and opens its chat.
+// onGoal sends the goal to the orchestrator and opens its chat, or asks
+// which orchestrator to give it to.
 func (m *Model) onGoal(msg goalMsg) tea.Cmd {
 	mo := m.byName(msg.moon)
 	switch {
 	case msg.err != nil:
 		m.note(msg.from, roleError, msg.err.Error())
+	case len(msg.choose) > 0:
+		m.pickOrchestrator(msg)
 	case mo == nil:
 		m.note(msg.from, roleError, i18n.Sprintf("orchestrator_missing: %s isn't running in this session", msg.moon))
 	default:
@@ -184,6 +221,22 @@ func (m *Model) onGoal(msg goalMsg) tea.Cmd {
 	}
 	m.refresh()
 	return nil
+}
+
+// pickOrchestrator asks which orchestrator gets the goal, then runs /goal
+// again with --to (US-52).
+func (m *Model) pickOrchestrator(msg goalMsg) {
+	rest := []string{msg.text}
+	if msg.budget > 0 {
+		rest = append([]string{"--budget", strconv.Itoa(msg.budget)}, rest...)
+	}
+	p := &argPrompt{cmd: "goal", specs: []ArgSpec{{"orchestrator", ArgMoon, false}}, values: make([][]string, 1), rest: rest, flag: "--to", at: -1}
+	m.nextQuestion(p)
+	p.options = nil
+	for _, n := range msg.choose {
+		p.options = append(p.options, "@"+n)
+	}
+	m.pal.asking = p
 }
 
 // loadPlans shows the plans waiting already (on the server an attached TUI
@@ -328,7 +381,11 @@ func delegateText(a GoalAsk) string {
 // planText is a plan as the orchestrator's chat shows it.
 func planText(a GoalAsk) string {
 	var b strings.Builder
-	b.WriteString(i18n.Sprintf("%s proposes a plan of %d steps:", a.Moon, len(a.Steps)))
+	if a.Parent != "" {
+		b.WriteString(i18n.Sprintf("%s proposes a plan of %d steps for sub-goal %s › %s:", a.Moon, len(a.Steps), a.Parent, a.Goal))
+	} else {
+		b.WriteString(i18n.Sprintf("%s proposes a plan of %d steps:", a.Moon, len(a.Steps)))
+	}
 	for _, s := range a.Steps {
 		fmt.Fprintf(&b, "\n%d. %s · @%s", s.N, s.Title, s.Template)
 		if p := oneLine(s.Prompt, 160); p != "" {

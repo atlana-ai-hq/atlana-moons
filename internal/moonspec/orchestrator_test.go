@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// US-42: one orchestrator per project, on a provider whose model calls tools.
+// US-52: a project may have several orchestrators, global and project ones.
 func TestOrchestrators(t *testing.T) {
 	dir, global := t.TempDir(), t.TempDir()
 	write(t, dir, map[string]string{
@@ -15,22 +15,53 @@ func TestOrchestrators(t *testing.T) {
 	})
 	write(t, global, map[string]string{"moons/c/moon.yaml": moon("moon-c", "role: orchestrator\n")})
 	res := load(t, Root{global, SourceGlobal}, Root{dir, SourceProject})
-	valid := map[string]bool{}
-	for _, l := range res.Moons {
-		valid[l.Moon.Name] = l.Valid
+	if !res.OK() {
+		t.Fatalf("issues %+v", res.Issues)
 	}
-	if !valid["moon-a"] || valid["moon-b"] || valid["moon-c"] || !valid["moon-w"] {
-		t.Fatalf("valid %v", valid)
+	if got := strings.Join(res.Orchestrators(), ","); got != "moon-a,moon-b,moon-c" {
+		t.Errorf("orchestrators %s", got)
 	}
-	var codes []string
-	for _, is := range res.Issues {
-		codes = append(codes, is.Code)
-		if !strings.Contains(is.Message, "moon-a is it") {
-			t.Errorf("message %q", is.Message)
-		}
-	}
-	if len(codes) != 2 || codes[0] != CodeOrchestratorExists || codes[1] != CodeOrchestratorExists {
-		t.Errorf("issues %+v", res.Issues)
+}
+
+// orchestrator.default must name a valid orchestrator; a project's
+// replaces a global one (US-52).
+func TestOrchestratorDefault(t *testing.T) {
+	for _, c := range []struct {
+		name, global, project, want, code string
+	}{
+		{"none", "", "", "", ""},
+		{"good", "", "moon-b", "moon-b", ""},
+		{"project over global", "moon-a", "moon-b", "moon-b", ""},
+		{"global only", "moon-a", "", "moon-a", ""},
+		{"a worker", "", "moon-w", "", CodeUnknownOrchestrator},
+		{"missing", "", "moon-x", "", CodeUnknownOrchestrator},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, global := t.TempDir(), t.TempDir()
+			files := map[string]string{
+				"moons/a/moon.yaml": moon("moon-a", "role: orchestrator\n"),
+				"moons/b/moon.yaml": moon("moon-b", "role: orchestrator\n"),
+				"moons/w/moon.yaml": moon("moon-w", "role: worker\n"),
+			}
+			if c.project != "" {
+				files["moons.yaml"] = "orchestrator:\n  default: " + c.project + "\n"
+			}
+			write(t, dir, files)
+			if c.global != "" {
+				write(t, global, map[string]string{"moons.yaml": "orchestrator:\n  default: " + c.global + "\n"})
+			}
+			res := load(t, Root{global, SourceGlobal}, Root{dir, SourceProject})
+			if res.Settings.Orchestrator.Default != c.want {
+				t.Errorf("default %q, want %q", res.Settings.Orchestrator.Default, c.want)
+			}
+			var codes []string
+			for _, is := range res.Issues {
+				codes = append(codes, is.Code)
+			}
+			if got := strings.Join(codes, ","); got != c.code {
+				t.Errorf("issues %+v", res.Issues)
+			}
+		})
 	}
 }
 
@@ -75,7 +106,7 @@ func TestOrchestratorNeedsTools(t *testing.T) {
 	}
 }
 
-// A chat-only orchestrator doesn't count: the next one by name is kept.
+// A chat-only orchestrator is refused; the others are kept.
 func TestOrchestratorChatOnlyDoesntCount(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, map[string]string{

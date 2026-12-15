@@ -460,10 +460,10 @@ func (r *Remote) onPlan(a tui.GoalAsk) {
 
 type remoteGoals struct{ r *Remote }
 
-func (g remoteGoals) Orchestrator() (string, error) {
+func (g remoteGoals) Orchestrator(to, open string) (string, []string, error) {
 	var o Orchestrator
-	err := g.r.call(ReqOrchestrator, struct{}{}, &o)
-	return o.Name, err
+	err := g.r.call(ReqOrchestrator, OrchestratorReq{To: to, Open: open}, &o)
+	return o.Name, o.Choose, err
 }
 
 func (g remoteGoals) Asks() []tui.GoalAsk {
@@ -478,8 +478,8 @@ func (g remoteGoals) Resume(id string, budget int) error {
 	return g.r.call(ReqGoalResume, GoalResumeReq{ID: id, Budget: budget}, nil)
 }
 
-func (g remoteGoals) SetBudget(tokens int) error {
-	return g.r.call(ReqGoalBudget, GoalBudgetReq{Tokens: tokens}, nil)
+func (g remoteGoals) SetBudget(orch string, tokens int) error {
+	return g.r.call(ReqGoalBudget, GoalBudgetReq{Moon: orch, Tokens: tokens}, nil)
 }
 
 func (g remoteGoals) Answer(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {

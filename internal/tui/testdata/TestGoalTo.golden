@@ -1,0 +1,24 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││                                                    │
+│○ moon-dev              ││                                                    │
+│  claude                ││                                                    │
+│○ moon-lead             ││                                                    │
+│  claude                ││                                                    │
+│                        ││                                                    │
+│←/→ switch              ││                                                    │
+│ctrl+c quit             ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││                                                    │
+│                        ││/goal · orchestrator                                │
+│                        ││›   @moon-front                                     │
+│                        ││    @moon-lead                                      │
+│                        ││↑/↓ choose · Enter confirm · Esc cancel             │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ moon-dev · claude · idle · tokens 120 in / 34 out                              

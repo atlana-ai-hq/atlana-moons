@@ -15,8 +15,11 @@ import (
 // v2 (US-39) adds tasks; v3 (US-40) approving and rejecting them; v4
 // (US-42) the orchestrator's plans; v5 (US-43) its delegations and goal
 // resume; v6 (US-44) proposed moons; v7 (US-47) distributing a plan's
-// streams as tasks; v8 (US-49, US-50) goal budgets and /resolve.
-const Version = 10
+// streams as tasks; v8 (US-49, US-50) goal budgets and /resolve; v9
+// (US-33) remote workers; v10 (US-35) /remote; v11 (US-52) more than one
+// orchestrator: ReqOrchestrator takes to and open and may answer choose,
+// and goal_budget names its orchestrator.
+const Version = 11
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
 type Envelope struct {
