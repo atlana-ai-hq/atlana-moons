@@ -22,6 +22,8 @@ type fakeGoals struct {
 	steps   []PlanStep
 	resumed []string
 	budgets []int // SetBudget's, then Resume's
+	choose  []string
+	asked   [][2]string // Orchestrator's to and open
 }
 
 func (g *fakeGoals) Resume(id string, budget int) error {
@@ -30,13 +32,19 @@ func (g *fakeGoals) Resume(id string, budget int) error {
 	return nil
 }
 
-func (g *fakeGoals) SetBudget(tokens int) error {
+func (g *fakeGoals) SetBudget(_ string, tokens int) error {
 	g.budgets = append(g.budgets, tokens)
 	return nil
 }
 
-func (g *fakeGoals) Orchestrator() (string, error) { return g.name, g.err }
-func (g *fakeGoals) Asks() []GoalAsk               { return g.plans }
+func (g *fakeGoals) Orchestrator(to, open string) (string, []string, error) {
+	g.asked = append(g.asked, [2]string{to, open})
+	if to != "" {
+		return to, nil, g.err
+	}
+	return g.name, g.choose, g.err
+}
+func (g *fakeGoals) Asks() []GoalAsk { return g.plans }
 func (g *fakeGoals) AskUpdates() <-chan GoalAsk {
 	if g.updates == nil {
 		g.updates = make(chan GoalAsk, 16)
@@ -382,5 +390,35 @@ func TestProposedMoonAttached(t *testing.T) {
 	run("/approve")
 	if strings.Join(g.answers, ",") != "yes ap_3" || !strings.Contains(entriesText(m.chats["moon-lead"]), "moon moon-docs created; moon-lead goes on") {
 		t.Fatalf("answers %v", g.answers)
+	}
+}
+
+// US-52: /goal --to names the orchestrator; with several and no default,
+// /goal asks which one, and runs again with --to.
+func TestGoalTo(t *testing.T) {
+	g := &fakeGoals{}
+	m, lead, run := goalsModel(g, nil)
+	run("/goal --to @moon-lead --budget 200k add a login page")
+	if len(lead.sent) != 1 || lead.sent[0] != "add a login page" || g.asked[0] != [2]string{"moon-lead", "moon-dev"} || g.budgets[0] != 200000 {
+		t.Fatalf("sent %v asked %v budgets %v", lead.sent, g.asked, g.budgets)
+	}
+	run("/goal add it --to")
+	if got := entriesText(m.chats["moon-lead"]); !strings.Contains(got, "--to needs an orchestrator's name") {
+		t.Errorf("chat %q", got)
+	}
+
+	g.choose = []string{"moon-front", "moon-lead"}
+	m.SelectMoon("moon-dev")
+	run("/goal --budget 300k add a signup page")
+	if m.pal.asking == nil || strings.Join(m.pal.asking.options, ",") != "@moon-front,@moon-lead" {
+		t.Fatalf("no picker: %+v", m.pal.asking)
+	}
+	golden.RequireEqual(t, frame(m))
+	_, cmd := m.Update(press("down"))
+	runAfter(m, cmd)
+	_, cmd = m.Update(press("enter"))
+	runAfter(m, cmd)
+	if len(lead.sent) != 2 || lead.sent[1] != "add a signup page" || g.budgets[len(g.budgets)-1] != 300000 {
+		t.Errorf("sent %v budgets %v", lead.sent, g.budgets)
 	}
 }

@@ -259,9 +259,18 @@ type Distributed struct {
 // Goals (US-42): a plan that starts or stops waiting travels as a
 // tui.GoalAsk (TypeGoalAsk).
 
-// Orchestrator is what ReqOrchestrator returns.
+// OrchestratorReq picks the orchestrator a goal goes to (US-52): to, else
+// open (the chat's moon), else the default, else the only one.
+type OrchestratorReq struct {
+	To   string `json:"to,omitempty"`
+	Open string `json:"open,omitempty"`
+}
+
+// Orchestrator is what ReqOrchestrator returns; Choose lists the
+// orchestrators when the user has to pick one (US-52).
 type Orchestrator struct {
-	Name string `json:"name"`
+	Choose []string `json:"choose,omitempty"`
+	Name   string   `json:"name"`
 }
 
 // GoalAnswerReq answers a plan (ReqGoalAnswer).
@@ -287,7 +296,8 @@ type GoalResumeReq struct {
 
 // GoalBudgetReq is /goal --budget: the next goal's token budget (US-49).
 type GoalBudgetReq struct {
-	Tokens int `json:"tokens"`
+	Moon   string `json:"moon"` // the orchestrator (US-52)
+	Tokens int    `json:"tokens"`
 }
 
 // taskInfo describes the task t.

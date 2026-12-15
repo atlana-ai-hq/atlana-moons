@@ -289,6 +289,9 @@ type Settings struct {
 	Defaults   Defaults  `yaml:"defaults" json:"defaults,omitempty"`
 	Groups     Groups    `yaml:"groups" json:"groups,omitempty"`
 	Tasks      Tasks     `yaml:"tasks" json:"tasks,omitempty"`
+	// Orchestrator picks the orchestrator a /goal without --to goes to
+	// (US-52); a project root's value replaces a global one.
+	Orchestrator OrchestratorSettings `yaml:"orchestrator" json:"orchestrator,omitempty"`
 	// Roles are custom role types by name (US-34); a project root overrides
 	// a global one of the same name.
 	Roles map[string]CustomRole `yaml:"roles" json:"roles,omitempty"`
@@ -420,6 +423,12 @@ type Tasks struct {
 	// GoalBudget is a goal's token budget when /goal gives none; 0 means
 	// none.
 	GoalBudget int `yaml:"goal_budget" json:"goal_budget,omitempty"`
+}
+
+// OrchestratorSettings is moons.yaml `orchestrator:` (US-52).
+type OrchestratorSettings struct {
+	// Default is the orchestrator a /goal without --to goes to.
+	Default string `yaml:"default" json:"default,omitempty"`
 }
 
 // Channel is a long-lived room declared in moons.yaml.
@@ -592,37 +601,48 @@ func Load(roots []Root) (*Result, error) {
 	return res, nil
 }
 
-// Orchestrator issue codes (US-42).
+// Orchestrator issue codes (US-42, US-52).
 const (
-	CodeOrchestratorExists      = "orchestrator_exists"
 	CodeOrchestratorToolsNeeded = "orchestrator_tools_needed"
+	CodeUnknownOrchestrator     = "unknown_orchestrator"
 )
 
-// checkOrchestrators keeps at most one orchestrator, on a provider whose
-// model can call tools (US-42): the orchestrator works through its MCP
-// tools. The others are made invalid, so the app skips them. Moons must be
-// sorted by name: the first valid one wins.
+// checkOrchestrators keeps orchestrators on a provider whose model can
+// call tools (US-42): an orchestrator works through its MCP tools. The
+// others are made invalid, so the app skips them. A project may have more
+// than one (US-52); orchestrator.default must name a valid one.
 func checkOrchestrators(res *Result) {
-	first := ""
 	for i := range res.Moons {
 		l := &res.Moons[i]
 		if !l.Valid || !l.Moon.RoleEnforced() || l.Moon.EffectiveRole() != RoleOrchestrator {
 			continue
 		}
-		file := filepath.Join(l.Dir, "moon.yaml")
-		switch {
-		case !provider.PassesTools(l.Moon.Provider, provider.Mode(l.Moon.Auth)):
+		if !provider.PassesTools(l.Moon.Provider, provider.Mode(l.Moon.Auth)) {
 			l.Valid = false
-			res.Issues = append(res.Issues, Issue{File: file, Field: "provider", Code: CodeOrchestratorToolsNeeded,
+			res.Issues = append(res.Issues, Issue{File: filepath.Join(l.Dir, "moon.yaml"), Field: "provider", Code: CodeOrchestratorToolsNeeded,
 				Message: OrchestratorToolsNeeded(l.Moon)})
-		case first != "":
-			l.Valid = false
-			res.Issues = append(res.Issues, Issue{File: file, Field: "role", Code: CodeOrchestratorExists,
-				Message: i18n.Sprintf("a project has one orchestrator, and %s is it; make this moon a worker or remove it", first)})
-		default:
-			first = l.Moon.Name
 		}
 	}
+	def := res.Settings.Orchestrator.Default
+	if def == "" {
+		return
+	}
+	if l, ok := res.Find(def); !ok || !l.Valid || !l.Moon.RoleEnforced() || l.Moon.EffectiveRole() != RoleOrchestrator {
+		res.Issues = append(res.Issues, Issue{File: "moons.yaml", Field: "orchestrator.default", Code: CodeUnknownOrchestrator,
+			Message: i18n.Sprintf("orchestrator.default is %s, which isn't a valid orchestrator", def)})
+		res.Settings.Orchestrator.Default = ""
+	}
+}
+
+// Orchestrators are the valid orchestrators' names, sorted (US-52).
+func (r *Result) Orchestrators() []string {
+	var out []string
+	for _, l := range r.Moons {
+		if l.Valid && l.Moon.RoleEnforced() && l.Moon.EffectiveRole() == RoleOrchestrator {
+			out = append(out, l.Moon.Name)
+		}
+	}
+	return out
 }
 
 // OrchestratorToolsNeeded says why m can't be the orchestrator: its
@@ -735,6 +755,9 @@ func loadSettings(dir string, source Source, res *Result) {
 	}
 	if s.Tasks.MaxRunning != 0 {
 		res.Settings.Tasks.MaxRunning = s.Tasks.MaxRunning
+	}
+	if s.Orchestrator.Default != "" {
+		res.Settings.Orchestrator.Default = s.Orchestrator.Default
 	}
 	if s.Tasks.GoalBudget != 0 {
 		res.Settings.Tasks.GoalBudget = s.Tasks.GoalBudget
