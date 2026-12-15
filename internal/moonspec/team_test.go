@@ -65,3 +65,12 @@ func TestLoadTeamRefusals(t *testing.T) {
 		})
 	}
 }
+
+// The skill's reference spec is the example, and loads.
+func TestSkillReferenceTeam(t *testing.T) {
+	ref, _ := os.ReadFile(filepath.Join("..", "..", "packs", "moons-setup", "skills", "moons-setup", "references", "team.yaml"))
+	ex, _ := os.ReadFile(filepath.Join("..", "..", "examples", "team.yaml"))
+	if len(ref) == 0 || string(ref) != string(ex) {
+		t.Fatal("packs/moons-setup/…/references/team.yaml must match examples/team.yaml")
+	}
+}

@@ -56,6 +56,8 @@ jobs:
         run: go test -race -cover ./...
       - name: moons validate examples
         run: go run ./cmd/moons validate examples
+      - name: moons-setup skill commands
+        run: scripts/check-setup-skill.sh
 
   # macOS runners are scarce, so macOS runs only where it guards a release:
   # pull requests into main, pushes to main, a daily run on develop, and by
