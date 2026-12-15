@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -138,13 +139,18 @@ func pipes() (*task.Pipe, io.Reader, io.WriteCloser) {
 
 // realWorker dials the real task-run, with a fake model.
 func realWorker(t *testing.T, d *fakeDriver, dials *[]string) task.Dialer {
+	tmp := t.TempDir()
+	var wg sync.WaitGroup
+	t.Cleanup(wg.Wait) // runs before tmp is removed: task-run cleans up first
 	return func(_ context.Context, host string) (*task.Pipe, error) {
 		*dials = append(*dials, host)
 		p, in, out := pipes()
+		wg.Add(1)
 		go func() {
+			defer wg.Done()
 			defer out.Close()
 			_ = taskrun.Serve(context.Background(), in, out, taskrun.Config{
-				Run: gitRun, LookPath: exec.LookPath, TempDir: t.TempDir(),
+				Run: gitRun, LookPath: exec.LookPath, TempDir: tmp,
 				Template: func(_, name string) (task.Template, error) {
 					return task.Template{Spec: spec(name), Build: func(_ string, cfg moon.Config) (moon.Config, error) {
 						cfg.Driver = d
