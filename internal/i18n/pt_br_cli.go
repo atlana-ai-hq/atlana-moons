@@ -40,6 +40,9 @@ Commands:
   new [--global]              create a moon with a short wizard
   new <name> --provider p --purpose "…" --task "…" [flags]
                               create a moon without the wizard (flags: moons new -h)
+  init --team <file> [--force] [--dry-run] [--json]
+                              write a whole team from one spec (made for AI agents)
+  doctor [--json]             what is installed, which providers work, and the project's state
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations
@@ -92,6 +95,9 @@ Comandos:
   new [--global]              cria um moon com um assistente curto
   new <nome> --provider p --purpose "…" --task "…" [flags]
                               cria um moon sem o assistente (flags: moons new -h)
+  init --team <arquivo> [--force] [--dry-run] [--json]
+                              escreve um time inteiro a partir de uma spec (feito para agentes de IA)
+  doctor [--json]             o que está instalado, quais provedores funcionam e o estado do projeto
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               instala moons, ou um pack num moon, de github:owner/repo//path@ref
                               ou pelo nome, do Constellations

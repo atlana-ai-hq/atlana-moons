@@ -12,3 +12,8 @@ var Moon []byte
 //
 //go:embed moons.schema.json
 var Moons []byte
+
+// Team is team.schema.json, the spec `moons init --team` reads (US-53).
+//
+//go:embed team.schema.json
+var Team []byte

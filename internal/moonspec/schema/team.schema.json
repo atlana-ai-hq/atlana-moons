@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "team.schema.json",
+  "title": "team spec for moons init (moons/v1)",
+  "description": "One file that describes a whole team (US-53): moons init turns it into moons.yaml and one moon.yaml per moon.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "moons"],
+  "properties": {
+    "apiVersion": {"const": "moons/v1"},
+    "kind": {"const": "team"},
+    "plan": {"type": "string", "minLength": 1, "description": "The Atlana plan folder, written to .atlana/plan."},
+    "orchestrator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"default": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"}}
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^#[a-z0-9][a-z0-9-]*$"},
+          "purpose": {"type": "string"}
+        }
+      }
+    },
+    "moons": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "provider", "purpose", "tasks"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"},
+          "provider": {"enum": ["claude", "grok", "opencode", "openai", "gemini", "openrouter", "local"]},
+          "auth": {"enum": ["subscription", "api_key"]},
+          "endpoint": {"type": "string"},
+          "model": {"type": "string"},
+          "role": {"enum": ["worker", "orchestrator", "watcher"]},
+          "access": {"enum": ["read", "ask", "write"]},
+          "purpose": {"type": "string", "minLength": 1},
+          "tasks": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "channels": {"type": "array", "items": {"type": "string"}},
+          "budget": {"type": "integer", "minimum": 0},
+          "max_tokens": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}
