@@ -41,6 +41,7 @@ type GoalAsk struct {
 	Clash    bool          `json:"clash,omitempty"`
 	Done     bool          `json:"done,omitempty"`
 	Note     string        `json:"note,omitempty"`
+	Parent   string        `json:"parent,omitempty"` // a sub-goal's plan: its parent goal (US-52)
 }
 
 // MoonProposal is a moon the orchestrator proposes (US-44).
@@ -380,7 +381,11 @@ func delegateText(a GoalAsk) string {
 // planText is a plan as the orchestrator's chat shows it.
 func planText(a GoalAsk) string {
 	var b strings.Builder
-	b.WriteString(i18n.Sprintf("%s proposes a plan of %d steps:", a.Moon, len(a.Steps)))
+	if a.Parent != "" {
+		b.WriteString(i18n.Sprintf("%s proposes a plan of %d steps for sub-goal %s › %s:", a.Moon, len(a.Steps), a.Parent, a.Goal))
+	} else {
+		b.WriteString(i18n.Sprintf("%s proposes a plan of %d steps:", a.Moon, len(a.Steps)))
+	}
 	for _, s := range a.Steps {
 		fmt.Fprintf(&b, "\n%d. %s · @%s", s.N, s.Title, s.Template)
 		if p := oneLine(s.Prompt, 160); p != "" {

@@ -194,8 +194,12 @@ func TestExamplesAreValid(t *testing.T) {
 		t.Errorf("examples/: %v", res.Issues)
 	}
 	// One moon per role, one that leaves the role out, and a custom reviewer
-	// (US-34) on a watcher base.
-	want := map[string]Role{"moon-a-ui": RoleWorker, "moon-b-dev": RoleWorker, "moon-c-lead": RoleOrchestrator, "moon-d-watch": RoleWatcher, "moon-e-review": RoleWatcher}
+	// (US-34) on a watcher base; a second orchestrator, the default being
+	// moon-c-lead (US-52).
+	want := map[string]Role{"moon-a-ui": RoleWorker, "moon-b-dev": RoleWorker, "moon-c-lead": RoleOrchestrator, "moon-d-watch": RoleWatcher, "moon-e-review": RoleWatcher, "moon-f-front": RoleOrchestrator}
+	if res.Settings.Orchestrator.Default != "moon-c-lead" {
+		t.Errorf("default orchestrator %q", res.Settings.Orchestrator.Default)
+	}
 	if len(res.Moons) != len(want) {
 		t.Errorf("examples/ has %d moons, want %d", len(res.Moons), len(want))
 	}

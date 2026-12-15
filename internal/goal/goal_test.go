@@ -144,7 +144,7 @@ func result(t *testing.T, ch <-chan orchmcp.Result) (Plan, orchmcp.Result) {
 func TestListTemplates(t *testing.T) {
 	r := newRig(t)
 	res := r.p.Handle(context.Background(), orchmcp.Request{Tool: orchmcp.ToolListTemplates, Input: json.RawMessage(`{}`)})
-	want := `[{"name":"moon-dev","role":"worker","access":"write","provider":"claude","purpose":"writes code"}]`
+	want := `[{"name":"moon-dev","role":"worker","access":"write","provider":"claude","purpose":"writes code","kind":""}]`
 	if res.IsError || res.Text != want {
 		t.Errorf("%+v", res)
 	}

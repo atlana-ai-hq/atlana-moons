@@ -315,7 +315,7 @@ Sem um `moons serve` rodando, esses comandos saem com uma mensagem. Use então o
 
 ### Dê uma meta ao orquestrador
 
-Um orquestrador divide uma meta em tarefas para você. Crie um com `moons new` e escolha o papel orchestrator. Um projeto tem um orquestrador, numa assinatura claude ou openai (ou num modelo local): ele trabalha com ferramentas, e um provedor que não chama ferramentas é recusado, assim como um segundo orquestrador.
+Um orquestrador divide uma meta em tarefas para você. Crie um com `moons new` e escolha o papel orchestrator. Ele roda numa assinatura claude ou openai (ou num modelo local): trabalha com ferramentas, e um provedor que não chama ferramentas é recusado. Um projeto pode ter vários orquestradores, por exemplo um por área (veja [Vários orquestradores](#vários-orquestradores)).
 
 ```
 /goal Adicione uma página de login; a especificação está em docs/login.md
@@ -339,6 +339,31 @@ Com o plano aprovado, o orquestrador delega um passo de cada vez:
 - Quando todos os passos tiverem merge, a meta está concluída e o orquestrador avisa.
 
 Quando nenhum moon serve para um passo, o orquestrador pode propor um novo, worker ou watcher: nome, provedor, propósito, tarefas e acesso aparecem no chat dele. `/approve` abre o assistente do `/new` na revisão, já preenchido, e o Enter escreve `.moons/moons/<nome>/moon.yaml`; `/edit` abre no primeiro passo; `/reject <texto>`, ou sair do assistente, recusa. Um nome já usado abre o assistente no nome. Só você cria um orquestrador. No `moons attach`, `/approve` escreve o moon como proposto, no servidor.
+
+### Vários orquestradores
+
+Um projeto pode ter mais de um orquestrador, por exemplo `backend-lead` e `frontend-lead`. Cada um roda as próprias metas: as tarefas de uma meta, seus relatórios e os alertas do watcher sobre elas chegam só ao orquestrador dela. `/goal` dá a meta:
+
+1. ao orquestrador que `--to` nomeia: `/goal --to frontend-lead Adicione uma página de configurações`;
+2. senão, ao orquestrador cujo chat está aberto;
+3. senão, a `orchestrator.default` do `moons.yaml`;
+4. senão, ao único. Com vários e nenhum desses, o `/goal` pede que você escolha.
+
+```yaml
+# .moons/moons.yaml
+orchestrator:
+  default: product-lead
+```
+
+`moons validate` recusa um default que não seja um orquestrador válido (`unknown_orchestrator`). Planos e aprovações dizem de qual orquestrador são, e `moons tasks` mostra a meta de uma tarefa como `meta g_… (frontend-lead)`.
+
+**Submetas.** Um orquestrador pode dar um passo do plano a outro orquestrador: `list_templates` lista os outros orquestradores com `kind: orchestrator`. Delegar esse passo (depois do seu `/approve`, como sempre) faz dele uma submeta do outro orquestrador, que a planeja: o plano aparece como `… para a submeta g_mãe › g_filha`, e você o aprova como qualquer plano. Depois:
+
+- Quando todos os passos da submeta são mesclados, o passo da meta-mãe fica pronto e o orquestrador dela recebe os relatórios da submeta, marcados como não confiáveis.
+- Os tokens de uma submeta contam no orçamento dela e no de cada meta acima. Uma meta que para (duas falhas, ou o orçamento) para as submetas; `/resume` na meta-mãe as deixa continuar. Uma submeta que para sozinha conta como passo falho da meta-mãe, e o passo volta ao orquestrador dela.
+- Uma cadeia tem no máximo 3 metas (`goal_too_deep`) e nunca volta a um orquestrador que já está nela (`orchestrator_cycle`).
+- Com `remote:`, uma submeta não abre PR próprio: a meta do topo abre um quando termina.
+- Só você cria um orquestrador; um orquestrador não pode propor outro.
 
 Se o projeto não tem watcher, o orquestrador pode criar um, só de leitura, sem perguntar: o chat dele avisa, e as tarefas iniciadas a partir daí são vigiadas (os moons que já estão rodando, depois de reiniciar). Um alerta numa tarefa de um passo chega ao orquestrador como regra, gravidade e tarefa, nunca o texto encontrado, e ele decide se continua, muda os próximos passos ou pergunta a você. Um segredo vazado ainda pausa a tarefa, e só você a retoma (`moons resume <tarefa>`), mesmo com `--auto-approve`.
 

@@ -111,6 +111,7 @@ The user approves, edits or rejects the plan. On "edit", the steps in the result
 task_status tells you where a task is. You don't change files yourself.
 If the project has no watcher, call add_watcher before you delegate: it watches the tasks for leaked secrets, dangerous commands and failing tests, and moons sends you its alerts. A leaked secret pauses the task; only the user resumes it.
 If no template fits a step, call propose_moon before propose_plan: the user creates the moon (a worker or a watcher), and you can use it at once.
+A template of kind "orchestrator" is another orchestrator: delegating that step gives it a sub-goal, which it plans (the user approves its plan) and runs; you get a turn when it is done or stopped. A chain goes at most 3 goals deep, and never back to an orchestrator already in it. When moons gives you a sub-goal, plan it with propose_plan and its goal_id.
 `
 
 // Forward sends one request over the socket and waits for its result,
@@ -287,17 +288,20 @@ func Serve(in io.Reader, out io.Writer, call func(Request) Result) error {
 
 var toolList = []any{
 	map[string]any{
-		"name":        ToolListTemplates,
-		"description": "Lists the moons a plan step can use as its template: name, role, access (what it may change), provider and purpose.",
+		"name": ToolListTemplates,
+		"description": "Lists the moons a plan step can use as its template: name, role, access (what it may change), provider, purpose and kind. " +
+			`A step of kind "worker" is a task; one of kind "orchestrator" is a sub-goal that orchestrator plans and runs.`,
 		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
 	},
 	map[string]any{
 		"name": ToolProposePlan,
 		"description": "Proposes a plan for the user's goal: numbered steps, run in order, each a task for one moon. Blocks until the user answers. " +
-			`Returns {"goal_id","answer":"yes|no|edit","steps":[…],"note"}: on yes or edit the plan is stored as a goal with these steps; on no nothing is stored and the note says why.`,
+			`Returns {"goal_id","answer":"yes|no|edit","steps":[…],"note"}: on yes or edit the plan is stored as a goal with these steps; on no nothing is stored and the note says why. ` +
+			`To plan a sub-goal another orchestrator gave you, pass its goal_id.`,
 		"inputSchema": map[string]any{
 			"type": "object",
 			"properties": map[string]any{
+				"goal_id": map[string]any{"type": "string", "description": "only for a sub-goal given to you"},
 				"steps": map[string]any{
 					"type": "array", "minItems": 1, "maxItems": MaxSteps,
 					"items": map[string]any{
@@ -317,7 +321,7 @@ var toolList = []any{
 	map[string]any{
 		"name": ToolDelegate,
 		"description": "Asks the user to delegate one step of an approved goal to a moon: a task in its own worktree. Blocks until the user answers (unless they approved the rest of the goal). " +
-			`Returns {"task_id"} once the task started, or {"error":"rejected","note"}. Delegate one step at a time and wait for its report. Template, title and prompt default to the plan's; a different one changes the plan, and the step after the last adds one.`,
+			`Returns {"task_id"} once the task started, {"goal_id"} once a sub-goal started (the template is an orchestrator), or {"error":"rejected","note"}. Delegate one step at a time and wait for its report. Template, title and prompt default to the plan's; a different one changes the plan, and the step after the last adds one.`,
 		"inputSchema": map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -358,11 +362,10 @@ var toolList = []any{
 	},
 	map[string]any{
 		"name":        ToolTaskStatus,
-		"description": `Tells where a task of your goals is: {"status","report","commits"}.`,
+		"description": `Tells where a task of your goals is: {"status","report","commits"}; with goal_id instead, where one of your goals or their sub-goals is: {"status","orchestrator","steps"}.`,
 		"inputSchema": map[string]any{
 			"type":       "object",
-			"properties": map[string]any{"task_id": map[string]any{"type": "string"}},
-			"required":   []string{"task_id"},
+			"properties": map[string]any{"task_id": map[string]any{"type": "string"}, "goal_id": map[string]any{"type": "string"}},
 		},
 	},
 }

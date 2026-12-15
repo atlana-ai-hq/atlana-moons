@@ -4,6 +4,14 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Check before you update
+
+- **Attached terminals need the same version.** The session protocol is now v11 (several orchestrators): `moons attach` from an older moons is refused with a message saying which side to upgrade.
+
+### New
+
+- More than one orchestrator, and sub-goals (US-52). A project may have several `role: orchestrator` moons; `orchestrator_exists` is gone. Each runs its own goals, and a goal's tasks, reports and alerts reach only its own orchestrator. `/goal --to <name> <text>` picks the orchestrator; without it, the open chat's orchestrator, `orchestrator.default` in `moons.yaml`, or the only one gets the goal, and otherwise the app asks you to pick. An orchestrator can give a plan step to another orchestrator (`list_templates` shows `kind: orchestrator`): that one plans it as a sub-goal, which you approve like any plan, and the parent's step is done when the sub-goal is. A sub-goal's tokens count toward every parent's budget, a stopped goal stops its sub-goals, a chain goes at most 3 goals deep and never back to an orchestrator in it (`goal_too_deep`, `orchestrator_cycle`), and only the goal at the top opens a PR. An orchestrator still can't create one. See "Several orchestrators" in the getting-started guide.
+
 ## [0.8.0] - 2026-12-14
 
 Open a PR for approved work, and merge it on green.

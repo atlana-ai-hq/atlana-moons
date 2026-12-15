@@ -73,6 +73,9 @@ func (p *Planner) delegate(ctx context.Context, input json.RawMessage) orchmcp.R
 	if err == nil {
 		_, err = CheckStep(step, p.Known)
 	}
+	if err == nil && p.isSubGoal(step.Template) {
+		err = p.checkTree(g, step.Template)
+	}
 	p.gmu.Unlock()
 	if err != nil {
 		return errResult(err)
@@ -94,8 +97,13 @@ func (p *Planner) delegate(ctx context.Context, input json.RawMessage) orchmcp.R
 	res, id, err := p.startStep(ctx, g.ID, step)
 	if err == nil {
 		text := i18n.Sprintf("step %d (%s) is delegated to %s as task %s; the rest of goal %s is approved", step.N, step.Title, step.Template, id, g.ID)
+		started := i18n.Sprintf("task %s started", id)
+		if strings.HasPrefix(id, "g_") {
+			text = i18n.Sprintf("step %d (%s) is delegated to %s as sub-goal %s; the rest of goal %s is approved", step.N, step.Title, step.Template, id, g.ID)
+			started = i18n.Sprintf("sub-goal %s started", id)
+		}
 		if auto && !g.ApproveRest {
-			text = i18n.Sprintf("auto-approved: %s %s", approve.KindDelegate, summary) + "\n" + i18n.Sprintf("task %s started", id)
+			text = i18n.Sprintf("auto-approved: %s %s", approve.KindDelegate, summary) + "\n" + started
 		}
 		p.note(g.ID, text)
 	}
@@ -155,6 +163,9 @@ func (p *Planner) startStep(ctx context.Context, goalID string, step Step) (orch
 	if err != nil {
 		return errResult(err), "", err
 	}
+	if p.isSubGoal(step.Template) { // US-52
+		return p.startSubGoal(ctx, g, step)
+	}
 	// The task outlives the call that started it: a tool call, or an
 	// attached client's request.
 	id, err := p.Start(context.WithoutCancel(ctx), goalID, step.Template, step.Prompt)
@@ -176,6 +187,30 @@ func (p *Planner) startStep(ctx context.Context, goalID string, step Step) (orch
 		return orchmcp.Errorf("unavailable", "task %s started, but the goal wasn't saved: %v", id, err), id, nil
 	}
 	return orchmcp.JSON(map[string]string{"task_id": id}), id, nil
+}
+
+// startSubGoal starts step as a sub-goal of its template and records it
+// in g (US-52). The caller holds the goal lock.
+func (p *Planner) startSubGoal(ctx context.Context, g Goal, step Step) (orchmcp.Result, string, error) {
+	if err := p.checkTree(g, step.Template); err != nil {
+		return errResult(err), "", err
+	}
+	id, err := p.Tree.StartGoal(context.WithoutCancel(ctx), g, step)
+	if err != nil {
+		return orchmcp.Errorf(CodeStartFailed, "the sub-goal didn't start: %v", err), "", err
+	}
+	step.Status, step.TaskID, step.GoalID = Delegated, "", id
+	if step.N > len(g.Steps) {
+		g.Steps = append(g.Steps, step)
+	} else {
+		step.Failures = g.Steps[step.N-1].Failures
+		g.Steps[step.N-1] = step
+	}
+	g.Children = append(g.Children, id)
+	if err := p.Store.Save(g); err != nil {
+		return orchmcp.Errorf("unavailable", "sub-goal %s started, but the goal wasn't saved: %v", id, err), id, nil
+	}
+	return orchmcp.JSON(map[string]string{"goal_id": id}), id, nil
 }
 
 // answerDelegate answers a waiting delegation.
@@ -228,8 +263,16 @@ func (p *Planner) answerDelegate(ctx context.Context, w *waiter, ans approve.Ans
 func (p *Planner) taskStatus(input json.RawMessage) orchmcp.Result {
 	var in struct {
 		Task string `json:"task_id"`
+		Goal string `json:"goal_id"` // US-52
 	}
 	_ = json.Unmarshal(input, &in)
+	if in.Task == "" && in.Goal != "" {
+		st, err := p.goalStatus(in.Goal)
+		if err != nil {
+			return errResult(err)
+		}
+		return orchmcp.JSON(st)
+	}
 	info, err := p.Task(in.Task)
 	if err == nil && info.Goal != "" {
 		_, err = p.goalFor(info.Goal)
@@ -258,15 +301,23 @@ type TaskEvent struct {
 // counts, and the second stops the goal. The orchestrator gets a turn when
 // the task is over; the user gets a note when the goal stops or is done.
 func (p *Planner) OnTask(goalID string, e TaskEvent) {
+	run(p.onTask(goalID, e))
+}
+
+func (p *Planner) onTask(goalID string, e TaskEvent) (after []func()) {
 	p.gmu.Lock()
 	defer p.gmu.Unlock()
 	g, err := p.goalFor(goalID)
 	if err != nil {
-		return
+		return nil
 	}
-	if p.spend(&g, e) {
+	if running := g.Status == Running; p.spend(&g, e) {
 		if err := p.Store.Save(g); err != nil {
 			p.note(g.ID, err.Error())
+		}
+		after = p.up(g, e.Task, e.Tokens) // its ancestors' budgets (US-52)
+		if running && g.Status == Stopped {
+			after = append(after, p.over(g)...)
 		}
 	}
 	i := -1
@@ -276,7 +327,7 @@ func (p *Planner) OnTask(goalID string, e TaskEvent) {
 		}
 	}
 	if i < 0 || g.Steps[i].Status != Delegated {
-		return
+		return after
 	}
 	s := &g.Steps[i]
 	var msg string
@@ -304,7 +355,7 @@ func (p *Planner) OnTask(goalID string, e TaskEvent) {
 		}
 		msg = fmt.Sprintf("moons: step %d of goal %s (task %s, %s) %s. Delegate it again, change it, or ask the user.\n", s.N, g.ID, e.Task, s.Template, why)
 	default:
-		return
+		return after
 	}
 	stopped := false
 	if s.Failures >= MaxFailures && g.Status == Running {
@@ -323,6 +374,10 @@ func (p *Planner) OnTask(goalID string, e TaskEvent) {
 	if msg != "" {
 		p.notify(msg)
 	}
+	if stopped || g.Status == Done {
+		after = append(after, p.over(g)...)
+	}
+	return after
 }
 
 func (p *Planner) allDone(g Goal) bool {
@@ -360,13 +415,19 @@ func (p *Planner) spend(g *Goal, e TaskEvent) bool {
 		g.Spent = map[string]int{}
 	}
 	g.Spent[e.Task] = e.Tokens
+	p.overBudget(g)
+	return true
+}
+
+// overBudget stops g, when it runs, once its tasks (its sub-goals' too)
+// used its budget.
+func (p *Planner) overBudget(g *Goal) {
 	if g.Status == Running && g.OverBudget() {
 		g.Status, g.StopReason = Stopped, StopBudget
 		used, budget := FormatTokens(g.Used()), FormatTokens(g.Budget)
 		p.note(g.ID, i18n.Sprintf("goal %s is stopped: its tasks used %s of its %s token budget. A task that runs finishes its turn; /resume %s --budget <tokens> to go on.", g.ID, used, budget, g.ID))
 		p.notify(fmt.Sprintf("moons: goal %s is stopped: its tasks used %s of its %s token budget. Don't delegate; a task that runs finishes its turn and reports. Tell the user where the goal is; they /resume %s with a higher --budget to let you go on.\n", g.ID, used, budget, g.ID))
 	}
-	return true
 }
 
 // Resume lets a stopped goal go on: its steps' counts start again. A
@@ -378,6 +439,9 @@ func (p *Planner) Resume(id string, budget int) error {
 	if err == nil && g.Status != Stopped {
 		err = i18n.Errorf("goal %s isn't stopped", id)
 	}
+	if err == nil {
+		err = p.checkResume(g) // a sub-goal (US-52)
+	}
 	if err == nil && budget > 0 {
 		g.Budget = budget
 	}
@@ -386,6 +450,9 @@ func (p *Planner) Resume(id string, budget int) error {
 	}
 	if err == nil {
 		g.Status, g.StopReason = Running, ""
+		if len(g.Steps) == 0 { // a sub-goal stopped before its plan
+			g.Status = Proposed
+		}
 		for i := range g.Steps {
 			g.Steps[i].Failures = 0
 		}
@@ -400,5 +467,6 @@ func (p *Planner) Resume(id string, budget int) error {
 		return err
 	}
 	p.notify(fmt.Sprintf("moons: the user resumed goal %s. Go on with it, following what they told you.\n", id))
+	run(p.resumeChildren(g))
 	return nil
 }

@@ -32,7 +32,7 @@ func (f *runner) start(ctx context.Context, goal, template, prompt string) (stri
 		return "", f.fail
 	}
 	f.started = append(f.started, goal+" "+template+" "+prompt)
-	id := fmt.Sprintf("t_%012d", len(f.started))
+	id := fmt.Sprintf("t_%012d", len(f.tasks)+1) // unique when runners share tasks
 	f.tasks[id] = TaskInfo{Status: "working", Goal: goal}
 	return id, nil
 }

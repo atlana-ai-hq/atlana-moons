@@ -21,7 +21,16 @@ type Template struct {
 	Access   string `json:"access"`
 	Provider string `json:"provider"`
 	Purpose  string `json:"purpose"`
+	// Kind is "worker" for a moon whose step is a task, "orchestrator" for
+	// one whose step is a sub-goal (US-52).
+	Kind string `json:"kind"`
 }
+
+// Template kinds.
+const (
+	KindWorker       = "worker"
+	KindOrchestrator = "orchestrator"
+)
 
 // Ask kinds: what the orchestrator waits for the user on.
 const (
@@ -47,7 +56,8 @@ type Ask struct {
 	Proposal *MoonProposal `json:"proposal,omitempty"`
 	Clash    bool          `json:"clash,omitempty"`
 	Done     bool          `json:"done,omitempty"`
-	Note     string        `json:"note,omitempty"` // for the orchestrator's chat: what happened
+	Note     string        `json:"note,omitempty"`   // for the orchestrator's chat: what happened
+	Parent   string        `json:"parent,omitempty"` // a sub-goal's plan: its parent goal (US-52)
 }
 
 // TaskInfo is what task_status returns.
@@ -84,6 +94,9 @@ type Planner struct {
 	// DefaultBudget is moons.yaml tasks.goal_budget: the budget of a goal
 	// whose /goal gave none (US-49); 0 means none.
 	DefaultBudget int
+	// Tree reaches the other orchestrators' goals (US-52); nil: no
+	// sub-goals.
+	Tree Tree
 
 	mu      sync.Mutex
 	request string
@@ -212,6 +225,7 @@ func (p *Planner) wait(ctx context.Context, ask Ask) orchmcp.Result {
 
 func (p *Planner) propose(ctx context.Context, input json.RawMessage) orchmcp.Result {
 	var in struct {
+		Goal  string `json:"goal_id"` // a sub-goal given to this orchestrator (US-52)
 		Steps []Step `json:"steps"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
@@ -222,6 +236,16 @@ func (p *Planner) propose(ctx context.Context, input json.RawMessage) orchmcp.Re
 		return errResult(err)
 	}
 	ask := Ask{Kind: KindPlan, Goal: NewID(), Moon: p.Moon, Steps: steps}
+	if in.Goal != "" {
+		g, err := p.goalFor(in.Goal)
+		if err == nil && (g.Parent == nil || g.Status != Proposed) {
+			err = &Error{CodeUnknownGoal, fmt.Sprintf("goal %s isn't a sub-goal waiting for its plan; leave goal_id out for the user's goal", in.Goal)}
+		}
+		if err != nil {
+			return errResult(err)
+		}
+		ask.Goal, ask.Parent = g.ID, g.Parent.Goal
+	}
 	ask.ID = p.Queue.Add(approve.KindPlan, "", ask.Goal, Summary(steps)).ID
 	if p.Queue.Auto() { // --auto-approve (US-41)
 		if _, err := p.Queue.Answer(ask.ID, approve.Yes, approve.ByAuto, ""); err != nil {
@@ -338,6 +362,15 @@ func (p *Planner) finish(w *waiter, res orchmcp.Result) {
 }
 
 func (p *Planner) save(plan Plan) error {
+	p.gmu.Lock()
+	defer p.gmu.Unlock()
+	if g, err := p.goalFor(plan.Goal); err == nil && g.Parent != nil { // a sub-goal's plan (US-52)
+		if g.Status != Proposed {
+			return i18n.Errorf("goal %s is %s already", g.ID, g.Status)
+		}
+		g.Steps, g.Status = plan.Steps, Running
+		return p.Store.Save(g)
+	}
 	p.mu.Lock()
 	req, budget := p.request, p.budget
 	p.budget = 0
