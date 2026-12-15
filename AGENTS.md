@@ -12,7 +12,9 @@ Instructions for coding agents (and people) who edit this repository.
 - `internal/cli/`: the commands (standard library `flag`, no framework).
 - `internal/i18n/`: message translation. English is the source text and the catalog key; `pt_br_*.go` holds the Brazilian Portuguese catalog.
 - `internal/config/`: the global settings file (never secrets).
-- `internal/moonspec/`: loads and validates `moon.yaml` and `moons.yaml` (schemas in `schema/`, embedded); project roots override global ones by name. `skill.go` is a small port of Atlana's SKILL.md checks: keep them in step.
+- `internal/moonspec/`: loads and validates `moon.yaml` and `moons.yaml` (schemas in `schema/`, embedded); project roots override global ones by name. `skill.go` is a small port of Atlana's SKILL.md checks: keep them in step. `team.go` (US-53) loads a team spec (`team.schema.json`, example `examples/team.yaml`) for `moons init`.
+- `internal/cli/init.go` and `doctor.go` (US-53): `moons init --team` stages and checks a whole team in a temp folder under the project, then moves it into `./.moons` (all or nothing), runs `git init` when needed, writes `.atlana/plan` and ignores `.moons/state/`; `moons doctor` reports tools, providers (never account details) and the project state. They are made for agents: no prompts, `--json`.
+- `packs/moons-setup/`: the `moons-setup` skill as an atlana pack (US-53), for any AI agent: `moons doctor` → propose a team → `moons init` → hand off to `moons`. Its `references/team.yaml` must match `examples/team.yaml` (tested); `scripts/check-setup-skill.sh` runs its commands in CI and the release attaches the pack.
 - `examples/`: example moons; they must pass `moons validate examples`.
 - `internal/role/`: what a moon may do by its `role` (US-25): only scripts and MCP tools marked `read_only`, once the file sets a role. A worker with a worktree is free of that limit. Custom roles (US-34) from `moons.yaml` `roles:` (`moonspec.CustomRole`, resolved by `Load` into `Moon.Custom`) narrow that to the listed tools and scripts and never widen their base; `EffectiveRole` is the base, `RoleName` the custom name.
 - `internal/worktree/`: `moons roles`: one git worktree per worker (US-26), in `.moons/state/worktrees`. Records in the project aren't trusted; git must know the worktree.
@@ -45,6 +47,8 @@ go test ./internal/tui -update   # rewrite TUI golden frames
 go test -tags live -run TestLive -v ./internal/tui   # live smoke test with your real `claude` (spends a little usage)
 go test -tags live -run TestLiveAccess -v ./internal/provider/claudecli ./internal/provider/codexcli   # access levels with your real `claude` and `codex` (spends a little usage)
 go test -tags live -run TestLiveTasks -v ./internal/task   # two delegated tasks in parallel with your real `claude` (spends a little usage)
+scripts/check-setup-skill.sh   # the moons-setup skill's commands against an empty folder (no login needed)
+go test -tags live -run TestLiveSetup -v ./internal/cli   # empty folder → moons init → a /goal reaches the orchestrator, with your real `claude` (spends a little usage)
 ```
 
 ## Rules
