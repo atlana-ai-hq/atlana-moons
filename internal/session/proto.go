@@ -16,7 +16,7 @@ import (
 // (US-42) the orchestrator's plans; v5 (US-43) its delegations and goal
 // resume; v6 (US-44) proposed moons; v7 (US-47) distributing a plan's
 // streams as tasks; v8 (US-49, US-50) goal budgets and /resolve.
-const Version = 9
+const Version = 10
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
 type Envelope struct {
@@ -68,6 +68,7 @@ const (
 	ReqGoalAnswer      = "plan_answer"
 	ReqGoalResume      = "goal_resume"  // US-43
 	ReqDistribute      = "distribute"   // US-47
+	ReqRemote          = "remote"       // US-35, v10
 	ReqTaskResolve     = "task_resolve" // US-50
 	ReqGoalBudget      = "goal_budget"  // US-49
 )
