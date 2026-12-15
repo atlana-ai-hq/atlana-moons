@@ -12,6 +12,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
+	"github.com/atlana-ai-hq/atlana-moons/internal/remotepr"
 	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
@@ -35,6 +36,7 @@ type appTasks struct {
 	queue     *approve.Queue
 	goals     *appGoals // steps of goals report to it (US-43); may be nil
 	updates   chan tui.TaskUpdate
+	pub       *remotepr.Publisher // US-35; nil without remote: {pr: true}
 }
 
 // newTasks starts the supervisor and brings back the project's tasks from
@@ -46,6 +48,7 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 		Fix:  func(rule string) (task.Template, int, bool, error) { return t.fix(rule) },
 		Dial: a.sshDial})
 	t = &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024)}
+	t.pub = a.publisher(queue, t.tellPR)
 	if goals != nil {
 		goals.tasks = t
 	}
@@ -82,6 +85,7 @@ func (t *appTasks) pump() {
 			}
 			t.goals.onTask(u.Task, why, false, tokens(u.Run))
 			t.onStreamTask(u.Task)
+			t.publish(u.Task)
 		}
 		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
 		if u.Run != nil {

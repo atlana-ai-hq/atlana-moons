@@ -101,6 +101,11 @@ type Task struct {
 	// Host is the worker the task runs on (US-33), "" for this machine;
 	// Repo is the git remote it pushes to, and Pushed the last commit the
 	// worker said it pushed there.
+	// Merge is the commit approving the task made on the checked-out
+	// branch, and Into that branch (US-35: the PR starts there); "" when
+	// it changed nothing.
+	Merge     string    `json:"merge,omitempty"`
+	Into      string    `json:"into,omitempty"`
 	Host      string    `json:"host,omitempty"`
 	Repo      string    `json:"repo,omitempty"`
 	Pushed    string    `json:"pushed,omitempty"`

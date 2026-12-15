@@ -272,6 +272,27 @@ Then `/delegate @moon-dev --on build-box --prompt "…"`. moons runs `ssh -T -o 
 - A lost connection fails the task and keeps what was pushed; `/resume` (or `moons tasks resume <id>`) starts it again from there. Quitting moons does the same to remote tasks.
 - An unknown `--on` host is refused with `unknown_worker`.
 
+#### Open a PR for approved work
+
+moons can push what you approve and open a pull request for it, if the project's `moons.yaml` says so:
+
+```yaml
+remote:
+  pr: true            # push approved work and open a PR
+  merge: on_green     # also merge it on GitHub once every check passes (optional)
+  repo: origin        # default origin
+  base: develop       # default: the upstream of the branch you have checked out
+  wait: 2h            # how long merge waits for the checks (10m–24h)
+```
+
+- After `/approve` merges a task into your branch, moons pushes that merge as `moons/pr-<id>` and opens a PR with `gh` into `base`. The PR's link goes to the chat you delegated from. It never pushes the base branch, never forces, and never pushes anything else. Work on a branch other than `base`: approving on `base` itself opens no PR.
+- A goal opens one PR, when all its steps are merged; its steps open none.
+- With `merge: on_green`, moons checks the PR every 30 seconds and merges it (`--match-head-commit`, so a later push isn't merged) once every check passed, no review requested from a person is pending, and none asked for changes. A red check, a change request or a moved branch stops it, and after `wait`, or when you quit, it stops too. The PR then stays open for you.
+- `/remote` shows what is set; `/remote off` stops all pushes, PRs and merges for this run at once; `/remote on` lets them go on.
+- Only the project's `moons.yaml` can turn this on: a global `remote:` is refused, and no flag (not even `--auto-approve`) turns it on. moons runs only `git` and `gh`, with your own login, and never reads gh's credentials.
+- Each push, PR and merge is logged in `.moons/state/approvals.jsonl` with `"by":"auto"` and the PR link.
+- Branch protection on GitHub is still the real guard: require the checks and reviews you need there.
+
 #### Tasks from the command line
 
 `moons tasks` works without the app:

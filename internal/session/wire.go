@@ -245,6 +245,12 @@ type DistributeReq struct {
 	Dry bool `json:"dry,omitempty"`
 }
 
+// RemoteReq is /remote (ReqRemote, US-35): Arg is "", "on" or "off"; the
+// result is a Distributed with the status.
+type RemoteReq struct {
+	Arg string `json:"arg,omitempty"`
+}
+
 // Distributed is what ReqDistribute returns.
 type Distributed struct {
 	Text string `json:"text"`

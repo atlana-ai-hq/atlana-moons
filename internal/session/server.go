@@ -528,6 +528,24 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, d.Reject(ctx, r.Task, r.Text)
 		}
 		return nil, d.Resume(ctx, r.Task)
+	case ReqRemote:
+		r, err := decode[RemoteReq](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		rd, ok := d.(tui.Remoter)
+		if !ok {
+			return nil, i18n.New("remote PRs aren't available in this session")
+		}
+		text, err := rd.Remote(r.Arg)
+		if err != nil {
+			return nil, err
+		}
+		return Distributed{Text: text}, nil
 	case ReqDistribute:
 		r, err := decode[DistributeReq](e)
 		if err != nil {

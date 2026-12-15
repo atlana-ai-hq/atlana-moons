@@ -556,6 +556,13 @@ func (d remoteTasks) Distribute(_ context.Context, dry bool) (string, error) {
 	return res.Text, err
 }
 
+// Remote implements tui.Remoter (US-35).
+func (d remoteTasks) Remote(arg string) (string, error) {
+	var res Distributed
+	err := d.r.call(ReqRemote, RemoteReq{Arg: arg}, &res)
+	return res.Text, err
+}
+
 func (d remoteTasks) Reject(_ context.Context, id, text string) error {
 	return d.r.call(ReqTaskReject, TaskReq{Task: id, Text: text}, nil)
 }
