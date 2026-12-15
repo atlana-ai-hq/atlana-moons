@@ -456,6 +456,7 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 		return worktree.Merged{}, err
 	}
 	r.t.Conflicts = 0
+	r.t.Merge, r.t.Into = merged.Commit, merged.Into
 	_ = r.t.To(Approved, s.cfg.Now())
 	if _, err := s.cfg.Approvals.Answer(ap.ID, approve.Yes, by, note); err != nil {
 		merged.Note = joinNotes(merged.Note, i18n.Sprintf("the answer wasn't logged: %v", err))

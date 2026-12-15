@@ -271,6 +271,27 @@ Depois, `/delegate @moon-dev --on build-box --prompt "…"`. O moons roda `ssh -
 - Uma conexão perdida faz a tarefa falhar e guarda o que foi enviado; `/resume` (ou `moons tasks resume <id>`) a inicia de novo dali. Sair do moons faz o mesmo com as tarefas remotas.
 - Um host desconhecido em `--on` é recusado com `unknown_worker`.
 
+#### Abra um PR para o trabalho aprovado
+
+O moons pode enviar o que você aprova e abrir um pull request para isso, se o `moons.yaml` do projeto disser:
+
+```yaml
+remote:
+  pr: true            # envia o trabalho aprovado e abre um PR
+  merge: on_green     # também o mescla no GitHub quando todas as verificações passarem (opcional)
+  repo: origin        # padrão origin
+  base: develop       # padrão: o upstream do branch em que você está
+  wait: 2h            # quanto tempo a mesclagem espera as verificações (10m–24h)
+```
+
+- Depois que `/approve` mescla uma tarefa no seu branch, o moons envia essa mesclagem como `moons/pr-<id>` e abre um PR com o `gh` para a `base`. O link do PR vai para o chat de onde você delegou. Ele nunca envia o branch base, nunca força e nunca envia outra coisa. Trabalhe num branch diferente da `base`: aprovar na própria `base` não abre PR.
+- Uma meta abre um PR, quando todos os passos dela forem mesclados; os passos não abrem PR próprio.
+- Com `merge: on_green`, o moons olha o PR a cada 30 segundos e o mescla (`--match-head-commit`, para não mesclar um envio posterior) quando todas as verificações passaram, nenhuma revisão pedida a uma pessoa está pendente e nenhuma pediu mudanças. Uma verificação vermelha, um pedido de mudança ou um branch que mudou o fazem parar, e depois de `wait`, ou quando você sai, ele também para. O PR fica aberto para você.
+- `/remote` mostra o que está definido; `/remote off` para na hora todos os envios, PRs e mesclagens nesta execução; `/remote on` os deixa continuar.
+- Só o `moons.yaml` do projeto pode ligar isso: um `remote:` global é recusado, e nenhuma flag (nem `--auto-approve`) o liga. O moons roda só `git` e `gh`, com o seu login, e nunca lê as credenciais do gh.
+- Cada envio, PR e mesclagem fica registrado em `.moons/state/approvals.jsonl` com `"by":"auto"` e o link do PR.
+- A proteção de branch no GitHub continua sendo a proteção de verdade: exija lá as verificações e revisões de que você precisa.
+
 #### Tarefas pela linha de comando
 
 `moons tasks` funciona sem o app:

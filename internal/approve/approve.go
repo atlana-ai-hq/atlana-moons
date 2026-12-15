@@ -33,6 +33,12 @@ const (
 	KindPlan       Kind = "plan"
 	KindPlanRest   Kind = "plan_rest"
 	KindFileChange Kind = "file_change"
+	// US-35: what remote: in moons.yaml did with approved work. They are
+	// logged as they happen, never asked.
+	KindPush    Kind = "push"
+	KindPR      Kind = "pr"
+	KindPRMerge Kind = "pr_merge"
+	KindPRStop  Kind = "pr_stop"
 )
 
 // Answer is the user's answer.
@@ -187,6 +193,16 @@ func (q *Queue) Answer(id string, ans Answer, by By, note string) (Approval, err
 	a := q.pending[i]
 	q.pending = slices.Delete(q.pending, i, i+1)
 	return a, q.log(Record{V: 1, Approval: a, Answer: ans, By: by, AnsweredAt: q.now().UTC(), Note: note})
+}
+
+// Note logs something done without asking (US-35: a push, a PR, a merge
+// on the host), by auto: the user approved the work, moons.yaml the rest.
+func (q *Queue) Note(kind Kind, taskID, goalID, summary, note string) error {
+	now := q.now().UTC()
+	a := Approval{ID: newID(), Kind: kind, TaskID: taskID, GoalID: goalID, Summary: summary, AskedAt: now}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.log(Record{V: 1, Approval: a, Answer: Yes, By: ByAuto, AnsweredAt: now, Note: note})
 }
 
 // Drop takes task id's approvals off the queue without an answer (the task
