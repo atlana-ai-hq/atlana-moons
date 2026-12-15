@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -297,9 +298,72 @@ type Settings struct {
 	// Workers are the machines a task may run on over ssh (US-33); a project
 	// root overrides a global worker of the same host.
 	Workers []Worker `yaml:"workers" json:"workers,omitempty"`
+	// Remote sends approved work out as a PR (US-35); only the project's
+	// moons.yaml may set it.
+	Remote *Remote `yaml:"remote" json:"remote,omitempty"`
 	// Constellations are the catalogues of shared moons and packs (US-17,
 	// US-18): github: sources, searched in order; none means the public one.
 	Constellations Catalogues `yaml:"constellations" json:"constellations,omitempty"`
+}
+
+// Remote is `remote:` in the project's moons.yaml (US-35): push approved
+// work as moons/pr-<id>, open a PR with gh, and merge it on the host once
+// its checks pass when Merge is on_green.
+type Remote struct {
+	PR    bool   `yaml:"pr" json:"pr,omitempty"`
+	Merge string `yaml:"merge" json:"merge,omitempty"` // "off" or "on_green"
+	Repo  string `yaml:"repo" json:"repo,omitempty"`   // default origin
+	Base  string `yaml:"base" json:"base,omitempty"`   // default the upstream of the checked-out branch
+	Wait  string `yaml:"wait" json:"wait,omitempty"`   // how long merge waits for checks; default 2h
+}
+
+// Remote merge modes.
+const (
+	MergeOff     = "off"
+	MergeOnGreen = "on_green"
+)
+
+// CodeInvalidRemote is the issue code of a refused remote: section.
+const CodeInvalidRemote = "invalid_remote"
+
+// RemoteRepo is the git remote to push to.
+func (r Remote) RemoteRepo() string {
+	if r.Repo == "" {
+		return "origin"
+	}
+	return r.Repo
+}
+
+// MergeOn reports whether PRs merge on the host once green.
+func (r Remote) MergeOn() bool { return r.PR && r.Merge == MergeOnGreen }
+
+// WaitFor is how long merge waits for checks.
+func (r Remote) WaitFor() time.Duration {
+	if d, err := time.ParseDuration(r.Wait); err == nil && r.Wait != "" {
+		return d
+	}
+	return 2 * time.Hour
+}
+
+// check refuses what remote: can't be.
+func (r Remote) check() (field, msg string) {
+	switch {
+	case r.Merge != "" && r.Merge != MergeOff && r.Merge != MergeOnGreen:
+		return "remote.merge", i18n.Sprintf("remote.merge must be off or on_green, not %q", r.Merge)
+	case r.Merge == MergeOnGreen && !r.PR:
+		return "remote.merge", i18n.T("remote.merge: on_green needs remote.pr: true")
+	case r.Repo != "" && !ValidWorkerName(r.Repo):
+		return "remote.repo", i18n.Sprintf("remote.repo %q must be a git remote name", r.Repo)
+	case r.Base != "" && !ValidWorkerName(r.Base):
+		return "remote.base", i18n.Sprintf("remote.base %q must be a branch name", r.Base)
+	}
+	if r.Wait != "" {
+		d, err := time.ParseDuration(r.Wait)
+		if err != nil || d < 10*time.Minute || d > 24*time.Hour {
+			return "remote.wait", i18n.Sprintf("remote.wait %q must be a duration from 10m to 24h", r.Wait)
+		}
+	}
+	return "", ""
 }
 
 // Worker is a machine a delegated task may run on (US-33): an ssh
@@ -486,7 +550,7 @@ func Load(roots []Root) (*Result, error) {
 		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 			continue
 		}
-		loadSettings(dir, res)
+		loadSettings(dir, root.Source, res)
 		seen := map[string]string{}
 		entries, err := os.ReadDir(filepath.Join(dir, "moons"))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -634,7 +698,7 @@ func leaves(ve *jsonschema.ValidationError) []*jsonschema.ValidationError {
 	return out
 }
 
-func loadSettings(dir string, res *Result) {
+func loadSettings(dir string, source Source, res *Result) {
 	file := filepath.Join(dir, "moons.yaml")
 	if _, err := os.Stat(file); err != nil {
 		return
@@ -685,6 +749,17 @@ func loadSettings(dir string, res *Result) {
 		}
 		res.Settings.Roles[name] = r
 		res.roleFiles = setKey(res.roleFiles, name, file)
+	}
+	if s.Remote != nil {
+		switch field, msg := s.Remote.check(); {
+		case source != SourceProject:
+			res.Issues = append(res.Issues, Issue{File: file, Field: "remote", Code: CodeInvalidRemote, Message: i18n.T("remote: may only be set in the project's moons.yaml, not the global one")})
+		case msg != "":
+			res.Issues = append(res.Issues, Issue{File: file, Field: field, Code: CodeInvalidRemote, Message: msg})
+		default:
+			rm := *s.Remote
+			res.Settings.Remote = &rm
+		}
 	}
 	for i, w := range s.Workers {
 		field := fmt.Sprintf("workers.%d", i)
