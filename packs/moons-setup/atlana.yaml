@@ -1,0 +1,9 @@
+apiVersion: atlana/v1
+kind: Pack
+name: moons-setup
+version: 0.1.0
+description: Lets any AI agent set up a moons team for a project when it is time to build, then hand the person off to moons in the terminal.
+visibility: private
+
+modules:
+  skills: [moons-setup]
