@@ -221,3 +221,47 @@ func TestDoctorWithoutTools(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 }
+
+func TestMoveTeamUndoesOnFailure(t *testing.T) {
+	stage, project := t.TempDir(), t.TempDir()
+	put(t, stage, map[string]string{"moons.yaml": "new", "moons/a/moon.yaml": "new a"})
+	put(t, project, map[string]string{"moons.yaml": "old"})
+	// moons/b is missing from the stage, so its move fails after two worked.
+	err := moveTeam(stage, project, []string{"moons.yaml", "moons/a/moon.yaml", "moons/b/moon.yaml"})
+	if err == nil {
+		t.Fatal("the move should fail")
+	}
+	if b, _ := os.ReadFile(filepath.Join(project, "moons.yaml")); string(b) != "old" {
+		t.Errorf("moons.yaml is %q, want the old one back", b)
+	}
+	for _, p := range []string{"moons/a/moon.yaml", "moons/a", "moons.yaml.init-old"} {
+		if _, err := os.Stat(filepath.Join(project, p)); err == nil {
+			t.Errorf("%s left behind", p)
+		}
+	}
+}
+
+func TestInitForceChecksTheWholeProject(t *testing.T) {
+	env := setupEnv(t, "git")
+	if code, _, errOut := run(env, "init", "--team", exampleTeam()); code != ExitOK {
+		t.Fatal(errOut)
+	}
+	// A new team without an orchestrator named lead keeps the old moons
+	// beside it; its default must still be a valid orchestrator of the whole.
+	team := filepath.Join(t.TempDir(), "team.yaml")
+	os.WriteFile(team, []byte("apiVersion: moons/v1\norchestrator: {default: boss}\nmoons:\n  - name: boss\n    provider: claude\n    role: orchestrator\n    purpose: p\n    tasks: [t]\n"), 0o644)
+	if code, out, errOut := run(env, "init", "--team", team, "--force"); code != ExitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	// One whose channel only the old moons.yaml declared fails as a whole
+	// project: the new moons.yaml replaces the old and drops #web.
+	bad := filepath.Join(t.TempDir(), "bad.yaml")
+	os.WriteFile(bad, []byte("apiVersion: moons/v1\nmoons:\n  - name: lead\n    provider: claude\n    role: orchestrator\n    purpose: p\n    tasks: [t]\n"), 0o644)
+	code, _, errOut := run(env, "init", "--team", bad, "--force")
+	if code != ExitInvalid || !strings.Contains(errOut, "#web") {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if b, _ := os.ReadFile(filepath.Join(env.Cwd, ".moons", "moons", "lead", "moon.yaml")); !strings.Contains(string(b), "Turn a goal into a plan") {
+		t.Fatal("a failed --force changed lead")
+	}
+}

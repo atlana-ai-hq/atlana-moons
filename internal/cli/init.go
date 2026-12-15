@@ -88,7 +88,7 @@ func (a *App) initProject(args []string) int {
 			return fail(ExitError, issues)
 		}
 	}
-	stage, issues, err := stageTeam(a.Env.Cwd, team)
+	stage, issues, err := stageTeam(a.Env.Cwd, project, team)
 	if stage != "" {
 		defer os.RemoveAll(stage)
 	}
@@ -198,9 +198,11 @@ func teamConflicts(project string, t *moonspec.Team) []moonspec.Issue {
 	return out
 }
 
-// stageTeam writes the team into a new folder under dir and loads it as a
-// project, with the same checks as `moons validate`.
-func stageTeam(dir string, t *moonspec.Team) (string, []moonspec.Issue, error) {
+// stageTeam writes the team into a new folder under dir and loads it with
+// the same checks as `moons validate`, on top of the moons already in
+// project: with --force the result is the new team plus the moons it
+// doesn't replace, and that whole project must be valid.
+func stageTeam(dir, project string, t *moonspec.Team) (string, []moonspec.Issue, error) {
 	stage, err := os.MkdirTemp(dir, ".moons-init-")
 	if err != nil {
 		return "", nil, err
@@ -231,7 +233,7 @@ func stageTeam(dir string, t *moonspec.Team) (string, []moonspec.Issue, error) {
 			return stage, nil, err
 		}
 	}
-	res, err := moonspec.Load([]moonspec.Root{{Dir: stage, Source: moonspec.SourceProject}})
+	res, err := moonspec.Load([]moonspec.Root{{Dir: project, Source: moonspec.SourceProject}, {Dir: stage, Source: moonspec.SourceProject}})
 	if err != nil {
 		return stage, nil, err
 	}
@@ -260,16 +262,45 @@ func marshalSettings(t *moonspec.Team) ([]byte, error) {
 	return b.Bytes(), enc.Close()
 }
 
-// moveTeam moves the staged files into the project.
-func moveTeam(stage, project string, rel []string) error {
+// moveTeam moves the staged files into the project. A file it replaces is
+// kept aside until every move worked; if one fails, the moves already made
+// are undone and the old files put back, so the project is as it was.
+func moveTeam(stage, project string, rel []string) (err error) {
+	type moved struct{ dst, backup string }
+	var done []moved
+	defer func() {
+		for i := len(done) - 1; i >= 0; i-- {
+			m := done[i]
+			if err != nil {
+				os.Remove(m.dst)
+				if m.backup != "" {
+					os.Rename(m.backup, m.dst)
+				} else {
+					os.Remove(filepath.Dir(m.dst)) // only if moveTeam made it and it is empty
+				}
+			} else if m.backup != "" {
+				os.Remove(m.backup)
+			}
+		}
+	}()
 	for _, r := range rel {
-		dst := filepath.Join(project, r)
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		m := moved{dst: filepath.Join(project, r)}
+		if err = os.MkdirAll(filepath.Dir(m.dst), 0o755); err != nil {
 			return err
 		}
-		if err := os.Rename(filepath.Join(stage, r), dst); err != nil {
+		if _, statErr := os.Stat(m.dst); statErr == nil {
+			m.backup = m.dst + ".init-old"
+			if err = os.Rename(m.dst, m.backup); err != nil {
+				return err
+			}
+		}
+		if err = os.Rename(filepath.Join(stage, r), m.dst); err != nil {
+			if m.backup != "" {
+				os.Rename(m.backup, m.dst)
+			}
 			return err
 		}
+		done = append(done, m)
 	}
 	return nil
 }
