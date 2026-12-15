@@ -152,7 +152,7 @@ func TestGoalThroughTheApp(t *testing.T) {
 	if !strings.Contains(reply, `"answer":"no"`) || !strings.Contains(reply, "one step is enough") {
 		t.Errorf("reply %q", reply)
 	}
-	if !strings.Contains(reply, `{"name":"moon-dev","role":"worker","access":"write","provider":"claude","purpose":"p"}`) || strings.Contains(reply, `"name":"moon-lead"`) {
+	if !strings.Contains(reply, `{"name":"moon-dev","role":"worker","access":"write","provider":"claude","purpose":"p","kind":"worker"}`) || strings.Contains(reply, `"name":"moon-lead"`) {
 		t.Errorf("templates in %q", reply)
 	}
 	if goals, _ := a.goalsDir().List(); len(goals) != 0 {
@@ -310,14 +310,115 @@ func TestOrchestratorsKeepTheirGoals(t *testing.T) {
 	if gl, _ := store.Get("g_00000000000b"); gl.Steps[0].Status != goal.Delegated {
 		t.Errorf("back goal %+v", gl)
 	}
-	for _, o := range []*orchGoals{back, front} {
-		tpl, err := o.templates()
-		if err != nil || len(tpl) != 1 || tpl[0].Name != "moon-dev" {
-			t.Errorf("templates %+v %v", tpl, err)
+	for _, c := range []struct {
+		o     *orchGoals
+		other string
+	}{{back, "moon-front"}, {front, "moon-back"}} {
+		tpl, err := c.o.templates()
+		var got []string
+		for _, x := range tpl {
+			got = append(got, x.Name+":"+x.Kind)
+		}
+		slices.Sort(got)
+		if want := c.other + ":orchestrator,moon-dev:worker"; err != nil || strings.Join(got, ",") != want && strings.Join(got, ",") != "moon-dev:worker,"+c.other+":orchestrator" {
+			t.Errorf("templates %v %v", got, err)
 		}
 	}
 	if err := g.Resume("g_00000000000b", 0); err == nil || !strings.Contains(err.Error(), "isn't stopped") {
 		t.Errorf("resume reaches the goal's orchestrator: %v", err)
+	}
+}
+
+// US-52 through the app: moon-back delegates a step to moon-front, the
+// user approves it; moon-front gets the sub-goal and plans it; when its
+// step's task is approved, moon-back's step is done.
+func TestSubGoalThroughTheApp(t *testing.T) {
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+	put(t, env.Cwd+"/.moons", map[string]string{
+		"moons/back/moon.yaml":  moonFile("moon-back", "sonnet") + "role: orchestrator\n",
+		"moons/front/moon.yaml": moonFile("moon-front", "sonnet") + "role: orchestrator\n",
+		"moons/dev/moon.yaml":   moonFile("moon-dev", "sonnet") + "access: write\n",
+	})
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	defer s.Close()
+	g := s.GoalState().(*appGoals)
+	back, front := g.orch("moon-back"), g.orch("moon-front")
+	store := a.goalsDir()
+	root := goal.Goal{ID: "g_00000000000a", Orchestrator: "moon-back", Status: goal.Running,
+		Steps: []goal.Step{{N: 1, Title: "ui", Template: "moon-front", Prompt: "build the settings UI", Status: goal.Planned}}}
+	if err := store.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	call := func(o *orchGoals, tool string, in any) <-chan orchmcp.Result {
+		b, _ := json.Marshal(in)
+		ch := make(chan orchmcp.Result, 1)
+		go func() { ch <- o.planner.Handle(context.Background(), orchmcp.Request{Tool: tool, Input: b}) }()
+		return ch
+	}
+	answer := func() tui.GoalAsk {
+		t.Helper()
+		for {
+			select {
+			case p := <-g.AskUpdates():
+				if p.Done || p.ID == "" {
+					continue
+				}
+				if err := g.Answer(context.Background(), p.ID, tui.PlanYes, "", nil); err != nil {
+					t.Fatal(err)
+				}
+				return p
+			case <-time.After(5 * time.Second):
+				t.Fatal("nothing to approve")
+			}
+		}
+	}
+	result := func(ch <-chan orchmcp.Result) string {
+		t.Helper()
+		select {
+		case r := <-ch:
+			if r.IsError {
+				t.Fatalf("tool: %s", r.Text)
+			}
+			return r.Text
+		case <-time.After(5 * time.Second):
+			t.Fatal("the tool didn't return")
+		}
+		return ""
+	}
+
+	res := call(back, orchmcp.ToolDelegate, map[string]any{"goal_id": root.ID, "step": 1})
+	answer()
+	var started struct {
+		Goal string `json:"goal_id"`
+	}
+	_ = json.Unmarshal([]byte(result(res)), &started)
+	child, err := store.Get(started.Goal)
+	if err != nil || child.Orchestrator != "moon-front" || child.Parent == nil || child.Parent.Goal != root.ID || child.Status != goal.Proposed {
+		t.Fatalf("child %+v %v", child, err)
+	}
+
+	res = call(front, orchmcp.ToolProposePlan, map[string]any{"goal_id": child.ID, "steps": []goal.Step{{Title: "page", Template: "moon-dev", Prompt: "write it"}}})
+	if p := answer(); p.Parent != root.ID || p.Moon != "moon-front" {
+		t.Errorf("plan ask %+v", p)
+	}
+	result(res)
+	child, _ = store.Get(child.ID)
+	child.Steps[0].Status, child.Steps[0].TaskID = goal.Delegated, "t_000000000009"
+	if err := store.Save(child); err != nil {
+		t.Fatal(err)
+	}
+	g.onTask(task.Task{ID: "t_000000000009", Moon: "moon-dev", Status: task.Approved, Parent: task.Parent{Kind: "goal", ID: child.ID, Chat: "moon-front"}}, "", false, 70)
+	if c, _ := store.Get(child.ID); c.Status != goal.Done {
+		t.Fatalf("child %+v", c)
+	}
+	r, _ := store.Get(root.ID)
+	if r.Status != goal.Done || r.Steps[0].Status != goal.StepDone || r.Used() != 70 {
+		t.Fatalf("root %+v", r)
 	}
 }
 

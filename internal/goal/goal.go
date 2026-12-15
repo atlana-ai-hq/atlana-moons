@@ -51,6 +51,7 @@ type Step struct {
 	Prompt   string     `json:"prompt"`
 	Status   StepStatus `json:"status,omitempty"`
 	TaskID   string     `json:"task_id,omitempty"`
+	GoalID   string     `json:"goal_id,omitempty"`  // its sub-goal, when the template is an orchestrator (US-52)
 	Failures int        `json:"failures,omitempty"` // rejected or failed (US-43); 2 stop the goal
 }
 
@@ -67,11 +68,24 @@ type Goal struct {
 	// 0 means none. Spent is each task's tokens so far.
 	Budget     int            `json:"budget,omitempty"`
 	Spent      map[string]int `json:"spent,omitempty"`
-	StopReason string         `json:"stop_reason,omitempty"` // "budget", or "" after failures
+	StopReason string         `json:"stop_reason,omitempty"` // "budget", "parent", or "" after failures
+	// Parent is the step of another orchestrator's goal this sub-goal is
+	// (US-52); nil for the user's goal. Children are its own sub-goals.
+	Parent   *Ref     `json:"parent,omitempty"`
+	Children []string `json:"children,omitempty"`
 }
 
-// StopBudget is the StopReason of a goal that reached its budget.
-const StopBudget = "budget"
+// Ref is a step of a goal.
+type Ref struct {
+	Goal string `json:"goal_id"`
+	Step int    `json:"step"`
+}
+
+// Stop reasons: the goal's budget, or its parent goal stopped (US-52).
+const (
+	StopBudget = "budget"
+	StopParent = "parent"
+)
 
 // Used is the tokens the goal's tasks used together.
 func (g Goal) Used() int {

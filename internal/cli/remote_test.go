@@ -76,6 +76,25 @@ func TestPublishPicksThePR(t *testing.T) {
 	if n := note(); !strings.Contains(n, "for "+g.ID) {
 		t.Errorf("note %q", n)
 	}
+	// US-52: a done sub-goal opens none while its parent runs; once the
+	// parent is done too, the parent opens its PR.
+	top := goal.Goal{ID: "g_aaaaaaaaaaaa", Request: "ship the account area", Status: goal.Running}
+	sub := goal.Goal{ID: "g_bbbbbbbbbbbb", Request: "the settings UI", Status: goal.Done, Parent: &goal.Ref{Goal: top.ID, Step: 1}}
+	for _, x := range []goal.Goal{top, sub} {
+		if err := a.goalsDir().Save(x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	subStep := approved("t_ffffffffffff", task.Parent{Kind: "goal", ID: sub.ID}, "")
+	tk.publish(subStep)
+	top.Status = goal.Done
+	if err := a.goalsDir().Save(top); err != nil {
+		t.Fatal(err)
+	}
+	tk.publish(subStep)
+	if n := note(); !strings.Contains(n, "for "+top.ID) {
+		t.Errorf("note %q", n)
+	}
 	tk.publish(approved("t_cccccccccccc", task.FromChat("moon-a"), "t_dddddddddddd"))
 	if n := note(); !strings.Contains(n, "for t_dddddddddddd") {
 		t.Errorf("note %q", n)
@@ -83,7 +102,7 @@ func TestPublishPicksThePR(t *testing.T) {
 	tk.publish(task.Task{ID: "t_eeeeeeeeeeee", Status: task.Approved}) // changed nothing
 	mu.Lock()
 	defer mu.Unlock()
-	if got := strings.Join(heads, " "); got != "moons/pr-t_aaaaaaaaaaaa moons/pr-"+g.ID+" moons/pr-t_dddddddddddd" {
+	if got := strings.Join(heads, " "); got != "moons/pr-t_aaaaaaaaaaaa moons/pr-"+g.ID+" moons/pr-"+top.ID+" moons/pr-t_dddddddddddd" {
 		t.Errorf("PR heads %s", got)
 	}
 }

@@ -149,7 +149,7 @@ func (g *appGoals) open(name string, queue *approve.Queue, budget int) (*orchGoa
 	o.planner.Templates, o.planner.Known = o.templates, o.known
 	o.planner.Start, o.planner.Task, o.planner.Notify = o.startTask, g.taskInfo, o.notify
 	o.planner.Exists, o.planner.WriteMoon, o.planner.AddWatcher = g.exists, g.writeMoon, o.addWatcher
-	o.planner.DefaultBudget = budget
+	o.planner.DefaultBudget, o.planner.Tree = budget, tree{g}
 	ln, err := orchmcp.Listen("", o.planner.Handle)
 	if err != nil {
 		return nil, err
@@ -426,7 +426,7 @@ func (g *appGoals) Answer(ctx context.Context, id, answer, note string, steps []
 }
 
 func planAsk(a goal.Ask) tui.GoalAsk {
-	out := tui.GoalAsk{ID: a.ID, Kind: a.Kind, Goal: a.Goal, Moon: a.Moon, Changed: a.Changed, Clash: a.Clash, Done: a.Done, Note: a.Note}
+	out := tui.GoalAsk{ID: a.ID, Kind: a.Kind, Goal: a.Goal, Moon: a.Moon, Changed: a.Changed, Clash: a.Clash, Done: a.Done, Note: a.Note, Parent: a.Parent}
 	if p := a.Proposal; p != nil {
 		out.Proposal = &tui.MoonProposal{Name: p.Name, Provider: p.Provider, Purpose: p.Purpose, Tasks: p.Tasks, Access: p.Access, Role: p.Role}
 	}
@@ -437,7 +437,7 @@ func planAsk(a goal.Ask) tui.GoalAsk {
 }
 
 // templates lists the moons a step can use, as their files are now: every
-// valid moon but the orchestrators.
+// valid moon but this orchestrator; another one takes a sub-goal.
 func (o *orchGoals) templates() ([]goal.Template, error) {
 	res, err := moonspec.Load(o.g.a.roots(""))
 	if err != nil {
@@ -445,14 +445,22 @@ func (o *orchGoals) templates() ([]goal.Template, error) {
 	}
 	var out []goal.Template
 	for _, l := range res.Moons {
-		if !l.Valid || l.Moon.EffectiveRole() == moonspec.RoleOrchestrator {
+		kind := goal.KindWorker
+		if l.Moon.EffectiveRole() == moonspec.RoleOrchestrator {
+			// Another orchestrator takes a step as a sub-goal (US-52).
+			if l.Moon.Name == o.name || o.g.orch(l.Moon.Name) == nil {
+				continue
+			}
+			kind = goal.KindOrchestrator
+		}
+		if !l.Valid {
 			continue
 		}
 		access := l.Moon.Access
 		if access == "" {
 			access = "none"
 		}
-		out = append(out, goal.Template{Name: l.Moon.Name, Role: string(l.Moon.RoleName()), Access: access, Provider: l.Moon.Provider, Purpose: l.Moon.Goals.Purpose})
+		out = append(out, goal.Template{Name: l.Moon.Name, Role: string(l.Moon.RoleName()), Access: access, Provider: l.Moon.Provider, Purpose: l.Moon.Goals.Purpose, Kind: kind})
 	}
 	return out, nil
 }
@@ -550,8 +558,57 @@ func (o *orchGoals) known(name string) error {
 		return i18n.Errorf("there is no moon named %s", name)
 	case !l.Valid:
 		return i18n.Errorf("%s has an invalid moon file (run `moons validate`)", name)
-	case l.Moon.EffectiveRole() == moonspec.RoleOrchestrator:
-		return i18n.Errorf("%s is an orchestrator; a step needs another moon", name)
+	case name == o.name:
+		return i18n.Errorf("%s is you; a step needs another moon", name)
+	case l.Moon.EffectiveRole() == moonspec.RoleOrchestrator && o.g.orch(name) == nil:
+		return i18n.Errorf("%s is an orchestrator that isn't running in this session", name)
 	}
 	return nil
+}
+
+// tree is goal.Tree over the project's orchestrators (US-52): each call
+// goes to the orchestrator of the goal it names.
+type tree struct{ g *appGoals }
+
+func (t tree) IsOrchestrator(name string) bool { return t.g.orch(name) != nil }
+
+func (t tree) StartGoal(_ context.Context, parent goal.Goal, step goal.Step) (string, error) {
+	o := t.g.orch(step.Template)
+	if o == nil {
+		return "", i18n.Errorf("%s is an orchestrator that isn't running in this session", step.Template)
+	}
+	child := goal.Goal{ID: goal.NewID(), Orchestrator: o.name, Request: step.Prompt, Status: goal.Proposed,
+		Parent: &goal.Ref{Goal: parent.ID, Step: step.N}}
+	if err := t.g.a.goalsDir().Save(child); err != nil {
+		return "", err
+	}
+	o.planner.Given(child, parent.Orchestrator)
+	return child.ID, nil
+}
+
+func (t tree) ChildOver(child goal.Goal) {
+	if child.Parent == nil {
+		return
+	}
+	if o := t.g.goalOrch(child.Parent.Goal); o != nil {
+		o.planner.OnSubGoal(child)
+	}
+}
+
+func (t tree) Spend(id, task string, tokens int) {
+	if o := t.g.goalOrch(id); o != nil {
+		o.planner.SpendFrom(id, task, tokens)
+	}
+}
+
+func (t tree) Stop(id string) {
+	if o := t.g.goalOrch(id); o != nil {
+		o.planner.StopByParent(id)
+	}
+}
+
+func (t tree) Resume(id string) {
+	if o := t.g.goalOrch(id); o != nil {
+		o.planner.ResumeByParent(id)
+	}
 }

@@ -96,7 +96,7 @@ func TestRolesDistribute(t *testing.T) {
 		"moons/free/moon.yaml": moonFile("free", "sonnet"),
 		"moons/eye/moon.yaml":  moonFile("eye", "sonnet") + "role: watcher\n",
 	})
-	expect(ExitInvalid, "it has 0", "roles", "distribute")
+	expect(ExitInvalid, "needs a valid moon with `role: orchestrator`", "roles", "distribute")
 	put(t, root, map[string]string{"moons/orch/moon.yaml": moonFile("orch", "sonnet") + "role: orchestrator\n"})
 	expect(ExitError, "no plan found", "roles", "distribute")
 	put(t, env.Cwd, map[string]string{".plan/plan.yml": "version: 1\n"})

@@ -35,8 +35,9 @@ func (a *App) publisher(queue *approve.Queue, tell func(remotepr.Work, string)) 
 }
 
 // publish opens the PR of an approved task, or of the goal its approval
-// finished. A goal's steps open none of their own; a resolver opens the
-// one of the task it resolves.
+// finished. A goal's steps open none of their own, nor do sub-goals: the
+// user's goal at the top opens one once it is done (US-52); a resolver
+// opens the one of the task it resolves.
 func (t *appTasks) publish(tk task.Task) {
 	if t.pub == nil || tk.Status != task.Approved || tk.Merge == "" {
 		return
@@ -46,6 +47,9 @@ func (t *appTasks) publish(tk task.Task) {
 	switch {
 	case tk.Parent.Kind == "goal":
 		g, err := t.a.goalsDir().Get(tk.Parent.ID)
+		for err == nil && g.Status == goal.Done && g.Parent != nil {
+			g, err = t.a.goalsDir().Get(g.Parent.Goal)
+		}
 		if err != nil || g.Status != goal.Done {
 			return
 		}
