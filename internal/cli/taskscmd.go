@@ -95,6 +95,8 @@ func age(d time.Duration) string {
 
 func parentText(p task.Parent) string {
 	switch {
+	case p.Kind == "goal" && p.Chat != "": // its orchestrator (US-52)
+		return i18n.Sprintf("goal %s (%s)", p.ID, p.Chat)
 	case p.Kind == "goal":
 		return i18n.Sprintf("goal %s", p.ID)
 	case p.Chat != "":

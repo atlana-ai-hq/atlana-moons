@@ -20,6 +20,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchmcp"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -91,7 +92,7 @@ func TestGoalThroughTheApp(t *testing.T) {
 	}
 	defer s.Close()
 	g := s.GoalState()
-	if name, err := g.Orchestrator(); err != nil || name != "moon-lead" {
+	if name, _, err := g.Orchestrator("", ""); err != nil || name != "moon-lead" {
 		t.Fatalf("orchestrator %q %v", name, err)
 	}
 	var lead, dev tui.Moon
@@ -208,11 +209,115 @@ func TestNoOrchestrator(t *testing.T) {
 				t.Fatal(out.String())
 			}
 			defer s.Close()
-			_, err := s.GoalState().Orchestrator()
+			_, _, err := s.GoalState().Orchestrator("", "")
 			if err == nil || !strings.HasPrefix(err.Error(), c.want+": ") {
 				t.Errorf("%v", err)
 			}
 		})
+	}
+}
+
+// US-52: several orchestrators run, each with its own socket; a goal goes
+// to --to, the open chat's, the default or the only one, else the user
+// picks; a step's task updates reach only its goal's orchestrator.
+func TestManyOrchestrators(t *testing.T) {
+	for _, c := range []struct {
+		name, settings, to, open, want, code string
+		choose                               bool
+	}{
+		{name: "pick", choose: true},
+		{name: "to", to: "@moon-front", want: "moon-front"},
+		{name: "open chat", open: "moon-back", want: "moon-back"},
+		{name: "a worker's chat", open: "moon-dev", choose: true},
+		{name: "default", settings: "orchestrator:\n  default: moon-front\n", open: "moon-dev", want: "moon-front"},
+		{name: "unknown", to: "moon-dev", code: CodeUnknownOrchestrator},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+			files := map[string]string{
+				"moons/back/moon.yaml":  moonFile("moon-back", "sonnet") + "role: orchestrator\n",
+				"moons/front/moon.yaml": moonFile("moon-front", "sonnet") + "role: orchestrator\n",
+				"moons/dev/moon.yaml":   moonFile("moon-dev", "sonnet") + "access: write\n",
+			}
+			if c.settings != "" {
+				files["moons.yaml"] = c.settings
+			}
+			put(t, env.Cwd+"/.moons", files)
+			var out bytes.Buffer
+			a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+			s, ok := a.localSession(slog.New(slog.DiscardHandler))
+			if !ok {
+				t.Fatal(out.String())
+			}
+			defer s.Close()
+			name, choose, err := s.GoalState().Orchestrator(c.to, c.open)
+			switch {
+			case c.code != "":
+				if err == nil || !strings.HasPrefix(err.Error(), c.code+": ") || !strings.Contains(err.Error(), "moon-back, moon-front") {
+					t.Errorf("%q %v", name, err)
+				}
+			case c.choose:
+				if err != nil || name != "" || strings.Join(choose, ",") != "moon-back,moon-front" {
+					t.Errorf("%q %v %v", name, choose, err)
+				}
+			default:
+				if err != nil || name != c.want || choose != nil {
+					t.Errorf("%q %v %v", name, choose, err)
+				}
+			}
+		})
+	}
+}
+
+// US-52: each orchestrator has its own socket and planner; a task's
+// update changes only its own goal, and task_status on another
+// orchestrator's task is unknown_task.
+func TestOrchestratorsKeepTheirGoals(t *testing.T) {
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+	put(t, env.Cwd+"/.moons", map[string]string{
+		"moons/back/moon.yaml":  moonFile("moon-back", "sonnet") + "role: orchestrator\n",
+		"moons/front/moon.yaml": moonFile("moon-front", "sonnet") + "role: orchestrator\n",
+		"moons/dev/moon.yaml":   moonFile("moon-dev", "sonnet") + "access: write\n",
+	})
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	defer s.Close()
+	g := s.GoalState().(*appGoals)
+	back, front := g.orch("moon-back"), g.orch("moon-front")
+	if back == nil || front == nil || back.ln.Socket() == front.ln.Socket() {
+		t.Fatal("not one runtime each")
+	}
+	if g.tools("moon-dev") != nil || g.tools("moon-back") == nil {
+		t.Error("tools go to orchestrators only")
+	}
+	store := a.goalsDir()
+	for _, gl := range []goal.Goal{
+		{ID: "g_00000000000b", Orchestrator: "moon-back", Status: goal.Running, Steps: []goal.Step{{N: 1, Title: "api", Template: "moon-dev", Prompt: "p", Status: goal.Delegated, TaskID: "t_b"}}},
+		{ID: "g_00000000000f", Orchestrator: "moon-front", Status: goal.Running, Steps: []goal.Step{{N: 1, Title: "ui", Template: "moon-dev", Prompt: "p", Status: goal.Delegated, TaskID: "t_f"}, {N: 2, Title: "more", Template: "moon-dev", Prompt: "p"}}},
+	} {
+		if err := store.Save(gl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.onTask(task.Task{ID: "t_f", Moon: "moon-dev", Status: task.Approved, Parent: task.Parent{Kind: "goal", ID: "g_00000000000f"}}, "", false, 10)
+	if gl, _ := store.Get("g_00000000000f"); gl.Steps[0].Status != goal.StepDone || gl.Spent["t_f"] != 10 {
+		t.Errorf("front goal %+v", gl)
+	}
+	if gl, _ := store.Get("g_00000000000b"); gl.Steps[0].Status != goal.Delegated {
+		t.Errorf("back goal %+v", gl)
+	}
+	for _, o := range []*orchGoals{back, front} {
+		tpl, err := o.templates()
+		if err != nil || len(tpl) != 1 || tpl[0].Name != "moon-dev" {
+			t.Errorf("templates %+v %v", tpl, err)
+		}
+	}
+	if err := g.Resume("g_00000000000b", 0); err == nil || !strings.Contains(err.Error(), "isn't stopped") {
+		t.Errorf("resume reaches the goal's orchestrator: %v", err)
 	}
 }
 

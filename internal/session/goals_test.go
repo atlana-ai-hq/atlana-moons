@@ -20,6 +20,8 @@ type fakeGoals struct {
 	steps   []tui.PlanStep
 	resumed []string
 	budgets []int // SetBudget's, then Resume's
+	choose  []string
+	asked   []string // Orchestrator's to and open; SetBudget's orchestrator
 }
 
 func (g *fakeGoals) Resume(id string, budget int) error {
@@ -30,14 +32,20 @@ func (g *fakeGoals) Resume(id string, budget int) error {
 	return nil
 }
 
-func (g *fakeGoals) SetBudget(tokens int) error {
+func (g *fakeGoals) SetBudget(orch string, tokens int) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.budgets = append(g.budgets, tokens)
+	g.asked = append(g.asked, "budget "+orch)
 	return nil
 }
 
-func (g *fakeGoals) Orchestrator() (string, error)  { return g.name, g.err }
+func (g *fakeGoals) Orchestrator(to, open string) (string, []string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.asked = append(g.asked, to+" "+open)
+	return g.name, g.choose, g.err
+}
 func (g *fakeGoals) Asks() []tui.GoalAsk            { return g.plans }
 func (g *fakeGoals) AskUpdates() <-chan tui.GoalAsk { return g.updates }
 func (g *fakeGoals) Answer(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {
@@ -67,8 +75,8 @@ func TestGoalsOverTheWire(t *testing.T) {
 	if p := g.Asks(); len(p) != 1 || p[0].Steps[0] != steps[0] {
 		t.Fatalf("plans %+v", p)
 	}
-	if name, err := g.Orchestrator(); err != nil || name != "moon-a" {
-		t.Errorf("orchestrator %q %v", name, err)
+	if name, choose, err := g.Orchestrator("moon-a", "moon-b"); err != nil || name != "moon-a" || choose != nil {
+		t.Errorf("orchestrator %q %v %v", name, choose, err)
 	}
 	fg.updates <- tui.GoalAsk{ID: "ap_2", Moon: "moon-a", Steps: steps}
 	if a := next(t, g.AskUpdates()); a.ID != "ap_2" || len(g.Asks()) != 2 {
@@ -101,7 +109,7 @@ func TestGoalsOverTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	// US-49: the budget crosses with /goal and /resume.
-	if err := g.SetBudget(200000); err != nil {
+	if err := g.SetBudget("moon-a", 200000); err != nil {
 		t.Fatal(err)
 	}
 	if err := g.Resume("g_0123456789ab", 400000); err != nil {
@@ -120,8 +128,20 @@ func TestGoalsOverTheWire(t *testing.T) {
 	if a := next(t, g.AskUpdates()); a.Proposal == nil || a.Proposal.Tasks[0] != "README" || !a.Clash {
 		t.Fatalf("proposal %+v", a)
 	}
+	// US-52: to and open cross, and so does the list to choose from.
+	fg.mu.Lock()
+	fg.name, fg.choose = "", []string{"moon-a", "moon-c"}
+	fg.mu.Unlock()
+	if name, choose, err := g.Orchestrator("", "moon-b"); err != nil || name != "" || strings.Join(choose, ",") != "moon-a,moon-c" {
+		t.Errorf("choose %q %v %v", name, choose, err)
+	}
+	fg.mu.Lock()
+	if got := strings.Join(fg.asked, "|"); got != "moon-a moon-b|budget moon-a| moon-b" {
+		t.Errorf("asked %q", got)
+	}
+	fg.mu.Unlock()
 	fg.err = errors.New("orchestrator_tools_needed: moon-a runs on grok")
-	if _, err := g.Orchestrator(); err == nil || !strings.HasPrefix(err.Error(), "orchestrator_tools_needed") {
+	if _, _, err := g.Orchestrator("", ""); err == nil || !strings.HasPrefix(err.Error(), "orchestrator_tools_needed") {
 		t.Errorf("error %v", err)
 	}
 }

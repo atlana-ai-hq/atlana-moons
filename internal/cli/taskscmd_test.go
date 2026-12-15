@@ -53,12 +53,12 @@ func TestTaskShowGoalBudget(t *testing.T) {
 	if err := a.goalsDir().Save(g); err != nil {
 		t.Fatal(err)
 	}
-	tk, _ := task.New("moon-dev", "step one", task.Parent{Kind: "goal", ID: g.ID}, time.Now())
+	tk, _ := task.New("moon-dev", "step one", task.Parent{Kind: "goal", ID: g.ID, Chat: "moon-lead"}, time.Now())
 	if err := a.tasksDir().Save(tk); err != nil {
 		t.Fatal(err)
 	}
 	a.Run([]string{"tasks", "show", tk.ID})
-	if !strings.Contains(out.String(), g.ID+": 210k of 200k tokens; stopped at its budget") {
+	if !strings.Contains(out.String(), g.ID+": 210k of 200k tokens; stopped at its budget") || !strings.Contains(out.String(), "goal "+g.ID+" (moon-lead)") {
 		t.Errorf("show:\n%s", out)
 	}
 	for _, c := range []struct {

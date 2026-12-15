@@ -94,6 +94,7 @@ type argPrompt struct {
 	options []string     // picker choices for moon and channel kinds
 	sel     int          // picker cursor
 	picked  map[int]bool // ArgMoons: chosen options
+	flag    string       // put before the answers when set: /goal's --to (US-52)
 }
 
 // paletteRows is how many commands the list shows at once.
@@ -366,6 +367,9 @@ func (m *Model) answerArg(p *argPrompt) error {
 
 func (m *Model) runAsked(p *argPrompt) {
 	var args []string
+	if p.flag != "" {
+		args = append(args, p.flag)
+	}
 	for _, v := range p.values {
 		args = append(args, v...)
 	}
