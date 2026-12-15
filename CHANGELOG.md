@@ -4,6 +4,14 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Check before you update
+
+- **Attached terminals need the same version.** The session protocol is now v10 (`/remote`): `moons attach` from an older moons is refused with a message saying which side to upgrade.
+
+### New
+
+- Open a PR for approved work, and merge it on green if you allow it (US-35). With `remote: {pr: true}` in the project's `moons.yaml`, moons pushes each approved task's merge as `moons/pr-<id>` and opens a PR with `gh` into the upstream of your branch (or `remote.base`); a goal opens one PR when all its steps are merged. It never pushes the base branch and never forces. With `merge: on_green`, moons merges the PR on GitHub (`--match-head-commit`) once every check passed, no review requested from a person is pending and none asked for changes; a red check, a change request, a moved branch, `wait` (default 2h), quitting or `/remote off` stops it and leaves the PR open. Only the project's `moons.yaml` can turn this on, never a flag or `--auto-approve`. moons runs only `git` and `gh` and never reads gh's credentials. Each push, PR and merge is logged in `approvals.jsonl` with `"by":"auto"`. See "Open a PR for approved work" in the getting-started guide.
+
 ## [0.7.0] - 2026-12-14
 
 Run a delegated task on another machine.
