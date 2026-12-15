@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-14
+
+Open a PR for approved work, and merge it on green.
+
 ### Check before you update
 
 - **Attached terminals need the same version.** The session protocol is now v10 (`/remote`): `moons attach` from an older moons is refused with a message saying which side to upgrade.
