@@ -4,6 +4,31 @@
 
 Este passo a passo leva uns 20 minutos. No fim, dois moons em provedores diferentes discutiram uma tarefa real em um grupo, e um resumo da decisão está no canal deles, sem você copiar contexto de um para o outro.
 
+## Comece pelo seu agente de IA
+
+Se você começa com uma ideia e uma pasta vazia, pode deixar o seu agente de IA configurar o moons para você. Instale a skill `moons-setup` uma vez:
+
+```bash
+atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex e os outros agentes que o atlana conhece
+```
+
+Depois converse com o agente como sempre, por exemplo "quero construir um workbench para aprender idiomas". Quando houver trabalho para construir, o agente:
+
+1. roda `moons doctor --json` para ver o que está instalado e quais provedores você pode usar;
+2. propõe um time (um orquestrador e alguns workers) e espera o seu sim;
+3. escreve o time com `moons init --team <spec>`, que verifica cada moon antes e escreve todos os arquivos ou nenhum, inicia o git se preciso e liga a pasta do plano quando houver uma;
+4. diz o próximo passo: abra um terminal no projeto, rode `moons` e depois `/goal <o que construir>` (ou `/distribute` para um plano ligado).
+
+O agente nunca lê os seus logins e nunca instala programas. Para fazer o mesmo à mão, copie [examples/team.yaml](../examples/team.yaml), edite e rode:
+
+```bash
+moons init --team team.yaml --dry-run   # lista os arquivos, não escreve nada
+moons init --team team.yaml
+moons doctor
+```
+
+O resto deste guia configura o moons à mão.
+
 ## 1. Conecte dois provedores
 
 O moons usa os CLIs oficiais em que você já está logado, ou uma chave de API guardada no chaveiro do sistema.

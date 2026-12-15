@@ -47,7 +47,7 @@ type initResult struct {
 func (a *App) initProject(args []string) int {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
-	teamFile := fs.String("team", "", i18n.T("the team spec to write (see schema/team.schema.json)"))
+	teamFile := fs.String("team", "", i18n.T("the team spec to write (like examples/team.yaml)"))
 	force := fs.Bool("force", false, i18n.T("replace moons.yaml and moons that already exist"))
 	dryRun := fs.Bool("dry-run", false, i18n.T("check the team and list the files, writing nothing"))
 	asJSON := fs.Bool("json", false, i18n.T("print the result as JSON"))
