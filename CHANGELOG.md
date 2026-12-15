@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-14
+
+Run more than one orchestrator, and let them hand sub-goals to each other.
+
 ### Check before you update
 
 - **Attached terminals need the same version.** The session protocol is now v11 (several orchestrators): `moons attach` from an older moons is refused with a message saying which side to upgrade.
