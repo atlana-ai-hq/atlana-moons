@@ -1,0 +1,11 @@
+apiVersion: moons/v1
+name: dev
+provider: claude
+role: worker
+access: write
+context:
+  max_tokens: 120000
+goals:
+  purpose: Fixes the bug it is given.
+  tasks:
+    - Make small, tested changes

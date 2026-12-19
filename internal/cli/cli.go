@@ -192,6 +192,8 @@ func (a *App) Run(args []string) int {
 		return a.roles(rest[1:])
 	case "tasks":
 		return a.tasksCmd(rest[1:])
+	case "op":
+		return a.op(rest[1:])
 	case "pause":
 		return a.pause(rest[1:], false)
 	case "resume":
@@ -260,6 +262,9 @@ Commands:
   tasks resolve <id> [@moon]  resolve a task's merge conflict in a new task, through "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
+  op list [--json]            list the operations moons runs without a model
+  op run <id> [--input json] [--allow cap,…] [--json]
+                              run one; exits 2 when it was refused and never ran
   help                        show this help
 
 Flags:
