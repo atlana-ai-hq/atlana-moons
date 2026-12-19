@@ -51,6 +51,8 @@ type Result struct {
 	StderrTail string // sanitized last StderrTailBytes of stderr
 	Truncated  bool
 	TimedOut   bool
+	Canceled   bool // the caller gave up before it finished
+	NotStarted bool // the program couldn't be started; StderrTail says why
 	Duration   time.Duration
 }
 
@@ -127,7 +129,7 @@ func (r Runner) Run(ctx context.Context, s Script) Result {
 	}
 	prog, args, err := r.Command(s.Run)
 	if err != nil {
-		return Result{ExitCode: -1, StderrTail: err.Error(), Duration: time.Since(start)}
+		return Result{ExitCode: -1, NotStarted: true, StderrTail: err.Error(), Duration: time.Since(start)}
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -150,6 +152,8 @@ func (r Runner) Run(ctx context.Context, s Script) Result {
 	default:
 		res.ExitCode = -1
 	}
+	res.Canceled = err != nil && errors.Is(ctx.Err(), context.Canceled)
+	res.NotStarted = cmd.Process == nil && !res.TimedOut && !res.Canceled
 	if res.TimedOut && res.ExitCode == 0 {
 		res.ExitCode = -1
 	}
