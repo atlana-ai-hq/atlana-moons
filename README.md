@@ -286,6 +286,7 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons roles assign <moon> --stream <id>` | Give a worker its own git worktree (`roles status`, `roles release <moon>`) |
 | `moons roles distribute [--dry-run]` | Start a plan's ready streams as tasks of the free workers, through `moons serve` (`/distribute` in the app) |
 | `moons pause <moon>`, `moons resume <moon>` | Stop a moon until you resume it; a `role: watcher` moon makes moons do this when a secret leaks |
+| `moons op list`, `moons op run <id> [--input json] [--allow cap,…] [--json]` | Run a known operation without a model: `project.validate`, or `script.run` for one declared script ([how it decides](docs/adr/0001-deterministic-operations.md)) |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
 | `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
 | `moons tasks [--all] [--json]` | List delegated tasks; `show`, `log` and `prune` work without the app |
