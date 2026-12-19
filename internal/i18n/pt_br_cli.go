@@ -76,6 +76,9 @@ Commands:
   tasks resolve <id> [@moon]  resolve a task's merge conflict in a new task, through "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
+  op list [--json]            list the operations moons runs without a model
+  op run <id> [--input json] [--allow cap,…] [--json]
+                              run one; exits 2 when it was refused and never ran
   help                        show this help
 
 Flags:
@@ -131,6 +134,9 @@ Comandos:
   tasks resolve <id> [@moon]  resolve o conflito de merge de uma tarefa numa tarefa nova, pelo "moons serve"
   pause <moon>                para um moon agora; ele não começa turnos até você retomar
   resume <moon>               deixa um moon pausado continuar
+  op list [--json]            lista as operações que o moons roda sem um modelo
+  op run <id> [--input json] [--allow cap,…] [--json]
+                              roda uma; sai com 2 quando foi recusada e não rodou
   help                        mostra esta ajuda
 
 Flags:

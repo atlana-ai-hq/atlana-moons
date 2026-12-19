@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### New
+
+- Run known operations without a model. `moons op list` shows them and `moons op run <id> --input '<json>' [--json]` runs one: `project.validate` checks the moon files, and `script.run` runs one script a moon declares, with the same role, pause and approvals as in a turn. A script that isn't `read_only` needs `--allow write`, and a new or changed one asks on the terminal, or stays `blocked` when there is none. A refused operation exits 2 and never ran. `moon.yaml` doesn't change. See [ADR 0001](docs/adr/0001-deterministic-operations.md).
+
 ## [0.10.0] - 2026-12-15
 
 Let your AI agent set up moons for you.
