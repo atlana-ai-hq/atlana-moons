@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "date": "2026-12-19",
+  "commit": "29eda15",
+  "fixture_digest": "sha256:290768472ed1effc9ac5f295d97ec44f2f5b3f39190b49345bb4757b34813885",
+  "records": [
+    {
+      "setup": "moons-deterministic",
+      "scenario": "deterministic-only",
+      "status": "captured",
+      "environment": "macOS 26.5.2, Apple M1 Pro, go1.27.5",
+      "evidence": "go test -run TestOpBenchmarkScenario -v ./internal/cli",
+      "note": "one run on the US-1 stream branch, not the commit above; wall times are illustrative",
+      "counters": {
+        "provider_calls": {"value": 0, "source": "measured"},
+        "approvals": {"value": 1, "source": "measured"},
+        "wall_ms_empty_build_cache": {"value": 5865, "source": "measured"},
+        "wall_ms_warm_build_cache": {"value": 1332, "source": "measured"}
+      }
+    },
+    {"setup": "claude-code-direct", "scenario": "mixed", "status": "not_captured", "reason": "spends subscription usage; waits for the owner's go-ahead"},
+    {"setup": "codex-direct", "scenario": "mixed", "status": "not_captured", "reason": "spends subscription usage; waits for the owner's go-ahead"},
+    {"setup": "moons-v0.10.0", "scenario": "mixed", "status": "not_captured", "reason": "spends subscription usage; waits for the owner's go-ahead"}
+  ]
+}
