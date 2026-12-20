@@ -35,7 +35,7 @@ It is a starting point, not a comparison:
 
 | Scenario | State |
 | --- | --- |
-| Deterministic-only: run the checks and report | automated, `go test -run TestOpBenchmarkScenario -v ./internal/cli` |
+| Deterministic-only: run the checks and report | automated, `go test -run 'TestOpBenchmarkScenario\|TestOpPackScenario' -v ./internal/cli`: with a script, and with the Git and Go operations on a task's branch |
 | Mixed: reproduce, fix, test, review and describe | one run per setup; protocol below |
 | Recovery after a restart or a spent quota | not supported yet: needs the durable state of US-3 and US-4 |
 | Adversarial | partly, as tests in `internal/ops`, `internal/scripts` and `internal/cli`; duplicate events wait for US-4 |

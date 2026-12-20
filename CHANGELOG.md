@@ -7,6 +7,8 @@ What changed in each moons release. The release workflow publishes the section o
 ### New
 
 - Run known operations without a model. `moons op list` shows them and `moons op run <id> --input '<json>' [--json]` runs one: `project.validate` checks the moon files, and `script.run` runs one script a moon declares, with the same role, pause and approvals as in a turn. A script that isn't `read_only` needs `--allow write`, and a new or changed one asks on the terminal, or stays `blocked` when there is none. A refused operation exits 2 and never ran. `moon.yaml` doesn't change. See [ADR 0001](docs/adr/0001-deterministic-operations.md).
+- Inspect Git and the plan without a model. `git.summary` shows the branch and changed files of the project or of a task (`{"task":"t_…"}`), and flags a task whose branch isn't at the commit moons recorded. `git.diff` lists the changed files and pages through one file's patch. `project.inventory` and `plan.context` cover the project's files and the plan's streams. They only read, and nothing a repository configures runs.
+- Check Go code without a model. `go.test` returns counts, the failed tests with file and line, and the input that runs only those again; `go.build` and `go.vet` return the compiler's and vet's findings. Skipped, missing or unfinished tests never count as a pass. The three are off until you run `moons op enable go` in a terminal, once per project, and `go.test` also needs `--allow test,network` because moons can't keep a test off the network. `--log <file>` saves the raw output. See [ADR 0002](docs/adr/0002-developer-packs.md).
 
 ## [0.10.0] - 2026-12-15
 
