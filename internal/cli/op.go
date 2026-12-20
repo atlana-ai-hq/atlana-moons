@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -9,7 +10,9 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -19,13 +22,18 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/ops"
+	"github.com/atlana-ai-hq/atlana-moons/internal/plan"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
+	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/termtext"
 )
 
-// op is `moons op list` and `moons op run`: known operations, run with no
-// model (docs/adr/0001-deterministic-operations.md).
+const opUsage = "usage: moons op list | moons op run <id> [--input json] [--allow cap,…] [--log file] [--json] | moons op enable|disable <pack>"
+
+// op is `moons op`: known operations, run with no model
+// (docs/adr/0001-deterministic-operations.md), and the packs of them a person
+// turns on (docs/adr/0002-developer-packs.md).
 func (a *App) op(args []string) int {
 	if len(args) > 0 {
 		switch args[0] {
@@ -33,28 +41,121 @@ func (a *App) op(args []string) int {
 			return a.opList(args[1:])
 		case "run":
 			return a.opRun(args[1:])
+		case "enable":
+			return a.opEnable(args[1:])
+		case "disable":
+			return a.opDisable(args[1:])
 		}
 	}
-	a.errorf(i18n.T("usage: moons op list | moons op run <id> [--input json] [--allow cap,…] [--json]"))
+	a.errorf(i18n.T(opUsage))
 	return ExitInvalid
 }
 
 // dispatcher has the project's operations. approve asks a person about a new
 // or changed script; nil leaves it blocked.
 func (a *App) dispatcher(log *slog.Logger, approve scripts.Approver) (*ops.Dispatcher, error) {
-	list, err := ops.Builtin(ops.Deps{
+	list, err := ops.Builtin(a.opDeps(log, approve))
+	if err != nil {
+		return nil, err
+	}
+	d := &ops.Dispatcher{ProjectID: scripts.ProjectKey(a.Env.Cwd)}
+	return d, d.Register(list...)
+}
+
+func (a *App) opDeps(log *slog.Logger, approve scripts.Approver) ops.Deps {
+	look, getenv := a.Env.LookPath, a.Env.Getenv
+	if look == nil {
+		look = func(string) (string, error) { return "", exec.ErrNotFound }
+	}
+	if getenv == nil {
+		getenv = func(string) string { return "" }
+	}
+	return ops.Deps{
+		Root: a.Env.Cwd, LookPath: look, Getenv: getenv,
+		Packs:   &scripts.UserApprovals{DataDir: a.Env.DataDir, Project: a.Env.Cwd, File: ops.PackLockFile},
+		PlanDir: func() string { return plan.Find(a.Env.Cwd, getenv) },
+		Task: func(id string) (ops.Task, error) {
+			t, err := a.tasksDir().Load(id)
+			if err != nil {
+				return ops.Task{}, err
+			}
+			o := ops.Task{ID: t.ID, Moon: t.Moon, Status: string(t.Status), Branch: task.Branch(t.ID), Base: t.Base, Host: t.Host}
+			if n := len(t.Commits); n > 0 {
+				o.Last = t.Commits[n-1]
+			}
+			if t.Parent.Kind == "plan" {
+				o.Stream = t.Parent.ID
+			}
+			return o, nil
+		},
+		Tree: func(ctx context.Context, id string) (string, string, bool, error) {
+			t, ok, err := a.worktrees().TaskTree(ctx, id)
+			return t.Dir, t.Base, ok, err
+		},
 		Load: func() (*moonspec.Result, error) { return moonspec.Load(a.roots("")) },
 		Gate: func(l moonspec.Loaded) *scripts.Gate { return a.scriptGate(log, l, approve) },
 		Paused: func(l moonspec.Loaded) bool {
 			_, paused := store.New(a.stateDir(l)).Paused(l.Moon.Name)
 			return paused
 		},
-	})
-	if err != nil {
-		return nil, err
 	}
-	d := &ops.Dispatcher{ProjectID: scripts.ProjectKey(a.Env.Cwd)}
-	return d, d.Register(list...)
+}
+
+// opEnable turns a pack on for this project. Only a typed yes on a terminal
+// does it: no flag, so an agent running the command can't.
+func (a *App) opEnable(args []string) int {
+	if len(args) != 1 || !slices.Contains(ops.Packs(), args[0]) {
+		a.errorf(i18n.Sprintf("usage: moons op enable <pack>; the packs are: %s", strings.Join(ops.Packs(), ", ")))
+		return ExitInvalid
+	}
+	f := a.terminal()
+	if f == nil {
+		a.errorf(i18n.T("a person has to turn a pack on: run this in a terminal"))
+		return ExitInvalid
+	}
+	return a.enablePack(f, args[0])
+}
+
+func (a *App) enablePack(in io.Reader, id string) int {
+	d := a.opDeps(slog.New(slog.DiscardHandler), nil)
+	p, err := d.Pack(id)
+	if err != nil {
+		a.errorf(err.Error())
+		return ExitError
+	}
+	if on, err := d.PackEnabled(p); err == nil && on {
+		fmt.Fprintln(a.Stdout, i18n.Sprintf("pack %s is already on for this project", id))
+		return ExitOK
+	}
+	fmt.Fprintln(a.Stderr, i18n.Sprintf("Turn on pack %s for %s? It runs %s with:", id, termtext.Clean(a.Env.Cwd), termtext.Clean(p.Program)))
+	for _, c := range p.Commands {
+		fmt.Fprintf(a.Stderr, "  %s\n", c)
+	}
+	fmt.Fprintln(a.Stderr, i18n.T("go test runs the code of this project and of its tasks, including code an agent has just written. It runs as you: it can read and change your files and use the network. moons asks again when the pack or your Go changes."))
+	yes, err := typedYes(in, a.Stderr, i18n.T("Turn it on? Type yes or no: "))
+	if err != nil || !yes {
+		a.errorf(i18n.Sprintf("pack %s stays off", id))
+		return ExitInvalid
+	}
+	if err := d.EnablePack(p); err != nil {
+		a.errorf(err.Error())
+		return ExitError
+	}
+	fmt.Fprintln(a.Stdout, i18n.Sprintf("pack %s is on for this project", id))
+	return ExitOK
+}
+
+func (a *App) opDisable(args []string) int {
+	if len(args) != 1 || !slices.Contains(ops.Packs(), args[0]) {
+		a.errorf(i18n.Sprintf("usage: moons op disable <pack>; the packs are: %s", strings.Join(ops.Packs(), ", ")))
+		return ExitInvalid
+	}
+	if err := a.opDeps(slog.New(slog.DiscardHandler), nil).DisablePack(args[0]); err != nil {
+		a.errorf(err.Error())
+		return ExitError
+	}
+	fmt.Fprintln(a.Stdout, i18n.Sprintf("pack %s is off for this project", args[0]))
+	return ExitOK
 }
 
 func (a *App) opList(args []string) int {
@@ -91,6 +192,7 @@ func (a *App) opRun(args []string) int {
 	asJSON := fs.Bool("json", false, i18n.T("print JSON"))
 	input := fs.String("input", "{}", i18n.T("the operation's input, a JSON object"))
 	allow := fs.String("allow", "", i18n.T("what it may do besides read: test, build, write, network"))
+	logFile := fs.String("log", "", i18n.T("write the tool's raw output to this new file"))
 	id := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		id, args = args[0], args[1:]
@@ -99,7 +201,7 @@ func (a *App) opRun(args []string) int {
 		return ExitInvalid
 	}
 	if id == "" || fs.NArg() > 0 {
-		a.errorf(i18n.T("usage: moons op list | moons op run <id> [--input json] [--allow cap,…] [--json]"))
+		a.errorf(i18n.T(opUsage))
 		return ExitInvalid
 	}
 	req := ops.Request{Operation: id, Input: json.RawMessage(*input), Allow: []ops.Capability{ops.Read}}
@@ -122,7 +224,22 @@ func (a *App) opRun(args []string) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	var out *os.File
+	if *logFile != "" { // before the run, so a bad name costs nothing
+		if out, err = os.OpenFile(*logFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600); err != nil {
+			a.errorf(err.Error())
+			return ExitInvalid
+		}
+		defer out.Close()
+	}
 	res := d.Run(ctx, req)
+	if out != nil {
+		if res.Log == nil {
+			a.errorf(i18n.T("the operation made no raw output, so the log file is empty"))
+		} else if _, err := io.WriteString(out, res.Log.Text); err != nil {
+			a.errorf(err.Error())
+		}
+	}
 	if *asJSON {
 		a.printJSON(res)
 	} else {
@@ -142,6 +259,16 @@ func (a *App) printOp(res ops.Result) {
 	if res.Error != nil {
 		fmt.Fprintf(a.Stdout, "%s: %s\n", res.Error.Code, termtext.Clean(res.Error.Message))
 	}
+	if c := res.Counts; c != nil {
+		fmt.Fprintln(a.Stdout, i18n.Sprintf("tests: %d passed, %d failed, %d skipped, %d unfinished", c.Passed, c.Failed, c.Skipped, c.Unfinished))
+	}
+	for _, g := range res.Diagnostics {
+		at := strings.TrimSpace(g.Package + " " + g.Test)
+		if g.File != "" {
+			at = strings.TrimSpace(at + " " + fmt.Sprintf("%s:%d", g.File, g.Line))
+		}
+		fmt.Fprintf(a.Stdout, "- %s: %s\n", termtext.Clean(at), strings.ReplaceAll(termtext.Clean(g.Message), "\n", "\n  "))
+	}
 	if res.Truncated {
 		fmt.Fprintln(a.Stdout, i18n.T("the output was cut"))
 	}
@@ -155,15 +282,26 @@ func (a *App) printOp(res ops.Result) {
 		fmt.Fprint(a.Stderr, termtext.Clean(s.StderrTail))
 		return
 	}
-	a.printJSON(raw)
+	var b bytes.Buffer
+	if json.Indent(&b, raw, "", "  ") == nil {
+		fmt.Fprintln(a.Stdout, termtext.Clean(b.String()))
+	}
+}
+
+// terminal is the terminal a person types on, or nil.
+func (a *App) terminal() *os.File {
+	if f, ok := a.Stdin.(*os.File); ok && term.IsTerminal(f.Fd()) {
+		return f
+	}
+	return nil
 }
 
 // terminalApprover asks on the terminal, or is nil when there is none: then a
 // new or changed script stays blocked. There is no flag that answers yes, so
 // an agent running this command can't approve a script for itself.
 func (a *App) terminalApprover() scripts.Approver {
-	f, ok := a.Stdin.(*os.File)
-	if !ok || !term.IsTerminal(f.Fd()) {
+	f := a.terminal()
+	if f == nil {
 		return nil
 	}
 	return askOn(f, a.Stderr)
@@ -178,15 +316,21 @@ func askOn(in io.Reader, out io.Writer) scripts.Approver {
 			fmt.Fprintln(out, i18n.Sprintf("%s wants to run a new script, %s:", r.Moon, r.Script.Name))
 		}
 		fmt.Fprintf(out, "  %s\n", termtext.Clean(r.Script.Run))
-		fmt.Fprint(out, i18n.T("Approve it? Type yes or no: "))
-		line, err := bufio.NewReader(in).ReadString('\n')
+		yes, err := typedYes(in, out, i18n.T("Approve it? Type yes or no: "))
 		if ctx.Err() != nil {
 			return false, ctx.Err()
 		}
-		if err != nil && line == "" {
-			return false, err
-		}
-		ans := strings.ToLower(strings.TrimSpace(line))
-		return ans == "yes" || ans == "sim", nil
+		return yes, err
 	}
+}
+
+// typedYes takes only the whole word.
+func typedYes(in io.Reader, out io.Writer, question string) (bool, error) {
+	fmt.Fprint(out, question)
+	line, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && line == "" {
+		return false, err
+	}
+	ans := strings.ToLower(strings.TrimSpace(line))
+	return ans == "yes" || ans == "sim", nil
 }
