@@ -12,8 +12,22 @@ import (
 )
 
 // Deps is what the built-in operations take from the app. The app fixes the
-// project; no input can name a folder, a program or a variable.
+// project; no input can name a folder outside it, a program or a variable.
 type Deps struct {
+	// Root is the project folder.
+	Root     string
+	LookPath func(string) (string, error)
+	Getenv   func(string) string
+	// Task finds a delegated task; its error says why there is none.
+	Task func(id string) (Task, error)
+	// Tree is the folder of a task's worktree and the commit it started from;
+	// ok is false when it has no worktree.
+	Tree func(ctx context.Context, id string) (dir, base string, ok bool, err error)
+	// PlanDir is the project's plan folder, "" when it has none.
+	PlanDir func() string
+	// Packs holds the packs a person turned on.
+	Packs PackStore
+
 	// Load reads the moons, global and project.
 	Load func() (*moonspec.Result, error)
 	// Gate is the gate the moon's turns use too, approvals included. Its
@@ -41,7 +55,23 @@ func Builtin(d Deps) ([]Operation, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []Operation{validate, script}, nil
+	list := []Operation{validate, script}
+	for _, more := range []func() ([]Operation, error){d.gitOps, d.projectOps, d.goOps} {
+		ops, err := more()
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, ops...)
+	}
+	return list, nil
+}
+
+// Task is what operations need to know about a delegated task.
+type Task struct {
+	ID, Moon, Status, Branch, Base string
+	Last                           string // the last commit the record has, "" when none
+	Host                           string // the worker it runs on, "" for this machine
+	Stream                         string // the plan's stream it is for, if any
 }
 
 // maxIssues bounds the issues project.validate returns.

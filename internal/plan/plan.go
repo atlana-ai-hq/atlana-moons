@@ -220,7 +220,48 @@ type Spec struct {
 // Specs returns the files linked on the "Spec" lines of the stream's files,
 // or those of its story when it has none. A link that can't be read is an
 // error.
-func (p *Plan) Specs(s Stream) ([]Spec, error) {
+func (p *Plan) Specs(s Stream) ([]Spec, error) { return p.specs(s, nil) }
+
+// Context is everything the plan has about a stream: its story and its own
+// files in docs, the specs they link to, and the links that lead nowhere.
+func (p *Plan) Context(s Stream) (docs, specs []Spec, missing []string, err error) {
+	root, err := os.OpenRoot(p.Root)
+	if err != nil {
+		return nil, nil, nil, &Error{err.Error()}
+	}
+	defer root.Close()
+	add := func(f string) error {
+		b, err := read(root, f)
+		if err == nil {
+			docs = append(docs, Spec{File: f, Label: title(string(b)), Text: string(b)})
+		}
+		return err
+	}
+	if err = add(path.Dir(path.Dir(s.Ref)) + "/README.md"); err == nil {
+		err = walk(root, s.Ref, add)
+	}
+	if err != nil {
+		return nil, nil, nil, &Error{err.Error()}
+	}
+	specs, err = p.specs(s, func(file, target string) {
+		if m := file + " → " + target; !slices.Contains(missing, m) {
+			missing = append(missing, m)
+		}
+	})
+	return docs, specs, missing, err
+}
+
+// OpenTasks lists the tasks of a plan file that aren't ticked.
+func OpenTasks(text string) []string {
+	var out []string
+	for _, m := range openTaskRe.FindAllStringSubmatch(text, -1) {
+		out = append(out, strings.TrimSpace(m[1]))
+	}
+	return out
+}
+
+// specs reports a link it can't read to missing, or fails when that is nil.
+func (p *Plan) specs(s Stream, missing func(file, target string)) ([]Spec, error) {
 	root, err := os.OpenRoot(p.Root)
 	if err != nil {
 		return nil, &Error{err.Error()}
@@ -241,6 +282,10 @@ func (p *Plan) Specs(s Stream) ([]Spec, error) {
 				continue
 			}
 			b, err := read(root, name)
+			if err != nil && missing != nil {
+				missing(file, target)
+				continue
+			}
 			if err != nil {
 				return &Error{i18n.Sprintf("%s links to a spec that can't be read: %v", file, err)}
 			}
@@ -290,6 +335,7 @@ var (
 	relatedRe  = regexp.MustCompile(`^RELATED TO\s|\(RELATED TO\)`)
 	storyRe    = regexp.MustCompile(`^(?:BLOCKED BY |NEXT after )?US-(\d+)(?: streams? (\d+)(?:\s*[–-]\s*(\d+))?)?$`)
 	streamRe   = regexp.MustCompile(`^(?:BLOCKED BY |NEXT after )?[Ss]treams? (\d+)(?:\s*[–-]\s*(\d+))?$`)
+	openTaskRe = regexp.MustCompile(`(?m)^\s*- \[ \][ \t]*(.*)$`)
 	taskRe     = regexp.MustCompile(`(?m)^\s*- \[([ xX])\]`)
 )
 

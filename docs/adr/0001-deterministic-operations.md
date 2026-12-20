@@ -83,7 +83,7 @@ Moon turns, group turns and summaries, context compaction, channel summaries, go
 | `blocked` | the input, an approval, a pause or a missing program has to change first | 2 |
 | `unsupported` | no such operation or version | 2 |
 
-`blocked` also covers an invalid input (`invalid_input`); `error.code` has the exact reason. The plan's envelope also lists `task_id`, `snapshot`, `counts`, `diagnostics` and `artifacts`. They are left out rather than sent empty, until the stories that can fill them.
+`blocked` also covers an invalid input (`invalid_input`); `error.code` has the exact reason. The plan's envelope also lists `task_id`, `snapshot`, `counts`, `diagnostics` and `artifacts`. They are left out rather than sent empty, until the stories that can fill them. [ADR 0002](0002-developer-packs.md) adds all but `artifacts`.
 
 ## Limits to know
 

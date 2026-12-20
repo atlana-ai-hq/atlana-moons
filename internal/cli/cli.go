@@ -263,8 +263,9 @@ Commands:
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   op list [--json]            list the operations moons runs without a model
-  op run <id> [--input json] [--allow cap,…] [--json]
+  op run <id> [--input json] [--allow cap,…] [--log file] [--json]
                               run one; exits 2 when it was refused and never ran
+  op enable|disable <pack>    let this project use a pack, such as go (go.test, go.build, go.vet)
   help                        show this help
 
 Flags:
