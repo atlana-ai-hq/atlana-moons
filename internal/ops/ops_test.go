@@ -3,7 +3,10 @@ package ops
 import (
 	"context"
 	"encoding/json"
+	"flag"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -214,50 +217,22 @@ func TestBuiltinDefinitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.MarshalIndent(d.Definitions(), "", "  ")
-	const golden = `[
-  {
-    "id": "project.validate",
-    "version": 1,
-    "summary": "check the project's and the global moon files",
-    "needs": [
-      "read"
-    ],
-    "input": [],
-    "limits": {
-      "timeout_ms": 30000,
-      "max_output_bytes": 262144
-    }
-  },
-  {
-    "id": "script.run",
-    "version": 1,
-    "summary": "run one script a moon declares",
-    "needs": [
-      "read"
-    ],
-    "input": [
-      {
-        "name": "moon",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "script",
-        "type": "string",
-        "required": true
-      }
-    ],
-    "limits": {
-      "timeout_ms": 300000,
-      "max_output_bytes": 524288
-    },
-    "asks": true
-  }
-]`
-	if string(b) != golden {
-		t.Errorf("the built-in definitions changed; give them a new version:\n%s", b)
+	golden := filepath.Join("testdata", "definitions.json")
+	if *update {
+		if err := os.WriteFile(golden, append(b, '\n'), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b)+"\n" != string(want) {
+		t.Errorf("the built-in definitions changed; give them a new version, then run with -update:\n%s", b)
 	}
 }
+
+var update = flag.Bool("update", false, "rewrite testdata/definitions.json")
 
 // No driver can be reached from this package. internal/provider itself is
 // only the contract moonspec validates names with.

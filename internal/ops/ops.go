@@ -88,6 +88,23 @@ const (
 	CodeMissingDependency = "missing_dependency"
 	CodeProjectUnreadable = "project_unreadable"
 	CodeProjectInvalid    = "project_invalid"
+	CodeStaleSnapshot     = "stale_snapshot"
+	CodeTaskNotFound      = "task_not_found"
+	CodeTaskNotLocal      = "task_not_local"
+	CodePlanNotFound      = "plan_not_found"
+	CodePlanUnreadable    = "plan_unreadable"
+	CodeStreamNotFound    = "stream_not_found"
+	CodePackNotEnabled    = "pack_not_enabled"
+	CodeModuleNotFound    = "module_not_found"
+	CodeToolchain         = "toolchain_unsupported"
+	CodeTestsFailed       = "tests_failed"
+	CodeTestsSkipped      = "tests_skipped"
+	CodeTestsIncomplete   = "tests_incomplete"
+	CodeNoTests           = "no_tests"
+	CodeNoPackages        = "no_packages"
+	CodeBuildFailed       = "build_failed"
+	CodeVetFailed         = "vet_failed"
+	CodeSnapshotChanged   = "snapshot_changed"
 )
 
 // Error says why an operation didn't succeed.
@@ -135,6 +152,51 @@ type Outcome struct {
 	Output    any // JSON-encodable
 	Truncated bool
 	ExitCode  *int // of the program it ran, if any
+
+	TaskID      string
+	Snapshot    *Snapshot
+	Counts      *Counts
+	Diagnostics []Diagnostic
+	Log         *Log
+}
+
+// Snapshot says which state of the files a result is about.
+type Snapshot struct {
+	Repository string `json:"repository"` // the same for every worktree of it, on this machine
+	Head       string `json:"head"`       // "" before the first commit
+	Dirty      bool   `json:"dirty"`      // the files aren't what Head has
+	// State is a digest of the commit and of the changed files' sizes and
+	// times. It tells two states apart on this machine; it isn't a digest of
+	// the content.
+	State string `json:"state"`
+}
+
+// Counts are tests, subtests included. They are there only when the tool
+// reported them.
+type Counts struct {
+	Passed     int `json:"passed"`
+	Failed     int `json:"failed"`
+	Skipped    int `json:"skipped"`
+	Unfinished int `json:"unfinished"` // started, and no result came
+}
+
+// Diagnostic is one problem a tool reported. Its text is untrusted.
+type Diagnostic struct {
+	Code    string `json:"code"`
+	Package string `json:"package,omitempty"`
+	Test    string `json:"test,omitempty"`
+	File    string `json:"file,omitempty"`
+	Line    int    `json:"line,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+// Log is the tool's raw output, kept out of the result's JSON: a caller that
+// wants it takes Text.
+type Log struct {
+	Bytes     int    `json:"bytes"`     // of Text
+	Truncated bool   `json:"truncated"` // Text misses a piece in the middle
+	Redacted  bool   `json:"redacted,omitempty"`
+	Text      string `json:"-"`
 }
 
 func fail(st Status, code, msg string) Outcome {
@@ -183,19 +245,24 @@ type Request struct {
 
 // Result is the envelope every caller gets.
 type Result struct {
-	SchemaVersion int    `json:"schema_version"`
-	Operation     string `json:"operation"`
-	Version       int    `json:"version,omitempty"`
-	Definition    string `json:"definition_digest,omitempty"`
-	RunID         string `json:"run_id"`
-	ProjectID     string `json:"project_id,omitempty"`
-	InputDigest   string `json:"input_digest"` // of the input's bytes, as sent
-	Status        Status `json:"status"`
-	Error         *Error `json:"error,omitempty"`
-	Output        any    `json:"output,omitempty"`
-	Truncated     bool   `json:"truncated"`
-	ExitCode      *int   `json:"exit_code,omitempty"`
-	DurationMS    int64  `json:"duration_ms"` // includes waiting for an approval
+	SchemaVersion int          `json:"schema_version"`
+	Operation     string       `json:"operation"`
+	Version       int          `json:"version,omitempty"`
+	Definition    string       `json:"definition_digest,omitempty"`
+	RunID         string       `json:"run_id"`
+	ProjectID     string       `json:"project_id,omitempty"`
+	TaskID        string       `json:"task_id,omitempty"`
+	InputDigest   string       `json:"input_digest"` // of the input's bytes, as sent
+	Snapshot      *Snapshot    `json:"snapshot,omitempty"`
+	Status        Status       `json:"status"`
+	Error         *Error       `json:"error,omitempty"`
+	Counts        *Counts      `json:"counts,omitempty"`
+	Diagnostics   []Diagnostic `json:"diagnostics,omitempty"`
+	Output        any          `json:"output,omitempty"`
+	Log           *Log         `json:"log,omitempty"`
+	Truncated     bool         `json:"truncated"`
+	ExitCode      *int         `json:"exit_code,omitempty"`
+	DurationMS    int64        `json:"duration_ms"` // includes waiting for an approval
 }
 
 // Dispatcher holds the registered operations. Register them all before the
@@ -261,7 +328,7 @@ func (d *Dispatcher) Run(ctx context.Context, req Request) Result {
 	}
 	o := d.run(ctx, req, &res)
 	res.Status, res.Error, res.Truncated, res.ExitCode = o.Status, o.Err, o.Truncated, o.ExitCode
-	res.Output = o.Output
+	res.Output, res.TaskID, res.Snapshot, res.Counts, res.Diagnostics, res.Log = o.Output, o.TaskID, o.Snapshot, o.Counts, o.Diagnostics, o.Log
 	res.DurationMS = time.Since(start).Milliseconds()
 	return res
 }
