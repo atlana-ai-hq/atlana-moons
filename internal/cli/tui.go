@@ -102,6 +102,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	for _, is := range res.Issues {
 		log.Warn("invalid moon file", "issue", is.String())
 	}
+	a.ledger = a.openLedger(res.Settings) // every call goes through it (deterministic-first US-4)
 	drivers := map[string]provider.Driver{}
 	for _, d := range a.drivers() {
 		drivers[d.Provider()+"/"+string(driverMode(d))] = d
@@ -130,7 +131,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 						model = s.Model
 					}
 					d, _ := a.driverFor(drivers, s)
-					return d, model, true
+					return a.guard(d, nil), model, true
 				}
 			}
 			return nil, "", false
@@ -162,9 +163,9 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		if ld, ok := d.(*localapi.Driver); ok {
 			ld.Approve = a.endpointApprover(l.Moon.Name, approvals.Approve)
 		}
-		d = a.withFallback(drivers, l.Moon, d, func(ld *localapi.Driver) {
+		d = a.guard(a.withFallback(drivers, l.Moon, d, func(ld *localapi.Driver) {
 			ld.Approve = a.endpointApprover(l.Moon.Name, approvals.Approve)
-		})
+		}), nil)
 		st := store.New(a.stateDir(l))
 		gate := a.scriptGate(log, l, approvals.Approve)
 		watchedBy := alerts

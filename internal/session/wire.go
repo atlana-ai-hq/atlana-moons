@@ -247,6 +247,11 @@ type DistributeReq struct {
 
 // RemoteReq is /remote (ReqRemote, US-35): Arg is "", "on" or "off"; the
 // result is a Distributed with the status.
+// BudgetReq is /budget project (deterministic-first US-4).
+type BudgetReq struct {
+	Args []string `json:"args,omitempty"`
+}
+
 // WorkflowReq is /workflow typed in chat (deterministic-first US-4).
 type WorkflowReq struct {
 	Chat string   `json:"chat,omitempty"`

@@ -7,7 +7,7 @@ func init() {
 		"a workflow gate is approved by a person: run this on a terminal, or use /workflow approve in moons": "um gate de workflow é aprovado por uma pessoa: rode isto num terminal, ou use /workflow approve no moons",
 		"Approve step %s of %s? Type yes or no: ":                                                            "Aprovar o passo %s de %s? Digite sim ou não: ",
 		"not approved": "não aprovado",
-		"no moons serve is running for this project; open moons and use /workflow there, or start moons serve": "nenhum moons serve está rodando para este projeto; abra o moons e use /workflow lá, ou inicie o moons serve",
+		"no moons serve is running for this project; open moons and use /%s there, or start moons serve": "nenhum moons serve está rodando para este projeto; abra o moons e use /%s lá, ou inicie o moons serve",
 		"%d steps":                               "%d passos",
 		"%s didn't succeed":                      "%s não deu certo",
 		"%s isn't an op step this gate needs":    "%s não é um passo op de que este gate precisa",

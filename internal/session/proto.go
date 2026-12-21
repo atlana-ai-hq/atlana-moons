@@ -76,6 +76,7 @@ const (
 	ReqTaskResolve     = "task_resolve" // US-50
 	ReqGoalBudget      = "goal_budget"  // US-49
 	ReqWorkflow        = "workflow"     // deterministic-first US-4, v12
+	ReqBudget          = "budget"       // deterministic-first US-4, v12
 )
 
 // Hello opens a connection.

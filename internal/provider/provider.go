@@ -267,6 +267,9 @@ const (
 	CodeToolsUnsupported Code = "tools_unsupported"
 	// CodeAccessUnsupported: the driver can't give the access the moon sets (US-37).
 	CodeAccessUnsupported Code = "access_unsupported"
+	// CodeCircuitOpen: calls ended rate limited too many times in a row,
+	// and no call is made until a person resumes (deterministic-first US-4).
+	CodeCircuitOpen Code = "circuit_open"
 )
 
 // Error is a provider error with a code from the taxonomy.

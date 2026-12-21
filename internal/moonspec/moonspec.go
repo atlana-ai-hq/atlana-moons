@@ -304,6 +304,9 @@ type Settings struct {
 	// Remote sends approved work out as a PR (US-35); only the project's
 	// moons.yaml may set it.
 	Remote *Remote `yaml:"remote" json:"remote,omitempty"`
+	// Budget caps the project's model calls together (deterministic-first
+	// US-4); a project's value overrides a global one, field by field.
+	Budget ProjectBudget `yaml:"budget" json:"budget,omitempty"`
 	// Constellations are the catalogues of shared moons and packs (US-17,
 	// US-18): github: sources, searched in order; none means the public one.
 	Constellations Catalogues `yaml:"constellations" json:"constellations,omitempty"`
@@ -423,6 +426,22 @@ type Tasks struct {
 	// GoalBudget is a goal's token budget when /goal gives none; 0 means
 	// none.
 	GoalBudget int `yaml:"goal_budget" json:"goal_budget,omitempty"`
+	// TaskBudget is the most tokens one task's moon may use, over all its
+	// turns (deterministic-first US-4); 0 means none.
+	TaskBudget int `yaml:"task_budget" json:"task_budget,omitempty"`
+}
+
+// ProjectBudget is moons.yaml `budget:` (deterministic-first US-4). Each
+// is checked before every model call the app makes; 0 means none.
+type ProjectBudget struct {
+	// MaxTokens is the most tokens the project's calls may use together,
+	// counted until a person raises or resets it.
+	MaxTokens int `yaml:"max_tokens" json:"max_tokens,omitempty"`
+	// MaxCalls is the most model calls, counted the same way.
+	MaxCalls int `yaml:"max_calls" json:"max_calls,omitempty"`
+	// RateLimitTrips is how many calls in a row may end rate limited before
+	// no call is made until a person resumes; 0 is the default, 2.
+	RateLimitTrips int `yaml:"rate_limit_trips" json:"rate_limit_trips,omitempty"`
 }
 
 // OrchestratorSettings is moons.yaml `orchestrator:` (US-52).
@@ -761,6 +780,18 @@ func loadSettings(dir string, source Source, res *Result) {
 	}
 	if s.Tasks.GoalBudget != 0 {
 		res.Settings.Tasks.GoalBudget = s.Tasks.GoalBudget
+	}
+	if s.Tasks.TaskBudget != 0 {
+		res.Settings.Tasks.TaskBudget = s.Tasks.TaskBudget
+	}
+	if s.Budget.MaxTokens != 0 {
+		res.Settings.Budget.MaxTokens = s.Budget.MaxTokens
+	}
+	if s.Budget.MaxCalls != 0 {
+		res.Settings.Budget.MaxCalls = s.Budget.MaxCalls
+	}
+	if s.Budget.RateLimitTrips != 0 {
+		res.Settings.Budget.RateLimitTrips = s.Budget.RateLimitTrips
 	}
 	for name, r := range s.Roles {
 		if Role(name).Builtin() || !roleNameRE(name) || len(name) > 41 {

@@ -84,6 +84,9 @@ Commands:
                               the workflows in .moons/workflows and their runs
   workflow run <name> | status [run] | cancel|resume <run> | approve|reject <run> <step>
                               run one or answer its gate, through "moons serve"
+  budget [status]             what the project's model calls used, against moons.yaml budget:
+  budget raise <tokens> [calls] | reset | resume
+                              change it after a typed yes, through "moons serve"
   help                        show this help
 
 Flags:
@@ -147,6 +150,9 @@ Comandos:
                               os workflows em .moons/workflows e suas execuções
   workflow run <nome> | status [execução] | cancel|resume <execução> | approve|reject <execução> <passo>
                               roda um ou responde ao gate dele, pelo "moons serve"
+  budget [status]             o que as chamadas de modelo do projeto usaram, contra o budget: do moons.yaml
+  budget raise <tokens> [chamadas] | reset | resume
+                              muda isso depois de um sim digitado, pelo "moons serve"
   help                        mostra esta ajuda
 
 Flags:

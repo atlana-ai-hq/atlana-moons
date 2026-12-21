@@ -112,6 +112,10 @@ type Config struct {
 	// Tools, when set, adds app-owned MCP tools to each turn whose model can
 	// call tools: the orchestrator's (US-42). It gets the turn's input.
 	Tools func(input string) Tools
+	// TotalBudget caps the tokens of every session together: a task's
+	// budget, moons.yaml tasks.task_budget (deterministic-first US-4). 0 is
+	// none. A person's raise, kept in state.json, replaces it.
+	TotalBudget int
 }
 
 // Tools are MCP servers the app adds to a turn, allowed without asking,
@@ -148,10 +152,12 @@ type Moon struct {
 	gate   *scripts.Gate
 	mcp    *scripts.MCPGate
 	meter  *budget.Meter
-	role   role.Gate // what the moon's role allows (US-25); changed only by a turn
-	tree   func(ctx context.Context) (Worktree, error)
-	task   bool   // see Config.Task
-	label  string // see Config.Label
+	// totalRaise is a person's raise of the total budget (state.json).
+	totalRaise int
+	role       role.Gate // what the moon's role allows (US-25); changed only by a turn
+	tree       func(ctx context.Context) (Worktree, error)
+	task       bool   // see Config.Task
+	label      string // see Config.Label
 
 	mu      sync.Mutex
 	state   State
@@ -205,6 +211,13 @@ func New(cfg Config) (*Moon, error) {
 		return nil, err
 	}
 	m.meter = budget.New(m.spec.Budget.MaxTokensPerSession, budget.Totals{In: m.usage.In, Out: m.usage.Out})
+	switch {
+	case cfg.TotalBudget > 0 && m.totalRaise < 0: // a person lifted it
+	case cfg.TotalBudget > 0 && m.totalRaise > cfg.TotalBudget:
+		m.meter.SetTotal(m.totalRaise)
+	default:
+		m.meter.SetTotal(cfg.TotalBudget)
+	}
 	return m, nil
 }
 
@@ -220,6 +233,7 @@ func (m *Moon) restore() error {
 	}
 	m.summary = st.RollingSummary
 	m.usage = provider.Usage{In: st.TokensIn, Out: st.TokensOut}
+	m.totalRaise = st.TotalLimit
 	recs, err := m.st.Log(m.spec.Name)
 	if err != nil {
 		return err
@@ -471,7 +485,10 @@ func (m *Moon) finish(ctx context.Context, input, reply string, usage *provider.
 	case err != nil:
 		m.mu.Unlock()
 		final, next = Event{Kind: EventError, Err: err}, Error
-		if isBudget(err) {
+		// Only the moon's own budget stops it until it is raised; the
+		// project's or a goal's refuses each call on its own
+		// (deterministic-first US-4), and raising the moon wouldn't help.
+		if isBudget(err) && m.meter.Check() != nil {
 			next = BudgetExceeded
 		}
 	default:
@@ -515,7 +532,7 @@ func (m *Moon) turnContext(ctx context.Context) TurnContext {
 
 // stream runs one provider call. With live set, deltas are emitted.
 func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (string, *provider.Usage, error) {
-	if err := m.meter.Check(); err != nil {
+	if err := m.meter.Preflight(budget.Estimate(req)); err != nil {
 		return "", nil, err
 	}
 	req.Budget = m.meter.Check
@@ -640,7 +657,7 @@ func (m *Moon) record(role store.Role, text string, u *provider.Usage) {
 
 func (m *Moon) saveState() {
 	m.mu.Lock()
-	st := store.State{SessionID: m.session, RollingSummary: m.summary, TokensIn: m.usage.In, TokensOut: m.usage.Out}
+	st := store.State{SessionID: m.session, RollingSummary: m.summary, TokensIn: m.usage.In, TokensOut: m.usage.Out, TotalLimit: m.totalRaise}
 	m.mu.Unlock()
 	if err := m.st.SaveState(m.spec.Name, st); err != nil {
 		m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't save the moon state: %v", err)})

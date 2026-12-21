@@ -36,6 +36,9 @@ const (
 	// KindWorkflowGate is a workflow's gate (deterministic-first US-4): only
 	// a person answers it, never --auto-approve.
 	KindWorkflowGate Kind = "workflow_gate"
+	// KindBudget logs a person raising, resetting or resuming the
+	// project's budget (deterministic-first US-4).
+	KindBudget Kind = "budget"
 	// US-35: what remote: in moons.yaml did with approved work. They are
 	// logged as they happen, never asked.
 	KindPush    Kind = "push"
@@ -223,6 +226,16 @@ func (q *Queue) Note(kind Kind, taskID, goalID, summary, note string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.log(Record{V: 1, Approval: a, Answer: Yes, By: ByAuto, AnsweredAt: now, Note: note})
+}
+
+// NoteUser logs something a person did that the log should keep, such as
+// raising the project's budget (deterministic-first US-4).
+func (q *Queue) NoteUser(kind Kind, summary, note string) error {
+	now := q.now().UTC()
+	a := Approval{ID: newID(), Kind: kind, Summary: summary, AskedAt: now}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.log(Record{V: 1, Approval: a, Answer: Yes, By: ByUser, AnsweredAt: now, Note: note})
 }
 
 // Drop takes task id's approvals off the queue without an answer (the task

@@ -117,17 +117,9 @@ func (a *App) workflowAction(verb string, args []string) int {
 			return ExitError
 		}
 	}
-	rw, err := net.DialTimeout("unix", a.socketPath(), 2*time.Second)
-	if err != nil {
-		a.errorf(i18n.T("no moons serve is running for this project; open moons and use /workflow there, or start moons serve"))
-		return ExitError
-	}
-	host, _ := os.Hostname()
-	rem, err := session.Dial(rw, "moons workflow", host)
-	if err != nil {
-		rw.Close()
-		a.errorf(termtext.Clean(err.Error()))
-		return ExitError
+	rem, code := a.dialServe("moons workflow", "workflow")
+	if rem == nil {
+		return code
 	}
 	defer rem.Close()
 	w, ok := rem.Delegator().(tui.Workflower)
@@ -142,4 +134,22 @@ func (a *App) workflowAction(verb string, args []string) int {
 	}
 	fmt.Fprintln(a.Stdout, termtext.Clean(strings.TrimRight(out, "\n")))
 	return ExitOK
+}
+
+// dialServe connects to the project's running `moons serve` as client; cmd
+// is the chat command to use instead when none runs.
+func (a *App) dialServe(client, cmd string) (*session.Remote, int) {
+	rw, err := net.DialTimeout("unix", a.socketPath(), 2*time.Second)
+	if err != nil {
+		a.errorf(i18n.Sprintf("no moons serve is running for this project; open moons and use /%s there, or start moons serve", cmd))
+		return nil, ExitError
+	}
+	host, _ := os.Hostname()
+	rem, err := session.Dial(rw, client, host)
+	if err != nil {
+		rw.Close()
+		a.errorf(termtext.Clean(err.Error()))
+		return nil, ExitError
+	}
+	return rem, ExitOK
 }

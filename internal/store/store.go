@@ -60,6 +60,9 @@ type State struct {
 	TokensIn          int    `json:"tokens_in"`
 	TokensOut         int    `json:"tokens_out"`
 	ProviderSessionID string `json:"provider_session_id,omitempty"`
+	// TotalLimit is a person's raise of the moon's total budget, a task's
+	// (deterministic-first US-4); 0 keeps the configured one, -1 is none.
+	TotalLimit int `json:"total_limit,omitempty"`
 }
 
 // Store writes under Dir.
