@@ -1,5 +1,29 @@
 [
   {
+    "id": "context.manifest",
+    "version": 1,
+    "summary": "list a task's goal, limits and current evidence, what is missing, and what changed since an earlier manifest",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "task",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "since",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 32768
+    }
+  },
+  {
     "id": "git.diff",
     "version": 1,
     "summary": "list what changed, or page through one file's patch",
