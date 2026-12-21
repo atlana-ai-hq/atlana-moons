@@ -132,6 +132,32 @@ func TestOpPackScenario(t *testing.T) {
 	if code := p.app.op(args); code != ExitInvalid {
 		t.Errorf("wrote over a log: exit %d", code)
 	}
+
+	// The saved runs make one report, with no tool run again. Both the runs and
+	// the report survive a new process: every call here makes its own store.
+	var ids []string
+	for _, r := range []ops.Result{run("git.summary", in), run("go.test", in, ops.Test, ops.Network), run("go.vet", in, ops.Build)} {
+		if len(r.Artifacts) == 0 {
+			t.Fatalf("%s wasn't saved: %q", r.Operation, r.NotSaved)
+		}
+		ids = append(ids, r.RunID)
+	}
+	report, _ := json.Marshal(map[string]string{"runs": strings.Join(ids, " "), "require": "go.test go.vet", "task": tk.ID, "head": tip})
+	r = run("report.bundle", string(report))
+	p.want(r, ops.Success, "")
+	if n := p.calls.Load(); n != 0 {
+		t.Errorf("%d provider calls", n)
+	}
+	stdout.Reset()
+	if code := p.app.op([]string{"run", "run.read", "--input", `{"run":"` + ids[1] + `","log":true}`}); code != ExitOK || !strings.Contains(stdout.String(), "TestExtra") {
+		t.Errorf("exit %d\n%s", code, stdout.String())
+	}
+	if s := git(cwd, "status", "--porcelain"); s != "" {
+		t.Errorf("saving changed the project: %s", s)
+	}
+	put(t, tree.Dir, map[string]string{"extra_test.go": "package installer\n"})
+	p.want(run("report.bundle", string(report)), ops.Unknown, ops.CodeEvidenceIncomplete)
+
 	if code := p.app.op([]string{"disable", "go"}); code != ExitOK {
 		t.Errorf("disable: exit %d", code)
 	}

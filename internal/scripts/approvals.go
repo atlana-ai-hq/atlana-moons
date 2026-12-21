@@ -203,3 +203,43 @@ func ClearApprovals(dataDir, moon string) error {
 	}
 	return errors.Join(errs...)
 }
+
+// Seal is a MAC of b made with the user's key and bound to the project and to
+// kind, for a record kept inside the project: one that was edited there, or
+// copied from another project, no longer matches.
+func (u *UserApprovals) Seal(kind string, b []byte) (string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.DataDir == "" {
+		return "", errors.New("no data dir for the key")
+	}
+	key, err := u.key(true)
+	if err != nil {
+		return "", err
+	}
+	if len(key) == 0 {
+		return "", errors.New("the key isn't readable yet")
+	}
+	return u.seal(key, kind, b), nil
+}
+
+// Sealed reports whether seal is Seal's answer for b.
+func (u *UserApprovals) Sealed(kind string, b []byte, seal string) (bool, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.DataDir == "" {
+		return false, nil
+	}
+	key, err := u.key(false)
+	if err != nil || len(key) == 0 {
+		return false, err
+	}
+	return hmac.Equal([]byte(u.seal(key, kind, b)), []byte(seal)), nil
+}
+
+func (u *UserApprovals) seal(key []byte, kind string, b []byte) string {
+	m := hmac.New(sha256.New, key)
+	fmt.Fprintf(m, "seal\x00%s\x00%s\x00", ProjectKey(u.Project), kind)
+	m.Write(b)
+	return hex.EncodeToString(m.Sum(nil))
+}

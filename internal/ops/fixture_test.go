@@ -118,7 +118,7 @@ func (p *project) runCtx(ctx context.Context, op string, in any, allow ...Capabi
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	d := &Dispatcher{ProjectID: "p"}
+	d := &Dispatcher{ProjectID: "p", Runs: p.deps.Runs}
 	if err := d.Register(list...); err != nil {
 		p.t.Fatal(err)
 	}

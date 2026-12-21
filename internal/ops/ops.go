@@ -105,6 +105,18 @@ const (
 	CodeBuildFailed       = "build_failed"
 	CodeVetFailed         = "vet_failed"
 	CodeSnapshotChanged   = "snapshot_changed"
+
+	CodeRunNotFound        = "run_not_found"
+	CodeRunExpired         = "run_expired"
+	CodeRunInvalid         = "run_invalid"
+	CodeRunMissing         = "run_missing"
+	CodeNoLog              = "no_log"
+	CodeNoSnapshot         = "no_snapshot"
+	CodeOtherScope         = "other_scope"
+	CodeOtherDefinition    = "other_definition"
+	CodeEvidenceCut        = "evidence_cut"
+	CodeEvidenceIncomplete = "evidence_incomplete"
+	CodeChecksFailed       = "checks_failed"
 )
 
 // Error says why an operation didn't succeed.
@@ -213,7 +225,8 @@ type Job struct {
 // Operation is a definition with its code; make one with New.
 type Operation struct {
 	Definition
-	prepare func(ctx context.Context, raw json.RawMessage) (Job, *Outcome)
+	transient bool // its results are about saved runs, and aren't saved
+	prepare   func(ctx context.Context, raw json.RawMessage) (Job, *Outcome)
 }
 
 // New makes an operation whose input is an I: a flat struct of string, int and
@@ -263,12 +276,17 @@ type Result struct {
 	Truncated     bool         `json:"truncated"`
 	ExitCode      *int         `json:"exit_code,omitempty"`
 	DurationMS    int64        `json:"duration_ms"` // includes waiting for an approval
+	// Artifacts are what was saved, for run.read and report.bundle. NotSaved
+	// says why nothing was; the result holds anyway.
+	Artifacts []Artifact `json:"artifacts,omitempty"`
+	NotSaved  string     `json:"not_saved,omitempty"`
 }
 
 // Dispatcher holds the registered operations. Register them all before the
 // first Run; Run is then safe for concurrent use.
 type Dispatcher struct {
 	ProjectID string
+	Runs      RunStore // keeps the results; nil keeps none
 	ops       map[string]Operation
 }
 
@@ -330,6 +348,9 @@ func (d *Dispatcher) Run(ctx context.Context, req Request) Result {
 	res.Status, res.Error, res.Truncated, res.ExitCode = o.Status, o.Err, o.Truncated, o.ExitCode
 	res.Output, res.TaskID, res.Snapshot, res.Counts, res.Diagnostics, res.Log = o.Output, o.TaskID, o.Snapshot, o.Counts, o.Diagnostics, o.Log
 	res.DurationMS = time.Since(start).Milliseconds()
+	if op, ok := d.ops[req.Operation]; ok && d.Runs != nil && !op.transient {
+		d.keep(req.Input, &res)
+	}
 	return res
 }
 
