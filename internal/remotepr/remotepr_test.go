@@ -74,6 +74,7 @@ type gh struct {
 	loggedIn bool
 	views    []string
 	mergeErr error
+	list     string // what pr list answers
 }
 
 func (g *gh) run(t *testing.T) func(ctx context.Context, name string, args ...string) ([]byte, error) {
@@ -102,6 +103,8 @@ func (g *gh) run(t *testing.T) func(ctx context.Context, name string, args ...st
 			return []byte(v), nil
 		case "pr merge":
 			return nil, g.mergeErr
+		case "pr list":
+			return []byte(g.list), nil
 		}
 		return nil, nil
 	}
@@ -322,5 +325,38 @@ func TestRemoteOffWhileWaiting(t *testing.T) {
 	c.wait(t, "/remote off")
 	if g.called("pr merge") {
 		t.Error("merged")
+	}
+}
+
+// Ecosystem US-2: moons stopped after pushing the branch. The same commit
+// on the branch is ours: its PR is found or opened, never a second one.
+func TestPublishAfterAStop(t *testing.T) {
+	for _, c := range []struct {
+		name, list, url string
+		created         bool
+	}{
+		{"no PR yet", "", "https://github.com/acme/widgets/pull/7", true},
+		{"PR open", "https://github.com/acme/widgets/pull/5\n", "https://github.com/acme/widgets/pull/5", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newProject(t)
+			g := &gh{loggedIn: true, list: c.list}
+			pub, _, state := publisher(t, p, g, moonspec.Remote{PR: true})
+			git(t, p.work, "push", "-q", "origin", p.commit+":refs/heads/moons/pr-t_0123456789ab")
+			before := git(t, p.bare, "for-each-ref", "--format=%(refname) %(objectname)")
+			url, err := pub.Publish(context.Background(), work(p))
+			if err != nil || url != c.url {
+				t.Fatalf("%q %v", url, err)
+			}
+			if g.called("pr create") != c.created {
+				t.Errorf("calls %v", g.calls)
+			}
+			if after := git(t, p.bare, "for-each-ref", "--format=%(refname) %(objectname)"); after != before {
+				t.Errorf("pushed again:\n%s", after)
+			}
+			if k := kinds(t, state); k != "pr" {
+				t.Errorf("log %s", k)
+			}
+		})
 	}
 }
