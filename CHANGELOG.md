@@ -4,6 +4,15 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Safety
+
+- `/approve` merges exactly the commit a task reported. A commit added to the task's branch after its report, outside its turns, is refused with `branch_moved` and the approval waits.
+- Merges into the project run one at a time, and a merge that fails never aborts another one in progress.
+- When moons stops between merging a task and recording it, the next start finds the merge in Git and keeps the task waiting with a note; `/approve` records it and nothing merges twice. `--auto-approve` leaves this to you.
+- A `moons/pr-<id>` pushed before a stop is picked up: its PR is found or opened, never opened twice.
+- The goal budget is documented as a soft limit, with how far it can go over.
+- See [docs/threat-model.md](docs/threat-model.md) for each boundary, who enforces it, its tests and the provider capability matrix, and [ADR 0005](docs/adr/0005-merge-recovery.md).
+
 ### New
 
 - Run known operations without a model. `moons op list` shows them and `moons op run <id> --input '<json>' [--json]` runs one: `project.validate` checks the moon files, and `script.run` runs one script a moon declares, with the same role, pause and approvals as in a turn. A script that isn't `read_only` needs `--allow write`, and a new or changed one asks on the terminal, or stays `blocked` when there is none. A refused operation exits 2 and never ran. `moon.yaml` doesn't change. See [ADR 0001](docs/adr/0001-deterministic-operations.md).

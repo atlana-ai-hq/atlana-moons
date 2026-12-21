@@ -52,11 +52,11 @@ func TestConflictHelp(t *testing.T) {
 		t.Error("bad id accepted")
 	}
 
-	if _, err := m.MergeTask(ctx, taskA, "Merge task "+taskA+" (moon-dev): change a"); err != nil {
+	if _, err := m.MergeTask(ctx, taskA, "Merge task "+taskA+" (moon-dev): change a", ""); err != nil {
 		t.Fatal(err)
 	}
 	git(t, root, "commit", "--allow-empty", "-qm", "by hand, later")
-	_, err = m.MergeTask(ctx, taskB, "Merge task "+taskB+" (moon-dev): change b")
+	_, err = m.MergeTask(ctx, taskB, "Merge task "+taskB+" (moon-dev): change b", "")
 	var conflict *ConflictError
 	if !errors.As(err, &conflict) || !slices.Equal(conflict.Files, []string{"a.txt"}) {
 		t.Fatalf("merge b: %v", err)
@@ -84,7 +84,7 @@ func TestConflictHelp(t *testing.T) {
 	if parents := strings.Fields(git(t, c.Path, "log", "-1", "--format=%P")); len(parents) != 2 {
 		t.Fatalf("the resolver's commit isn't a merge: %v", parents)
 	}
-	if _, err := m.MergeTask(ctx, taskC, "Merge task "+taskC+" (moon-dev): resolve"); err != nil {
+	if _, err := m.MergeTask(ctx, taskC, "Merge task "+taskC+" (moon-dev): resolve", ""); err != nil {
 		t.Fatal(err)
 	}
 	git(t, root, "merge-base", "--is-ancestor", "moons/task-"+taskB, "HEAD")

@@ -21,6 +21,8 @@ including ones reporting version `dev`, are not patched: update instead.
 
 ## Trust model
 
+[docs/threat-model.md](docs/threat-model.md) lists each boundary with who enforces it, the tests behind it and what it does not cover, plus the provider capability matrix.
+
 `moons` runs AI agents on your machine with your user's rights. These are the
 boundaries it keeps. A way to cross one of them is a vulnerability.
 
