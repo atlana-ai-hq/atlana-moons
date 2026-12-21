@@ -37,6 +37,7 @@ type appTasks struct {
 	goals     *appGoals // steps of goals report to it (US-43); may be nil
 	updates   chan tui.TaskUpdate
 	pub       *remotepr.Publisher // US-35; nil without remote: {pr: true}
+	flows     *appFlows           // deterministic-first US-4
 }
 
 // newTasks starts the supervisor and brings back the project's tasks from
@@ -54,14 +55,16 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 	}
 	failed := sup.Restore(context.Background(), func(tk task.Task, spec moonspec.Moon) task.Template {
 		l := moonspec.Loaded{Moon: spec, Valid: true}
+		capped := 0
 		if res, err := moonspec.Load(a.roots("")); err == nil { // the template's folder, for its scripts and MCP servers
 			for _, m := range res.Moons {
 				if m.Moon.Name == spec.Name {
 					l.Dir, l.Source = m.Dir, m.Source
 				}
 			}
+			capped = res.Settings.Tasks.TaskBudget
 		}
-		return task.Template{Spec: spec, Build: t.build(l)}
+		return task.Template{Spec: spec, Build: t.build(l, capped)}
 	})
 	for id, err := range failed {
 		log.Warn("can't restore task", "task", id, "err", err.Error())
@@ -70,6 +73,7 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 	for len(sup.Updates()) > 0 {
 		<-sup.Updates()
 	}
+	t.flows = a.newFlows(log, t, queue) // before the pump reads it
 	go t.pump()
 	sup.AutoApprove() // --auto-approve: what waits from the last run, then each new one
 	return t
@@ -84,6 +88,7 @@ func (t *appTasks) pump() {
 				why = u.Report.Err
 			}
 			t.goals.onTask(u.Task, why, false, tokens(u.Run))
+			t.flows.onTask(u.Task, why)
 			t.onStreamTask(u.Task)
 			t.publish(u.Task)
 		}
@@ -230,7 +235,7 @@ func (t *appTasks) template(name string) (task.Template, error) {
 	case !l.Valid:
 		return task.Template{}, errors.New(i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", name))
 	}
-	return task.Template{Spec: l.Moon, Build: t.build(l), MaxRunning: res.Settings.Tasks.MaxRunning}, nil
+	return task.Template{Spec: l.Moon, Build: t.build(l, res.Settings.Tasks.TaskBudget), MaxRunning: res.Settings.Tasks.MaxRunning}, nil
 }
 
 // fix is the fix of a watcher rule from moons.yaml `watch:` (US-36), read
@@ -253,7 +258,7 @@ func (t *appTasks) fix(rule string) (task.Template, int, bool, error) {
 
 // build gives a task's moon the template's driver and gates, with its
 // scripts running in the task's worktree.
-func (t *appTasks) build(l moonspec.Loaded) func(string, moon.Config) (moon.Config, error) {
+func (t *appTasks) build(l moonspec.Loaded, taskBudget int) func(string, moon.Config) (moon.Config, error) {
 	return func(root string, cfg moon.Config) (moon.Config, error) {
 		a := t.a
 		d, ok := a.driverFor(t.drivers, l.Moon)
@@ -263,9 +268,10 @@ func (t *appTasks) build(l moonspec.Loaded) func(string, moon.Config) (moon.Conf
 		if ld, ok := d.(*localapi.Driver); ok {
 			ld.Approve = a.endpointApprover(l.Moon.Name, t.approvals.Approve)
 		}
-		d = a.withFallback(t.drivers, l.Moon, d, func(ld *localapi.Driver) {
+		d = a.guard(a.withFallback(t.drivers, l.Moon, d, func(ld *localapi.Driver) {
 			ld.Approve = a.endpointApprover(l.Moon.Name, t.approvals.Approve)
-		})
+		}), a.goalCheck(cfg.Label))
+		cfg.TotalBudget = taskBudget // deterministic-first US-4
 		gate := a.scriptGate(t.log, l, t.approvals.Approve)
 		gate.Runner.Root = root
 		cfg.Driver, cfg.Scripts, cfg.MCP = d, gate, a.mcpGate(l, t.approvals.Approve)

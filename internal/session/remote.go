@@ -556,6 +556,20 @@ func (d remoteTasks) Distribute(_ context.Context, dry bool) (string, error) {
 	return res.Text, err
 }
 
+// Budget implements tui.Budgeter (deterministic-first US-4).
+func (d remoteTasks) Budget(_ context.Context, args []string) (string, error) {
+	var res Distributed
+	err := d.r.call(ReqBudget, BudgetReq{Args: args}, &res)
+	return res.Text, err
+}
+
+// Workflow implements tui.Workflower (deterministic-first US-4).
+func (d remoteTasks) Workflow(_ context.Context, chat string, args []string) (string, error) {
+	var res Distributed
+	err := d.r.call(ReqWorkflow, WorkflowReq{Chat: chat, Args: args}, &res)
+	return res.Text, err
+}
+
 // Remote implements tui.Remoter (US-35).
 func (d remoteTasks) Remote(arg string) (string, error) {
 	var res Distributed

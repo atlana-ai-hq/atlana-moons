@@ -42,7 +42,7 @@ type commandInfo struct {
 var commandInfos = map[string]commandInfo{
 	"channel":    {"open a channel", []ArgSpec{{"channel", ArgChannel, false}}},
 	"invite":     {"add a moon to a channel", []ArgSpec{{"moon", ArgMoon, false}, {"channel", ArgChannel, false}}},
-	"budget":     {"raise the token budget (or end the session at it)", []ArgSpec{{"tokens, or end", ArgNumber, false}}},
+	"budget":     {"raise the token budget (or end the session at it); project for the project's budget", []ArgSpec{{"tokens, or end", ArgNumber, false}}},
 	"group":      {"open a group discussion", []ArgSpec{{"topic", ArgText, false}, {"members", ArgMoons, false}}},
 	"open-group": {"pick moons and a topic, then open a group", []ArgSpec{{"members", ArgMoons, false}, {"topic", ArgText, false}}},
 	"close":      {"close the group", []ArgSpec{{"topic", ArgText, true}}},

@@ -33,10 +33,16 @@ type Snapshot struct {
 	Moon    Totals // everything the moon has used, including earlier sessions
 	Session Totals // since this session started; the limit applies here
 	Limit   int    // 0 = unlimited
+	// Total caps Moon, over every session: a task's budget
+	// (deterministic-first US-4). 0 = none.
+	Total int
 }
 
 // Exceeded reports whether the session has reached its limit.
 func (s Snapshot) Exceeded() bool { return s.Limit > 0 && s.Session.Tokens() >= s.Limit }
+
+// OverTotal reports whether the moon used all of its total budget.
+func (s Snapshot) OverTotal() bool { return s.Total > 0 && s.Moon.Tokens() >= s.Total }
 
 // Meter keeps the totals of one moon. It is safe for concurrent use.
 type Meter struct {
@@ -59,15 +65,34 @@ func (m *Meter) Add(u provider.Usage) {
 }
 
 // Check returns a budget_exceeded *provider.Error when the next call must not run.
-func (m *Meter) Check() error {
+func (m *Meter) Check() error { return m.Preflight(0) }
+
+// Preflight is Check for a call whose input is about est tokens. The
+// total budget refuses it when that input alone would pass it; the session
+// limit, as before, only once it is reached. What the call answers can't
+// be known before; it is counted after.
+func (m *Meter) Preflight(est int) error {
 	s := m.Snapshot()
-	if !s.Exceeded() {
-		return nil
+	switch {
+	case s.Exceeded():
+		return &provider.Error{
+			Code:    provider.CodeBudgetExceeded,
+			Message: i18n.Sprintf("the session used %d of its %d tokens", s.Session.Tokens(), s.Limit),
+		}
+	case s.Total > 0 && (s.OverTotal() || s.Moon.Tokens()+est > s.Total):
+		return &provider.Error{
+			Code:    provider.CodeBudgetExceeded,
+			Message: i18n.Sprintf("the task used %d of its %d tokens", s.Moon.Tokens(), s.Total),
+		}
 	}
-	return &provider.Error{
-		Code:    provider.CodeBudgetExceeded,
-		Message: i18n.Sprintf("the session used %d of its %d tokens", s.Session.Tokens(), s.Limit),
-	}
+	return nil
+}
+
+// SetTotal sets the cap over every session (0 = none).
+func (m *Meter) SetTotal(n int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.snap.Total = n
 }
 
 // SetLimit changes the session limit (0 = unlimited).

@@ -2,6 +2,8 @@ package tui
 
 import (
 	"context"
+
+	tea "charm.land/bubbletea/v2"
 	"strconv"
 	"strings"
 
@@ -10,6 +12,12 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 )
+
+// Budgeter answers /budget project (deterministic-first US-4): the
+// project's budget, for a person. The app's Delegator implements it.
+type Budgeter interface {
+	Budget(ctx context.Context, args []string) (string, error)
+}
 
 // budgeter is implemented by moons with a token budget (*moon.Moon does).
 type budgeter interface {
@@ -37,12 +45,27 @@ func budgetPrompt(mo Moon) string {
 	if b, ok := mo.(budgeter); ok {
 		s := b.Budget()
 		used, limit = s.Session.Tokens(), s.Limit
+		if s.OverTotal() && !s.Exceeded() {
+			return i18n.Sprintf("The task's budget is used (%d / %d tokens). Type /budget <n> to raise it and resume, or /budget end to stop here.", s.Moon.Tokens(), s.Total)
+		}
 	}
 	return i18n.Sprintf("Budget reached (%d / %d tokens). Type /budget <n> to raise it and resume, or /budget end to stop here.", used, limit)
 }
 
 func init() {
-	registerCommand("budget", "/budget <tokens>|end", func(m *Model, args []string) error {
+	registerCommand("budget", "/budget <tokens>|end | project [status|raise <tokens> [calls]|reset|resume]", func(m *Model, args []string) error {
+		if len(args) > 0 && args[0] == "project" {
+			b, ok := m.tasks.(Budgeter)
+			if m.tasks == nil || !ok {
+				return i18n.New("budgets aren't available in this session")
+			}
+			from := m.currentName()
+			m.after = append(m.after, func() tea.Msg {
+				text, err := b.Budget(context.Background(), args[1:])
+				return taskDoneMsg{from: from, err: err, text: text}
+			})
+			return nil
+		}
 		mo := m.current()
 		if mo == nil && m.grp != nil { // in a group stopped at a moon's budget, raise that moon's (US-13)
 			if id, ok := m.currentGroup(); ok {
