@@ -110,3 +110,33 @@ func TestPlanTakesTheBudget(t *testing.T) {
 		}
 	}
 }
+
+// Ecosystem US-2: the budget is soft. Tasks already running when it is
+// reached keep spending until their turns end; every token still counts and
+// shows, and nothing new starts.
+func TestBudgetOverrunIsCounted(t *testing.T) {
+	r, _, g := goalRig(t, 3)
+	g.Budget = 10000
+	if err := r.p.Store.Save(g); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	r.p.Queue.SetAuto(true)
+	t1 := taskID(t, wait(t, r.delegate(ctx, map[string]any{"goal_id": g.ID, "step": 1})))
+	t2 := taskID(t, wait(t, r.delegate(ctx, map[string]any{"goal_id": g.ID, "step": 2})))
+	r.p.OnTask(g.ID, TaskEvent{Task: t1, Status: "working", Tokens: 6000})
+	r.p.OnTask(g.ID, TaskEvent{Task: t2, Status: "working", Tokens: 7000})
+	if got := r.goal(t, g.ID); got.Status != Stopped || got.Used() != 13000 {
+		t.Fatalf("at budget %+v", got)
+	}
+	// Both turns go on after the stop.
+	r.p.OnTask(g.ID, TaskEvent{Task: t1, Status: "reported", Report: "done", Tokens: 9000})
+	r.p.OnTask(g.ID, TaskEvent{Task: t2, Status: "reported", Report: "done", Tokens: 8000})
+	got := r.goal(t, g.ID)
+	if got.Used() != 17000 || got.Status != Stopped || got.Spent[t1] != 9000 || got.Spent[t2] != 8000 {
+		t.Fatalf("over budget %+v", got)
+	}
+	if res := wait(t, r.delegate(ctx, map[string]any{"goal_id": g.ID, "step": 3})); !res.IsError || !strings.Contains(res.Text, CodeGoalStopped) {
+		t.Errorf("delegated over budget: %+v", res)
+	}
+}
