@@ -39,6 +39,8 @@ type appTasks struct {
 	pub       *remotepr.Publisher // US-35; nil without remote: {pr: true}
 	flows     *appFlows           // deterministic-first US-4
 	ops       taskOps             // builds manifests (deterministic-first US-6)
+	quit      chan struct{}       // stops the pump
+	pumped    chan struct{}       // closed when the pump has returned
 }
 
 // newTasks starts the supervisor and brings back the project's tasks from
@@ -49,7 +51,8 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 		AlertsDir: a.watcherDir, OnAlert: goals.onAlert,
 		Fix:  func(rule string) (task.Template, int, bool, error) { return t.fix(rule) },
 		Dial: a.sshDial})
-	t = &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024)}
+	t = &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024),
+		quit: make(chan struct{}), pumped: make(chan struct{})}
 	t.pub = a.publisher(queue, t.tellPR)
 	if goals != nil {
 		goals.tasks = t
@@ -80,9 +83,22 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 	return t
 }
 
-// pump turns the supervisor's updates into the TUI's.
+// stopPump stops the pump and waits for the update it is passing on.
+func (t *appTasks) stopPump() {
+	close(t.quit)
+	<-t.pumped
+}
+
+// pump turns the supervisor's updates into the TUI's, until stopPump.
 func (t *appTasks) pump() {
-	for u := range t.sup.Updates() {
+	defer close(t.pumped)
+	for {
+		var u task.Update
+		select {
+		case <-t.quit:
+			return
+		case u = <-t.sup.Updates():
+		}
 		if !u.Removed {
 			why := ""
 			if u.Report != nil {

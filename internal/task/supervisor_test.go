@@ -133,44 +133,18 @@ func setup(t *testing.T, turn func(req provider.Request) string) *fixture {
 	return &fixture{root: root, state: state, sup: sup, drv: drv}
 }
 
-// stopAtEnd stops sup when the test ends, before its folders are removed.
-// Work goes on after the update a test waits for: a moon writes its
-// state.json after its task reports, and --auto-approve merges in the
-// background. A test that ends on such an update would otherwise race the
-// removal. So each moon is cancelled and waited for while its events are
-// still read (emit blocks), the background work is waited for, and then sup
-// stops.
+// stopAtEnd closes sup when the test ends, before its folders are removed:
+// a moon writes after its task reports, and --auto-approve merges in the
+// background, so a test that ends on such an update would otherwise race
+// the removal.
 func stopAtEnd(t *testing.T, sup *Supervisor) {
 	t.Helper()
 	t.Cleanup(func() {
-		deadline := time.Now().Add(10 * time.Second)
-		settle := func() {
-			for _, r := range sup.Runs() {
-				r.mo.Cancel()
-				for busy(r.mo.State()) {
-					if time.Now().After(deadline) {
-						t.Errorf("task %s still %s at the end of the test", r.Name(), r.mo.State())
-						return
-					}
-					time.Sleep(5 * time.Millisecond)
-				}
-			}
+		if !sup.Close(time.Now().Add(10 * time.Second)) {
+			t.Error("tasks still writing at the end of the test")
 		}
-		settle()
-		done := make(chan struct{})
-		go func() { sup.bg.Wait(); close(done) }()
-		select {
-		case <-done:
-		case <-time.After(time.Until(deadline)):
-			t.Error("background work still running at the end of the test")
-		}
-		settle() // a background merge may have sent a task back to work
-		sup.Stop()
 	})
 }
-
-// busy is a moon state in which it may still write.
-func busy(s moon.State) bool { return s == moon.Running || s == moon.WaitingApproval }
 
 func template() moonspec.Moon {
 	return moonspec.Moon{
