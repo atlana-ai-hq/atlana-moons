@@ -241,6 +241,69 @@
     }
   },
   {
+    "id": "report.bundle",
+    "version": 1,
+    "summary": "sum up saved runs and say whether the evidence is complete",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "runs",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "require",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "task",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "head",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 16384
+    }
+  },
+  {
+    "id": "run.read",
+    "version": 1,
+    "summary": "page through a saved run's result or raw output",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "run",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "log",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 524288
+    }
+  },
+  {
     "id": "script.run",
     "version": 1,
     "summary": "run one script a moon declares",

@@ -27,6 +27,8 @@ type Deps struct {
 	PlanDir func() string
 	// Packs holds the packs a person turned on.
 	Packs PackStore
+	// Runs holds the saved runs; nil when the project keeps none.
+	Runs RunStore
 
 	// Load reads the moons, global and project.
 	Load func() (*moonspec.Result, error)
@@ -63,7 +65,11 @@ func Builtin(d Deps) ([]Operation, error) {
 		}
 		list = append(list, ops...)
 	}
-	return list, nil
+	saved, err := d.evidenceOps(list)
+	if err != nil {
+		return nil, err
+	}
+	return append(list, saved...), nil
 }
 
 // Task is what operations need to know about a delegated task.
