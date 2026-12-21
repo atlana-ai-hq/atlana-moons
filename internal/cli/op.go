@@ -31,7 +31,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/termtext"
 )
 
-const opUsage = "usage: moons op list | moons op run <id> [--input json] [--allow cap,…] [--log file] [--json] | moons op enable|disable <pack>"
+const opUsage = "usage: moons op list | moons op run <id> [--input json] [--allow cap,…] [--log file] [--reuse] [--json] | moons op enable|disable <pack>"
 
 // op is `moons op`: known operations, run with no model
 // (docs/adr/0001-deterministic-operations.md), and the packs of them a person
@@ -83,7 +83,7 @@ func (a *App) opDeps(log *slog.Logger, approve scripts.Approver) ops.Deps {
 			if err != nil {
 				return ops.Task{}, err
 			}
-			o := ops.Task{ID: t.ID, Moon: t.Moon, Status: string(t.Status), Branch: task.Branch(t.ID), Base: t.Base, Host: t.Host}
+			o := ops.Task{ID: t.ID, Moon: t.Moon, Status: string(t.Status), Branch: task.Branch(t.ID), Base: t.Base, Host: t.Host, Prompt: t.Prompt}
 			if n := len(t.Commits); n > 0 {
 				o.Last = t.Commits[n-1]
 			}
@@ -197,6 +197,7 @@ func (a *App) opRun(args []string) int {
 	input := fs.String("input", "{}", i18n.T("the operation's input, a JSON object"))
 	allow := fs.String("allow", "", i18n.T("what it may do besides read: test, build, write, network"))
 	logFile := fs.String("log", "", i18n.T("write the tool's raw output to this new file"))
+	reuse := fs.Bool("reuse", false, i18n.T("take an earlier result when nothing it depends on changed (git.summary and git.diff only)"))
 	id := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		id, args = args[0], args[1:]
@@ -208,7 +209,7 @@ func (a *App) opRun(args []string) int {
 		a.errorf(i18n.T(opUsage))
 		return ExitInvalid
 	}
-	req := ops.Request{Operation: id, Input: json.RawMessage(*input), Allow: []ops.Capability{ops.Read}}
+	req := ops.Request{Operation: id, Input: json.RawMessage(*input), Allow: []ops.Capability{ops.Read}, Reuse: *reuse}
 	for _, c := range strings.Split(*allow, ",") {
 		if c = strings.TrimSpace(c); c == "" {
 			continue
@@ -262,6 +263,13 @@ func (a *App) printOp(res ops.Result) {
 	fmt.Fprintf(a.Stdout, "%s: %s (%d ms)\n", termtext.Clean(res.Operation), res.Status, res.DurationMS)
 	if res.Error != nil {
 		fmt.Fprintf(a.Stdout, "%s: %s\n", res.Error.Code, termtext.Clean(res.Error.Message))
+	}
+	if r := res.Reuse; r != nil {
+		if r.Hit {
+			fmt.Fprintln(a.Stdout, i18n.Sprintf("reused the result of %s", r.From))
+		} else if r.Why != "" {
+			fmt.Fprintln(a.Stdout, i18n.Sprintf("not reused: %s", termtext.Clean(r.Why)))
+		}
 	}
 	switch {
 	case len(res.Artifacts) > 0:

@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/gitinspect"
@@ -147,7 +148,8 @@ type TaskState struct {
 }
 
 func (d Deps) gitSummary(_ context.Context, in summaryInput) (Job, *Outcome) {
-	return Job{Run: func(ctx context.Context) Outcome {
+	reuse := func(ctx context.Context) (string, *Snapshot, string) { return d.gitKey(ctx, in.Task, nil) }
+	return Job{Reuse: reuse, Run: func(ctx context.Context) Outcome {
 		sc, no := d.scope(ctx, in.Task)
 		if no != nil {
 			return *no
@@ -305,7 +307,88 @@ func (d Deps) gitDiff(_ context.Context, in diffInput) (Job, *Outcome) {
 	case in.Task == "" && in.Uncommitted:
 		return bad(i18n.T("uncommitted is for a task; without base, the project's uncommitted changes are shown"))
 	}
-	return Job{Run: func(ctx context.Context) Outcome { return d.diff(ctx, in) }}, nil
+	reuse := func(ctx context.Context) (string, *Snapshot, string) {
+		return d.gitKey(ctx, in.Task, func(_, g *gitinspect.Inspector) (string, error) {
+			if in.Base == "" {
+				return "", nil
+			}
+			return g.Commit(ctx, in.Base) // a branch name can move
+		})
+	}
+	return Job{Reuse: reuse, Run: func(ctx context.Context) Outcome { return d.diff(ctx, in) }}, nil
+}
+
+// gitKey is what an answer of git.summary or git.diff depends on: the
+// commits and files it looks at, the branch and its upstream, the task's
+// record and the project's commit, and git's program and settings. It refuses
+// uncommitted files, which can change without git seeing it.
+func (d Deps) gitKey(ctx context.Context, task string, more func(main, g *gitinspect.Inspector) (string, error)) (string, *Snapshot, string) {
+	no := func(o *Outcome) (string, *Snapshot, string) {
+		if o.Err != nil {
+			return "", nil, o.Err.Message
+		}
+		return "", nil, string(o.Status)
+	}
+	sc, refused := d.scope(ctx, task)
+	if refused != nil {
+		return no(refused)
+	}
+	main, refused := d.open(ctx, d.Root)
+	if refused != nil {
+		return no(refused)
+	}
+	g := main
+	if sc.task != nil && sc.dir != "" {
+		if g, refused = d.open(ctx, sc.dir); refused != nil {
+			return no(refused)
+		}
+	}
+	snap, st, err := snapshot(ctx, g)
+	if err != nil {
+		o := gitOutcome(ctx, err)
+		return no(&o)
+	}
+	if sc.task != nil && sc.dir == "" {
+		tip, refused := branchTip(ctx, main, sc)
+		if refused != nil {
+			return no(refused)
+		}
+		st = gitinspect.State{Head: tip, Branch: sc.task.Branch}
+		snap.Head, snap.Dirty, snap.State = tip, false, gitinspect.Digest([]byte(tip))
+	}
+	switch {
+	case snap.Dirty:
+		return "", nil, i18n.T("the files have uncommitted changes, which git can't vouch for")
+	case snap.Head == "":
+		return "", nil, i18n.T("the repository has no commit yet")
+	}
+	parts := []any{snap, st.Branch, st.Upstream, st.Ahead, st.Behind}
+	for _, in := range []*gitinspect.Inspector{main, g} {
+		s, err := in.Settings(ctx)
+		if err != nil {
+			return "", nil, err.Error()
+		}
+		parts = append(parts, s)
+	}
+	if sc.task != nil {
+		target, err := main.State(ctx)
+		if err != nil {
+			return "", nil, err.Error()
+		}
+		parts = append(parts, *sc.task, sc.base, sc.dir != "", target.Head, target.Branch)
+	}
+	if more != nil {
+		m, err := more(main, g)
+		if err != nil {
+			return "", nil, err.Error()
+		}
+		parts = append(parts, m)
+	}
+	b, err := json.Marshal(parts)
+	if err != nil {
+		return "", nil, err.Error()
+	}
+	return digest(b), &snap, ""
 }
 
 func (d Deps) diff(ctx context.Context, in diffInput) Outcome {

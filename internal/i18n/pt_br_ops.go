@@ -35,7 +35,7 @@ func init() {
 		"script %s couldn't start: its program or interpreter is missing or can't run":                                    "o script %s não pôde iniciar: o programa ou o interpretador dele não existe ou não roda",
 		"script %s of %s is new or changed and a person has to approve it: run it in a terminal, or answer it in the app": "o script %s de %s é novo ou mudou e uma pessoa precisa aprová-lo: rode-o em um terminal ou responda no app",
 
-		"usage: moons op list | moons op run <id> [--input json] [--allow cap,…] [--log file] [--json] | moons op enable|disable <pack>": "uso: moons op list | moons op run <id> [--input json] [--allow cap,…] [--log arquivo] [--json] | moons op enable|disable <pacote>",
+		"usage: moons op list | moons op run <id> [--input json] [--allow cap,…] [--log file] [--reuse] [--json] | moons op enable|disable <pack>": "uso: moons op list | moons op run <id> [--input json] [--allow cap,…] [--log arquivo] [--reuse] [--json] | moons op enable|disable <pacote>",
 		"usage: moons op enable <pack>; the packs are: %s":       "uso: moons op enable <pacote>; os pacotes são: %s",
 		"usage: moons op disable <pack>; the packs are: %s":      "uso: moons op disable <pacote>; os pacotes são: %s",
 		"a person has to turn a pack on: run this in a terminal": "uma pessoa precisa ligar um pacote: rode isto em um terminal",

@@ -77,7 +77,7 @@ Commands:
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
   op list [--json]            list the operations moons runs without a model
-  op run <id> [--input json] [--allow cap,…] [--log file] [--json]
+  op run <id> [--input json] [--allow cap,…] [--log file] [--reuse] [--json]
                               run one; exits 2 when it was refused and never ran
   op enable|disable <pack>    let this project use a pack, such as go (go.test, go.build, go.vet)
   help                        show this help
@@ -136,7 +136,7 @@ Comandos:
   pause <moon>                para um moon agora; ele não começa turnos até você retomar
   resume <moon>               deixa um moon pausado continuar
   op list [--json]            lista as operações que o moons roda sem um modelo
-  op run <id> [--input json] [--allow cap,…] [--log arquivo] [--json]
+  op run <id> [--input json] [--allow cap,…] [--log arquivo] [--reuse] [--json]
                               roda uma; sai com 2 quando foi recusada e não rodou
   op enable|disable <pacote>  deixa este projeto usar um pacote, como o go (go.test, go.build, go.vet)
   help                        mostra esta ajuda

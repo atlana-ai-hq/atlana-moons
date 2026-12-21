@@ -46,7 +46,7 @@ func (p *project) made(op string, input string, o Outcome) string {
 		}
 		res.Snapshot = now
 	}
-	d.keep(json.RawMessage(input), &res)
+	d.keep(json.RawMessage(input), &res, "")
 	if res.NotSaved != "" {
 		p.t.Fatal(res.NotSaved)
 	}
@@ -112,10 +112,12 @@ func TestRunsAreSaved(t *testing.T) {
 
 type brokenStore struct{}
 
-func (brokenStore) Put(string, []byte) error { return errors.New("disk full") }
+func (brokenStore) Put(string, evidence.Meta, []byte) error { return errors.New("disk full") }
 func (brokenStore) Get(string) ([]byte, time.Time, error) {
 	return nil, time.Time{}, evidence.ErrNotFound
 }
+func (brokenStore) List() ([]evidence.Entry, error)            { return nil, nil }
+func (brokenStore) Find(string, time.Duration) (string, error) { return "", nil }
 
 func TestNotSaved(t *testing.T) {
 	p := newProject(t, map[string]string{"a": "1\n"})
