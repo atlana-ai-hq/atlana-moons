@@ -146,3 +146,7 @@ func MkdirAll(dir, rel string) error {
 	defer r.Close()
 	return r.MkdirAll(rel, 0o700)
 }
+
+// OpenRoot opens the state folder dir as an os.Root, creating it (0700) first.
+// The folder itself must not be a symlink.
+func OpenRoot(dir string) (*os.Root, error) { return (&Store{Dir: dir}).root() }

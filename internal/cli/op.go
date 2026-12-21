@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/evidence"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/ops"
@@ -54,11 +56,12 @@ func (a *App) op(args []string) int {
 // dispatcher has the project's operations. approve asks a person about a new
 // or changed script; nil leaves it blocked.
 func (a *App) dispatcher(log *slog.Logger, approve scripts.Approver) (*ops.Dispatcher, error) {
-	list, err := ops.Builtin(a.opDeps(log, approve))
+	deps := a.opDeps(log, approve)
+	list, err := ops.Builtin(deps)
 	if err != nil {
 		return nil, err
 	}
-	d := &ops.Dispatcher{ProjectID: scripts.ProjectKey(a.Env.Cwd)}
+	d := &ops.Dispatcher{ProjectID: scripts.ProjectKey(a.Env.Cwd), Runs: deps.Runs}
 	return d, d.Register(list...)
 }
 
@@ -73,6 +76,7 @@ func (a *App) opDeps(log *slog.Logger, approve scripts.Approver) ops.Deps {
 	return ops.Deps{
 		Root: a.Env.Cwd, LookPath: look, Getenv: getenv,
 		Packs:   &scripts.UserApprovals{DataDir: a.Env.DataDir, Project: a.Env.Cwd, File: ops.PackLockFile},
+		Runs:    &evidence.Store{Dir: filepath.Join(a.Env.Cwd, ".moons", "state"), Seal: &scripts.UserApprovals{DataDir: a.Env.DataDir, Project: a.Env.Cwd}},
 		PlanDir: func() string { return plan.Find(a.Env.Cwd, getenv) },
 		Task: func(id string) (ops.Task, error) {
 			t, err := a.tasksDir().Load(id)
@@ -259,6 +263,12 @@ func (a *App) printOp(res ops.Result) {
 	if res.Error != nil {
 		fmt.Fprintf(a.Stdout, "%s: %s\n", res.Error.Code, termtext.Clean(res.Error.Message))
 	}
+	switch {
+	case len(res.Artifacts) > 0:
+		fmt.Fprintln(a.Stdout, i18n.Sprintf("saved as %s", res.RunID))
+	case res.NotSaved != "":
+		a.errorf(i18n.Sprintf("this run wasn't saved: %s", termtext.Clean(res.NotSaved)))
+	}
 	if c := res.Counts; c != nil {
 		fmt.Fprintln(a.Stdout, i18n.Sprintf("tests: %d passed, %d failed, %d skipped, %d unfinished", c.Passed, c.Failed, c.Skipped, c.Unfinished))
 	}
@@ -274,6 +284,14 @@ func (a *App) printOp(res ops.Result) {
 	}
 	raw, _ := res.Output.(json.RawMessage)
 	if len(raw) == 0 {
+		return
+	}
+	var page ops.ReadOutput
+	if res.Operation == "run.read" && json.Unmarshal(raw, &page) == nil {
+		fmt.Fprint(a.Stdout, termtext.Clean(page.Text))
+		if page.NextOffset != 0 {
+			fmt.Fprintln(a.Stdout, "\n"+i18n.Sprintf("more: --input '{\"run\":\"%s\",\"log\":%v,\"offset\":%d}'", page.Run, page.Log, page.NextOffset))
+		}
 		return
 	}
 	var s ops.ScriptOutput

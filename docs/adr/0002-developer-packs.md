@@ -90,5 +90,5 @@ These two are examples and haven't been run. Candidates for the parsers are ExUn
 - An agent that controls a terminal could type the yes. moons can't tell it from a person.
 - A patch over 4 MiB is cut, and `complete` is false. Read that one with Git.
 - Redaction knows the watcher's high-confidence key shapes only. A diff can show other private data, so don't send one to a model without thought.
-- Runs aren't stored yet. That, and references to kept evidence, are US-3.
+- Results are saved in the project for a while ([ADR 0003](0003-saved-runs.md)), patches and test output included.
 - Tested on macOS and Linux. Windows isn't.

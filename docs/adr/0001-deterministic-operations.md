@@ -83,7 +83,7 @@ Moon turns, group turns and summaries, context compaction, channel summaries, go
 | `blocked` | the input, an approval, a pause or a missing program has to change first | 2 |
 | `unsupported` | no such operation or version | 2 |
 
-`blocked` also covers an invalid input (`invalid_input`); `error.code` has the exact reason. The plan's envelope also lists `task_id`, `snapshot`, `counts`, `diagnostics` and `artifacts`. They are left out rather than sent empty, until the stories that can fill them. [ADR 0002](0002-developer-packs.md) adds all but `artifacts`.
+`blocked` also covers an invalid input (`invalid_input`); `error.code` has the exact reason. The plan's envelope also lists `task_id`, `snapshot`, `counts`, `diagnostics` and `artifacts`. They are left out rather than sent empty, until the stories that can fill them. [ADR 0002](0002-developer-packs.md) adds all but `artifacts`, and [ADR 0003](0003-saved-runs.md) adds that.
 
 ## Limits to know
 
@@ -93,4 +93,4 @@ Moon turns, group turns and summaries, context compaction, channel summaries, go
 - Scripts run in the project folder, not in a task's worktree, so a worker's script has to be `read_only`.
 - A command missing inside a script is an ordinary failure (exit 127 from the shell). `missing_dependency` means the script itself couldn't start.
 - Redaction knows the watcher's high-confidence key shapes only, and a secret split by the output cap can escape it.
-- Nothing is stored about a run yet, so there is no audit trail for `moons op` until US-3.
+- Saved runs ([ADR 0003](0003-saved-runs.md)) are removed after a while, so they are evidence for a review, not a lasting audit trail.
