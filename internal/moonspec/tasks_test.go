@@ -46,3 +46,32 @@ func TestTasksSetting(t *testing.T) {
 		t.Errorf("project root: %+v", res.Settings.Tasks)
 	}
 }
+
+// Deterministic-first US-6: tasks.context is history (the default) or
+// manifest; a project root overrides a global one.
+func TestTaskContextSetting(t *testing.T) {
+	for body, want := range map[string]string{
+		"apiVersion: moons/v1\ntasks:\n  context: manifest\n": TaskContextManifest,
+		"apiVersion: moons/v1\ntasks:\n  context: history\n":  TaskContextHistory,
+		"apiVersion: moons/v1\n":                              "",
+	} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte(body), 0o644)
+		if res, err := Load([]Root{{Dir: dir}}); err != nil || !res.OK() || res.Settings.Tasks.Context != want {
+			t.Errorf("%q: %v %+v %v", body, err, res.Settings.Tasks, res.Issues)
+		}
+	}
+	for _, bad := range []string{"full", "Manifest", "1"} {
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte("apiVersion: moons/v1\ntasks:\n  context: "+bad+"\n"), 0o644)
+		if res, _ := Load([]Root{{Dir: dir}}); res.OK() {
+			t.Errorf("context %s accepted", bad)
+		}
+	}
+	global, project := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(global, "moons.yaml"), []byte("apiVersion: moons/v1\ntasks:\n  context: manifest\n"), 0o644)
+	os.WriteFile(filepath.Join(project, "moons.yaml"), []byte("apiVersion: moons/v1\ntasks:\n  context: history\n"), 0o644)
+	if res, _ := Load([]Root{{Dir: global}, {Dir: project}}); res.Settings.Tasks.Context != TaskContextHistory {
+		t.Errorf("project root: %+v", res.Settings.Tasks)
+	}
+}

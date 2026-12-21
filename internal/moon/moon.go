@@ -137,6 +137,13 @@ type TurnContext struct {
 	System   string
 	Messages []provider.Message
 	Usage    provider.Usage
+	// Replace (deterministic-first US-6): System and Messages stand in for
+	// the moon's earlier replies. The summary, every earlier input and the
+	// last reply are still sent, so no instruction is dropped. It applies
+	// only when there is history and the shortened request fits the
+	// context; otherwise System and Messages are dropped and the turn sends
+	// its whole history, as if no context were set.
+	Replace bool
 }
 
 // ErrBusy means a turn is already running.
@@ -374,6 +381,52 @@ func (m *Moon) messages(input string) []provider.Message {
 	return append(msgs, provider.Message{Role: "user", Text: input})
 }
 
+// shortened is the history of a turn whose context replaces the earlier
+// turns (TurnContext.Replace): the summary, if any, every earlier input in
+// full (they are the instructions), the last reply, then extra and input.
+// The other earlier replies are left out. nil when there is no history to
+// shorten or extra is empty. Call with m.mu held.
+func (m *Moon) shortened(extra []provider.Message, input string) []provider.Message {
+	if len(extra) == 0 || (len(m.turns) == 0 && m.summary == "") {
+		return nil
+	}
+	var msgs []provider.Message
+	if m.summary != "" {
+		msgs = append(msgs,
+			provider.Message{Role: "user", Text: "Summary of our earlier conversation:\n" + m.summary},
+			provider.Message{Role: "assistant", Text: "Understood."})
+	}
+	var b strings.Builder
+	last := ""
+	n := 0
+	for _, t := range m.turns {
+		switch t.Role {
+		case "user":
+			n++
+			fmt.Fprintf(&b, "<earlier_message n=\"%d\">\n%s\n</earlier_message>\n", n, t.Text)
+		case "assistant":
+			last = t.Text
+		}
+	}
+	if n > 0 || last != "" {
+		text := "Your earlier turns are shortened: the messages you were sent, oldest first, and your last reply. Your other replies are left out.\n\n" + b.String()
+		if last != "" {
+			text += "\n<last_reply>\n" + last + "\n</last_reply>\n"
+		}
+		msgs = append(msgs, provider.Message{Role: "user", Text: text}, provider.Message{Role: "assistant", Text: "Understood."})
+	}
+	msgs = append(msgs, extra...)
+	return append(msgs, provider.Message{Role: "user", Text: input})
+}
+
+func texts(msgs []provider.Message) []string {
+	out := make([]string, len(msgs))
+	for i, m := range msgs {
+		out[i] = m.Text
+	}
+	return out
+}
+
 func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string) {
 	defer cancel()
 	ctx, unguard := m.Guard(ctx)
@@ -414,27 +467,40 @@ func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, 
 		return "", nil, ctx.Err()
 	}
 	system := SystemPrompt(m.spec)
-	m.mu.Lock()
-	over := m.contextTokens(system)+estimate(input) > int(m.spec.Context.CompactAt*float64(m.spec.Context.MaxTokens))
-	m.mu.Unlock()
-	if over {
-		m.compact(ctx, system)
-	}
-
 	treeNote := m.useWorktree(ctx)
 	prompt := m.runScripts(ctx, input)
 	if ctx.Err() != nil {
 		return "", nil, ctx.Err()
 	}
 	tc := m.turnContext(ctx)
+	limit := int(m.spec.Context.CompactAt * float64(m.spec.Context.MaxTokens))
 	m.mu.Lock()
-	req := provider.Request{Model: m.spec.Model, System: system + treeNote + tc.System, Messages: m.messages(prompt), Dir: m.role.Worktree}
+	var msgs []provider.Message
+	if tc.Replace { // deterministic-first US-6: the shortened history, if it fits
+		msgs = m.shortened(tc.Messages, prompt)
+		if msgs != nil && estimate(append([]string{system, tc.System}, texts(msgs)...)...) > limit {
+			msgs = nil
+		}
+	}
+	if tc.Replace && msgs == nil { // what was meant to replace isn't added
+		tc.System, tc.Messages = "", nil
+	}
+	over := msgs == nil && m.contextTokens(system)+estimate(input) > limit
+	m.mu.Unlock()
+	if over {
+		m.compact(ctx, system)
+	}
+	m.mu.Lock()
+	if msgs == nil {
+		msgs = m.messages(prompt)
+		if len(tc.Messages) > 0 {
+			last := msgs[len(msgs)-1]
+			msgs = append(append(msgs[:len(msgs)-1], tc.Messages...), last)
+		}
+	}
+	req := provider.Request{Model: m.spec.Model, System: system + treeNote + tc.System, Messages: msgs, Dir: m.role.Worktree}
 	req.Access, req.Dir = m.access()
 	m.mu.Unlock()
-	if len(tc.Messages) > 0 {
-		last := req.Messages[len(req.Messages)-1]
-		req.Messages = append(append(req.Messages[:len(req.Messages)-1], tc.Messages...), last)
-	}
 	var mcpNote string
 	req.MCP, req.AllowedTools, mcpNote = m.toolSet(ctx)
 	req.System += mcpNote
@@ -520,6 +586,9 @@ func (m *Moon) turnContext(ctx context.Context) TurnContext {
 	tc, err := m.extra(ctx, m.spec.Name)
 	if err != nil {
 		m.emit(Event{Kind: EventWarning, Text: err.Error()})
+		if tc.Replace { // a failed context never stands in for the history
+			tc = TurnContext{Usage: tc.Usage}
+		}
 	}
 	m.mu.Lock()
 	m.usage.In += tc.Usage.In

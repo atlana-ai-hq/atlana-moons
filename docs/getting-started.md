@@ -443,6 +443,17 @@ tasks:
 
 Before each call moons checks these caps, and for a task its goal's budget too. Once one is reached, the next call isn't made. A call already running finishes and counts, so a cap can be passed by one call: these are not hard limits. After 2 rate-limited calls in a row, no call is made until you type `/budget project resume`. `/budget project` shows what was used (estimates marked) and `/budget project raise <tokens> [calls]` gives more. See [ADR 0006](adr/0006-workflows-and-budgets.md).
 
+### Shorten a task's follow-up turns
+
+A task's moon resends its whole conversation on each turn. With this in `moons.yaml`, a follow-up turn (after `/reject`, a conflict or your message) sends every message the moon was sent and its last reply, and the task's manifest in place of its other replies:
+
+```yaml
+tasks:
+  context: manifest   # default: history
+```
+
+The manifest is moons' records of the task: its state, its limits and the saved runs about its files. If it can't be built, the turn sends the whole history and the task's chat says so. The first follow-up is bigger than with `history`; later ones grow more slowly. It isn't yet measured to save tokens. See [ADR 0007](adr/0007-manifest-fed-task-turns.md).
+
 ## 5. Read the decision
 
 When the group closes, the first member's provider writes a decision summary: the decision, the next steps, the open points and the tokens used. It shows at the end of the group tab and is posted to `#frontend` as a `group_decision` message. Every moon in `#frontend` gets the channel's summary in its context on its next turn.
