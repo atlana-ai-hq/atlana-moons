@@ -31,8 +31,10 @@ type appFlows struct {
 	e   *workflow.Engine
 	d   *ops.Dispatcher
 
-	mu  sync.Mutex
-	why map[string]string // the last error a task's update gave, by task
+	mu     sync.Mutex
+	why    map[string]string // the last error a task's update gave, by task
+	closed bool              // no more task updates are passed on
+	wg     sync.WaitGroup    // the updates being passed on
 }
 
 // workflowStore is where runs are kept.
@@ -92,10 +94,17 @@ func (a *App) newFlows(log *slog.Logger, t *appTasks, queue *approve.Queue) *app
 	return f
 }
 
+// close stops passing task updates on, waits for the ones being passed,
+// and stops the engine.
 func (f *appFlows) close() {
-	if f != nil {
-		f.e.Close()
+	if f == nil {
+		return
 	}
+	f.mu.Lock()
+	f.closed = true
+	f.mu.Unlock()
+	f.wg.Wait()
+	f.e.Close()
 }
 
 // onTask passes a task update on. It runs on its own goroutine: the engine
@@ -104,13 +113,16 @@ func (f *appFlows) onTask(tk task.Task, why string) {
 	if f == nil {
 		return
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.closed {
+		return
+	}
 	if why != "" {
-		f.mu.Lock()
 		f.why[tk.ID] = why
-		f.mu.Unlock()
 	}
 	key := fmt.Sprintf("%s:%s:%d", tk.ID, tk.Status, tk.UpdatedAt.UnixNano())
-	go f.e.OnTask(context.Background(), tk.ID, key)
+	f.wg.Go(func() { f.e.OnTask(context.Background(), tk.ID, key) })
 }
 
 func (f *appFlows) runOp(ctx context.Context, s moonspec.WorkflowStep) workflow.OpResult {

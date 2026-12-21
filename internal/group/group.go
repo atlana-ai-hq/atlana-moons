@@ -160,6 +160,11 @@ type Manager struct {
 	groups map[string]*group
 	events chan Event
 	once   sync.Once
+	// bg counts the turn loops and summaries running; quit cancels the
+	// summaries when the app stops.
+	bg   sync.WaitGroup
+	quit context.Context
+	stop context.CancelFunc
 }
 
 type group struct {
@@ -174,6 +179,7 @@ func (m *Manager) init() {
 	m.once.Do(func() {
 		m.groups = map[string]*group{}
 		m.events = make(chan Event, 512)
+		m.quit, m.stop = context.WithCancel(context.Background())
 		if m.Now == nil {
 			m.Now = time.Now
 		}
@@ -329,10 +335,26 @@ func (m *Manager) start(ctx context.Context, g *group) {
 	info := g.info
 	m.mu.Unlock()
 	m.emit(Event{Group: info.ID, Kind: EventStatus, Info: info})
-	go func() {
+	m.bg.Go(func() {
 		defer close(g.done)
 		m.run(ctx, g)
-	}()
+	})
+}
+
+// Stop ends every running turn loop and summary, for when the app quits,
+// and waits for them. A stopped loop writes nothing more; its group comes
+// back paused at the next start. Groups aren't closed.
+func (m *Manager) Stop() {
+	m.init()
+	m.stop()
+	m.mu.Lock()
+	for _, g := range m.groups {
+		if g.cancel != nil {
+			g.cancel()
+		}
+	}
+	m.mu.Unlock()
+	m.bg.Wait()
 }
 
 // List returns every group, newest first.
@@ -448,7 +470,7 @@ func (m *Manager) finish(g *group, st Status, reason CloseReason, resolution str
 	_ = m.save(info)
 	m.emit(Event{Group: info.ID, Kind: EventStatus, Info: info})
 	if info.SummaryPending {
-		go func() { _ = m.SummarizeGroup(context.Background(), info.ID) }()
+		m.bg.Go(func() { _ = m.SummarizeGroup(m.quit, info.ID) })
 	}
 }
 

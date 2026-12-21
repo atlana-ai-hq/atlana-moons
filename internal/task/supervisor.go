@@ -637,6 +637,40 @@ func (s *Supervisor) waiting(id string) (*Run, approve.Approval, error) {
 
 // Stop stops every task's turn and goroutine, for when the app closes. Their
 // status stays as it is.
+// Close stops the supervisor for good, for when the app quits: it cancels
+// every task's turn and waits, until the deadline, for what is still being
+// written (a turn ending, a background merge or fix start), then stops.
+// False means the deadline passed first; it stops anyway.
+func (s *Supervisor) Close(deadline time.Time) bool {
+	ok := true
+	settle := func() {
+		for _, r := range s.Runs() {
+			r.mo.Cancel()
+			for busy(r.mo.State()) {
+				if time.Now().After(deadline) {
+					ok = false
+					return
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+	}
+	settle()
+	done := make(chan struct{})
+	go func() { s.bg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Until(deadline)):
+		ok = false
+	}
+	settle() // a background merge may have sent a task back to work
+	s.Stop()
+	return ok
+}
+
+// busy is a moon state in which it may still write.
+func busy(st moon.State) bool { return st == moon.Running || st == moon.WaitingApproval }
+
 func (s *Supervisor) Stop() {
 	for _, r := range s.Runs() {
 		r.mo.Cancel()
