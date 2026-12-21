@@ -28,7 +28,7 @@ func (f *fixture) restart(t *testing.T, auto bool) *Supervisor {
 	q := approve.New(f.state, nil)
 	q.SetAuto(auto)
 	sup := NewSupervisor(Config{Store: f.sup.cfg.Store, Trees: f.sup.cfg.Trees, Alerts: f.state, Approvals: q})
-	t.Cleanup(sup.Stop)
+	stopAtEnd(t, sup)
 	if failed := sup.Restore(context.Background(), func(Task, moonspec.Moon) Template { return f.tpl(template()) }); len(failed) != 0 {
 		t.Fatal(failed)
 	}

@@ -61,6 +61,9 @@ type Supervisor struct {
 	// startMu makes counting and starting one step when a cap is set (US-49).
 	startMu sync.Mutex
 	fixMu   sync.Mutex // one fix decision at a time (US-36)
+	// bg counts the background merges and fix starts, so a test can wait
+	// for them before removing the project.
+	bg sync.WaitGroup
 }
 
 // Update is a change to a task, for the TUI and attached clients.
@@ -508,7 +511,7 @@ func (s *Supervisor) autoMerge(id string) {
 	if !s.auto.Load() {
 		return
 	}
-	go func() {
+	s.bg.Go(func() {
 		ap, ok := s.cfg.Approvals.ForTask(approve.KindMerge, id)
 		r, running := s.Get(id)
 		if !ok || !running {
@@ -559,7 +562,7 @@ func (s *Supervisor) autoMerge(id string) {
 			text += "\n" + m.Note
 		}
 		s.tell(Update{Task: r.Task(), Run: r, Pending: r.TaskPending(), Note: text})
-	}()
+	})
 }
 
 func short(sha string) string {
@@ -663,7 +666,7 @@ type Run struct {
 // heard passes an alert about the task on (US-45).
 func (r *Run) heard(a watch.Alert) {
 	if r.s.cfg.Fix != nil && a.Task != "" {
-		go r.s.fixAlert(a) // heard may run while r.mu is held
+		r.s.bg.Go(func() { r.s.fixAlert(a) }) // heard may run while r.mu is held
 	}
 	if r.s.cfg.OnAlert != nil {
 		r.s.cfg.OnAlert(a.Task, a) // a.Task, not r.t: heard may run while r.mu is held
