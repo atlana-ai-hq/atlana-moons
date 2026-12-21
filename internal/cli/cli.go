@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/atlana-ai-hq/atlana-moons/internal/budget"
 	"github.com/atlana-ai-hq/atlana-moons/internal/sources"
 	"io"
 	"net/http"
@@ -83,6 +84,9 @@ type App struct {
 
 	// autoApprove is --auto-approve (US-41): this run only, never a file.
 	autoApprove bool
+	// ledger is the project's budget while a session runs
+	// (deterministic-first US-4).
+	ledger *budget.Ledger
 }
 
 func (a *App) drivers() []provider.Driver {
@@ -194,6 +198,10 @@ func (a *App) Run(args []string) int {
 		return a.tasksCmd(rest[1:])
 	case "op":
 		return a.op(rest[1:])
+	case "workflow", "workflows":
+		return a.workflowCmd(rest[1:])
+	case "budget":
+		return a.budgetCmd(rest[1:])
 	case "pause":
 		return a.pause(rest[1:], false)
 	case "resume":
@@ -266,6 +274,13 @@ Commands:
   op run <id> [--input json] [--allow cap,…] [--log file] [--reuse] [--json]
                               run one; exits 2 when it was refused and never ran
   op enable|disable <pack>    let this project use a pack, such as go (go.test, go.build, go.vet)
+  workflow [list] | validate | show <run>
+                              the workflows in .moons/workflows and their runs
+  workflow run <name> | status [run] | cancel|resume <run> | approve|reject <run> <step>
+                              run one or answer its gate, through "moons serve"
+  budget [status]             what the project's model calls used, against moons.yaml budget:
+  budget raise <tokens> [calls] | reset | resume
+                              change it after a typed yes, through "moons serve"
   help                        show this help
 
 Flags:

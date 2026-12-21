@@ -6,6 +6,16 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### Safety
 
+- Every model call now goes through the project's budget first, in chats, tasks, groups, channel summaries and backup models.
+  - `moons.yaml` `budget: {max_tokens, max_calls}` caps the project's calls together until you raise or reset them.
+  - `tasks.task_budget` caps one task.
+  - A task's calls stop once its goal's budget is used.
+  - When a cap is reached, the next call is refused before it reaches the provider. A call already running finishes and counts, so these are not hard limits.
+  - After 2 rate-limited calls in a row (`budget.rate_limit_trips`), no call is made until you type `/budget project resume`.
+  - A call with no usage reported counts an estimate, labelled as one.
+  - `/budget project` and `moons budget` show the budget and change it; `moons budget` changes it only after you type yes on a terminal.
+  - See [ADR 0006](docs/adr/0006-workflows-and-budgets.md).
+
 - `/approve` merges exactly the commit a task reported. A commit added to the task's branch after its report, outside its turns, is refused with `branch_moved` and the approval waits.
 - Merges into the project run one at a time, and a merge that fails never aborts another one in progress.
 - When moons stops between merging a task and recording it, the next start finds the merge in Git and keeps the task waiting with a note; `/approve` records it and nothing merges twice. `--auto-approve` leaves this to you.
@@ -20,6 +30,13 @@ What changed in each moons release. The release workflow publishes the section o
 - Check Go code without a model. `go.test` returns counts, the failed tests with file and line, and the input that runs only those again; `go.build` and `go.vet` return the compiler's and vet's findings. Skipped, missing or unfinished tests never count as a pass. The three are off until you run `moons op enable go` in a terminal, once per project, and `go.test` also needs `--allow test,network` because moons can't keep a test off the network. `--log <file>` saves the raw output. See [ADR 0002](docs/adr/0002-developer-packs.md).
 - Keep the evidence. `moons op run` now saves each result and its raw output in `.moons/state/runs/`, with known secret shapes removed, for up to 14 days; Git ignores the folder. `run.read` pages through a saved run. `report.bundle` sums several up: `{"runs":"op_… op_…","require":"go.test go.vet","task":"t_…"}` lists what failed first, and a run that is missing, cut, edited or older than the last change makes the report incomplete, never a success. See [ADR 0003](docs/adr/0003-saved-runs.md).
 - Ask again for less. `moons op run git.summary|git.diff --reuse` takes the saved answer when the commit, the files, the branch, the task's record and Git's settings are all as they were, and says which run it came from; uncommitted files always run again, and `report.bundle` never counts a reused answer. `context.manifest` (`{"task":"t_…"}`) lists a task's goal, limits, current saved runs and what is missing, from moons' records alone; with `"since":"op_…"` it says only what changed since an earlier manifest. See [ADR 0004](docs/adr/0004-reuse-and-context.md).
+
+- Run steps in order without a model. A workflow in `.moons/workflows/<name>.yaml` chains operations, tasks and questions for you ("gates"), in at most 20 steps with no cycles.
+  - `/workflow run <name>` starts one. `/workflow status`, `cancel` and `resume` follow it, and `/workflow approve|reject <run> <step>` answers a gate. `moons workflow` lists and validates them, and sends the rest through `moons serve`.
+  - A task step is done when you approve its merge.
+  - A gate is asked only on evidence that is still current, waits for you even with `--auto-approve`, and is asked again after a restart.
+  - After a stop, an operation that may have changed something waits for `/workflow resume` and doesn't run again on its own.
+  - See [ADR 0006](docs/adr/0006-workflows-and-budgets.md).
 
 ## [0.10.0] - 2026-12-15
 

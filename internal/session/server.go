@@ -550,6 +550,42 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, err
 		}
 		return Distributed{Text: text}, nil
+	case ReqBudget:
+		r, err := decode[BudgetReq](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		bd, ok := d.(tui.Budgeter)
+		if !ok {
+			return nil, i18n.New("budgets aren't available in this session")
+		}
+		text, err := bd.Budget(ctx, r.Args)
+		if err != nil {
+			return nil, err
+		}
+		return Distributed{Text: text}, nil
+	case ReqWorkflow:
+		r, err := decode[WorkflowReq](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		wd, ok := d.(tui.Workflower)
+		if !ok {
+			return nil, i18n.New("workflows aren't available in this session")
+		}
+		text, err := wd.Workflow(ctx, r.Chat, r.Args)
+		if err != nil {
+			return nil, err
+		}
+		return Distributed{Text: text}, nil
 	case ReqDistribute:
 		r, err := decode[DistributeReq](e)
 		if err != nil {
