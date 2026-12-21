@@ -267,7 +267,11 @@ func TestBundleFits(t *testing.T) {
 	for range maxBundle {
 		runs = append(runs, p.made("go.test", `{"run":"`+strings.Repeat("x", 250)+`"}`, Outcome{Status: Failed, Diagnostics: diags}))
 	}
+	start := time.Now()
 	r, b := p.bundle(bundleInput{Runs: strings.Join(runs, " ")})
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("a full bundle took %v", d)
+	}
 	want(t, r, Failed, CodeChecksFailed)
 	if !r.Truncated || b.TotalBlockers != maxBundle*maxDiags || len(b.Blockers) == 0 || len(b.Blockers) >= b.TotalBlockers || len(b.Runs) != maxBundle {
 		t.Errorf("truncated %v, %d of %d blockers, %d runs", r.Truncated, len(b.Blockers), b.TotalBlockers, len(b.Runs))

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -331,14 +332,29 @@ func (d Deps) sumUp(ctx context.Context, defs map[string]string, task, head stri
 	case len(unknown) > 0:
 		o = fail(Unknown, CodeEvidenceIncomplete, i18n.Sprintf("the evidence isn't complete: %d problem(s)", out.TotalBlockers))
 	}
-	for len(out.Blockers) > 0 {
-		if b, err := json.Marshal(out); err != nil || len(b) <= bundleBytes {
-			break
-		}
-		out.Blockers, o.Truncated = out.Blockers[:len(out.Blockers)-1], true
-	}
+	fit(&out, &o)
 	o.Output = out
 	return end(o)
+}
+
+// fit keeps as many blockers as fit in bundleBytes, found by halving rather
+// than one at a time, and then drops the runs' inputs if it must.
+func fit(out *BundleOutput, o *Outcome) {
+	all := out.Blockers
+	fits := func(n int) bool {
+		out.Blockers = all[:n]
+		b, err := json.Marshal(out)
+		return err == nil && len(b) <= bundleBytes
+	}
+	n := sort.Search(len(all)+1, func(n int) bool { return !fits(n) }) - 1
+	if n < 0 {
+		for i := range out.Runs {
+			out.Runs[i].Input = nil
+		}
+		n = max(0, sort.Search(len(all)+1, func(n int) bool { return !fits(n) })-1)
+	}
+	out.Blockers = all[:n]
+	o.Truncated = o.Truncated || n < len(all)
 }
 
 // assess is what one run says against a success: what it found, and what it
