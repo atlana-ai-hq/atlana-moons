@@ -431,7 +431,11 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 			return worktree.Merged{}, err
 		}
 	}
-	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t))
+	tip := r.t.Tip
+	if r.t.Host != "" { // checkFetchedLocked set the branch to what was pushed
+		tip = ""
+	}
+	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t), tip)
 	var conflict *worktree.ConflictError
 	if errors.As(err, &conflict) {
 		r.t.Conflicts++
@@ -851,6 +855,7 @@ func (r *Run) afterTurn(reply string) error {
 	}
 	if r.t.Status == Reported { // US-50: other open tasks on the same files
 		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+		r.t.Tip, _ = r.s.cfg.Trees.TaskTip(ctx, r.t.ID) // "": approve checks nothing
 		r.overlap = r.overlapLocked(ctx)
 		cancel()
 		if r.overlap != "" {

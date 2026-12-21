@@ -15,6 +15,8 @@ const (
 	CodeDirtyCheckout = "dirty_checkout"
 	CodeMergeConflict = "merge_conflict"
 	CodeMergeFailed   = "merge_failed"
+	// CodeBranchMoved: the task's branch isn't at the commit that was reported.
+	CodeBranchMoved = "branch_moved"
 )
 
 // Merged is what MergeTask did.
@@ -36,11 +38,12 @@ func (e *ConflictError) Error() string {
 
 // MergeTask merges task id's branch --no-ff into the branch checked out in
 // the project folder, with msg, then removes the task's worktree and
-// branch. It refuses a detached HEAD, changes to tracked files and
+// branch. With tip set, the branch must be at that commit, the one the
+// person approving saw reported: anything committed since is refused. It refuses a detached HEAD, changes to tracked files and
 // untracked files the merge would overwrite; it aborts a merge that
 // conflicts (*ConflictError) or that a hook stops. The merge commit follows
 // the user's git config: their hooks run and it is signed if they sign.
-func (m *Manager) MergeTask(ctx context.Context, id, msg string) (Merged, error) {
+func (m *Manager) MergeTask(ctx context.Context, id, msg, tip string) (Merged, error) {
 	if !taskRe.MatchString(id) {
 		return Merged{}, &Error{CodeMergeFailed, i18n.Sprintf("invalid task id %q", id)}
 	}
@@ -54,8 +57,12 @@ func (m *Manager) MergeTask(ctx context.Context, id, msg string) (Merged, error)
 	} else if out != "" {
 		return Merged{}, &Error{CodeDirtyCheckout, i18n.Sprintf("%s has uncommitted changes; commit or stash them, then /approve again", into)}
 	}
-	if _, err := m.git(ctx, root, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err != nil {
+	now, err := m.git(ctx, root, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	if err != nil {
 		return Merged{}, &Error{CodeMergeFailed, i18n.Sprintf("the branch %s is gone", branch)}
+	}
+	if tip != "" && now != tip {
+		return Merged{}, &Error{CodeBranchMoved, i18n.Sprintf("the branch %s moved since the task reported (%s, now %s); nothing was merged. /reject it so the task reports what it has now", branch, short(tip), short(now))}
 	}
 	ahead, err := m.git(ctx, root, "rev-list", "--count", "HEAD.."+branch)
 	if err != nil {
@@ -112,4 +119,12 @@ func (m *Manager) abortMerge(ctx context.Context, into string, cause error) erro
 		return &ConflictError{Into: into, Files: strings.Split(conflicted, "\n")}
 	}
 	return &Error{CodeMergeFailed, i18n.Sprintf("git merge failed, nothing was merged: %v", cause)}
+}
+
+// TaskTip is the commit task id's branch is at.
+func (m *Manager) TaskTip(ctx context.Context, id string) (string, error) {
+	if !taskRe.MatchString(id) {
+		return "", &Error{CodeMergeFailed, i18n.Sprintf("invalid task id %q", id)}
+	}
+	return m.git(ctx, m.Root, "rev-parse", "--verify", "--quiet", "refs/heads/"+TaskBranch(id))
 }
