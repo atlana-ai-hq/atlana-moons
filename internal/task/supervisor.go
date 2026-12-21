@@ -287,7 +287,17 @@ func (s *Supervisor) Restore(ctx context.Context, tpl func(Task, moonspec.Moon) 
 			continue
 		}
 		tree, ok, err := s.cfg.Trees.TaskTree(ctx, t.ID)
+		reported := t.Status == Reported || t.Status == Paused && t.ResumeTo == Reported
+		merged := ""
+		if reported && err == nil {
+			merged = s.cfg.Trees.MergedAt(ctx, t.ID, t.Tip)
+		}
 		switch {
+		case merged != "" && t.Status == Paused: // a person's or the watcher's pause stays
+		case merged != "": // moons stopped between the merge and its record
+			_ = t.To(Paused, now)
+			_ = s.cfg.Store.Moon(t.ID).Pause(t.Moon, store.Pause{By: "restart", TS: now.UTC(),
+				Reason: i18n.Sprintf("moons restarted after merging this task as %s, before recording it; /approve records that merge, nothing is merged again", shortSHA(merged))})
 		case (!ok || err != nil) && !t.Ended():
 			// Without its worktree the task has nowhere to work.
 			t.Status, t.ResumeTo, t.UpdatedAt = Failed, "", now.UTC()
@@ -506,7 +516,15 @@ func (s *Supervisor) autoMerge(id string) {
 		}
 		r.mu.Lock()
 		stuck, resolver, fix := r.t.Conflicts >= maxAutoConflicts, r.t.Resolves != "", r.t.Parent.Kind == KindFix
+		tip := r.t.Tip
 		r.mu.Unlock()
+		found, cancel := context.WithTimeout(context.Background(), gitTimeout)
+		merged := s.cfg.Trees.MergedAt(found, id, tip)
+		cancel()
+		if merged != "" { // ecosystem US-2: a merge moons didn't record waits for a person
+			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s was merged as %s before moons stopped; auto-approve leaves recording it to you: /approve", id, shortSHA(merged))})
+			return
+		}
 		if fix { // US-36: a fix the watcher asked for is merged only by the user
 			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s is a fix for a watcher alert; auto-approve leaves its merge to you: /approve or /reject", id)})
 			return
@@ -1041,3 +1059,10 @@ func firstLine(s string) string {
 
 // afterShort is a short poll's wait.
 func afterShort() <-chan time.Time { return time.After(20 * time.Millisecond) }
+
+func shortSHA(s string) string {
+	if len(s) > 12 {
+		return s[:12]
+	}
+	return s
+}

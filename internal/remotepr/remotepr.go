@@ -153,13 +153,29 @@ func (p *Publisher) Publish(ctx context.Context, w Work) (string, error) {
 		return "", err
 	}
 	branch := "moons/pr-" + w.ID
-	if _, err := p.git(ctx, "ls-remote", "--exit-code", "--heads", "--", repo, "refs/heads/"+branch); err == nil {
-		return "", &Error{CodeBranchExists, i18n.Sprintf("%s already exists on %s; nothing was pushed", branch, repo)}
+	// An error is "not there" (exit 2); one that isn't fails at the push.
+	there, _ := p.git(ctx, "ls-remote", "--exit-code", "--heads", "--", repo, "refs/heads/"+branch)
+	switch f := strings.Fields(there); {
+	case len(f) == 0:
+		if _, err := p.git(ctx, "push", "--quiet", "--", repo, w.Commit+":refs/heads/"+branch); err != nil {
+			return "", &Error{CodePushFailed, i18n.Sprintf("can't push %s to %s: %v", branch, repo, err)}
+		}
+		p.note(approve.KindPush, w, i18n.Sprintf("push %s to %s", branch, repo), w.Commit)
+	case f[0] != w.Commit:
+		return "", &Error{CodeBranchExists, i18n.Sprintf("%s already exists on %s at another commit; nothing was pushed", branch, repo)}
+	default: // pushed before moons stopped (ecosystem US-2): is its PR open?
+		found, err := p.cfg.Run(ctx, "gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "all", "--json", "url", "--jq", ".[0].url")
+		if err != nil {
+			return "", &Error{CodePRFailed, i18n.Sprintf("%s is already pushed, but gh couldn't list its PRs: %v", branch, err)}
+		}
+		if url := prURL(string(found)); url != "" {
+			p.note(approve.KindPR, w, i18n.Sprintf("found the PR for %s, opened before moons stopped", branch), url)
+			if p.cfg.Remote.MergeOn() {
+				p.watch(w, url)
+			}
+			return url, nil
+		}
 	}
-	if _, err := p.git(ctx, "push", "--quiet", "--", repo, w.Commit+":refs/heads/"+branch); err != nil {
-		return "", &Error{CodePushFailed, i18n.Sprintf("can't push %s to %s: %v", branch, repo, err)}
-	}
-	p.note(approve.KindPush, w, i18n.Sprintf("push %s to %s", branch, repo), w.Commit)
 	out, err := p.cfg.Run(ctx, "gh", "pr", "create", "--repo", slug, "--base", base, "--head", branch, "--title", w.Title, "--body", w.Body)
 	if err != nil {
 		return "", &Error{CodePRFailed, i18n.Sprintf("pushed %s, but gh couldn't open the PR: %v", branch, err)}
