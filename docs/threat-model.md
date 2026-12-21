@@ -43,6 +43,8 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - Auto mode never lifts a pause. Tests: `TestAutoMergeKeepsAWatcherPause`, and the paused case in `TestAutoAllow`.
   - Auto mode never merges a fix or a conflict resolver. Test: `TestFixIsNeverAutoApproved`.
   - A merge takes only the commit the task reported. A branch that moved since is refused with `branch_moved`, and the approval keeps waiting. Test: `TestApproveRefusals`.
+  - Merges run one at a time, and one never aborts another. Tests: `TestConcurrentMerges`, `TestAbortLeavesOtherMerges` and `TestApproveTwiceAtOnce`.
+  - After a stop between a merge and its record, the merge is found from Git and only a person's `/approve` records it. Tests: `TestRecoverMergedTask`, `TestRecoverMergedTaskIsNotAuto`, `TestRecoverKeepsOtherStates`, `TestRecoverNeedsThisTasksMerge` and `TestRecoverKeepsLaterCommits`. See [ADR 0005](adr/0005-merge-recovery.md).
 - **What auto mode does approve:** plans, delegations, proposed moon files, merges, and file and command prompts from a moon working in its worktree. It never approves scripts, MCP servers or packs.
 - **Identity:** `user` means whoever runs moons under the local account. There is no other identity, and the log is not signed.
 
@@ -62,7 +64,19 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
 - **Guaranteed and tested:**
   - Only `moons/pr-<id>` is pushed, never with force, and an existing branch is refused. Test: `TestPublishRefuses`.
   - `merge: on_green` merges with `--match-head-commit`, and only once every check is green and no review is pending. Tests: `TestMergeOnGreen` and `TestMergeStops`.
-- **Not enforced:** gh's own credentials and permissions. Moons never reads them.
+  - A branch pushed before a stop has its PR found or opened, never a second one. Test: `TestPublishAfterAStop`.
+- **Not enforced:** gh's own credentials and permissions. Moons never reads them. `on_green` watching doesn't survive a restart; the PR then waits for a person.
+
+### Delegated resources
+
+- **Owner:** `goal.Planner` for budgets, and `task.Supervisor` for `tasks.max_running`.
+- **Guaranteed and tested:**
+  - A goal stops when its tasks reach its budget, and no new step starts. Tests: `TestGoalStopsAtItsBudget` and `TestNextStepOverBudget`.
+  - Sub-goals count toward every parent. Test: `TestSubGoalRunsAndReportsBack`.
+  - Tokens spent after the stop still count. Test: `TestBudgetOverrunIsCounted`.
+  - Running tasks are capped. Test: `TestMaxRunning`.
+  - Cancelling keeps the work. Tests: `TestCancelKeepsWorkAsWip` and `TestRemoteCancel`.
+- **Not enforced:** a hard cap. The budget is soft: every running task finishes its turn, and providers report usage only after a turn, so tokens can't be reserved.
 
 ### Untrusted text
 
@@ -71,7 +85,7 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - Escape and control characters are removed from model output, tool output and channel text before they are shown.
   - Channel summaries reach other moons marked as untrusted.
   - Known secret shapes pause a moon and are never committed or sent. Tests: `TestSecretInMessageIsNotSent`, `TestSecretPausesAndCommitsNothing` and `TestSecretInWorkPauses`. An alert never quotes the secret it found.
-- **Not enforced:** secrets in other shapes. A tool that needs no approval may already have run by the time its alert shows.
+- **Not enforced:** secrets in other shapes, and commits an agent makes itself with `git commit` during a turn: the check reads only what moons commits. A tool that needs no approval may already have run by the time its alert shows.
 
 ## Scenarios
 
