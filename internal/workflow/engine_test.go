@@ -308,6 +308,14 @@ func TestGateNeedsCurrentEvidence(t *testing.T) {
 		t.Errorf("calls %v step %+v", r.opCalls, got.Steps[1])
 	}
 
+	// Still stale after the rerun: one rerun only, then the gate blocks.
+	r3 := newRig(t)
+	r3.current = func() OpResult { return OpResult{Status: "unknown", Code: "stale_snapshot"} }
+	run3, _ := r3.e.Start(context.Background(), flow(1, op("a", "git.diff"), gate("ok", []string{"a"}, "a")), "moon-a")
+	if got := r3.wait(run3.ID, status(Failed)); got.Steps[1].Code != CodeStale || r3.opCalls["a"] != 2 {
+		t.Errorf("%s calls %v", steps(got), r3.opCalls)
+	}
+
 	r2 := newRig(t)
 	r2.current = func() OpResult { return OpResult{Status: "unknown", Code: "stale_snapshot", Message: "files changed"} }
 	run2, _ := r2.e.Start(context.Background(), flow(1, op("t", "go.test"), gate("ok", []string{"t"}, "t")), "moon-a")
