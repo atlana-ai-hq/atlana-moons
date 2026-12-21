@@ -37,6 +37,7 @@ type appTasks struct {
 	goals     *appGoals // steps of goals report to it (US-43); may be nil
 	updates   chan tui.TaskUpdate
 	pub       *remotepr.Publisher // US-35; nil without remote: {pr: true}
+	flows     *appFlows           // deterministic-first US-4
 }
 
 // newTasks starts the supervisor and brings back the project's tasks from
@@ -70,6 +71,7 @@ func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, app
 	for len(sup.Updates()) > 0 {
 		<-sup.Updates()
 	}
+	t.flows = a.newFlows(log, t, queue) // before the pump reads it
 	go t.pump()
 	sup.AutoApprove() // --auto-approve: what waits from the last run, then each new one
 	return t
@@ -84,6 +86,7 @@ func (t *appTasks) pump() {
 				why = u.Report.Err
 			}
 			t.goals.onTask(u.Task, why, false, tokens(u.Run))
+			t.flows.onTask(u.Task, why)
 			t.onStreamTask(u.Task)
 			t.publish(u.Task)
 		}

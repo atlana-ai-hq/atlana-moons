@@ -1,0 +1,34 @@
+package tui
+
+// Deterministic-first US-4: /workflow runs the project's workflows and
+// answers their gates. Only a person types it.
+
+import (
+	"context"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+)
+
+// Workflower answers /workflow; chat is where it was typed, and the run's
+// notes go there. The app's Delegator implements it.
+type Workflower interface {
+	Workflow(ctx context.Context, chat string, args []string) (string, error)
+}
+
+func init() {
+	commandInfos["workflow"] = commandInfo{"run a workflow from .moons/workflows, see its runs, answer its gates", []ArgSpec{{"action", ArgText, true}}}
+	registerCommand("workflow", "/workflow [list] | run <name> | status [run] | approve <run> <step> [note] | reject <run> <step> <why> | cancel <run> | resume <run>", func(m *Model, args []string) error {
+		w, ok := m.tasks.(Workflower)
+		if m.tasks == nil || !ok {
+			return i18n.New("workflows aren't available in this session")
+		}
+		from := m.currentName()
+		m.after = append(m.after, func() tea.Msg {
+			text, err := w.Workflow(context.Background(), from, args)
+			return taskDoneMsg{from: from, err: err, text: text}
+		})
+		return nil
+	})
+}

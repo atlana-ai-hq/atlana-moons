@@ -18,8 +18,9 @@ import (
 // streams as tasks; v8 (US-49, US-50) goal budgets and /resolve; v9
 // (US-33) remote workers; v10 (US-35) /remote; v11 (US-52) more than one
 // orchestrator: ReqOrchestrator takes to and open and may answer choose,
-// and goal_budget names its orchestrator.
-const Version = 11
+// and goal_budget names its orchestrator; v12 (deterministic-first US-4)
+// workflows and budgets.
+const Version = 12
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
 type Envelope struct {
@@ -74,6 +75,7 @@ const (
 	ReqRemote          = "remote"       // US-35, v10
 	ReqTaskResolve     = "task_resolve" // US-50
 	ReqGoalBudget      = "goal_budget"  // US-49
+	ReqWorkflow        = "workflow"     // deterministic-first US-4, v12
 )
 
 // Hello opens a connection.

@@ -14,6 +14,10 @@ import (
 // alert was about.
 const KindFix = "fix"
 
+// KindWorkflow is a task a workflow step started; Parent.ID is the run
+// (deterministic-first US-4).
+const KindWorkflow = "workflow"
+
 // fixAlert starts the fix of alert a when its rule has one (US-36). A fix
 // never follows a leaked secret or a pause, nor an alert on a fix task; one
 // alert starts at most one fix, and one task at most the rule's limit. The

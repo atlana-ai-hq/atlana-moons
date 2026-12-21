@@ -220,7 +220,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
 		Tasks:  tasks, Goals: goals, AutoApprove: a.autoApprove,
-		Stop: func() { goals.close(); tasks.sup.Stop(); tasks.stopPR() },
+		Stop: func() { tasks.flows.close(); goals.close(); tasks.sup.Stop(); tasks.stopPR() },
 	}, true
 }
 

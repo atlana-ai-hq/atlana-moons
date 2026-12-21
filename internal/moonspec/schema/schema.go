@@ -17,3 +17,9 @@ var Moons []byte
 //
 //go:embed team.schema.json
 var Team []byte
+
+// Workflow is workflow.schema.json, the steps of a workflow in
+// .moons/workflows/<name>.yaml (deterministic-first US-4).
+//
+//go:embed workflow.schema.json
+var Workflow []byte

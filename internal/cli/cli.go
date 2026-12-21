@@ -194,6 +194,8 @@ func (a *App) Run(args []string) int {
 		return a.tasksCmd(rest[1:])
 	case "op":
 		return a.op(rest[1:])
+	case "workflow", "workflows":
+		return a.workflowCmd(rest[1:])
 	case "pause":
 		return a.pause(rest[1:], false)
 	case "resume":
@@ -266,6 +268,10 @@ Commands:
   op run <id> [--input json] [--allow cap,…] [--log file] [--reuse] [--json]
                               run one; exits 2 when it was refused and never ran
   op enable|disable <pack>    let this project use a pack, such as go (go.test, go.build, go.vet)
+  workflow [list] | validate | show <run>
+                              the workflows in .moons/workflows and their runs
+  workflow run <name> | status [run] | cancel|resume <run> | approve|reject <run> <step>
+                              run one or answer its gate, through "moons serve"
   help                        show this help
 
 Flags:
