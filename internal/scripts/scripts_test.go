@@ -106,16 +106,27 @@ func TestRun(t *testing.T) {
 	}
 }
 
+// A script past its timeout is stopped with its children, and what it
+// printed before is kept. On a busy machine the shell may not reach its
+// echo within the second; the marker it writes right after says whether it
+// did, so the output is checked against what the script really did.
 func TestRunTimeout(t *testing.T) {
 	r := runner(t)
-	writeScript(t, r.MoonDir, "slow.sh", "echo started; sleep 30 & sleep 30")
+	writeScript(t, r.MoonDir, "slow.sh", "echo started; : > reached; sleep 30 & sleep 30")
 	start := time.Now()
 	res := r.Run(context.Background(), Script{Name: "slow", Run: "slow.sh", TimeoutS: 1})
 	if el := time.Since(start); el > 5*time.Second {
 		t.Fatalf("took %s", el)
 	}
-	if !res.TimedOut || res.ExitCode == 0 || !res.Failed() || res.Stdout != "started\n" {
+	if !res.TimedOut || res.ExitCode == 0 || !res.Failed() {
 		t.Errorf("got %+v", res)
+	}
+	want := ""
+	if _, err := os.Stat(filepath.Join(r.Root, "reached")); err == nil {
+		want = "started\n"
+	}
+	if res.Stdout != want {
+		t.Errorf("stdout %q, want %q (what the script printed before its timeout)", res.Stdout, want)
 	}
 	if b := Block([]Ran{{Script: Script{Name: "slow", TimeoutS: 1}, Result: res}}); !strings.Contains(b, "script_timeout") {
 		t.Errorf("block: %s", b)
