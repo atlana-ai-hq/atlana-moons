@@ -429,7 +429,18 @@ type Tasks struct {
 	// TaskBudget is the most tokens one task's moon may use, over all its
 	// turns (deterministic-first US-4); 0 means none.
 	TaskBudget int `yaml:"task_budget" json:"task_budget,omitempty"`
+	// Context is what a task's follow-up turns send (deterministic-first
+	// US-6): "history" (the default, "") sends every earlier turn;
+	// "manifest" sends the earlier messages, the last reply and the task's
+	// context.manifest in place of the other replies.
+	Context string `yaml:"context" json:"context,omitempty"`
 }
+
+// Task context modes (Tasks.Context).
+const (
+	TaskContextHistory  = "history"
+	TaskContextManifest = "manifest"
+)
 
 // ProjectBudget is moons.yaml `budget:` (deterministic-first US-4). Each
 // is checked before every model call the app makes; 0 means none.
@@ -783,6 +794,9 @@ func loadSettings(dir string, source Source, res *Result) {
 	}
 	if s.Tasks.TaskBudget != 0 {
 		res.Settings.Tasks.TaskBudget = s.Tasks.TaskBudget
+	}
+	if s.Tasks.Context != "" {
+		res.Settings.Tasks.Context = s.Tasks.Context
 	}
 	if s.Budget.MaxTokens != 0 {
 		res.Settings.Budget.MaxTokens = s.Budget.MaxTokens

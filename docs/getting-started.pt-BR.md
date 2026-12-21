@@ -440,6 +440,17 @@ tasks:
 
 Antes de cada chamada o moons confere esses limites e, para uma tarefa, também o budget da meta dela. Quando um é atingido, a próxima chamada não é feita. Uma chamada que já está rodando termina e conta, então um limite pode ser passado por uma chamada: não são limites rígidos. Depois de 2 chamadas seguidas limitadas por taxa, nenhuma chamada é feita até você digitar `/budget project resume`. `/budget project` mostra o que foi usado (estimativas marcadas) e `/budget project raise <tokens> [chamadas]` dá mais. Veja o [ADR 0006](adr/0006-workflows-and-budgets.md).
 
+### Encurte os turnos seguintes de uma tarefa
+
+A moon de uma tarefa reenvia toda a conversa a cada turno. Com isto no `moons.yaml`, um turno seguinte (depois de `/reject`, de um conflito ou de uma mensagem sua) envia todas as mensagens que a moon recebeu e a última resposta dela, e o manifesto da tarefa no lugar das outras respostas:
+
+```yaml
+tasks:
+  context: manifest   # padrão: history
+```
+
+O manifesto são os registros do moons sobre a tarefa: o estado dela, os limites dela e as execuções salvas sobre os arquivos dela. Se ele não puder ser montado, o turno envia todo o histórico e o chat da tarefa avisa. O primeiro turno seguinte fica maior do que com `history`; os seguintes crescem mais devagar. Ainda não foi medido se economiza tokens. Veja o [ADR 0007](adr/0007-manifest-fed-task-turns.md).
+
 ## 5. Leia a decisão
 
 Quando o grupo fecha, o provedor do primeiro membro escreve um resumo da decisão: a decisão, os próximos passos, os pontos em aberto e os tokens usados. Ele aparece no fim da aba do grupo e é postado em `#frontend` como mensagem `group_decision`. Todo moon de `#frontend` recebe o resumo do canal no contexto no próximo turno.
