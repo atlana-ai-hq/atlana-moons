@@ -55,5 +55,5 @@ The output is at most 16 KiB, about 4,000 tokens by estimate. When the blockers 
 - Saved output can hold private code and test data. Redaction knows the watcher's high-confidence key shapes only.
 - For uncommitted files, "the same state" compares sizes and times, not content.
 - `script.run` has no snapshot, so a bundle with one is never complete.
-- A saved run is evidence, not a cache: nothing skips a check because of one. Caching and context deltas are Issue 1.1.2.
+- A bundle never counts a reused result ([ADR 0004](0004-reuse-and-context.md)): it isn't a fresh check.
 - Moving the project folder makes its saved runs unreadable.

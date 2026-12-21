@@ -20,8 +20,57 @@ import (
 
 // RunStore keeps the results (evidence.Store).
 type RunStore interface {
-	Put(id string, body []byte) error
+	Put(id string, m evidence.Meta, body []byte) error
 	Get(id string) (body []byte, at time.Time, err error)
+	List() ([]evidence.Entry, error)
+	Find(key string, maxAge time.Duration) (string, error)
+}
+
+// reuseAge is how old a result may be to stand for a new run.
+const reuseAge = 24 * time.Hour
+
+// Reuse says whether an earlier result stands for this run.
+type Reuse struct {
+	Hit  bool   `json:"hit"`
+	From string `json:"from,omitempty"` // the run whose result this is
+	Why  string `json:"why,omitempty"`  // why none could
+}
+
+type reuseAnswer struct {
+	key  string
+	snap *Snapshot
+	why  string
+}
+
+// find is the saved result for key, or nil.
+func (d *Dispatcher) find(key string) *Result {
+	if d.Runs == nil {
+		return nil
+	}
+	id, err := d.Runs.Find(key, reuseAge)
+	if err != nil || id == "" {
+		return nil
+	}
+	rec, res, _, e := readRun(d.Runs, id) // only a success is ever saved with a key
+	if e != nil {
+		return nil
+	}
+	if res.Log != nil {
+		res.Log.Text = rec.Log
+	}
+	return &res
+}
+
+// stateKey names the state of the files a snapshot is about, as sameState
+// compares them.
+func stateKey(s *Snapshot) string {
+	if s == nil {
+		return ""
+	}
+	if !s.Dirty {
+		return digest([]byte(s.Repository + "\x00" + s.Head))
+	}
+	return digest([]byte(s.Repository + "\x00" + s.Head + "\x00" + s.State))
 }
 
 // Artifact is something kept about a run. Its ID is the run's.
@@ -41,7 +90,7 @@ type record struct {
 
 // keep saves res and says so in it. A run that can't be saved is still the
 // same result; only NotSaved tells.
-func (d *Dispatcher) keep(input json.RawMessage, res *Result) {
+func (d *Dispatcher) keep(input json.RawMessage, res *Result, key string) {
 	res.Artifacts = []Artifact{{ID: res.RunID, Kind: "result", Complete: !res.Truncated}}
 	rec := record{Input: redactJSON(input)}
 	if res.Log != nil {
@@ -59,7 +108,7 @@ func (d *Dispatcher) keep(input json.RawMessage, res *Result) {
 		if b, err = json.Marshal(rec); err != nil {
 			return err
 		}
-		return d.Runs.Put(res.RunID, b)
+		return d.Runs.Put(res.RunID, evidence.Meta{Op: res.Operation, Task: res.TaskID, Status: string(res.Status), State: stateKey(res.Snapshot), Key: key}, b)
 	}()
 	if err != nil {
 		res.Artifacts, res.NotSaved = nil, err.Error()
@@ -112,13 +161,16 @@ func redactValue(v any) (any, bool) {
 
 // load reads a kept run, or says why it can't be used.
 func (d Deps) load(id string) (record, Result, time.Time, *Error) {
+	if d.Runs == nil {
+		return record{}, Result{}, time.Time{}, &Error{CodeRunNotFound, i18n.T("this project keeps no runs")}
+	}
+	return readRun(d.Runs, id)
+}
+
+func readRun(runs RunStore, id string) (record, Result, time.Time, *Error) {
 	var rec record
 	var res Result
-	var at time.Time
-	if d.Runs == nil {
-		return rec, res, at, &Error{CodeRunNotFound, i18n.T("this project keeps no runs")}
-	}
-	b, at, err := d.Runs.Get(id)
+	b, at, err := runs.Get(id)
 	switch {
 	case errors.Is(err, evidence.ErrNotFound):
 		return rec, res, at, &Error{CodeRunNotFound, i18n.Sprintf("there is no saved run %s in this project; old ones are removed", id)}
@@ -129,8 +181,14 @@ func (d Deps) load(id string) (record, Result, time.Time, *Error) {
 	case err != nil:
 		return rec, res, at, &Error{CodeRunInvalid, err.Error()}
 	}
+	out := &json.RawMessage{}
+	res.Output = out // the output stays as it was written
 	if json.Unmarshal(b, &rec) != nil || json.Unmarshal(rec.Result, &res) != nil || res.RunID != id {
 		return rec, res, at, &Error{CodeRunInvalid, i18n.Sprintf("the saved run %s can't be read", id)}
+	}
+	res.Output = nil
+	if len(*out) > 0 && string(*out) != "null" {
+		res.Output = *out
 	}
 	return rec, res, at, nil
 }
@@ -153,7 +211,14 @@ func (d Deps) evidenceOps(list []Operation) ([]Operation, error) {
 		Needs: []Capability{Read}, Limits: Limits{TimeoutMS: 30_000, MaxOutputBytes: bundleBytes},
 	}, func(_ context.Context, in bundleInput) (Job, *Outcome) { return d.bundle(defs, in) })
 	read.transient, bundle.transient = true, true
-	return []Operation{read, bundle}, err
+	if err != nil {
+		return nil, err
+	}
+	manifest, err := New(Definition{
+		ID: "context.manifest", Version: 1, Summary: "list a task's goal, limits and current evidence, what is missing, and what changed since an earlier manifest",
+		Needs: []Capability{Read}, Limits: Limits{TimeoutMS: 30_000, MaxOutputBytes: manifestBytes},
+	}, d.manifest)
+	return []Operation{read, bundle, manifest}, err
 }
 
 type readInput struct {
@@ -307,7 +372,7 @@ func (d Deps) sumUp(ctx context.Context, defs map[string]string, task, head stri
 			r.Input = rec.Input
 		}
 		out.Runs = append(out.Runs, r)
-		if !r.Narrowed {
+		if !r.Narrowed && (res.Reuse == nil || !res.Reuse.Hit) {
 			have[res.Operation] = true
 		}
 		f, u := assess(res, task, now, defs)
@@ -373,6 +438,10 @@ func assess(res Result, task string, now *Snapshot, defs map[string]string) (fai
 		return
 	case res.Definition == "" || defs[res.Operation] != res.Definition:
 		open(CodeOtherDefinition, i18n.T("this run was made by another version of the operation; run it again"))
+		return
+	}
+	if res.Reuse != nil && res.Reuse.Hit {
+		open(CodeReused, i18n.Sprintf("this result was reused from %s, so it isn't a fresh check", res.Reuse.From))
 		return
 	}
 	switch {

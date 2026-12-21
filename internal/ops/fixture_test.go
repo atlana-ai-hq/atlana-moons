@@ -31,6 +31,7 @@ type project struct {
 	tasks map[string]Task
 	trees map[string]string
 	plan  string
+	reuse bool // every run asks for reuse
 }
 
 func newProject(t *testing.T, files map[string]string) *project {
@@ -126,7 +127,7 @@ func (p *project) runCtx(ctx context.Context, op string, in any, allow ...Capabi
 	if s, ok := in.(string); ok {
 		raw = []byte(s)
 	}
-	return d.Run(ctx, Request{Operation: op, Input: raw, Allow: append(allow, Read)})
+	return d.Run(ctx, Request{Operation: op, Input: raw, Allow: append(allow, Read), Reuse: p.reuse})
 }
 
 func (p *project) run(op string, in any, allow ...Capability) Result {

@@ -78,6 +78,7 @@ type Task struct {
 	Last                           string // the last commit the record has, "" when none
 	Host                           string // the worker it runs on, "" for this machine
 	Stream                         string // the plan's stream it is for, if any
+	Prompt                         string // what it was asked to do; untrusted
 }
 
 // maxIssues bounds the issues project.validate returns.

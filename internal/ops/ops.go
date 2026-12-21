@@ -117,6 +117,7 @@ const (
 	CodeEvidenceCut        = "evidence_cut"
 	CodeEvidenceIncomplete = "evidence_incomplete"
 	CodeChecksFailed       = "checks_failed"
+	CodeReused             = "reused_result"
 )
 
 // Error says why an operation didn't succeed.
@@ -170,6 +171,9 @@ type Outcome struct {
 	Counts      *Counts
 	Diagnostics []Diagnostic
 	Log         *Log
+
+	reused *Result      // a saved result that stands for this run
+	reuse  *reuseAnswer // what became of a request for reuse
 }
 
 // Snapshot says which state of the files a result is about.
@@ -220,6 +224,11 @@ func fail(st Status, code, msg string) Outcome {
 type Job struct {
 	Needs []Capability
 	Run   func(context.Context) Outcome
+	// Reuse, when set, says what this run's result depends on, so an earlier
+	// result with the same key can stand for it (docs/adr/0004-reuse-and-context.md).
+	// why says why it can't, and then key is "". Only an operation that only
+	// reads, and whose answer depends on nothing else, may set it.
+	Reuse func(context.Context) (key string, snap *Snapshot, why string)
 }
 
 // Operation is a definition with its code; make one with New.
@@ -254,6 +263,9 @@ type Request struct {
 	Version   int             // 0 takes the registered one
 	Input     json.RawMessage // a JSON object; empty means {}
 	Allow     []Capability    // what the caller lets it do; nothing is implied
+	// Reuse lets an earlier result stand for this run when nothing it depends
+	// on changed. Result.Reuse says whether it did.
+	Reuse bool
 }
 
 // Result is the envelope every caller gets.
@@ -280,6 +292,8 @@ type Result struct {
 	// says why nothing was; the result holds anyway.
 	Artifacts []Artifact `json:"artifacts,omitempty"`
 	NotSaved  string     `json:"not_saved,omitempty"`
+	// Reuse is there when the caller asked for reuse.
+	Reuse *Reuse `json:"reuse,omitempty"`
 }
 
 // Dispatcher holds the registered operations. Register them all before the
@@ -345,11 +359,25 @@ func (d *Dispatcher) Run(ctx context.Context, req Request) Result {
 		ProjectID: d.ProjectID, InputDigest: digest(req.Input),
 	}
 	o := d.run(ctx, req, &res)
-	res.Status, res.Error, res.Truncated, res.ExitCode = o.Status, o.Err, o.Truncated, o.ExitCode
-	res.Output, res.TaskID, res.Snapshot, res.Counts, res.Diagnostics, res.Log = o.Output, o.TaskID, o.Snapshot, o.Counts, o.Diagnostics, o.Log
+	if r := o.reused; r != nil {
+		res.Status, res.Error, res.Truncated, res.ExitCode = r.Status, r.Error, r.Truncated, r.ExitCode
+		res.Output, res.TaskID, res.Snapshot, res.Counts, res.Diagnostics, res.Log = r.Output, r.TaskID, r.Snapshot, r.Counts, r.Diagnostics, r.Log
+		res.Reuse = &Reuse{Hit: true, From: r.RunID}
+	} else {
+		res.Status, res.Error, res.Truncated, res.ExitCode = o.Status, o.Err, o.Truncated, o.ExitCode
+		res.Output, res.TaskID, res.Snapshot, res.Counts, res.Diagnostics, res.Log = o.Output, o.TaskID, o.Snapshot, o.Counts, o.Diagnostics, o.Log
+	}
+	key := ""
+	if a := o.reuse; a != nil {
+		res.Reuse = &Reuse{Why: a.why}
+		// Only a success about exactly the state the key was made for.
+		if res.Status == Success && a.snap != nil && res.Snapshot != nil && *res.Snapshot == *a.snap {
+			key = a.key
+		}
+	}
 	res.DurationMS = time.Since(start).Milliseconds()
 	if op, ok := d.ops[req.Operation]; ok && d.Runs != nil && !op.transient {
-		d.keep(req.Input, &res)
+		d.keep(req.Input, &res, key)
 	}
 	return res
 }
@@ -372,7 +400,7 @@ func (d *Dispatcher) run(ctx context.Context, req Request, res *Result) Outcome 
 	// Operations should stop with ctx, but the caller gets its answer even
 	// from one that doesn't.
 	done := make(chan Outcome, 1)
-	go func() { done <- op.start(ctx, req) }()
+	go func() { done <- op.start(ctx, req, d.find) }()
 	var o Outcome
 	select {
 	case o = <-done:
@@ -386,7 +414,7 @@ func (d *Dispatcher) run(ctx context.Context, req Request, res *Result) Outcome 
 	return op.check(o)
 }
 
-func (op Operation) start(ctx context.Context, req Request) Outcome {
+func (op Operation) start(ctx context.Context, req Request, find func(key string) *Result) Outcome {
 	if ctx.Err() != nil {
 		return stopped(ctx)
 	}
@@ -405,7 +433,27 @@ func (op Operation) start(ctx context.Context, req Request) Outcome {
 	if ctx.Err() != nil {
 		return stopped(ctx)
 	}
-	return job.Run(ctx)
+	var a *reuseAnswer
+	if req.Reuse {
+		a = &reuseAnswer{why: i18n.T("this operation never reuses a result")}
+		if job.Reuse != nil {
+			key, snap, why := job.Reuse(ctx)
+			if ctx.Err() != nil {
+				return stopped(ctx)
+			}
+			a.why = why
+			if why == "" {
+				// The input as sent: another path or base is another answer.
+				a.key, a.snap = digest([]byte(op.ID+"\x00"+op.Digest()+"\x00"+digest(req.Input)+"\x00"+key)), snap
+				if r := find(a.key); r != nil {
+					return Outcome{reused: r}
+				}
+			}
+		}
+	}
+	o := job.Run(ctx)
+	o.reuse = a
+	return o
 }
 
 func allowed(id string, needs, allow []Capability) *Outcome {
@@ -428,6 +476,9 @@ func stopped(ctx context.Context) Outcome {
 // check holds an outcome to the contract: a known status, a reason for
 // anything but success, and an output that fits.
 func (op Operation) check(o Outcome) Outcome {
+	if o.reused != nil {
+		return o // it held when it was saved
+	}
 	switch o.Status {
 	case Success:
 		o.Err = nil

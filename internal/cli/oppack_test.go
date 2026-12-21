@@ -155,7 +155,32 @@ func TestOpPackScenario(t *testing.T) {
 	if s := git(cwd, "status", "--porcelain"); s != "" {
 		t.Errorf("saving changed the project: %s", s)
 	}
+	// A manifest from the records alone, then the same Git answer reused, which
+	// never counts as a fresh check.
+	m := run("context.manifest", `{"task":"`+tk.ID+`"}`)
+	// The fixture has no moon file, so only the task's limits are unknown.
+	p.want(m, ops.Unknown, ops.CodeEvidenceIncomplete)
+	if s := string(m.Output.(json.RawMessage)); strings.Count(s, `"code"`) != 1 || !strings.Contains(s, ops.CodeMoonNotFound) {
+		t.Errorf("%s", s)
+	}
+	stdout.Reset()
+	diffArgs := []string{"run", "git.diff", "--reuse", "--input", in}
+	if code := p.app.op(diffArgs); code != ExitOK || strings.Contains(stdout.String(), "reused the result") {
+		t.Errorf("exit %d\n%s", code, stdout.String())
+	}
+	stdout.Reset()
+	if code := p.app.op(diffArgs); code != ExitOK || !strings.Contains(stdout.String(), "reused the result of op_") {
+		t.Errorf("exit %d\n%s", code, stdout.String())
+	}
+	if n := p.calls.Load(); n != 0 {
+		t.Errorf("%d provider calls", n)
+	}
 	put(t, tree.Dir, map[string]string{"extra_test.go": "package installer\n"})
+	// An uncommitted edit: the delta can't list it, and says where to look.
+	if r := run("context.manifest", `{"task":"`+tk.ID+`","since":"`+m.RunID+`"}`); !strings.Contains(string(r.Output.(json.RawMessage)), "uncommitted files changed") ||
+		strings.Contains(string(r.Output.(json.RawMessage)), `"unchanged":true`) {
+		t.Errorf("%s", r.Output)
+	}
 	p.want(run("report.bundle", string(report)), ops.Unknown, ops.CodeEvidenceIncomplete)
 
 	if code := p.app.op([]string{"disable", "go"}); code != ExitOK {
