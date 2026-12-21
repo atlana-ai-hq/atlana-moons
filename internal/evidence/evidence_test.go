@@ -35,7 +35,7 @@ func TestPutGet(t *testing.T) {
 	if _, err := os.Stat(s.Dir); err == nil {
 		t.Error("reading made a folder")
 	}
-	if err := s.Put(id1, []byte("a\nb\n")); err != nil {
+	if err := s.Put(id1, Meta{}, []byte("a\nb\n")); err != nil {
 		t.Fatal(err)
 	}
 	// Another process, after a restart.
@@ -51,11 +51,11 @@ func TestPutGet(t *testing.T) {
 	}
 	for _, bad := range []string{"", "..", "../x", "op_1", id1 + "/..", "op_00000000000G"} {
 		wantErr(t, s, bad, ErrNotFound)
-		if s.Put(bad, nil) == nil {
+		if s.Put(bad, Meta{}, nil) == nil {
 			t.Errorf("wrote %q", bad)
 		}
 	}
-	if err := s.Put("op_000000000002", make([]byte, maxOne)); !errors.Is(err, ErrTooLarge) {
+	if err := s.Put("op_000000000002", Meta{}, make([]byte, maxOne)); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("%v", err)
 	}
 }
@@ -64,7 +64,7 @@ func TestPutGet(t *testing.T) {
 func TestNotOurs(t *testing.T) {
 	data := t.TempDir()
 	s := open(t, data)
-	if err := s.Put(id1, []byte(`{"status":"failed"}`)); err != nil {
+	if err := s.Put(id1, Meta{}, []byte(`{"status":"failed"}`)); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(s.path(id1))
@@ -123,12 +123,12 @@ func TestRetention(t *testing.T) {
 	s := open(t, t.TempDir())
 	now := time.Now()
 	s.Now = func() time.Time { return now }
-	if err := s.Put(id1, []byte("old")); err != nil {
+	if err := s.Put(id1, Meta{}, []byte("old")); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(MaxAge + time.Minute)
 	wantErr(t, s, id1, ErrExpired) // still on disk, and no longer counts
-	if err := s.Put("op_000000000002", []byte("new")); err != nil {
+	if err := s.Put("op_000000000002", Meta{}, []byte("new")); err != nil {
 		t.Fatal(err)
 	}
 	wantErr(t, s, id1, ErrNotFound)
@@ -141,7 +141,7 @@ func TestRetention(t *testing.T) {
 	}
 	for i := range MaxRuns + 3 {
 		id := fmt.Sprintf("op_%012x", 100+i)
-		if err := s.Put(id, []byte("x")); err != nil {
+		if err := s.Put(id, Meta{}, []byte("x")); err != nil {
 			t.Fatal(err)
 		}
 		at := now.Add(time.Duration(i-1000) * time.Second)
@@ -163,7 +163,7 @@ func TestRetention(t *testing.T) {
 
 	// By size.
 	for i := range 10 {
-		if err := s.Put(fmt.Sprintf("op_%012x", 5000+i), make([]byte, maxOne-1000)); err != nil {
+		if err := s.Put(fmt.Sprintf("op_%012x", 5000+i), Meta{}, make([]byte, maxOne-1000)); err != nil {
 			t.Fatal(err)
 		}
 	}

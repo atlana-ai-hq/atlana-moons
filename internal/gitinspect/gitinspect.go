@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -476,6 +477,42 @@ func (in *Inspector) Tracked(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
+}
+
+// Settings is a digest of what shapes git's answers besides the commit and the
+// files: the program, its version, the config it reads in every scope, and the
+// repository's own attributes file. Two equal digests mean git would answer
+// the same about the same commit.
+func (in *Inspector) Settings(ctx context.Context) (string, error) {
+	h := sha256.New()
+	f, err := os.Open(in.bin)
+	if err != nil {
+		return "", err
+	}
+	_, err = io.Copy(h, f)
+	f.Close()
+	if err != nil {
+		return "", err
+	}
+	for _, args := range [][]string{{"version"}, {"config", "--list", "-z", "--show-scope", "--includes"}} {
+		out, err := in.git(ctx, maxList, args...)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(h, "\x00%d\x00", len(out))
+		h.Write(out)
+	}
+	out, err := in.git(ctx, 64<<10, "rev-parse", "--path-format=absolute", "--git-path", "info/attributes")
+	if err != nil {
+		return "", err
+	}
+	b, err := os.ReadFile(strings.TrimSpace(string(out)))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	fmt.Fprintf(h, "\x00%d\x00", len(b))
+	h.Write(b)
+	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // RepositoryID identifies the repository on this machine: its worktrees share
