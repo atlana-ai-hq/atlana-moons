@@ -272,7 +272,7 @@ func TestApprovalRebuiltAfterRestart(t *testing.T) {
 	r := f.reported(t, "add b.txt")
 	f.sup.Stop()
 	sup := NewSupervisor(Config{Store: f.sup.cfg.Store, Trees: f.sup.cfg.Trees, Alerts: f.state})
-	t.Cleanup(sup.Stop)
+	stopAtEnd(t, sup)
 	if failed := sup.Restore(context.Background(), func(Task, moonspec.Moon) Template { return f.tpl(template()) }); len(failed) != 0 {
 		t.Fatal(failed)
 	}

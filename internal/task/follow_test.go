@@ -168,7 +168,7 @@ func TestRestore(t *testing.T) {
 
 	// The app starts again; the template changed on disk meanwhile.
 	sup := NewSupervisor(Config{Store: f.sup.cfg.Store, Trees: f.sup.cfg.Trees, Alerts: f.state})
-	t.Cleanup(sup.Stop)
+	stopAtEnd(t, sup)
 	var builtFrom []string
 	failed := sup.Restore(ctx, func(tk Task, spec moonspec.Moon) Template {
 		builtFrom = append(builtFrom, tk.ID)
@@ -230,7 +230,7 @@ func TestRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	sup2 := NewSupervisor(Config{Store: f.sup.cfg.Store, Trees: &worktree.Manager{Root: f.root, LookPath: exec.LookPath, Run: f.sup.cfg.Trees.Run}})
-	t.Cleanup(sup2.Stop)
+	stopAtEnd(t, sup2)
 	if failed := sup2.Restore(ctx, func(Task, moonspec.Moon) Template { return f.tpl(template()) }); failed[other] == nil {
 		t.Errorf("failed %v", failed)
 	}
