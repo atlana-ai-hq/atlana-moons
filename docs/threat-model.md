@@ -45,7 +45,11 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - A merge takes only the commit the task reported. A branch that moved since is refused with `branch_moved`, and the approval keeps waiting. Test: `TestApproveRefusals`.
   - Merges run one at a time, and one never aborts another. Tests: `TestConcurrentMerges`, `TestAbortLeavesOtherMerges` and `TestApproveTwiceAtOnce`.
   - After a stop between a merge and its record, the merge is found from Git and only a person's `/approve` records it. Tests: `TestRecoverMergedTask`, `TestRecoverMergedTaskIsNotAuto`, `TestRecoverKeepsOtherStates`, `TestRecoverNeedsThisTasksMerge` and `TestRecoverKeepsLaterCommits`. See [ADR 0005](adr/0005-merge-recovery.md).
-- **What auto mode does approve:** plans, delegations, proposed moon files, merges, and file and command prompts from a moon working in its worktree. It never approves scripts, MCP servers or packs.
+  - A workflow gate is answered only by a person, never by auto mode, and keeps its request id across a restart. `moons workflow approve` takes a typed yes on a terminal. Tests: `TestGateIsForAPerson`, `TestWorkflowThroughTheApp` and `TestWorkflowCommand`.
+  - A gate isn't asked on evidence that is out of date. Tests: `TestGateNeedsCurrentEvidence` and `TestWorkflowGateRefusesStaleEvidence`.
+  - A workflow operation that writes and was running at a stop is never run again on its own. Test: `TestRestore`.
+  - Raising, resetting or resuming the project's budget is a person's act, logged `by: user`. `moons budget` takes a typed yes on a terminal. Tests: `TestProjectBudgetThroughTheApp` and `TestBudgetCommand`.
+- **What auto mode does approve:** plans, delegations, proposed moon files, merges, and file and command prompts from a moon working in its worktree. It never approves scripts, MCP servers, packs or workflow gates, and never changes a budget.
 - **Identity:** `user` means whoever runs moons under the local account. There is no other identity, and the log is not signed.
 
 ### Remote workers (SSH)
@@ -69,14 +73,24 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
 
 ### Delegated resources
 
-- **Owner:** `goal.Planner` for budgets, and `task.Supervisor` for `tasks.max_running`.
+- **Owner:**
+  - `budget.Guard` and `budget.Ledger` for every model call: project caps, the breaker, and a task's goal budgets.
+  - `budget.Meter` for a moon's own and a task's budget.
+  - `goal.Planner` for stopping a goal's steps.
+  - `task.Supervisor` for `tasks.max_running`.
 - **Guaranteed and tested:**
   - A goal stops when its tasks reach its budget, and no new step starts. Tests: `TestGoalStopsAtItsBudget` and `TestNextStepOverBudget`.
   - Sub-goals count toward every parent. Test: `TestSubGoalRunsAndReportsBack`.
   - Tokens spent after the stop still count. Test: `TestBudgetOverrunIsCounted`.
   - Running tasks are capped. Test: `TestMaxRunning`.
+  - Once a cap is reached, the next model call is refused before it reaches the provider. This covers the project's tokens and calls, a task's goal and the goals above it, and a task's own budget. Tests: `TestGuardCaps`, `TestGoalBudgetStopsTaskCalls`, `TestTotalBudget` and `TestProjectBudgetThroughTheApp`.
+  - Rate limits in a row open a breaker that survives a restart and a reset, and only a person closes. Test: `TestBreaker`.
+  - A call with no usage reported, or cut short, counts an estimate, never nothing. Test: `TestGuardEstimatesMissingUsage`.
+  - A `budget.json` that can't be read stops every call. Test: `TestLedgerFile`.
   - Cancelling keeps the work. Tests: `TestCancelKeepsWorkAsWip` and `TestRemoteCancel`.
-- **Not enforced:** a hard cap. The budget is soft: every running task finishes its turn, and providers report usage only after a turn, so tokens can't be reserved.
+- **Not enforced:**
+  - A hard cap. Every cap refuses the next call, but a call already running finishes. Providers report usage only at the end, so one call may end past a cap, and cancelling doesn't stop the provider's billing. See [ADR 0006](adr/0006-workflows-and-budgets.md) for each driver.
+  - Calls on remote workers, and a second moons process on the same project, aren't checked against this project's ledger.
 
 ### Untrusted text
 

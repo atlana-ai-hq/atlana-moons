@@ -408,6 +408,41 @@ The group tab opens. The moons take turns, each seeing the topic and the last tu
 - A moon ends its reply with `RESOLVED: <decision>` when it thinks the topic is settled. The group closes when every member agrees, or as soon as a moon with `lead: true` says so.
 - `/close` ends it yourself at any time.
 
+### Run steps in order with a workflow
+
+A workflow runs known operations, tasks and your approvals in order, without a model deciding the order. Write `.moons/workflows/ship.yaml`:
+
+```yaml
+apiVersion: moons/v1
+kind: workflow
+name: ship
+steps:
+  - {id: look, op: git.summary}
+  - {id: fix, task: moon-dev, prompt: "Fix what the last review found", needs: [look]}
+  - {id: check, op: git.diff, needs: [fix]}
+  - {id: ok, gate: "Ship it?", needs: [check], require: [check]}
+```
+
+Then type `/workflow run ship`. Each step starts when the steps it `needs` are done. A task step is done when you `/approve` its merge. The gate asks you once the diff is checked again against the files as they are. Answer it with `/workflow approve <run> ok`, or `/workflow reject <run> ok <why>`. `--auto-approve` never answers a gate.
+
+- `/workflow status [run]` shows each step, and `/workflow cancel <run>` stops it; task branches stay.
+- After a restart the run comes back. An operation that may have changed something waits for `/workflow resume <run>`; it doesn't run again on its own.
+- `moons workflow validate` checks the files.
+
+### Cap what the project spends
+
+`moons.yaml` can cap every model call the project makes:
+
+```yaml
+budget:
+  max_tokens: 2000000   # the project's calls together
+  max_calls: 500
+tasks:
+  task_budget: 200000   # one task
+```
+
+Before each call moons checks these caps, and for a task its goal's budget too. Once one is reached, the next call isn't made. A call already running finishes and counts, so a cap can be passed by one call: these are not hard limits. After 2 rate-limited calls in a row, no call is made until you type `/budget project resume`. `/budget project` shows what was used (estimates marked) and `/budget project raise <tokens> [calls]` gives more. See [ADR 0006](adr/0006-workflows-and-budgets.md).
+
 ## 5. Read the decision
 
 When the group closes, the first member's provider writes a decision summary: the decision, the next steps, the open points and the tokens used. It shows at the end of the group tab and is posted to `#frontend` as a `group_decision` message. Every moon in `#frontend` gets the channel's summary in its context on its next turn.
