@@ -22,6 +22,7 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - A role limits scripts and MCP tools to those marked `read_only`. Tests: `TestRoleStopsWritingScripts`, `TestRoleLimitsMCPTools` and `TestRoleMemoryNameIsNoExemption`.
   - A custom role only narrows. Tests: `TestCustomRoleNarrows` and `TestCustomRoleLimitsTools`.
   - A call outside the allowed tools is asked or denied. Tests: `TestRoleAnswersPermissionRequests` and `permmcp` `TestAsk`.
+  - A denied call doesn't run. When the person gives no reason, the model is told it didn't run, not to make it again, and to go on only with the tools it's allowed (`permmcp.Denied`); the text gives the model no new tool. Test: `permmcp` `TestDenyMessage`.
   - Access applies to the moon's own folder: its worktree for a worker. Tests: `TestTurnAccess`, `TestCheckWritePath` and `TestWorktreeFreesOnlyTheWorker`.
 - **Not enforced:** `read_only` is the author's claim about a script or tool. Shell commands that a person approves run with their full rights.
 

@@ -25,6 +25,7 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### New
 
+- When you deny a moon's tool call, the moon is now told that it didn't run, not to make it again, and to go on with the tools it's allowed if it can, or else say what it needs. Before, it was only told "denied", and a moon sometimes stopped a task it could still finish, such as an edit it could make with its edit tool. Nothing it isn't allowed runs either way.
 - `moons.yaml` `ops: {mcp: true}` lets your moons call moons' read-only operations as tools: `git-summary`, `git-diff`, `context-manifest`, `report-bundle`, `run-read`, `plan-context`, `project-inventory` and `project-validate`. They run through the same dispatcher as `moons op`, only ever with read access; `script.run`, the Go pack and anything that would ask you aren't offered. Off by default. See [ADR 0008](docs/adr/0008-generated-operation-adapters.md).
 - [docs/deterministic-first.md](docs/deterministic-first.md): run checks without a model, start the Go pack, turn the new settings on one at a time, go back to v0.10.0, and the checklist before moons is used on real work again.
 - A task's moon with the ops tools is told its task id, so it can look at its own branch and uncommitted changes; without it, the tools describe the project's checked-out branch.
