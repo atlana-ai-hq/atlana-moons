@@ -440,19 +440,9 @@ tasks:
 
 Antes de cada chamada o moons confere esses limites e, para uma tarefa, também o budget da meta dela. Quando um é atingido, a próxima chamada não é feita. Uma chamada que já está rodando termina e conta, então um limite pode ser passado por uma chamada: não são limites rígidos. Depois de 2 chamadas seguidas limitadas por taxa, nenhuma chamada é feita até você digitar `/budget project resume`. `/budget project` mostra o que foi usado (estimativas marcadas) e `/budget project raise <tokens> [chamadas]` dá mais. Veja o [ADR 0006](adr/0006-workflows-and-budgets.md).
 
-### Deixe as moons chamarem operações
+### Rode as operações você mesmo
 
-Para rodar as mesmas operações você mesmo, sem modelo, ligar o pacote Go ou voltar atrás, veja [Deterministic first](deterministic-first.md) (em inglês).
-
-
-Suas moons podem chamar as operações só de leitura do moons como ferramentas, e assim uma moon lê um diff ou uma execução de testes salva do mesmo jeito que o `moons op run`. Elas ficam desligadas até você ligá-las no `moons.yaml`:
-
-```yaml
-ops:
-  mcp: true
-```
-
-Cada chamada passa pelas mesmas verificações do `moons op`, só com acesso de leitura. O `script.run`, o pacote Go e o que pediria a sua aprovação não são oferecidos. Funciona com provedores que passam servidores MCP para o modelo. O [docs/operations.md](operations.md) lista as operações; veja o [ADR 0008](adr/0008-generated-operation-adapters.md).
+Para rodar as operações do moons sem modelo, ligar o pacote Go ou voltar atrás, veja [Deterministic first](deterministic-first.md) (em inglês). O [docs/operations.md](operations.md) lista as operações.
 
 ### Encurte os turnos seguintes de uma tarefa
 

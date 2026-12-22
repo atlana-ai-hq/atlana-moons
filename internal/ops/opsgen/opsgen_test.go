@@ -33,7 +33,7 @@ func generate(t *testing.T) map[string][]byte {
 // definitions give: a changed definition without `go generate` fails here.
 func TestGeneratedFilesAreCurrent(t *testing.T) {
 	a, b := generate(t), generate(t)
-	if len(a) != 3 {
+	if len(a) != 2 {
 		t.Fatalf("%d files", len(a))
 	}
 	for p, want := range a {

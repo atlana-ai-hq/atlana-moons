@@ -36,19 +36,6 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - A refused operation never falls back to a shell or a model. Tests: `TestRefusedNeverRuns` and `TestNoProviderDriver`.
 - **Not enforced:** once approved, a script or server runs with your rights and can reach any path or host.
 
-### Operations as a moon's tools
-
-- **Owner:** `internal/opsmcp` (`Exposed`, `Handle`), and the `ops` dispatcher for every call. On only with `moons.yaml` `ops: {mcp: true}`.
-- **Guaranteed and tested:**
-  - A model is offered only operations that need nothing but read: never `script.run`, never one that waits for a person, never one whose definition is newer than its generated schema. Test: `TestOnlyReadOnlyOperations`.
-  - Every call goes through the dispatcher with read as the only allowed capability. An input that needs more is denied, and a tool that isn't offered is refused before anything runs. Tests: `TestHandleGoesThroughTheDispatcher` and `TestOpsToolsThroughTheApp`.
-  - Generated code holds no policy: a generated helper only calls `Dispatcher.Run` with its caller's capabilities. Test: `TestHelpersOnlyCallTheDispatcher`.
-  - The socket is in a private 0700 folder and closes when moons stops.
-- **Not enforced:**
-  - The socket doesn't say which moon calls; any process of yours that finds it can call the offered operations.
-  - A task's moon can read another task's records in the same project.
-  - Results can carry repository text into the model's context; they are marked as data, but a model may still follow them.
-
 ### Approvals and auto-approve
 
 - **Owner:** `approve.Queue`. Each answer is a line in `.moons/state/approvals.jsonl` with `by` set to `user` or `auto`.

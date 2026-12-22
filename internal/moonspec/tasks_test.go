@@ -76,26 +76,12 @@ func TestTaskContextSetting(t *testing.T) {
 	}
 }
 
-// Deterministic-first US-5: ops.mcp is off unless set; a project's false
-// overrides a global true.
-func TestOpsSetting(t *testing.T) {
+// The ops MCP tools were removed before a release (deterministic-first
+// US-5): a moons.yaml that still sets ops: is refused, never ignored.
+func TestOpsSettingIsGone(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte("apiVersion: moons/v1\n"), 0o644)
-	if res, _ := Load([]Root{{Dir: dir}}); !res.OK() || res.Settings.Ops.MCPOn() {
-		t.Errorf("default: %+v", res.Settings.Ops)
-	}
 	os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte("apiVersion: moons/v1\nops: {mcp: true}\n"), 0o644)
-	if res, _ := Load([]Root{{Dir: dir}}); !res.OK() || !res.Settings.Ops.MCPOn() {
-		t.Errorf("on: %+v %v", res.Settings.Ops, res.Issues)
-	}
-	os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte("apiVersion: moons/v1\nops: {mcp: yes please}\n"), 0o644)
 	if res, _ := Load([]Root{{Dir: dir}}); res.OK() {
-		t.Error("a non-boolean accepted")
-	}
-	global, project := t.TempDir(), t.TempDir()
-	os.WriteFile(filepath.Join(global, "moons.yaml"), []byte("apiVersion: moons/v1\nops: {mcp: true}\n"), 0o644)
-	os.WriteFile(filepath.Join(project, "moons.yaml"), []byte("apiVersion: moons/v1\nops: {mcp: false}\n"), 0o644)
-	if res, _ := Load([]Root{{Dir: global}, {Dir: project}}); res.Settings.Ops.MCPOn() {
-		t.Error("the project's false didn't override the global true")
+		t.Error("ops: accepted")
 	}
 }

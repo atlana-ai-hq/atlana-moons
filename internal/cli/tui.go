@@ -147,8 +147,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	queue := approve.New(a.tasksDir().Dir, nil) // the run's approval queue (US-40)
 	queue.SetAuto(a.autoApprove)
 	alerts, _ := a.alertsDir(res.Moons)
-	goals := a.newGoals(log, res, queue)        // the orchestrator (US-42)
-	opsSrv := a.newOpsServer(log, res.Settings) // moons ops-mcp (deterministic-first US-5)
+	goals := a.newGoals(log, res, queue) // the orchestrator (US-42)
 	roles := &appRoles{a: a, stores: map[string]*store.Store{}, alerts: alerts}
 	for _, l := range res.Moons {
 		if !l.Valid {
@@ -176,7 +175,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		m, err := moon.New(moon.Config{
 			Alerts: watchedBy,
 			Spec:   l.Moon, Driver: d, Store: st, Scripts: gate, MCP: a.mcpGate(l, approvals.Approve),
-			Context: channels.Context, AfterTurn: channels.AfterTurn, AutoAllow: autoAllow(queue, ""), Tools: joinTools(goals.tools(l.Moon.Name), opsSrv.tools("")),
+			Context: channels.Context, AfterTurn: channels.AfterTurn, AutoAllow: autoAllow(queue, ""), Tools: goals.tools(l.Moon.Name),
 			Worktree: func(ctx context.Context) (moon.Worktree, error) {
 				t, ok, err := a.worktrees().Active(ctx, l.Moon.Name)
 				if !ok || err != nil {
@@ -217,12 +216,12 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	}
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
-	tasks := a.newTasks(log, drivers, approvals, alerts, queue, goals, opsSrv)
+	tasks := a.newTasks(log, drivers, approvals, alerts, queue, goals)
 	return &session.Local{
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
 		Tasks:  tasks, Goals: goals, AutoApprove: a.autoApprove,
-		Stop: shutdown(log, moons, tasks, goals, groups, opsSrv),
+		Stop: shutdown(log, moons, tasks, goals, groups),
 	}, true
 }
 

@@ -2,7 +2,7 @@
 
 # Operations
 
-The operations moons runs without a model ([ADR 0001](adr/0001-deterministic-operations.md)). `moons op list` shows the same list from the running registry, and `moons op run <id> --input '<json>'` runs one. Every way in goes through one dispatcher: the CLI, workflows, the app's own calls and `moons ops-mcp` ([ADR 0008](adr/0008-generated-operation-adapters.md)).
+The operations moons runs without a model ([ADR 0001](adr/0001-deterministic-operations.md)). `moons op list` shows the same list from the running registry, and `moons op run <id> --input '<json>'` runs one. Every way in goes through one dispatcher: the CLI, workflows and the app's own calls ([ADR 0008](adr/0008-generated-operation-adapters.md)).
 
 An input field is optional unless it is marked required. **Needs** is what an operation always needs; some inputs need more, and the caller must allow it (`--allow`).
 
