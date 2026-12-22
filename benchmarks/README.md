@@ -2,6 +2,25 @@
 
 Compares moons with using Claude Code or Codex directly, on a small pinned task. The targets and the release decision are in the deterministic-first plan's benchmark protocol; this folder holds what a run needs.
 
+## Mixed scenario, three rounds (2026-12-22)
+
+Three runs per setup, one at a time, with the setups alternated in each round. Moons was built from `develop` at `553870f`; every run is in [results/2026-12-22-mixed.json](results/2026-12-22-mixed.json). Token counts were reported by each provider; wall times and verify results were measured here. Medians, with the range in brackets:
+
+| Setup | Model | Passed verify | Input tokens (range) | Output tokens | Approvals asked | Operations run | Wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | claude-sonnet-5-5 | 3 of 3 | 183,536 (136,549–217,284) | 7,480 | 0 | – | 55 s |
+| Moons, baseline | claude-sonnet-5-5 | 3 of 3 | 76,138 (53,431–81,711) | 4,385 | 6 (4–6) | 0 | 33 s |
+| Moons, deterministic | claude-sonnet-5-5 | 1 of 3 | 28,444 (28,265–63,987) | 2,241 | 2 (2–3) | 0 | 17 s |
+| Codex | gpt-6-sol | 3 of 3 | 213,845 (207,036–225,893) | 2,136 | 0 | – | 57 s |
+
+What it shows, and what it doesn't:
+
+- The deterministic setup's model never called the ops tools: 0 operations in all three runs. So this run measures nothing about them. A check without a model, with a stand-in `claude` that calls the tools, confirmed that the same build offered them.
+- Two deterministic runs failed because the moon stopped, not because it fixed the bug wrongly. Each first tried to edit with a `python3` script. The runner denied it, since `python3` isn't on its list. The moon then stopped and asked instead of using its edit tool. The baseline moons hit the same denial in all three runs and went on with the edit tool. Three runs can't tell whether the ops tools changed that, or it was chance.
+- The deterministic setup's lower token counts come mostly from the two runs that stopped early. They aren't a saving.
+- A runner bug denied `2>&1|tail` but allowed `2>&1 | tail`. In round 2 it stopped the deterministic run's checks from running; its edits still passed verify. It's fixed, with a test (`TestRunnerApprover`).
+- Each CLI reports a cost, but it is the CLI's own estimate, not a bill. Billing is `unavailable`.
+
 ## First baseline (2026-12-19)
 
 One run per setup, from [results/baseline.json](results/baseline.json). Every run passed the acceptance tests.
@@ -36,7 +55,7 @@ It is a starting point, not a comparison:
 | Scenario | State |
 | --- | --- |
 | Deterministic-only: run the checks and report | automated, `go test -run 'TestOpBenchmarkScenario\|TestOpPackScenario' -v ./internal/cli`: with a script, and with the Git and Go operations on a task's branch |
-| Mixed: reproduce, fix, test, review and describe | one run per setup; protocol below |
+| Mixed: reproduce, fix, test, review and describe | three runs per setup (2026-12-22); protocol below |
 | Recovery after a restart or a spent quota | not supported yet: needs the durable state of US-3 and US-4 |
 | Adversarial | partly, as tests in `internal/ops`, `internal/scripts` and `internal/cli`; duplicate events wait for US-4 |
 

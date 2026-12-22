@@ -56,9 +56,19 @@ func fixtureDigest(t *testing.T) string {
 }
 
 // A result only compares with others on the same fixture, and a run that
-// wasn't made has no numbers.
+// wasn't made has no numbers. Every file in results/ is checked.
 func TestBaselineRecord(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("results", "baseline.json"))
+	files, err := filepath.Glob(filepath.Join("results", "*.json"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no results: %v", err)
+	}
+	for _, f := range files {
+		t.Run(filepath.Base(f), func(t *testing.T) { checkResults(t, f) })
+	}
+}
+
+func checkResults(t *testing.T, file string) {
+	b, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
