@@ -150,8 +150,9 @@ func TestVerify(t *testing.T) {
 	}
 }
 
-// reviewVerify runs review/verify.sh on a copy of one installer.go.
-func reviewVerify(t *testing.T, installer string) (string, error) {
+// reviewVerify runs review/verify.sh on a copy of one installer.go, plus any
+// test files the agent might have added (name to content).
+func reviewVerify(t *testing.T, installer string, tests ...string) (string, error) {
 	t.Helper()
 	dir := t.TempDir()
 	b, err := os.ReadFile(installer)
@@ -160,6 +161,11 @@ func reviewVerify(t *testing.T, installer string) (string, error) {
 	}
 	if err := os.WriteFile(filepath.Join(dir, "installer.go"), b, 0o600); err != nil {
 		t.Fatal(err)
+	}
+	for i := 0; i+1 < len(tests); i += 2 {
+		if err := os.WriteFile(filepath.Join(dir, tests[i]), []byte(tests[i+1]), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	out, err := exec.Command(filepath.Join("review", "verify.sh"), dir).CombinedOutput()
 	return string(out), err
@@ -214,5 +220,24 @@ func TestReviewRounds(t *testing.T) {
 		if err != nil || len(bytes.TrimSpace(b)) == 0 {
 			t.Errorf("%s: empty (%v)", f, err)
 		}
+	}
+}
+
+// The agent's own tests run with its code, and the held-back tests run
+// without them: a helper that shares a held-back helper's name doesn't fail a
+// correct fix (two live runs on 2026-12-22 did), and a failing test of the
+// agent's own still fails the run.
+func TestReviewVerifyKeepsTheAgentsTestsApart(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("no go tool")
+	}
+	fix := filepath.Join("review", "solution", "installer.go")
+	clash := "package installer\n\nimport \"testing\"\n\nfunc crashAt() {}\n\nfunc TestMine(t *testing.T) { crashAt() }\n"
+	if out, err := reviewVerify(t, fix, "mine_test.go", clash); err != nil {
+		t.Errorf("a helper named like a held-back one failed a correct fix: %v\n%s", err, out)
+	}
+	broken := "package installer\n\nimport \"testing\"\n\nfunc TestMine(t *testing.T) { t.Fatal(\"mine\") }\n"
+	if _, err := reviewVerify(t, fix, "mine_test.go", broken); err == nil {
+		t.Error("the agent's own failing test passed verify")
 	}
 }

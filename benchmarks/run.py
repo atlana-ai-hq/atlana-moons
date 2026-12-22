@@ -241,13 +241,14 @@ def moons(a, work, env, raw):
             srv.terminate()
             srv.wait(30)
     state = work / ".moons" / "state"
-    total, known = {"in": 0, "cached": 0, "out": 0, "cost_usd": 0.0}, False
+    total, known, turns_in = {"in": 0, "cached": 0, "out": 0, "cost_usd": 0.0}, False, []
     for f in (state / "tasks" / task).rglob("log.jsonl"):
         shutil.copy(f, raw / "log.jsonl")
         for line in f.read_text().splitlines():
             u = json.loads(line).get("usage")
             if u:
                 known = True
+                turns_in.append(u.get("in", 0))
                 for k in total:
                     total[k] += u.get(k, 0)
 
@@ -273,6 +274,7 @@ def moons(a, work, env, raw):
     }
     if ROUNDS[a.scenario]:
         c["rounds"] = counter(sent, "measured")
+        c["followup_input_tokens"] = counter(sum(turns_in[1:]) if known else None, "reported")
     return trees[0] if trees else work, 0 if status == "reported" and not rounds else 1, c
 
 
