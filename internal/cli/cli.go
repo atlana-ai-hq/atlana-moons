@@ -210,6 +210,8 @@ func (a *App) Run(args []string) int {
 		return a.permissionMCP(rest[1:])
 	case "orchestrator-mcp": // internal: the orchestrator's tools (US-42)
 		return a.orchestratorMCP(rest[1:])
+	case "ops-mcp": // internal: the operations as a moon's tools (deterministic-first US-5)
+		return a.opsMCP(rest[1:])
 	case "help":
 		a.usage()
 		return ExitOK

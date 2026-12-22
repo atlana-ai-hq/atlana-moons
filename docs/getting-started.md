@@ -443,6 +443,17 @@ tasks:
 
 Before each call moons checks these caps, and for a task its goal's budget too. Once one is reached, the next call isn't made. A call already running finishes and counts, so a cap can be passed by one call: these are not hard limits. After 2 rate-limited calls in a row, no call is made until you type `/budget project resume`. `/budget project` shows what was used (estimates marked) and `/budget project raise <tokens> [calls]` gives more. See [ADR 0006](adr/0006-workflows-and-budgets.md).
 
+### Let moons call operations
+
+Your moons can call moons' read-only operations as tools, so a moon reads a diff or a saved test run the same way `moons op run` does. They're off until you turn them on in `moons.yaml`:
+
+```yaml
+ops:
+  mcp: true
+```
+
+Each call goes through the same checks as `moons op`, with read access only. `script.run`, the Go pack and anything that would ask you aren't offered. It works with providers that pass MCP servers to their model. [docs/operations.md](operations.md) lists the operations; see [ADR 0008](adr/0008-generated-operation-adapters.md).
+
 ### Shorten a task's follow-up turns
 
 A task's moon resends its whole conversation on each turn. With this in `moons.yaml`, a follow-up turn (after `/reject`, a conflict or your message) sends every message the moon was sent and its last reply, and the task's manifest in place of its other replies:

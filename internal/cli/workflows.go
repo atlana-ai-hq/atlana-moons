@@ -133,7 +133,11 @@ func (f *appFlows) runOp(ctx context.Context, s moonspec.WorkflowStep) workflow.
 	for _, c := range s.Allow {
 		req.Allow = append(req.Allow, ops.Capability(c))
 	}
-	res := f.d.Run(ctx, req)
+	return opResult(f.d.Run(ctx, req))
+}
+
+// opResult is what the engine keeps of an operation's result.
+func opResult(res ops.Result) workflow.OpResult {
 	out := workflow.OpResult{RunID: res.RunID, Status: string(res.Status)}
 	if res.Error != nil {
 		out.Code, out.Message = res.Error.Code, res.Error.Message
@@ -158,7 +162,10 @@ func (f *appFlows) readOnly(op string) (known, readOnly bool) {
 // current asks report.bundle whether runs are still about the files as
 // they are.
 func (f *appFlows) current(ctx context.Context, runs []string) workflow.OpResult {
-	return f.runOp(ctx, moonspec.WorkflowStep{Op: "report.bundle", Input: map[string]any{"runs": strings.Join(runs, " ")}})
+	if f.d == nil {
+		return workflow.OpResult{Status: string(ops.Blocked), Code: "no_operations"}
+	}
+	return opResult(ops.CallReportBundle(ctx, f.d, ops.ReportBundleInput{Runs: strings.Join(runs, " ")}, ops.Read))
 }
 
 // Workflow implements tui.Workflower: /workflow and its subcommands.
