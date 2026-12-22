@@ -442,6 +442,9 @@ Antes de cada chamada o moons confere esses limites e, para uma tarefa, também 
 
 ### Deixe as moons chamarem operações
 
+Para rodar as mesmas operações você mesmo, sem modelo, ligar o pacote Go ou voltar atrás, veja [Deterministic first](deterministic-first.md) (em inglês).
+
+
 Suas moons podem chamar as operações só de leitura do moons como ferramentas, e assim uma moon lê um diff ou uma execução de testes salva do mesmo jeito que o `moons op run`. Elas ficam desligadas até você ligá-las no `moons.yaml`:
 
 ```yaml
