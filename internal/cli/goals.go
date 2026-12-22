@@ -88,7 +88,8 @@ type orchGoals struct {
 	ln      *orchmcp.Listener
 	turns   chan string // the orchestrator's turns from moons, in order (US-43)
 	stop    chan struct{}
-	name    string // the orchestrator's moon file, valid
+	done    chan struct{} // closed when deliver has returned
+	name    string        // the orchestrator's moon file, valid
 
 	mu      sync.Mutex
 	running bool       // its moon runs in this session
@@ -144,7 +145,7 @@ func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Qu
 
 // open starts the goals runtime of the orchestrator named name.
 func (g *appGoals) open(name string, queue *approve.Queue, budget int) (*orchGoals, error) {
-	o := &orchGoals{g: g, name: name, turns: make(chan string, 64), stop: make(chan struct{})}
+	o := &orchGoals{g: g, name: name, turns: make(chan string, 64), stop: make(chan struct{}), done: make(chan struct{})}
 	o.planner = goal.NewPlanner()
 	o.planner.Store, o.planner.Queue, o.planner.Moon = g.a.goalsDir(), queue, name
 	o.planner.Templates, o.planner.Known = o.templates, o.known
@@ -219,11 +220,13 @@ func (g *appGoals) started(name string, m *moon.Moon, err error) {
 	}
 }
 
-// close ends waiting plans and removes the sockets.
+// close ends waiting plans, removes the sockets and waits until no turn
+// from moons can start: shutdown settles the moons after this.
 func (g *appGoals) close() {
 	g.each(func(o *orchGoals) {
 		_ = o.ln.Close()
 		close(o.stop)
+		<-o.done
 	})
 }
 
@@ -240,11 +243,17 @@ func (o *orchGoals) notify(text string) {
 // once it is free: a turn of its own, or one waiting for the user, comes
 // first.
 func (o *orchGoals) deliver() {
+	defer close(o.done)
 	for {
 		select {
 		case <-o.stop:
 			return
 		case text := <-o.turns:
+			select {
+			case <-o.stop: // both were ready: quitting wins
+				return
+			default:
+			}
 			for !o.send(text) {
 				select {
 				case <-o.stop:

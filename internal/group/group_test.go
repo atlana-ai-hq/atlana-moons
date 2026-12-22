@@ -54,7 +54,9 @@ func manager(t *testing.T, dir string, members ...*fake) *Manager {
 	for _, f := range members {
 		by[f.name] = f
 	}
-	return &Manager{Dir: dir, Members: func(n string) (Member, bool) { m, ok := by[n]; return m, ok }}
+	m := &Manager{Dir: dir, Members: func(n string) (Member, bool) { m, ok := by[n]; return m, ok }}
+	t.Cleanup(m.Stop) // before dir is removed: a loop may still be saving
+	return m
 }
 
 // waitStatus waits until the group leaves the running state.
@@ -265,6 +267,7 @@ func TestMixedProviders(t *testing.T) {
 		"g": DriverMember{Spec: moonspec.Moon{Name: "g", Provider: "grok"}, Driver: scripted{"grok-cli", "grok agrees\nRESOLVED: hi"}},
 	}
 	m := &Manager{Dir: t.TempDir(), Members: func(n string) (Member, bool) { x, ok := by[n]; return x, ok }}
+	t.Cleanup(m.Stop)
 	info, err := m.Open(context.Background(), Spec{Topic: "greeting", Members: []string{"c", "g"}, Limits: Limits{MaxTurns: 4}})
 	if err != nil {
 		t.Fatal(err)
