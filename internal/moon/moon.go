@@ -291,13 +291,6 @@ func (m *Moon) emit(e Event) {
 	m.events <- e
 }
 
-func (m *Moon) setState(s State) {
-	m.mu.Lock()
-	m.state = s
-	m.mu.Unlock()
-	m.emit(Event{Kind: EventState, State: s})
-}
-
 // Send starts a turn with the user's text. It returns ErrBusy while a turn
 // runs, and an error while the moon is paused (US-28).
 func (m *Moon) Send(ctx context.Context, text string) error {
