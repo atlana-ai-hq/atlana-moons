@@ -65,6 +65,15 @@ func TestOpsToolsThroughTheApp(t *testing.T) {
 	if err := json.Unmarshal([]byte(res.Text), &r); err != nil || r.Operation != "git.summary" || r.RunID == "" {
 		t.Fatalf("%v %+v", err, res)
 	}
+	// The task's moon is told its task, and the tools take it.
+	id := m.Name()
+	if !strings.Contains(req.System, `"task": "`+id+`"`) {
+		t.Errorf("the brief doesn't name the task %s", id)
+	}
+	res = orchmcp.Forward(socket, orchmcp.Request{Tool: "git-diff", Input: json.RawMessage(`{"task":"` + id + `"}`)})
+	if err := json.Unmarshal([]byte(res.Text), &r); err != nil || r.Status != ops.Success {
+		t.Errorf("git-diff on the task: %v %s", err, res.Text)
+	}
 	if res := orchmcp.Forward(socket, orchmcp.Request{Tool: "script-run", Input: json.RawMessage(`{"moon":"dev","script":"edit"}`)}); !res.IsError || !strings.Contains(res.Text, "unknown_tool") {
 		t.Errorf("script-run: %+v", res)
 	}
@@ -121,7 +130,11 @@ func TestOpsToolsInChats(t *testing.T) {
 	if e := turn(t, s.Moons()[0], "what changed?"); e.Kind != moon.EventTurnDone {
 		t.Fatalf("%+v", e)
 	}
-	if _, ok := opsServerOf(d.last(t, "what changed?")); !ok {
+	req := d.last(t, "what changed?")
+	if _, ok := opsServerOf(req); !ok {
 		t.Error("the chat's turn has no ops tools")
+	}
+	if strings.Contains(req.System, "You work on task") {
+		t.Error("a chat is told it works on a task")
 	}
 }

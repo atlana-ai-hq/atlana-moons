@@ -97,12 +97,15 @@ func (a *App) newOpsServer(log *slog.Logger, settings moonspec.Settings) *opsSer
 }
 
 // tools are what a moon's turn gets from the ops server; nil without one.
-func (s *opsServer) tools() func(string) moon.Tools {
+// task is the task the moon works on, or "" for a chat: the operations run
+// from the project, so a task's moon is told how to look at its own work.
+func (s *opsServer) tools(task string) func(string) moon.Tools {
 	if s == nil {
 		return nil
 	}
+	brief := opsmcp.Brief + opsmcp.TaskBrief(task)
 	return func(string) moon.Tools {
-		return moon.Tools{Servers: opsmcp.Servers(opsCommand(), s.ln.Socket()), Allowed: s.set.Allowed(), System: opsmcp.Brief}
+		return moon.Tools{Servers: opsmcp.Servers(opsCommand(), s.ln.Socket()), Allowed: s.set.Allowed(), System: brief}
 	}
 }
 
