@@ -2,6 +2,26 @@
 
 Compares moons with using Claude Code or Codex directly, on a small pinned task. The targets and the release decision are in the deterministic-first plan's benchmark protocol; this folder holds what a run needs.
 
+## Review scenario, three rounds (2026-12-22)
+
+The mixed task, then two rounds of review feedback as follow-up turns. Three runs per setup, one at a time, with the setups alternated in each round. Moons was built from `develop` at `7bb4d29`, and every setup used claude-sonnet-5-5. Every run is in [results/2026-12-22-review.json](results/2026-12-22-review.json). Medians, with the range in brackets:
+
+| Setup | Passed verify | Input tokens (range) | Follow-up turns' input (range) | Output tokens | Approvals asked | Wall time |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | 3 of 3 | 338,931 (249,222–367,178) | – | 12,393 | 0 | 94 s |
+| Moons, baseline | 3 of 3 | 144,740 (126,570–168,406) | 91,531 (69,728–125,780) | 9,520 | 10 (9–10) | 69 s |
+| Moons, ops | 3 of 3 | 136,185 (121,788–151,605) | 74,444 (71,719–88,983) | 7,667 | 7 (7–8) | 60 s |
+| Moons, manifest | 3 of 3 | 129,611 (127,551–136,649) | 86,493 (73,989–93,733) | 8,677 | 9 (9–10) | 66.5 s |
+| Moons, deterministic | 3 of 3 | 153,776 (125,962–186,202) | 99,517 (73,443–103,630) | 8,259 | 10 (7–11) | 63 s |
+
+What it shows, and what it doesn't:
+
+- **Every run got both rounds and passes the fixed `review/verify.sh`.** The first version failed two Claude Code runs whose fixes were correct. Each agent's own new test file declared `crashAt`, as the held-back tests do, so the copy didn't compile. The fixed script keeps the agent's tests apart from the held-back ones, and `TestReviewVerifyKeepsTheAgentsTestsApart` covers it. The record keeps both results.
+- **Manifest-fed turns (US-6's A/B, `manifest` against `baseline`):** moons built the manifest for both follow-up turns in every manifest run. The follow-up turns' median input was about 5% lower, but the ranges overlap, so no saving is claimed.
+- **Ops tools (US-5, `ops` against `baseline`):** with follow-up turns too, the model never called an ops tool, in any of the six runs that had them. The `ops` runs had lower output and wall times than `baseline`, with ranges that don't overlap. No tool was called, though, so the tools didn't cause it. It may be chance or the tools' description in the prompt; three runs can't tell.
+- **What `operation_runs` counts:** every run moons saved, so in the `manifest` and `deterministic` runs it counts the two manifests moons built itself. The model's own tool calls were 0 everywhere.
+- Each CLI reports a cost, but it is the CLI's own estimate, not a bill. Billing is `unavailable`.
+
 ## Mixed scenario, three rounds (2026-12-22)
 
 Three runs per setup, one at a time, with the setups alternated in each round. Moons was built from `develop` at `553870f`; every run is in [results/2026-12-22-mixed.json](results/2026-12-22-mixed.json). Token counts were reported by each provider; wall times and verify results were measured here. Medians, with the range in brackets:
@@ -63,7 +83,7 @@ It is a starting point, not a comparison:
 - `review/rounds/`: the review scenario's follow-up turns, sent in file order.
 - `review/acceptance/`: tests for what the first round asks for. Agents must not see them, and the first scenario's fix fails them.
 - `review/solution/`: a reference fix for the whole review scenario.
-- `review/verify.sh <folder>`: `recoverability/verify.sh`, plus the review's tests.
+- `review/verify.sh <folder>`: the agent's code and its own tests with the original tests, then its code alone with the original and both held-back test files.
 
 `go test ./benchmarks` checks all of this without a model: the seeded bug is found, each reference fix passes its own checks, and the results match the fixture's digest. A review result's digest also covers `review/`.
 
@@ -73,7 +93,7 @@ It is a starting point, not a comparison:
 | --- | --- |
 | Deterministic-only: run the checks and report | automated, `go test -run 'TestOpBenchmarkScenario\|TestOpPackScenario' -v ./internal/cli`: with a script, and with the Git and Go operations on a task's branch |
 | Mixed: reproduce, fix, test, review and describe | three runs per setup (2026-12-22); protocol below |
-| Review: the mixed task, then two rounds of review feedback as follow-up turns | runner ready, no live runs yet |
+| Review: the mixed task, then two rounds of review feedback as follow-up turns | three runs per setup (2026-12-22) |
 | Recovery after a restart or a spent quota | not supported yet: needs the durable state of US-3 and US-4 |
 | Adversarial | partly, as tests in `internal/ops`, `internal/scripts` and `internal/cli`; duplicate events wait for US-4 |
 
@@ -110,7 +130,7 @@ Each of `ops` and `manifest` paired with `baseline` measures one change. The mix
 
 The text is the same for every setup, whatever the agent did. In moons a round is a `/reject` with that text, the follow-up turn that `tasks.context: manifest` shortens. In Claude Code it is the same session, resumed with `--resume`, which Claude Code saves in the user's own data as any resumable session. Codex runs only the mixed scenario.
 
-A review run passes when `review/verify.sh` passes: the first scenario's tests, plus the review's. `rounds` counts the rounds sent. A run that stops before its last round counts as failed. That covers a run that ends in an error or has its `/reject` refused.
+A review run passes when `review/verify.sh` passes: the agent's own tests, the first scenario's tests and the review's. `recoverability/verify.sh` still compiles the agent's test files with the held-back ones. A helper name they share fails the run whatever the code. It stays as it is because changing it would change the mixed scenario's digest. None of the mixed runs so far failed that way. `rounds` counts the rounds sent. A run that stops before its last round counts as failed. That covers a run that ends in an error or has its `/reject` refused.
 
 1. It copies only `fixture/` to the new folder, outside this repository, so the agent doesn't come across the acceptance tests or the fix.
 2. It runs the setup with `prompt.md`, a small clean environment and an empty build cache. Claude Code runs as moons runs it: the same tools, and no user settings, hooks or MCP servers.
@@ -138,7 +158,7 @@ A record has `setup`, `scenario`, `status` (`captured` or `not_captured`), the v
 - `measured`: counted or timed here.
 - `unavailable`: `value` is `null`. Use it for billing: a subscription run has no bill, and a CLI's cost figure isn't one.
 
-Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`, and, for moons, `operation_runs`: the operations its ops tools ran. They're listed by operation in `raw/operations.json`.
+Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`, and, for moons, `operation_runs`: every operation run moons saved, listed by operation in `raw/operations.json`. These are the ops tools' runs, plus the `context.manifest` that `tasks.context: manifest` builds for each follow-up turn. A review run also has `rounds`, and for moons `followup_input_tokens`.
 
 `run.py` writes the versions it found: `claude --version`, `codex --version`, `go version`, and `moons --version` for moons. A build from a branch says `moons dev`; also note its commit in the results.
 
