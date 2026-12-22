@@ -56,19 +56,29 @@ func openCounted(t *testing.T, ta *taskApp, d *counted) (*session.Local, func())
 	return s, func() { s.Close() }
 }
 
-// turn sends text to the moon and returns how the turn ended.
+// turn sends text to the moon and returns how the turn ended, once the moon
+// has left Running: it reports the end of a turn just before it changes its
+// state, and a Send in between would find it busy.
 func turn(t *testing.T, m tui.Moon, text string) moon.Event {
 	t.Helper()
 	if err := m.Send(context.Background(), text); err != nil {
 		t.Fatal(err)
 	}
-	timeout := time.After(10 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
+	timeout := time.After(time.Until(deadline))
 	for {
 		select {
 		case e := <-m.Events():
-			if e.Kind == moon.EventTurnDone || e.Kind == moon.EventError {
-				return e
+			if e.Kind != moon.EventTurnDone && e.Kind != moon.EventError {
+				continue
 			}
+			for m.State() == moon.Running {
+				if time.Now().After(deadline) {
+					t.Fatal("still running after the end of its turn")
+				}
+				time.Sleep(time.Millisecond)
+			}
+			return e
 		case <-timeout:
 			t.Fatal("no end of turn")
 		}
