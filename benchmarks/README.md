@@ -19,7 +19,7 @@ What it shows, and what it doesn't:
 - **Every run got both rounds and passes the fixed `review/verify.sh`.** The first version failed two Claude Code runs whose fixes were correct. Each agent's own new test file declared `crashAt`, as the held-back tests do, so the copy didn't compile. The fixed script keeps the agent's tests apart from the held-back ones, and `TestReviewVerifyKeepsTheAgentsTestsApart` covers it. The record keeps both results.
 - **Manifest-fed turns (US-6's A/B, `manifest` against `baseline`):** moons built the manifest for both follow-up turns in every manifest run. The follow-up turns' median input was about 5% lower, but the ranges overlap, so no saving is claimed.
 - **Ops tools (US-5, `ops` against `baseline`):** with follow-up turns too, the model never called an ops tool, in any of the six runs that had them. The `ops` runs had lower output and wall times than `baseline`, with ranges that don't overlap. No tool was called, though, so the tools didn't cause it. It may be chance or the tools' description in the prompt; three runs can't tell.
-- **What `operation_runs` counts:** every run moons saved, so in the `manifest` and `deterministic` runs it counts the two manifests moons built itself. The model's own tool calls were 0 everywhere.
+- **What `operation_runs` counts:** every run moons saved, so in the `manifest` and `deterministic` runs it counts the two manifests moons built itself. The model's own tool calls were 0 everywhere. Moons no longer saves the manifest it builds for a turn, so later runs don't count it.
 - Each CLI reports a cost, but it is the CLI's own estimate, not a bill. Billing is `unavailable`.
 
 ## Mixed scenario, three rounds (2026-12-22)
@@ -156,7 +156,7 @@ A record has `setup`, `scenario`, `status` (`captured` or `not_captured`), the v
 - `measured`: counted or timed here.
 - `unavailable`: `value` is `null`. Use it for billing: a subscription run has no bill, and a CLI's cost figure isn't one.
 
-Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`, and, for moons, `operation_runs`: every operation run moons saved, listed by operation in `raw/operations.json`. In the results so far, these are the ops tools' runs (none: the model never called one), plus the `context.manifest` that `tasks.context: manifest` built for each follow-up turn. A review run also has `rounds`, and for moons `followup_input_tokens`.
+Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`, and, for moons, `operation_runs`: every operation run moons saved, listed by operation in `raw/operations.json`. In the results so far, these are the ops tools' runs (none: the model never called one), plus the `context.manifest` that `tasks.context: manifest` built for each follow-up turn. moons no longer has the ops tools and no longer saves those manifests. A review run also has `rounds`, and for moons `followup_input_tokens`.
 
 `run.py` writes the versions it found: `claude --version`, `codex --version`, `go version`, and `moons --version` for moons. A build from a branch says `moons dev`; also note its commit in the results.
 
