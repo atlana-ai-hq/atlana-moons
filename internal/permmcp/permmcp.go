@@ -127,6 +127,16 @@ func Serve(in io.Reader, out io.Writer, ask func(Request) Answer) error {
 	return sc.Err()
 }
 
+// Denied is what the model is told when a person denies a call without a
+// reason. The call never runs either way; the text only says what to do next,
+// because a bare "denied" left moons stopping a task they could still finish
+// with the tools they were allowed (benchmarks/README.md, 2026-12-22 runs).
+// Other tools are asked as before, so this widens nothing.
+const Denied = "The user denied this tool call, so it did not run; don't make it again. " +
+	"If you can still finish the task with the tools you're allowed to use, go on: " +
+	"for example, change a file with your edit tool instead of a shell command. " +
+	"Otherwise stop and say what you need."
+
 // call answers tools/call in the shape claude's permission prompt tool
 // expects: a text block with {"behavior":"allow","updatedInput":…} or
 // {"behavior":"deny","message":…}.
@@ -154,7 +164,7 @@ func call(params json.RawMessage, ask func(Request) Answer) any {
 		} else {
 			msg := a.Message
 			if msg == "" {
-				msg = "The user denied this tool call."
+				msg = Denied
 			}
 			decision = map[string]any{"behavior": "deny", "message": msg}
 		}
