@@ -21,6 +21,19 @@ What it shows, and what it doesn't:
 - A runner bug denied `2>&1|tail` but allowed `2>&1 | tail`. In round 2 it stopped the deterministic run's checks from running; its edits still passed verify. It's fixed, with a test (`TestRunnerApprover`).
 - Each CLI reports a cost, but it is the CLI's own estimate, not a bill. Billing is `unavailable`.
 
+### Moons again, after the denial message changed (2026-12-22)
+
+[#136](https://github.com/atlana-ai-hq/atlana-moons/pull/136) changed what the model is told when a person denies a call without a reason: the call didn't run, it shouldn't make it again, and it may go on with the tools it's allowed. The two moons setups ran 3 more times each, built from `develop` at `3cd7c57`. Every run is in [results/2026-12-22-moons-rerun.json](results/2026-12-22-moons-rerun.json).
+
+| Setup | Model | Passed verify | Input tokens (range) | Output tokens | Approvals asked | Operations run | Wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Moons, baseline | claude-sonnet-5-5 | 3 of 3 | 46,988 (45,523–96,979) | 4,309 | 4 (3–6) | 0 | 32 s |
+| Moons, deterministic | claude-sonnet-5-5 | 3 of 3 | 61,866 (50,067–63,588) | 3,347 | 4 (4–5) | 0 | 26.5 s |
+
+- Every run had its `python3` edit denied, and every moon went on with its edit tool. That fits the change, but three runs per setup can't prove it caused this.
+- The deterministic setup's model still called no ops tool. The task is one prompt that two files answer, so there's nothing to measure about the tools here.
+- The two setups' token ranges overlap, so no saving or cost is claimed. The deterministic numbers are higher than in the earlier runs because none of these runs stopped early.
+
 ## First baseline (2026-12-19)
 
 One run per setup, from [results/baseline.json](results/baseline.json). Every run passed the acceptance tests.
