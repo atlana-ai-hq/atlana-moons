@@ -572,9 +572,12 @@ func (m *Moon) finish(ctx context.Context, input, reply string, usage *provider.
 	m.mu.Lock()
 	m.cancel = nil
 	m.pending = 0
+	// Leave Running before reporting, so a Send that follows the end event
+	// starts the next turn; the state event still comes after it.
+	m.state = next
 	m.mu.Unlock()
 	m.emit(final)
-	m.setState(next)
+	m.emit(Event{Kind: EventState, State: next})
 }
 
 // turnContext asks Config.Context for this turn's extra context and charges
