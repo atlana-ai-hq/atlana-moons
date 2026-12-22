@@ -278,3 +278,59 @@ func TestCompactionFailureWarnsAndContinues(t *testing.T) {
 		t.Errorf("summary must stay empty, got %q", s)
 	}
 }
+
+// A moon has left Running before it reports how a turn ended, so a Send
+// right after the end event starts the next turn instead of finding it
+// busy. The state event still comes after the end event.
+func TestEndOfTurnIsNotBusy(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		reply  []provider.Event
+		before EventKind // the last event before the end
+		end    EventKind
+		state  State
+	}{
+		{"done", text("ok"), EventDelta, EventTurnDone, Idle},
+		{"error", []provider.Event{{Kind: provider.EventDone}}, EventTurnStart, EventError, Error}, // an empty reply
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := &fakeDriver{reply: func(n int, _ provider.Request) ([]provider.Event, bool) {
+				if n == 0 {
+					return c.reply, false
+				}
+				return text("next"), false
+			}}
+			m := newMoon(t, spec(60000), d, nil)
+			// Unbuffered, the moon waits on each event until it is read,
+			// so its state can be seen while the end event is held.
+			m.events = make(chan Event)
+			send := func(text string) <-chan error { // Send waits on its own first event
+				errc := make(chan error, 1)
+				go func() { errc <- m.Send(context.Background(), text) }()
+				return errc
+			}
+			first := send("one")
+			until(t, m, c.before)
+			if err := <-first; err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(2 * time.Second); m.State() == Running; time.Sleep(time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("still running while it reports the end of its turn")
+				}
+			}
+			if e := <-m.Events(); e.Kind != c.end {
+				t.Fatalf("%+v", e)
+			}
+			if e := <-m.Events(); e.Kind != EventState || e.State != c.state {
+				t.Fatalf("the end event wasn't followed by its state: %+v", e)
+			}
+			second := send("two")
+			until(t, m, EventTurnDone)
+			if err := <-second; err != nil {
+				t.Fatal(err)
+			}
+			until(t, m, EventState)
+		})
+	}
+}

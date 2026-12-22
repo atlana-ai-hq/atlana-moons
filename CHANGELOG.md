@@ -44,6 +44,10 @@ What changed in each moons release. The release workflow publishes the section o
   - After a stop, an operation that may have changed something waits for `/workflow resume` and doesn't run again on its own.
   - See [ADR 0006](docs/adr/0006-workflows-and-budgets.md).
 
+### Fixed
+
+- A message sent to a moon as soon as its turn ends now starts the next turn. Before, it could arrive in the moment between the moon reporting the end and leaving its busy state, and was refused with "the moon is busy with another turn".
+
 ## [0.10.0] - 2026-12-15
 
 Let your AI agent set up moons for you.
