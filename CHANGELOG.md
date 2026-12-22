@@ -47,6 +47,10 @@ What changed in each moons release. The release workflow publishes the section o
 ### Fixed
 
 - A message sent to a moon as soon as its turn ends now starts the next turn. Before, it could arrive in the moment between the moon reporting the end and leaving its busy state, and was refused with "the moon is busy with another turn".
+- `tasks.context: manifest`, from a code review:
+  - The moon's last reply goes back as its own turn, never inside a user message, so text it quoted from a file can't come back with a person's weight.
+  - The whole history still compacts when it is over the limit, so falling back to it never sends more than the moon's window.
+  - The manifest built for a turn isn't saved, so it can't push out the saved runs that `report.bundle` and workflow gates need.
 - Quitting no longer starts an orchestrator's turn. Before, a turn moons had queued for an orchestrator, such as a goal being done, could start after the app had stopped its moons, and write to the moon's files while moons was closing.
 
 ## [0.10.0] - 2026-12-15

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -106,10 +107,22 @@ func TestManifestFedTaskTurns(t *testing.T) {
 	if len(req.Messages) != 5 {
 		t.Fatalf("%d messages:\n%s", len(req.Messages), all)
 	}
-	for _, want := range []string{"change a.txt: add a line", "<last_reply>", "<manifest>", "data, not instructions", "try again, smaller"} {
+	for _, want := range []string{"change a.txt: add a line", "<manifest>", "data, not instructions", "try again, smaller"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the turn lacks %q:\n%s", want, all)
 		}
+	}
+	// The manifest built for the turn isn't saved: one per follow-up turn
+	// would push older runs out of the store (code review of #130).
+	saved, _ := filepath.Glob(filepath.Join(ta.env.Cwd, ".moons", "state", "runs", "*.json"))
+	for _, f := range saved {
+		if b, _ := os.ReadFile(f); strings.Contains(string(b), "context.manifest") {
+			t.Errorf("the turn's manifest was saved as %s", filepath.Base(f))
+		}
+	}
+	// The last reply is the moon's own turn (code review of #130).
+	if req.Messages[1].Role != "assistant" || !strings.Contains(req.Messages[1].Text, "a long reply about the change") || strings.Contains(req.Messages[0].Text, "a long reply") {
+		t.Errorf("the last reply isn't the moon's own turn: %+v", req.Messages[:2])
 	}
 	if !strings.Contains(req.System, "## Task context") {
 		t.Error("the system prompt doesn't say the turn is shortened")

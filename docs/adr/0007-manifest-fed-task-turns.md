@@ -21,7 +21,7 @@ ADR 0004 left feeding it to moon turns for a later story. Adding it on top of th
 2. **What a follow-up turn sends.** It sends, in order:
    - the summary, if the moon has compacted;
    - every earlier message the moon was sent, in full, oldest first: the task's prompt, a person's notes, rejections and conflict prompts. They are the instructions, so none is dropped.
-   - the moon's last reply;
+   - the moon's last reply, as the moon's own turn: never inside a user message, so text it quoted from a file or a tool doesn't come back with a person's weight;
    - the task's manifest;
    - the new message.
 
@@ -32,8 +32,10 @@ ADR 0004 left feeding it to moon turns for a later story. Adding it on top of th
    - the manifest can't be built (the task can't be read, the operation is refused or fails, or the manifest is about another task); a warning in the task's chat says so;
    - the shortened request wouldn't fit the moon's context window (it compacts as usual).
 
+   The whole history still compacts whenever it is over the limit, also while each shortened turn fits: it is what a turn falls back to, so it never grows past the window.
+
    A manifest that is `unknown` only lists what it misses, such as no current `git.diff`. It is still used.
-5. **How it is built.** The app runs `context.manifest` through the same dispatcher as `moons op`, read-only, with no one to ask. Each manifest is a saved run like any other. The hook is `moon.Config.Context` with `TurnContext.Replace`. A context that comes with an error never replaces anything.
+5. **How it is built.** The app runs `context.manifest` through the same dispatcher as `moons op`, read-only, with no one to ask. A manifest built for a turn isn't saved: the store keeps the newest 200 runs of every operation, and one per follow-up turn would push out the `go.test` or `git.diff` runs that `report.bundle` and workflow gates require. It still reads every saved run. The hook is `moon.Config.Context` with `TurnContext.Replace`. A context that comes with an error never replaces anything.
 6. **Budgets.** The manifest is part of the request, so the project's ledger and every budget check count it, estimate included.
 
 ## What isn't claimed
