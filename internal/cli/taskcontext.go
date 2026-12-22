@@ -53,8 +53,7 @@ func (t *appTasks) manifestContext(id string) func(context.Context, string) (moo
 		if err != nil {
 			return moon.TurnContext{}, fullHistory(err)
 		}
-		in, _ := json.Marshal(map[string]string{"task": id})
-		res := d.Run(ctx, ops.Request{Operation: "context.manifest", Input: in, Allow: []ops.Capability{ops.Read}})
+		res := ops.CallContextManifest(ctx, d, ops.ContextManifestInput{Task: id}, ops.Read)
 		// unknown only says what the manifest misses (no current diff, say):
 		// it is still the task's state as moons records it.
 		if res.Status != ops.Success && res.Status != ops.Unknown {

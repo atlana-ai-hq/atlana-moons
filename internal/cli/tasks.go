@@ -41,18 +41,19 @@ type appTasks struct {
 	ops       taskOps             // builds manifests (deterministic-first US-6)
 	quit      chan struct{}       // stops the pump
 	pumped    chan struct{}       // closed when the pump has returned
+	opsSrv    *opsServer          // the ops tools, or nil (deterministic-first US-5)
 }
 
 // newTasks starts the supervisor and brings back the project's tasks from
 // the last run, paused (US-39).
-func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string, queue *approve.Queue, goals *appGoals) *appTasks {
+func (a *App) newTasks(log *slog.Logger, drivers map[string]provider.Driver, approvals *tui.ScriptApprovals, alerts string, queue *approve.Queue, goals *appGoals, opsSrv *opsServer) *appTasks {
 	var t *appTasks
 	sup := task.NewSupervisor(task.Config{Store: a.tasksDir(), Trees: a.worktrees(), Alerts: alerts, Approvals: queue,
 		AlertsDir: a.watcherDir, OnAlert: goals.onAlert,
 		Fix:  func(rule string) (task.Template, int, bool, error) { return t.fix(rule) },
 		Dial: a.sshDial})
 	t = &appTasks{a: a, log: log, sup: sup, drivers: drivers, approvals: approvals, queue: queue, goals: goals, updates: make(chan tui.TaskUpdate, 1024),
-		quit: make(chan struct{}), pumped: make(chan struct{})}
+		quit: make(chan struct{}), pumped: make(chan struct{}), opsSrv: opsSrv}
 	t.pub = a.publisher(queue, t.tellPR)
 	if goals != nil {
 		goals.tasks = t
@@ -288,7 +289,8 @@ func (t *appTasks) build(l moonspec.Loaded, settings moonspec.Tasks) func(string
 		d = a.guard(a.withFallback(t.drivers, l.Moon, d, func(ld *localapi.Driver) {
 			ld.Approve = a.endpointApprover(l.Moon.Name, t.approvals.Approve)
 		}), a.goalCheck(cfg.Label))
-		cfg.TotalBudget = settings.TaskBudget // deterministic-first US-4
+		cfg.TotalBudget = settings.TaskBudget              // deterministic-first US-4
+		cfg.Tools = joinTools(cfg.Tools, t.opsSrv.tools()) // deterministic-first US-5
 		if settings.Context == moonspec.TaskContextManifest && cfg.Label != "" {
 			cfg.Context = t.manifestContext(cfg.Label) // deterministic-first US-6
 		}
