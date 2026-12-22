@@ -57,10 +57,9 @@ Everything that changes how moons runs with a model is off until `moons.yaml` tu
 | --- | --- | --- |
 | `.moons/workflows/<name>.yaml` | Runs operations, tasks and your approvals in a fixed order | [Run steps in order](getting-started.md#run-steps-in-order-with-a-workflow) |
 | `budget:` and `tasks.task_budget` | Checks the caps before each model call, as soft limits | [Cap what the project spends](getting-started.md#cap-what-the-project-spends) |
-| `ops: {mcp: true}` | Lets your moons call the read-only operations as tools | [Let moons call operations](getting-started.md#let-moons-call-operations) |
 | `tasks.context: manifest` | Sends a task's records in place of its older replies on follow-up turns | [Shorten a task's follow-up turns](getting-started.md#shorten-a-tasks-follow-up-turns) |
 
-No token saving is claimed for `ops` or `tasks.context` until a measured comparison exists ([benchmarks](../benchmarks/README.md)).
+No token saving is claimed for `tasks.context` until a measured comparison exists ([benchmarks](../benchmarks/README.md)).
 
 ## Updating from v0.10.0
 
@@ -70,7 +69,7 @@ No token saving is claimed for `ops` or `tasks.context` until a measured compari
 
 ## Going back
 
-To turn one feature off, remove its setting from `moons.yaml`, or set `ops: {mcp: false}`. Restart `moons` or `moons serve` after changing `ops` or `tasks.context`: a session reads them when it starts. Turn the Go pack off with `moons op disable go`.
+To turn one feature off, remove its setting from `moons.yaml`. Restart `moons` or `moons serve` after changing `tasks.context`: a session reads them when it starts. Turn the Go pack off with `moons op disable go`.
 
 To go back to v0.10.0:
 

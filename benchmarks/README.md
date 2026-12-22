@@ -107,7 +107,7 @@ Each run spends real usage. Ask the owner first.
 benchmarks/run.py claude claude-sonnet-5-5 <new folder>
 benchmarks/run.py codex gpt-6-sol <new folder>
 benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config baseline
-benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config deterministic
+benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config manifest
 benchmarks/run.py claude claude-sonnet-5-5 <new folder> --scenario review
 benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config <config> --scenario review
 ```
@@ -116,11 +116,9 @@ Keep `<new folder>` short, such as `/tmp/b/d1`. moons puts its sockets under it,
 
 The moons setups differ only in `moons.yaml` (`MOONS_CONFIGS` in `run.py`):
 - `baseline` is moons' defaults.
-- `ops` turns on the ops tools (`ops.mcp`).
 - `manifest` turns on manifest-fed task turns (`tasks.context: manifest`).
-- `deterministic` turns on both.
 
-Each of `ops` and `manifest` paired with `baseline` measures one change. The mixed task is one prompt, so its moon has one turn, and `tasks.context` changes nothing there: only the ops tools differ. `go test ./benchmarks` checks that each config turns on what its name says and that `run.py` speaks moons' session protocol.
+`manifest` paired with `baseline` measures one change. The mixed task is one prompt, so its moon has one turn, and `tasks.context` changes nothing there. The `ops` and `deterministic` configs turned on the ops tools (`ops.mcp`). They were removed with the tools, which the model never called; the results above that name them were run before. `go test ./benchmarks` checks that each config turns on what its name says and that `run.py` speaks moons' session protocol.
 
 ### The review scenario
 
@@ -158,7 +156,7 @@ A record has `setup`, `scenario`, `status` (`captured` or `not_captured`), the v
 - `measured`: counted or timed here.
 - `unavailable`: `value` is `null`. Use it for billing: a subscription run has no bill, and a CLI's cost figure isn't one.
 
-Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`, and, for moons, `operation_runs`: every operation run moons saved, listed by operation in `raw/operations.json`. These are the ops tools' runs, plus the `context.manifest` that `tasks.context: manifest` builds for each follow-up turn. A review run also has `rounds`, and for moons `followup_input_tokens`.
+Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`, and, for moons, `operation_runs`: every operation run moons saved, listed by operation in `raw/operations.json`. In the results so far, these are the ops tools' runs (none: the model never called one), plus the `context.manifest` that `tasks.context: manifest` built for each follow-up turn. A review run also has `rounds`, and for moons `followup_input_tokens`.
 
 `run.py` writes the versions it found: `claude --version`, `codex --version`, `go version`, and `moons --version` for moons. A build from a branch says `moons dev`; also note its commit in the results.
 

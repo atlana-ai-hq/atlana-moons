@@ -1,7 +1,9 @@
 # ADR 0008: generated operation adapters and the ops MCP server
 
-- Status: proposed, for review with deterministic-first US-5, Issue 1.1.1
+- Status: generation accepted; the ops MCP server was removed on 2026-12-22, before any release
 - Date: 2026-12-21
+
+**Update, 2026-12-22.** The owner dropped the ops MCP server from the plan. It was offered in 12 live benchmark runs, and the model never called one of its tools ([benchmarks](../../benchmarks/README.md)). `moons ops-mcp`, `internal/opsmcp`, the generated tool schemas and the `moons.yaml` `ops:` setting are gone, and a `moons.yaml` that still sets `ops:` is refused. The generator, the typed helpers and `docs/operations.md` stay. The section on the server below is kept as the record of what was tried.
 
 ## Context
 
@@ -21,7 +23,7 @@ The technical spec asks for one typed source, a pinned local generator for bindi
 2. **The generator.** `internal/ops/opsgen` is the generator. It is plain Go in this module, so the module pins it: there is no tool to install, no network and no model. `go generate ./internal/ops` runs it.
 3. **What it writes:**
    - `internal/ops/bindings_gen.go`: for each operation, an input struct (`GitSummaryInput`) and `CallGitSummary(ctx, d, in, allow...)`. A helper only marshals its input and calls `Dispatcher.Run` with the caller's `allow`, untouched.
-   - `internal/opsmcp/tools_gen.go`: each operation's MCP tool: its name (the ID with dashes, `git-summary`), its description and its input's JSON Schema, with `additionalProperties: false`.
+   - `internal/opsmcp/tools_gen.go` (removed with the server): each operation's MCP tool: its name (the ID with dashes, `git-summary`), its description and its input's JSON Schema, with `additionalProperties: false`.
    - `docs/operations.md`: the reference table.
 4. **CLI metadata.** It isn't generated. `moons op list` and the TUI read the running registry, the same source, so there is nothing to keep in step.
 5. **Checks, in `go test`.**
@@ -34,7 +36,7 @@ The technical spec asks for one typed source, a pinned local generator for bindi
    - A changed definition still needs a new version (`TestBuiltinDefinitions`).
 6. **The helpers are used.** `context.manifest` for task turns and `report.bundle` for workflow gates now go through them.
 
-### The ops MCP server
+### The ops MCP server (removed 2026-12-22)
 
 1. **Opt-in.** `moons.yaml` `ops: {mcp: true}` turns it on; it is off by default, and a project's `false` overrides a global `true`. The setting adds `moons ops-mcp` to every chat moon's and task moon's turns whose provider passes MCP servers.
 2. **The path of a call.** The model's CLI starts `moons ops-mcp --socket <path>`. That is the same pattern as `moons orchestrator-mcp`, and it shares its stdio loop (`orchmcp.ServeTools`). Each call goes over a socket in a private 0700 folder to the running app, which runs it through the same dispatcher as `moons op`.

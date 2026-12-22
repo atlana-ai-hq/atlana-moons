@@ -34,14 +34,11 @@ LIMIT_S = 1800
 PROTOCOL = 12  # moons' session protocol (internal/session.Version); a test keeps them equal
 
 # The moons settings each moons setup runs with. baseline is moons' defaults;
-# deterministic turns on what the deterministic-first stories added and leaves
-# off by default (US-5 ops tools, US-6 manifest-fed task turns); ops and
-# manifest turn on one each, so a pair with baseline measures one change.
+# manifest turns on US-6's manifest-fed task turns, so the pair measures one
+# change. The ops and deterministic configs went with the ops tools (US-5).
 MOONS_CONFIGS = {
     "baseline": "apiVersion: moons/v1\n",
-    "ops": "apiVersion: moons/v1\nops:\n  mcp: true\n",
     "manifest": "apiVersion: moons/v1\ntasks:\n  context: manifest\n",
-    "deterministic": "apiVersion: moons/v1\nops:\n  mcp: true\ntasks:\n  context: manifest\n",
 }
 
 # The commands an agent may run without a person, the same for Claude Code and
@@ -255,7 +252,7 @@ def moons(a, work, env, raw):
     def val(k):
         return counter(total[k] if known else None, "reported")
 
-    ops = {}  # the operation runs moons saved, by operation: what the ops tools ran
+    ops = {}  # the operation runs moons saved, by operation
     for f in sorted((state / "runs").glob("op_*.json")):
         op = json.loads(f.read_text().splitlines()[0]).get("op", "?")
         ops[op] = ops.get(op, 0) + 1

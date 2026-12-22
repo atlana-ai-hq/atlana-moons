@@ -108,14 +108,6 @@
         "context": {"description": "What a task's follow-up turns send: history (every earlier turn, the default) or manifest (earlier messages, the last reply and the task's context.manifest; deterministic-first US-6).", "enum": ["history", "manifest"]}
       }
     },
-    "ops": {
-      "description": "moons' operations for the moons' models (deterministic-first US-5).",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "mcp": {"description": "Offer the read-only operations to each moon's model as MCP tools (moons ops-mcp). Off unless true.", "type": "boolean"}
-      }
-    },
     "budget": {
       "description": "Caps on the project's model calls together, checked before each call (deterministic-first US-4).",
       "type": "object",
