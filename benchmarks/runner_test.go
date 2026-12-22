@@ -61,12 +61,18 @@ print(json.dumps(run.MOONS_CONFIGS))`).Output()
 		}
 		return res
 	}
-	base, det := load("baseline").Settings, load("deterministic").Settings
-	if base.Ops.MCPOn() || base.Tasks.Context == moonspec.TaskContextManifest {
-		t.Errorf("baseline turns something on: %+v %+v", base.Ops, base.Tasks)
-	}
-	if !det.Ops.MCPOn() || det.Tasks.Context != moonspec.TaskContextManifest {
-		t.Errorf("deterministic: %+v %+v", det.Ops, det.Tasks)
+	// Each config turns on exactly what its name says, so a pair with
+	// baseline measures one change.
+	for name, want := range map[string][2]bool{
+		"baseline":      {false, false},
+		"ops":           {true, false},
+		"manifest":      {false, true},
+		"deterministic": {true, true},
+	} {
+		s := load(name).Settings
+		if got := [2]bool{s.Ops.MCPOn(), s.Tasks.Context == moonspec.TaskContextManifest}; got != want {
+			t.Errorf("%s: ops and manifest are %v, want %v", name, got, want)
+		}
 	}
 	if !strings.Contains(string(out), `"baseline"`) {
 		t.Error(string(out))

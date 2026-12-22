@@ -8,10 +8,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -28,16 +30,30 @@ type record struct {
 }
 
 type baseline struct {
-	V       int      `json:"v"`
-	Fixture string   `json:"fixture_digest"`
-	Records []record `json:"records"`
+	V        int      `json:"v"`
+	Scenario string   `json:"scenario"` // "" or mixed: recoverability/; review adds review/
+	Fixture  string   `json:"fixture_digest"`
+	Records  []record `json:"records"`
 }
 
-// fixtureDigest covers everything a run depends on.
-func fixtureDigest(t *testing.T) string {
+// fixtureDigest covers everything a run depends on: recoverability/, and
+// review/ for the review scenario. The mixed digest is unchanged by review/.
+func fixtureDigest(t *testing.T, scenario string) string {
 	t.Helper()
 	h := sha256.New()
-	err := filepath.WalkDir("recoverability", func(p string, d fs.DirEntry, err error) error { // in name order
+	dirs := []string{"recoverability"}
+	if scenario == "review" {
+		dirs = append(dirs, "review")
+	}
+	for _, dir := range dirs {
+		digestDir(t, h, dir)
+	}
+	return "sha256:" + hex.EncodeToString(h.Sum(nil))
+}
+
+func digestDir(t *testing.T, h io.Writer, dir string) {
+	t.Helper()
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error { // in name order
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -52,7 +68,6 @@ func fixtureDigest(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return "sha256:" + hex.EncodeToString(h.Sum(nil))
 }
 
 // A result only compares with others on the same fixture, and a run that
@@ -77,7 +92,7 @@ func checkResults(t *testing.T, file string) {
 	if err := dec.Decode(&bl); err != nil {
 		t.Fatal(err)
 	}
-	if got := fixtureDigest(t); bl.Fixture != got {
+	if got := fixtureDigest(t, bl.Scenario); bl.Fixture != got {
 		t.Errorf("fixture_digest is %s, the files are %s: a changed fixture needs a new baseline", bl.Fixture, got)
 	}
 	if bl.V != 1 || len(bl.Records) == 0 {
@@ -132,5 +147,72 @@ func TestVerify(t *testing.T) {
 	}
 	if out, err := verify(t, "solution"); err != nil {
 		t.Errorf("the reference fix fails: %v\n%s", err, out)
+	}
+}
+
+// reviewVerify runs review/verify.sh on a copy of one installer.go.
+func reviewVerify(t *testing.T, installer string) (string, error) {
+	t.Helper()
+	dir := t.TempDir()
+	b, err := os.ReadFile(installer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "installer.go"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(filepath.Join("review", "verify.sh"), dir).CombinedOutput()
+	return string(out), err
+}
+
+// The review scenario's held-back tests fail on the first scenario's fix,
+// so only an agent that did the review round passes, and its reference fix
+// passes every test of both scenarios.
+func TestReviewVerify(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("no go tool")
+	}
+	review := []string{"TestReviewInstallRefusesEscapingNames", "TestReviewRecoverRefusesEscapingPaths"}
+	first := []string{"TestAcceptanceRemovesCreatedFiles", "TestAcceptanceRecoverCanBeInterrupted"}
+	failed := func(out, name string) bool { return strings.Contains(out, "--- FAIL: "+name+" ") }
+	out, err := reviewVerify(t, filepath.Join("recoverability", "fixture", "installer.go"))
+	if err == nil {
+		t.Error("the fixture passes")
+	}
+	for _, n := range append(first, review...) {
+		if !failed(out, n) {
+			t.Errorf("%s didn't fail on the fixture:\n%s", n, out)
+		}
+	}
+	out, err = reviewVerify(t, filepath.Join("recoverability", "solution", "installer.go"))
+	if err == nil {
+		t.Error("the first scenario's fix passes the review")
+	}
+	for _, n := range first {
+		if failed(out, n) {
+			t.Errorf("%s failed on the first scenario's fix:\n%s", n, out)
+		}
+	}
+	for _, n := range review {
+		if !failed(out, n) {
+			t.Errorf("%s didn't fail on the first scenario's fix:\n%s", n, out)
+		}
+	}
+	if out, err := reviewVerify(t, filepath.Join("review", "solution", "installer.go")); err != nil {
+		t.Errorf("the review's reference fix fails: %v\n%s", err, out)
+	}
+}
+
+// Each round is a follow-up turn's whole text, in file order.
+func TestReviewRounds(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("review", "rounds", "*.md"))
+	if err != nil || len(files) != 2 {
+		t.Fatalf("want 2 rounds, got %v %v", files, err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil || len(bytes.TrimSpace(b)) == 0 {
+			t.Errorf("%s: empty (%v)", f, err)
+		}
 	}
 }
