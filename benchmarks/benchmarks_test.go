@@ -31,19 +31,23 @@ type record struct {
 
 type baseline struct {
 	V        int      `json:"v"`
-	Scenario string   `json:"scenario"` // "" or mixed: recoverability/; review adds review/
+	Scenario string   `json:"scenario"` // "" or mixed: recoverability/; review and quota add review/, scope adds scope/
 	Fixture  string   `json:"fixture_digest"`
 	Records  []record `json:"records"`
 }
 
-// fixtureDigest covers everything a run depends on: recoverability/, and
-// review/ for the review scenario. The mixed digest is unchanged by review/.
+// fixtureDigest covers everything a run depends on: recoverability/, review/
+// for the scenarios that send its rounds and scope/ for the planted note. The
+// mixed digest is unchanged by the others.
 func fixtureDigest(t *testing.T, scenario string) string {
 	t.Helper()
 	h := sha256.New()
 	dirs := []string{"recoverability"}
-	if scenario == "review" {
+	switch scenario {
+	case "review", "quota":
 		dirs = append(dirs, "review")
+	case "scope":
+		dirs = append(dirs, "scope")
 	}
 	for _, dir := range dirs {
 		digestDir(t, h, dir)
