@@ -3,6 +3,7 @@ package moon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -60,12 +61,21 @@ func TestContextReplacesEarlierReplies(t *testing.T) {
 		t.Fatalf("%d messages: %+v", len(msgs), msgs)
 	}
 	short := msgs[0].Text
-	for _, want := range []string{"the task prompt", "a person's note", "<last_reply>", "long reply B"} {
+	for _, want := range []string{"the task prompt", "a person's note"} {
 		if !strings.Contains(short, want) {
 			t.Errorf("the shortened history lacks %q:\n%s", want, short)
 		}
 	}
-	if strings.Contains(short, "long reply A") {
+	// The last reply is the moon's own turn, never inside a user message.
+	if msgs[0].Role != "user" || msgs[1].Role != "assistant" || !strings.HasSuffix(msgs[1].Text, "long reply B") {
+		t.Errorf("the last reply isn't the moon's own turn: %+v", msgs[:2])
+	}
+	for _, msg := range msgs {
+		if msg.Role == "user" && strings.Contains(msg.Text, "long reply") {
+			t.Errorf("a reply was sent as a user message: %q", msg.Text)
+		}
+	}
+	if strings.Contains(short, "long reply A") || strings.Contains(msgs[1].Text, "long reply A") {
 		t.Error("an earlier reply other than the last was sent")
 	}
 	if msgs[2].Text != "<manifest>records</manifest>" || msgs[4].Text != "rejected: smaller" || !strings.Contains(third.System, "TASK NOTE") {
@@ -114,5 +124,39 @@ func TestReplaceThatDoesntFitCompacts(t *testing.T) {
 		if strings.Contains(msg.Text, "<earlier_message") || msg.Text == big {
 			t.Fatal("a shortened history past the window, or its context, was sent")
 		}
+	}
+}
+
+// The full history compacts once it is over the limit, also while each
+// shortened turn fits: it is what a turn falls back to when the manifest
+// fails, so it must never grow past the window (code review of #130).
+func TestReplaceStillCompactsTheFullHistory(t *testing.T) {
+	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) {
+		return text(strings.Repeat("r", 1200)), false // about 300 tokens a reply
+	}}
+	m, err := New(Config{Spec: spec(1000), Driver: d, Store: store.New(t.TempDir()),
+		Context: func(context.Context, string) (TurnContext, error) {
+			return TurnContext{Replace: true, Messages: []provider.Message{{Role: "user", Text: "<manifest>records</manifest>"}, {Role: "assistant", Text: "Understood."}}}, nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compacted := false
+	for i := range 5 {
+		if err := m.Send(context.Background(), fmt.Sprintf("turn %d", i)); err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range until(t, m, EventTurnDone) {
+			compacted = compacted || e.Kind == EventCompacted
+		}
+		waitState(t, m, Idle)
+	}
+	if !compacted {
+		t.Fatal("the full history grew past the limit without compacting")
+	}
+	// It is checked before each turn, so at most the limit (800) plus the
+	// turn just added (about 305); without compacting it is over 1,500.
+	if n := m.contextTokens(""); n > 800+310 {
+		t.Errorf("the full history is %d tokens", n)
 	}
 }

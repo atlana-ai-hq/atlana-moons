@@ -30,6 +30,13 @@ type taskOps struct {
 func (t *appTasks) dispatcher() (*ops.Dispatcher, error) {
 	t.ops.once.Do(func() {
 		t.ops.d, t.ops.err = t.a.dispatcher(t.log, func(context.Context, scripts.Request) (bool, error) { return false, nil })
+		if t.ops.d != nil {
+			// A manifest built for a turn isn't saved: the store keeps the
+			// newest runs of every operation, and one per follow-up turn
+			// would push out the go.test or git.diff runs gates require.
+			// The manifest still reads every saved run.
+			t.ops.d.Runs = nil
+		}
 	})
 	return t.ops.d, t.ops.err
 }
