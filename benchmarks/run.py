@@ -3,7 +3,7 @@
 
     benchmarks/run.py claude <model> <out dir>
     benchmarks/run.py codex  <model> <out dir>
-    benchmarks/run.py moons  <model> <out dir> --moons-bin <moons binary>
+    benchmarks/run.py moons  <model> <out dir> --moons-bin <moons binary> --moons-config baseline|deterministic
 
 <out dir> must not exist and must be outside this repository. It gets work/ (what
 the agent saw), raw/ (the tool's output; keep it private) and record.json.
@@ -24,6 +24,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent / "recoverability"
 PROMPT = (HERE / "prompt.md").read_text()
 LIMIT_S = 1800
+PROTOCOL = 12  # moons' session protocol (internal/session.Version); a test keeps them equal
+
+# The moons settings each moons setup runs with. baseline is moons' defaults;
+# deterministic turns on what the deterministic-first stories added and leaves
+# off by default (US-5 ops tools, US-6 manifest-fed task turns).
+MOONS_CONFIGS = {
+    "baseline": "apiVersion: moons/v1\n",
+    "deterministic": "apiVersion: moons/v1\nops:\n  mcp: true\ntasks:\n  context: manifest\n",
+}
 
 # The commands an agent may run without a person, the same for Claude Code and
 # moons: the project's checks and looking around.
@@ -152,7 +161,7 @@ def moons(a, work, env, raw):
             def send(typ, body):
                 nonlocal seq
                 seq += 1
-                line = json.dumps({"v": 11, "id": str(seq), "type": typ, "body": body})
+                line = json.dumps({"v": PROTOCOL, "id": str(seq), "type": typ, "body": body})
                 s.sendall((line + "\n").encode())
 
             send("hello", {"client": "benchmark"})
@@ -198,6 +207,12 @@ def moons(a, work, env, raw):
     def val(k):
         return counter(total[k] if known else None, "reported")
 
+    ops = {}  # the operation runs moons saved, by operation: what the ops tools ran
+    for f in sorted((state / "runs").glob("op_*.json")):
+        op = json.loads(f.read_text().splitlines()[0]).get("op", "?")
+        ops[op] = ops.get(op, 0) + 1
+    (raw / "operations.json").write_text(json.dumps(ops, indent=2, sort_keys=True) + "\n")
+
     trees = list((state / "worktrees").glob("wt_*"))  # the one task's
     return trees[0] if trees else work, 0 if status == "reported" else 1, {
         "turns": counter(None, ""),
@@ -207,7 +222,18 @@ def moons(a, work, env, raw):
         "reported_cost_usd": val("cost_usd"),
         "approvals": counter(asked, "measured"),
         "denied_commands": counter(denied, "measured"),
+        "operation_runs": counter(sum(ops.values()), "measured"),
     }
+
+
+def version(cmd, env):
+    """A tool's version line, or None."""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    out = (r.stdout or r.stderr).strip().splitlines()
+    return out[0] if r.returncode == 0 and out else None
 
 
 def main():
@@ -216,12 +242,13 @@ def main():
     ap.add_argument("model")
     ap.add_argument("out", type=Path)
     ap.add_argument("--moons-bin")
+    ap.add_argument("--moons-config", choices=sorted(MOONS_CONFIGS))
     a = ap.parse_args()
     out = a.out.resolve()
     if out.is_relative_to(HERE.parent.parent):
         sys.exit("the out dir must be outside the repository")
-    if a.setup == "moons" and not a.moons_bin:
-        sys.exit("--moons-bin is needed")
+    if a.setup == "moons" and not (a.moons_bin and a.moons_config):
+        sys.exit("--moons-bin and --moons-config are needed")
     out.mkdir(parents=True)
     raw, work = out / "raw", out / "work"
     raw.mkdir()
@@ -230,11 +257,16 @@ def main():
         shutil.copytree(HERE / "moons", work / ".moons")
         dev = work / ".moons" / "moons" / "dev" / "moon.yaml"
         dev.write_text(dev.read_text().replace("provider: claude\n", f"provider: claude\nmodel: {a.model}\n"))
+        (work / ".moons" / "moons.yaml").write_text(MOONS_CONFIGS[a.moons_config])
         (work / ".gitignore").write_text(".moons/state/\n")
     git = ["git", "-c", "user.name=bench", "-c", "user.email=bench@example.com", "-c", "commit.gpgsign=false"]
     for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-qm", "fixture"]):
         subprocess.run(git + args, cwd=work, check=True)
     env = environ(out)
+    versions = {"claude": version(["claude", "--version"], env), "codex": version(["codex", "--version"], env),
+                "go": version(["go", "version"], env)}
+    if a.setup == "moons":
+        versions["moons"] = version([a.moons_bin, "--version"], env)
     start = time.monotonic()
     result, code, counters = {"claude": claude, "codex": codex, "moons": moons}[a.setup](a, work, env, raw)
     wall = round((time.monotonic() - start) * 1000)
@@ -247,8 +279,11 @@ def main():
         tool_exit_code=counter(code, "measured"),
         verify_exit_code=counter(v.returncode, "measured"),
     )
-    record = {"setup": a.setup, "scenario": "mixed", "status": "captured", "model": a.model, "effort": "default",
-              "counters": counters}
+    setup = f"moons-{a.moons_config}" if a.setup == "moons" else {"claude": "claude-code-direct", "codex": "codex-direct"}[a.setup]
+    record = {"setup": setup, "scenario": "mixed", "status": "captured", "model": a.model, "effort": "default",
+              "versions": {k: v for k, v in versions.items() if v}, "counters": counters}
+    if a.setup == "moons":
+        record["moons_config"] = MOONS_CONFIGS[a.moons_config]
     (out / "record.json").write_text(json.dumps(record, indent=2) + "\n")
     print(json.dumps(record, indent=2))
 

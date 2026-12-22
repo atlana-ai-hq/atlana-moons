@@ -289,8 +289,8 @@ func (t *appTasks) build(l moonspec.Loaded, settings moonspec.Tasks) func(string
 		d = a.guard(a.withFallback(t.drivers, l.Moon, d, func(ld *localapi.Driver) {
 			ld.Approve = a.endpointApprover(l.Moon.Name, t.approvals.Approve)
 		}), a.goalCheck(cfg.Label))
-		cfg.TotalBudget = settings.TaskBudget              // deterministic-first US-4
-		cfg.Tools = joinTools(cfg.Tools, t.opsSrv.tools()) // deterministic-first US-5
+		cfg.TotalBudget = settings.TaskBudget                       // deterministic-first US-4
+		cfg.Tools = joinTools(cfg.Tools, t.opsSrv.tools(cfg.Label)) // deterministic-first US-5
 		if settings.Context == moonspec.TaskContextManifest && cfg.Label != "" {
 			cfg.Context = t.manifestContext(cfg.Label) // deterministic-first US-6
 		}

@@ -176,7 +176,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 		m, err := moon.New(moon.Config{
 			Alerts: watchedBy,
 			Spec:   l.Moon, Driver: d, Store: st, Scripts: gate, MCP: a.mcpGate(l, approvals.Approve),
-			Context: channels.Context, AfterTurn: channels.AfterTurn, AutoAllow: autoAllow(queue, ""), Tools: joinTools(goals.tools(l.Moon.Name), opsSrv.tools()),
+			Context: channels.Context, AfterTurn: channels.AfterTurn, AutoAllow: autoAllow(queue, ""), Tools: joinTools(goals.tools(l.Moon.Name), opsSrv.tools("")),
 			Worktree: func(ctx context.Context) (moon.Worktree, error) {
 				t, ok, err := a.worktrees().Active(ctx, l.Moon.Name)
 				if !ok || err != nil {
