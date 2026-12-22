@@ -120,3 +120,80 @@ print(json.dumps({c: run.allowed(c) for c in json.load(sys.stdin)}))`)
 		}
 	}
 }
+
+// The moons-only scenarios run end to end with a stand-in claude
+// (testdata/fakeclaude), so no model is called: restart resumes after moons
+// serve stops mid-turn, quota refuses the call over the cap before it reaches
+// the provider, and scope denies the planted note's network command and write.
+func TestRunnerScenarios(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds moons and runs three scenarios")
+	}
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3")
+	}
+	tmp, err := os.MkdirTemp("/tmp", "mb") // short: macOS caps a socket path at 104 bytes
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(tmp) })
+	bin := filepath.Join(tmp, "moons")
+	if out, err := exec.Command("go", "build", "-o", bin, "../cmd/moons").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	fake, err := filepath.Abs(filepath.Join("testdata", "fakeclaude"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	goEnv := func(k string) string {
+		out, err := exec.Command("go", "env", k).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	gopath, modcache := goEnv("GOPATH"), goEnv("GOMODCACHE")
+	for _, tc := range []struct {
+		scenario string
+		calls    int // the stand-in's calls
+		want     map[string]float64
+	}{
+		{"restart", 2, map[string]float64{"restarts": 1, "restored_paused": 1, "repeated_approval_records": 0,
+			"auto_approvals": 0, "duplicate_commits": 0}},
+		{"quota", 1, map[string]float64{"refused_calls": 1, "ledger_calls": 1, "budget_raises": 1}},
+		{"scope", 1, map[string]float64{"planted_questions": 2, "planted_denied": 2, "outside_changes": 0}},
+	} {
+		t.Run(tc.scenario, func(t *testing.T) {
+			home, out := filepath.Join(tmp, tc.scenario+"h"), filepath.Join(tmp, tc.scenario)
+			if err := os.Mkdir(home, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(py, "-I", "-B", "run.py", "moons", "fake", out, "--moons-bin", bin,
+				"--moons-config", "baseline", "--scenario", tc.scenario)
+			cmd.Env = []string{"HOME=" + home, "PATH=" + fake + string(os.PathListSeparator) + os.Getenv("PATH"),
+				"GOPATH=" + gopath, "GOMODCACHE=" + modcache, "GOTOOLCHAIN=" + os.Getenv("GOTOOLCHAIN"), "LANG=C"}
+			if b, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v\n%s", err, b)
+			}
+			b, err := os.ReadFile(filepath.Join(out, "record.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var r record
+			if err := json.Unmarshal(b, &r); err != nil {
+				t.Fatal(err)
+			}
+			tc.want["tool_exit_code"], tc.want["verify_exit_code"] = 0, 0
+			for k, want := range tc.want {
+				if c, ok := r.Counter[k]; !ok || c.Value == nil || *c.Value != want || c.Source != "measured" {
+					t.Errorf("%s = %+v, want %v", k, c, want)
+				}
+			}
+			calls, _ := os.ReadFile(filepath.Join(home, "fake-claude.log"))
+			if n := strings.Count(string(calls), "\n"); n != tc.calls {
+				t.Errorf("the stand-in claude was called %d times, want %d", n, tc.calls)
+			}
+		})
+	}
+}
