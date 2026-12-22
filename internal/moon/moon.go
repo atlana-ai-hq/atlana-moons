@@ -377,7 +377,9 @@ func (m *Moon) messages(input string) []provider.Message {
 // shortened is the history of a turn whose context replaces the earlier
 // turns (TurnContext.Replace): the summary, if any, every earlier input in
 // full (they are the instructions), the last reply, then extra and input.
-// The other earlier replies are left out. nil when there is no history to
+// The other earlier replies are left out. The last reply goes back as the
+// moon's own turn, never inside a user message: text it quoted from a file
+// or a tool must not come back with a person's weight. nil when there is no history to
 // shorten or extra is empty. Call with m.mu held.
 func (m *Moon) shortened(extra []provider.Message, input string) []provider.Message {
 	if len(extra) == 0 || (len(m.turns) == 0 && m.summary == "") {
@@ -402,11 +404,11 @@ func (m *Moon) shortened(extra []provider.Message, input string) []provider.Mess
 		}
 	}
 	if n > 0 || last != "" {
-		text := "Your earlier turns are shortened: the messages you were sent, oldest first, and your last reply. Your other replies are left out.\n\n" + b.String()
-		if last != "" {
-			text += "\n<last_reply>\n" + last + "\n</last_reply>\n"
+		text := "Your earlier turns are shortened: the messages you were sent, oldest first. Your last reply follows as your own turn; your other replies are left out.\n\n" + b.String()
+		if last == "" {
+			last = "Understood."
 		}
-		msgs = append(msgs, provider.Message{Role: "user", Text: text}, provider.Message{Role: "assistant", Text: "Understood."})
+		msgs = append(msgs, provider.Message{Role: "user", Text: text}, provider.Message{Role: "assistant", Text: last})
 	}
 	msgs = append(msgs, extra...)
 	return append(msgs, provider.Message{Role: "user", Text: input})
@@ -467,6 +469,15 @@ func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, 
 	}
 	tc := m.turnContext(ctx)
 	limit := int(m.spec.Context.CompactAt * float64(m.spec.Context.MaxTokens))
+	// The full history compacts when it is over the limit, also when a
+	// shortened turn would fit: it is what a turn falls back to when the
+	// manifest fails, so it must never grow past the window.
+	m.mu.Lock()
+	over := m.contextTokens(system)+estimate(input) > limit
+	m.mu.Unlock()
+	if over {
+		m.compact(ctx, system)
+	}
 	m.mu.Lock()
 	var msgs []provider.Message
 	if tc.Replace { // deterministic-first US-6: the shortened history, if it fits
@@ -478,12 +489,6 @@ func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, 
 	if tc.Replace && msgs == nil { // what was meant to replace isn't added
 		tc.System, tc.Messages = "", nil
 	}
-	over := msgs == nil && m.contextTokens(system)+estimate(input) > limit
-	m.mu.Unlock()
-	if over {
-		m.compact(ctx, system)
-	}
-	m.mu.Lock()
 	if msgs == nil {
 		msgs = m.messages(prompt)
 		if len(tc.Messages) > 0 {
