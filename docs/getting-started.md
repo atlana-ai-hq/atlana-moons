@@ -445,6 +445,9 @@ Before each call moons checks these caps, and for a task its goal's budget too. 
 
 ### Let moons call operations
 
+To run the same operations yourself, without a model, and to start the Go pack or roll back, see [Deterministic first](deterministic-first.md).
+
+
 Your moons can call moons' read-only operations as tools, so a moon reads a diff or a saved test run the same way `moons op run` does. They're off until you turn them on in `moons.yaml`:
 
 ```yaml

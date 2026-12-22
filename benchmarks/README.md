@@ -49,8 +49,17 @@ Each run spends real usage. Ask the owner first.
 ```sh
 benchmarks/run.py claude claude-sonnet-5-5 <new folder>
 benchmarks/run.py codex gpt-6-sol <new folder>
-benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary>
+benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config baseline
+benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config deterministic
 ```
+
+Keep `<new folder>` short, such as `/tmp/b/d1`. moons puts its sockets under it, and macOS refuses a socket path longer than 104 bytes.
+
+The two moons setups differ only in `moons.yaml` (`MOONS_CONFIGS` in `run.py`):
+- `baseline` is moons' defaults.
+- `deterministic` turns on the ops tools (`ops.mcp`) and manifest-fed task turns (`tasks.context: manifest`).
+
+The task here is one prompt, so its moon has one turn, and `tasks.context` changes nothing in this scenario. Only the ops tools differ. `go test ./benchmarks` checks that both configs load and that `run.py` speaks moons' session protocol.
 
 1. It copies only `fixture/` to the new folder, outside this repository, so the agent doesn't come across the acceptance tests or the fix.
 2. It runs the setup with `prompt.md`, a small clean environment and an empty build cache. Claude Code runs as moons runs it: the same tools, and no user settings, hooks or MCP servers.
@@ -78,7 +87,9 @@ A record has `setup`, `scenario`, `status` (`captured` or `not_captured`), the v
 - `measured`: counted or timed here.
 - `unavailable`: `value` is `null`. Use it for billing: a subscription run has no bill, and a CLI's cost figure isn't one.
 
-Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`.
+Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`, and, for moons, `operation_runs`: the operations its ops tools ran. They're listed by operation in `raw/operations.json`.
+
+`run.py` writes the versions it found: `claude --version`, `codex --version`, `go version`, and `moons --version` for moons. A build from a branch says `moons dev`; also note its commit in the results.
 
 - Input includes cached input here. Codex reports it that way. Claude Code reports `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` apart: add the three.
 - `provider_calls` is `unavailable` unless the tool reports it. A turn isn't a call.

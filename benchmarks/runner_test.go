@@ -1,0 +1,74 @@
+//go:build unix
+
+package benchmarks
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/session"
+)
+
+// run.py speaks moons' session protocol: an older one is refused at hello.
+func TestRunnerProtocol(t *testing.T) {
+	b, err := os.ReadFile("run.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^PROTOCOL = (\d+)`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("run.py sets no PROTOCOL")
+	}
+	if v, _ := strconv.Atoi(string(m[1])); v != session.Version {
+		t.Errorf("run.py speaks v%d, moons v%d", v, session.Version)
+	}
+}
+
+// The moons setups' settings load, and differ only in what the
+// deterministic-first stories turn on.
+func TestRunnerConfigs(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3")
+	}
+	out, err := exec.Command(py, "-I", "-B", "-c", `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("run", "run.py")
+run = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(run)
+print(json.dumps(run.MOONS_CONFIGS))`).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	load := func(name string) *moonspec.Result {
+		var cfgs map[string]string
+		if err := json.Unmarshal(out, &cfgs); err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "moons.yaml"), []byte(cfgs[name]), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		res, err := moonspec.Load([]moonspec.Root{{Dir: dir}})
+		if err != nil || !res.OK() {
+			t.Fatalf("%s: %v %v", name, err, res.Issues)
+		}
+		return res
+	}
+	base, det := load("baseline").Settings, load("deterministic").Settings
+	if base.Ops.MCPOn() || base.Tasks.Context == moonspec.TaskContextManifest {
+		t.Errorf("baseline turns something on: %+v %+v", base.Ops, base.Tasks)
+	}
+	if !det.Ops.MCPOn() || det.Tasks.Context != moonspec.TaskContextManifest {
+		t.Errorf("deterministic: %+v %+v", det.Ops, det.Tasks)
+	}
+	if !strings.Contains(string(out), `"baseline"`) {
+		t.Error(string(out))
+	}
+}

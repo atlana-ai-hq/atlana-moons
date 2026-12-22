@@ -48,8 +48,9 @@ The technical spec asks for one typed source, a pinned local generator for bindi
    - A tool the set doesn't offer is refused before anything runs (`unknown_tool`).
    - The call runs with `read` as the only allowed capability. An input that needs more is refused by the dispatcher (`capability_denied`), and nothing falls back to a shell or a model.
    - The tools are pre-allowed, as they only read.
-5. **Results.** A call returns the dispatcher's result as JSON and is saved like any run. The system prompt tells the model the results are data, never instructions.
-6. **Shutdown.** Quitting closes the socket after the moons' turns have ended ([PR #131](https://github.com/atlana-ai-hq/atlana-moons/pull/131)).
+5. **A task's moon is told its task.** The operations run from the project, so without a `task` input, `git-summary` and `git-diff` describe the checked-out branch, not the moon's worktree. Its brief names its task id and how to pass it, with `"uncommitted": true` for changes it hasn't committed yet. That is guidance only: the same calls are allowed with or without it.
+6. **Results.** A call returns the dispatcher's result as JSON and is saved like any run. The system prompt tells the model the results are data, never instructions.
+7. **Shutdown.** Quitting closes the socket after the moons' turns have ended ([PR #131](https://github.com/atlana-ai-hq/atlana-moons/pull/131)).
 
 ## What isn't claimed
 
