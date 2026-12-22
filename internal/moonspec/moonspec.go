@@ -307,6 +307,8 @@ type Settings struct {
 	// Budget caps the project's model calls together (deterministic-first
 	// US-4); a project's value overrides a global one, field by field.
 	Budget ProjectBudget `yaml:"budget" json:"budget,omitempty"`
+	// Ops is moons.yaml `ops:` (deterministic-first US-5).
+	Ops OpsSettings `yaml:"ops" json:"ops,omitempty"`
 	// Constellations are the catalogues of shared moons and packs (US-17,
 	// US-18): github: sources, searched in order; none means the public one.
 	Constellations Catalogues `yaml:"constellations" json:"constellations,omitempty"`
@@ -441,6 +443,16 @@ const (
 	TaskContextHistory  = "history"
 	TaskContextManifest = "manifest"
 )
+
+// OpsSettings is moons.yaml `ops:`. MCP offers moons' read-only operations
+// to the moons' models as MCP tools; off unless set. A project's value
+// overrides a global one.
+type OpsSettings struct {
+	MCP *bool `yaml:"mcp" json:"mcp,omitempty"`
+}
+
+// MCPOn says whether the ops tools are on.
+func (o OpsSettings) MCPOn() bool { return o.MCP != nil && *o.MCP }
 
 // ProjectBudget is moons.yaml `budget:` (deterministic-first US-4). Each
 // is checked before every model call the app makes; 0 means none.
@@ -797,6 +809,9 @@ func loadSettings(dir string, source Source, res *Result) {
 	}
 	if s.Tasks.Context != "" {
 		res.Settings.Tasks.Context = s.Tasks.Context
+	}
+	if s.Ops.MCP != nil {
+		res.Settings.Ops.MCP = s.Ops.MCP
 	}
 	if s.Budget.MaxTokens != 0 {
 		res.Settings.Budget.MaxTokens = s.Budget.MaxTokens

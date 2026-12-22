@@ -18,9 +18,9 @@ const shutdownWait = 10 * time.Second
 // behind what is being stopped: workflows, orchestrator turns and groups
 // first, then the moons' turns, then the task supervisor (its turns and
 // background merges), then the loop that passes task updates on, the
-// goals' alert hand-offs and PR watching. Each step waits, until one shared
+// goals' alert hand-offs, PR watching and the ops tools' socket. Each step waits, until one shared
 // deadline, for what it stopped. It runs once.
-func shutdown(log *slog.Logger, moons []tui.Moon, tasks *appTasks, goals *appGoals, groups *group.Manager) func() {
+func shutdown(log *slog.Logger, moons []tui.Moon, tasks *appTasks, goals *appGoals, groups *group.Manager, opsSrv *opsServer) func() {
 	var once sync.Once
 	return func() {
 		once.Do(func() {
@@ -40,6 +40,7 @@ func shutdown(log *slog.Logger, moons []tui.Moon, tasks *appTasks, goals *appGoa
 			step("task updates", tasks.stopPump)
 			step("alerts", goals.wait)
 			tasks.stopPR()
+			step("ops tools", opsSrv.close)
 		})
 	}
 }

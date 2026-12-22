@@ -440,6 +440,17 @@ tasks:
 
 Antes de cada chamada o moons confere esses limites e, para uma tarefa, também o budget da meta dela. Quando um é atingido, a próxima chamada não é feita. Uma chamada que já está rodando termina e conta, então um limite pode ser passado por uma chamada: não são limites rígidos. Depois de 2 chamadas seguidas limitadas por taxa, nenhuma chamada é feita até você digitar `/budget project resume`. `/budget project` mostra o que foi usado (estimativas marcadas) e `/budget project raise <tokens> [chamadas]` dá mais. Veja o [ADR 0006](adr/0006-workflows-and-budgets.md).
 
+### Deixe as moons chamarem operações
+
+Suas moons podem chamar as operações só de leitura do moons como ferramentas, e assim uma moon lê um diff ou uma execução de testes salva do mesmo jeito que o `moons op run`. Elas ficam desligadas até você ligá-las no `moons.yaml`:
+
+```yaml
+ops:
+  mcp: true
+```
+
+Cada chamada passa pelas mesmas verificações do `moons op`, só com acesso de leitura. O `script.run`, o pacote Go e o que pediria a sua aprovação não são oferecidos. Funciona com provedores que passam servidores MCP para o modelo. O [docs/operations.md](operations.md) lista as operações; veja o [ADR 0008](adr/0008-generated-operation-adapters.md).
+
 ### Encurte os turnos seguintes de uma tarefa
 
 A moon de uma tarefa reenvia toda a conversa a cada turno. Com isto no `moons.yaml`, um turno seguinte (depois de `/reject`, de um conflito ou de uma mensagem sua) envia todas as mensagens que a moon recebeu e a última resposta dela, e o manifesto da tarefa no lugar das outras respostas:

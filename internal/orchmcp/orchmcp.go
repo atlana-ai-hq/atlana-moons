@@ -234,6 +234,13 @@ type rpcError struct {
 // until in ends. call answers each tool call (Forward on the socket, in the
 // real command). Calls run one at a time, as the model makes them.
 func Serve(in io.Reader, out io.Writer, call func(Request) Result) error {
+	return ServeTools(in, out, "moons-orchestrator", toolList, func(name string) bool { return slices.Contains(tools, name) }, call)
+}
+
+// ServeTools is Serve for another set of tools: list is what tools/list
+// gives, known says whether a name is one of them, and call answers it.
+// moons ops-mcp uses it (deterministic-first US-5).
+func ServeTools(in io.Reader, out io.Writer, server string, list []any, known func(string) bool, call func(Request) Result) error {
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	enc := json.NewEncoder(out)
@@ -255,12 +262,12 @@ func Serve(in io.Reader, out io.Writer, call func(Request) Result) error {
 			r.Result = map[string]any{
 				"protocolVersion": p.ProtocolVersion,
 				"capabilities":    map[string]any{"tools": map[string]any{}},
-				"serverInfo":      map[string]any{"name": "moons-orchestrator", "version": "1"},
+				"serverInfo":      map[string]any{"name": server, "version": "1"},
 			}
 		case "ping":
 			r.Result = map[string]any{}
 		case "tools/list":
-			r.Result = map[string]any{"tools": toolList}
+			r.Result = map[string]any{"tools": list}
 		case "tools/call":
 			var p struct {
 				Name      string          `json:"name"`
@@ -268,7 +275,7 @@ func Serve(in io.Reader, out io.Writer, call func(Request) Result) error {
 			}
 			_ = json.Unmarshal(m.Params, &p)
 			res := Errorf("unknown_tool", "unknown tool %q", p.Name)
-			if slices.Contains(tools, p.Name) {
+			if known(p.Name) {
 				in := p.Arguments
 				if len(in) == 0 {
 					in = json.RawMessage("{}")
