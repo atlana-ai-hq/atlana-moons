@@ -86,6 +86,7 @@ func TestOpenRefusesSymlinkedGroupsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &Manager{Dir: st, Members: func(n string) (Member, bool) { return &fake{name: n}, true }}
+	t.Cleanup(m.Stop)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := m.Open(ctx, Spec{Topic: "t", Members: []string{"a", "b"}}); err == nil {
