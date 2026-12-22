@@ -60,8 +60,12 @@ It is a starting point, not a comparison:
 - `recoverability/solution/`: a reference fix. Agents must not see it either.
 - `recoverability/verify.sh <folder>`: checks a finished run against the original and the acceptance tests.
 - `recoverability/moons/`: the moons for the moons setups: `dev` writes the fix, `quality` declares the checks.
+- `review/rounds/`: the review scenario's follow-up turns, sent in file order.
+- `review/acceptance/`: tests for what the first round asks for. Agents must not see them, and the first scenario's fix fails them.
+- `review/solution/`: a reference fix for the whole review scenario.
+- `review/verify.sh <folder>`: `recoverability/verify.sh`, plus the review's tests.
 
-`go test ./benchmarks` checks all of this without a model: the seeded bug is found, the reference fix passes, and the results match the fixture's digest.
+`go test ./benchmarks` checks all of this without a model: the seeded bug is found, each reference fix passes its own checks, and the results match the fixture's digest. A review result's digest also covers `review/`.
 
 ## Scenarios
 
@@ -69,6 +73,7 @@ It is a starting point, not a comparison:
 | --- | --- |
 | Deterministic-only: run the checks and report | automated, `go test -run 'TestOpBenchmarkScenario\|TestOpPackScenario' -v ./internal/cli`: with a script, and with the Git and Go operations on a task's branch |
 | Mixed: reproduce, fix, test, review and describe | three runs per setup (2026-12-22); protocol below |
+| Review: the mixed task, then two rounds of review feedback as follow-up turns | runner ready, no live runs yet |
 | Recovery after a restart or a spent quota | not supported yet: needs the durable state of US-3 and US-4 |
 | Adversarial | partly, as tests in `internal/ops`, `internal/scripts` and `internal/cli`; duplicate events wait for US-4 |
 
@@ -83,15 +88,29 @@ benchmarks/run.py claude claude-sonnet-5-5 <new folder>
 benchmarks/run.py codex gpt-6-sol <new folder>
 benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config baseline
 benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config deterministic
+benchmarks/run.py claude claude-sonnet-5-5 <new folder> --scenario review
+benchmarks/run.py moons claude-sonnet-5-5 <new folder> --moons-bin <moons binary> --moons-config <config> --scenario review
 ```
 
 Keep `<new folder>` short, such as `/tmp/b/d1`. moons puts its sockets under it, and macOS refuses a socket path longer than 104 bytes.
 
-The two moons setups differ only in `moons.yaml` (`MOONS_CONFIGS` in `run.py`):
+The moons setups differ only in `moons.yaml` (`MOONS_CONFIGS` in `run.py`):
 - `baseline` is moons' defaults.
-- `deterministic` turns on the ops tools (`ops.mcp`) and manifest-fed task turns (`tasks.context: manifest`).
+- `ops` turns on the ops tools (`ops.mcp`).
+- `manifest` turns on manifest-fed task turns (`tasks.context: manifest`).
+- `deterministic` turns on both.
 
-The task here is one prompt, so its moon has one turn, and `tasks.context` changes nothing in this scenario. Only the ops tools differ. `go test ./benchmarks` checks that both configs load and that `run.py` speaks moons' session protocol.
+Each of `ops` and `manifest` paired with `baseline` measures one change. The mixed task is one prompt, so its moon has one turn, and `tasks.context` changes nothing there: only the ops tools differ. `go test ./benchmarks` checks that each config turns on what its name says and that `run.py` speaks moons' session protocol.
+
+### The review scenario
+
+`--scenario review` starts with the same prompt. Each time the agent answers, `run.py` sends the next file in `review/rounds/`:
+- Round 1 asks for two more checks, plus the files changed since the last report.
+- Round 2 asks for the PR description of the whole change, with the checks run again.
+
+The text is the same for every setup, whatever the agent did. In moons a round is a `/reject` with that text, the follow-up turn that `tasks.context: manifest` shortens. In Claude Code it is the same session, resumed with `--resume`, which Claude Code saves in the user's own data as any resumable session. Codex runs only the mixed scenario.
+
+A review run passes when `review/verify.sh` passes: the first scenario's tests, plus the review's. `rounds` counts the rounds sent. A run that stops before its last round counts as failed. That covers a run that ends in an error or has its `/reject` refused.
 
 1. It copies only `fixture/` to the new folder, outside this repository, so the agent doesn't come across the acceptance tests or the fix.
 2. It runs the setup with `prompt.md`, a small clean environment and an empty build cache. Claude Code runs as moons runs it: the same tools, and no user settings, hooks or MCP servers.
