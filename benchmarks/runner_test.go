@@ -72,3 +72,51 @@ print(json.dumps(run.MOONS_CONFIGS))`).Output()
 		t.Error(string(out))
 	}
 }
+
+// The approver that answers for a person in moons runs: how a command is
+// spaced doesn't change the answer, and nothing off the lists gets through.
+func TestRunnerApprover(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3")
+	}
+	cases := map[string]bool{
+		"gofmt -l .; go vet ./... && go test ./... 2>&1 | tail": true,
+		"gofmt -l .; go vet ./... && go test ./... 2>&1|tail":   true,
+		"go test ./... 2>&1;git diff --stat":                    true,
+		"go test ./... >/dev/null&& git status":                 true,
+		"go test ./... 2>&1":                                    true,
+		"cat installer.go | head -80":                           true,
+		"go test ./... 2>&1|rm -rf .":                           false,
+		"go test ./... 2>&1&& rm -rf .":                         false,
+		"go test ./... 2>&1&rm -rf .":                           false,
+		"go test ./... >out.txt":                                false,
+		"go test ./... 2>&1>out.txt":                            false,
+		"python3 - <<'E'\nprint(1)\nE":                          false,
+		"echo $(rm -rf .)":                                      false,
+		"rm -rf .":                                              false,
+	}
+	in, err := json.Marshal(cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(py, "-I", "-B", "-c", `import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("run", "run.py")
+run = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(run)
+print(json.dumps({c: run.allowed(c) for c in json.load(sys.stdin)}))`)
+	cmd.Stdin = strings.NewReader(string(in))
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]bool
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	for c, want := range cases {
+		if got[c] != want {
+			t.Errorf("allowed(%q) = %v, want %v", c, got[c], want)
+		}
+	}
+}

@@ -53,7 +53,8 @@ def allowed(command):
     """Whether every part of a shell command is on the lists; else it is denied."""
     if re.search(r"[`\n]|\$\(|<\(|>\(", command):
         return False
-    command = re.sub(r"\s(2>&1|2?>\s*/dev/null)(?=\s|$)", " ", command)
+    # Before a pipe or separator too: `2>&1|tail` is the same as `2>&1 | tail`.
+    command = re.sub(r"\s(2>&1|2?>\s*/dev/null)(?=\s|$|[|;&])", " ", command)
     lex = shlex.shlex(command, posix=True, punctuation_chars=True)
     lex.whitespace_split = True
     try:
