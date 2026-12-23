@@ -307,7 +307,7 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | `/resume` | Resume a group that was open when you quit |
 | `/summarize` | Retry a decision summary that failed |
 | `/delegate @moon <prompt>` | Start a task on a new instance of a moon, in its own worktree |
-| `/approve [text]`, `/reject <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
+| `/approve [task] [text]`, `/reject [task] <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
 | `/approve-rest` | Approve the orchestrator's delegation and the rest of its goal |
 | `/cancel [task]`, `/discard [task]` | Stop a task (its branch stays), or delete a cancelled one |
 | `/resolve [task] [@moon]` | Start a task that resolves a task's merge conflict |
@@ -322,6 +322,7 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | Enter | Send the prompt |
 | Alt+Enter | New line |
 | Esc | Cancel the moon's reply |
+| Tab | Answer the permission or script question on screen: then `y` allows, `n` denies, Esc goes back |
 | Ctrl+N / Ctrl+P, Alt+← / Alt+→ | Next / previous moon, channel or group |
 | ← / → (empty prompt) | Next / previous moon, channel or group |
 | ↑ / ↓ | Earlier prompts |

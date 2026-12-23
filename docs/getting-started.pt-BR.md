@@ -231,6 +231,8 @@ Quando a regra alerta numa tarefa, o moons inicia uma tarefa desse worker no pr�
 
 Rode `moons`. A barra lateral lista os moons, depois os canais, depois os grupos. Ctrl+N e Ctrl+P alternam entre eles; Enter envia, Esc cancela uma resposta.
 
+Quando um moon pede para usar uma ferramenta ou rodar um script, a pergunta aparece sobre o chat dele; os outros moons que perguntam ganham um `!1`. Aperte Tab e depois `y` ou `n`. O que você digita antes do Tab vai para a sua mensagem e nunca responde a uma pergunta.
+
 Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações fica apertada no celular: o que você mudaria?". Cada moon tem a própria janela de contexto e resume os turnos antigos quando ela enche.
 
 ### Delegue uma tarefa
@@ -262,7 +264,7 @@ Aprove ou recuse uma tarefa pronta:
 
 - Quando uma tarefa manda o relatório, ela espera por você. `/approve` faz o merge do branch dela no branch em uso no seu projeto (`git merge --no-ff`) e depois remove a worktree e o branch. Uma tarefa que não mudou nada só fecha.
 - `/reject <o que mudar>` a devolve: a mesma instância continua, com suas palavras como próximo turno.
-- No chat de uma tarefa, esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
+- Diga a tarefa para responder a ela: `/approve t_…` ou `/reject t_… <o que mudar>`. Uma tarefa que não está esperando é recusada. Sem dizer qual, no chat de uma tarefa esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
 - O merge é recusado, sem mexer em nada, quando arquivos rastreados têm mudanças sem commit, quando um arquivo não rastreado está onde a tarefa cria um, ou quando o HEAD está destacado. Seus hooks do git e sua assinatura valem para o commit de merge.
 - Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido. Quando a última mudança veio do merge de outra tarefa, o pedido também diz o que foi pedido a ela e o relatório dela, marcado como não confiável.
 - Um relatório avisa quando outra tarefa aberta muda os mesmos arquivos, e qual aprovar primeiro (a que relatou antes). A aprovação mostra isso também.

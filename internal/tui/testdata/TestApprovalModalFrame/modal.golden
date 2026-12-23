@@ -15,6 +15,6 @@
 │                        │╭────────────────────────────────────────────────────╮
 │                        ││Allow atlana/plan_install?                          │
 │                        ││{"pack": "packs/ui"}                                │
-│                        ││[y] allow · [n] deny · 1 waiting                    │
+│                        ││[y] allow · [n] deny · Esc back · 1 waiting         │
 ╰────────────────────────╯╰────────────────────────────────────────────────────╯
  moon-b-api · claude · waiting_approval · tokens 120 in / 34 out                

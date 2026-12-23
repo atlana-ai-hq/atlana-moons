@@ -1,0 +1,20 @@
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││                                                    │
+│○ moon-a-ui             ││                                                    │
+│  claude                ││                                                    │
+│? moon-b-api !1         ││                                                    │
+│  claude                ││                                                    │
+│                        ││                                                    │
+│←/→ switch              ││                                                    │
+│ctrl+c quit             ││                                                    │
+│                        ││                                                    │
+│                        ││Allow atlana/plan_install?                          │
+│                        ││{"pack": "packs/ui"}                                │
+│                        ││Tab to answer · 1 waiting                           │
+│                        │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ moon-b-api · claude · waiting_approval · tokens 120 in / 34 out                

@@ -26,10 +26,16 @@ type proposals struct {
 }
 
 func init() {
-	commandInfos["approve"] = commandInfo{"approve a plan, merge a finished task, or open the group a moon proposed", []ArgSpec{{"note", ArgText, true}}}
+	commandInfos["approve"] = commandInfo{"approve a plan, merge a finished task, or open the group a moon proposed", []ArgSpec{{"task", ArgText, true}, {"note", ArgText, true}}}
 	commandInfos["edit"] = commandInfo{"change a proposed plan or group before approving it", nil}
-	commandInfos["reject"] = commandInfo{"send a plan or a finished task back with what to change, or turn down a proposed group", []ArgSpec{{"text", ArgText, true}}}
-	registerCommand("approve", "/approve [text]", func(m *Model, args []string) error {
+	commandInfos["reject"] = commandInfo{"send a plan or a finished task back with what to change, or turn down a proposed group", []ArgSpec{{"task", ArgText, true}, {"text", ArgText, true}}}
+	registerCommand("approve", "/approve [task] [text]", func(m *Model, args []string) error {
+		if id, rest, err := m.namedMerge(args); err != nil {
+			return err
+		} else if id != "" {
+			m.approveTask(id, strings.Join(rest, " "))
+			return nil
+		}
 		if a, ok := m.planTarget(); ok {
 			m.approvePlan(a, strings.Join(args, " "))
 			return nil
@@ -54,7 +60,12 @@ func init() {
 		m.selectGroup(info.ID)
 		return nil
 	})
-	registerCommand("reject", "/reject [text]", func(m *Model, args []string) error {
+	registerCommand("reject", "/reject [task] [text]", func(m *Model, args []string) error {
+		if id, rest, err := m.namedMerge(args); err != nil {
+			return err
+		} else if id != "" {
+			return m.rejectTask(id, strings.Join(rest, " "))
+		}
 		if a, ok := m.planTarget(); ok {
 			return m.rejectPlan(a, strings.Join(args, " "))
 		}

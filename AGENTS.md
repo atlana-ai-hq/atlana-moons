@@ -38,7 +38,7 @@ Instructions for coding agents (and people) who edit this repository.
 - `internal/moon/`: the moon actor (context window, compaction, turns).
 - `internal/bus/`: channels (membership, `channels/<name>.jsonl`, rolling summaries fed to members as untrusted content).
 - `internal/group`: groups (US-8): round-robin turns between moons, `group.json` + `transcript.jsonl`, close on RESOLVED, limits or the user; open groups come back paused after a restart.
-- `internal/tui/`: the Bubble Tea app (charm.land v2 libraries).
+- `internal/tui/`: the Bubble Tea app (charm.land v2 libraries). `ask.go`: permission and script questions; they take keys only after Tab, never from typed text.
 - `internal/provider/`: the `Driver` contract; one subpackage per driver (`claudecli/`, …).
 - `site/`: only redirect pages from the old GitHub Pages address to <https://atlana-website.vercel.app/moons>. The website lives in [atlana-website](https://github.com/atlana-ai-hq/atlana-website). Logo sources are in `assets/brand/`.
 

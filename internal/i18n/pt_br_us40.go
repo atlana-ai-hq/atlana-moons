@@ -29,7 +29,8 @@ func init() {
 		"/edit changes a group proposal; to change a task's work, /reject it with what to change": "/edit muda uma proposta de grupo; para mudar o trabalho de uma tarefa, dê /reject com o que mudar",
 		"a group proposal takes no text: /approve, /edit or /reject":                              "uma proposta de grupo não leva texto: /approve, /edit ou /reject",
 
-		"/approve merges it into your branch; /reject <text> sends it back with what to change (in %s's chat, or the oldest waiting).": "/approve faz o merge no seu branch; /reject <texto> a devolve com o que mudar (no chat de %s, ou a mais antiga esperando).",
+		"/approve %s merges it into your branch; /reject %s <text> sends it back with what to change.": "/approve %s faz o merge no seu branch; /reject %s <texto> a devolve com o que mudar.",
+		"task %s isn't waiting for an answer": "a tarefa %s não está esperando uma resposta",
 
 		"Merging this task's branch %s into %s conflicts in: %s. Nothing was merged. Merge %s into this branch (git merge %s) and resolve the conflicts. The other side is approved work: keep its changes as well as yours, so both intents survive. Drop part of it only if it truly contradicts your task, and then say in your report exactly what you dropped and why. Report again when done.": "O merge do branch desta tarefa %s em %s conflita em: %s. Nada foi mesclado. Faça o merge de %s neste branch (git merge %s) e resolva os conflitos. O outro lado é trabalho aprovado: mantenha as mudanças dele junto com as suas, para que as duas intenções sobrevivam. Descarte parte dele só se contradisser de fato a sua tarefa, e então diga no relatório exatamente o que descartou e por quê. Relate de novo quando terminar.",
 	})

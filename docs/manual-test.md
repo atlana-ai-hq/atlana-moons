@@ -82,7 +82,7 @@ Run `moons`. Select **moon-a-ui** (Ctrl+N / Ctrl+P).
 
 Still on **moon-a-ui**, ask `Any lint errors?` (the `lint-ui` script runs on lint questions).
 
-- [ ] The first time, moons asks you to approve the script (y/n). Press `y`.
+- [ ] The first time, moons asks you to approve the script. Type a few letters: they go to the prompt and answer nothing. Press Tab, then `y`.
 - [ ] A note shows the script ran. There is no eslint here, so it fails, and the moon answers from that short error output instead of crashing.
 - [ ] Edit `.moons/moons/moon-a-ui/scripts/lint-ui.sh` (add a comment), ask again: it asks for approval again.
 
@@ -94,7 +94,7 @@ Ask `Use your tools to validate the packs in this folder.`
 
 - [ ] With `atlana` installed: a tool call block (`mcp__atlana__validate`) and its result appear in the chat.
 - [ ] Without `atlana`: a warning says the server failed to start, and the moon still answers.
-- [ ] With `atlana` installed, ask `Use the atlana doctor tool.` (`doctor` is not in its `allow` list): an approval prompt shows the tool and its input. Press `n`: the moon says it was denied. Ask again and press `y`: the tool runs and its result shows.
+- [ ] With `atlana` installed, ask `Use the atlana doctor tool.` (`doctor` is not in its `allow` list): an approval prompt shows the tool and its input. Press Tab, then `n`: the moon says it was denied. Ask again and press Tab, then `y`: the tool runs and its result shows.
 
 ## 6. Budget (US-6)
 

@@ -395,7 +395,7 @@ func (m *Model) onTaskUpdate(u TaskUpdate) tea.Cmd {
 		}
 		text := reportText(u)
 		if u.Pending {
-			text += "\n" + i18n.Sprintf("/approve merges it into your branch; /reject <text> sends it back with what to change (in %s's chat, or the oldest waiting).", u.ID)
+			text += "\n" + i18n.Sprintf("/approve %s merges it into your branch; /reject %s <text> sends it back with what to change.", u.ID, u.ID)
 		}
 		m.note(to, r, text)
 	}
@@ -497,6 +497,26 @@ func (m *Model) mergeTarget() (string, bool) {
 		return "", false
 	}
 	return m.merges[0].id, true
+}
+
+// namedMerge is the task an answer names first ("t_…" or "@t_…") and the
+// rest of args; "" when it names none. A task that isn't waiting is refused:
+// the answer must not go to another one.
+func (m *Model) namedMerge(args []string) (string, []string, error) {
+	if len(args) == 0 {
+		return "", args, nil
+	}
+	id := strings.TrimPrefix(args[0], "@")
+	if !strings.HasPrefix(id, "t_") {
+		return "", args, nil
+	}
+	if slices.ContainsFunc(m.merges, func(w waiting) bool { return w.id == id }) {
+		return id, args[1:], nil
+	}
+	if mo := m.byName(id); mo != nil && isTask(mo) {
+		return "", nil, i18n.Errorf("task %s isn't waiting for an answer", id)
+	}
+	return "", nil, i18n.Errorf("there is no task %s", id)
 }
 
 func (m *Model) approveTask(id, note string) {

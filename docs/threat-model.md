@@ -23,6 +23,7 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - A custom role only narrows. Tests: `TestCustomRoleNarrows` and `TestCustomRoleLimitsTools`.
   - A call outside the allowed tools is asked or denied. Tests: `TestRoleAnswersPermissionRequests` and `permmcp` `TestAsk`.
   - A denied call doesn't run. When the person gives no reason, the model is told it didn't run, not to make it again, and to go on only with the tools it's allowed (`permmcp.Denied`); the text gives the model no new tool. Test: `permmcp` `TestDenyMessage`.
+  - In the app, a permission or script question takes `y` or `n` only after the person presses Tab on it, once per question, in a chat that shows it. Text being typed never answers one. Tests: `TestTypingNeverAnswersAPermission`, `TestEachQuestionNeedsItsOwnTab` and `TestScriptQuestionOfAnotherMoon`.
   - Access applies to the moon's own folder: its worktree for a worker. Tests: `TestTurnAccess`, `TestCheckWritePath` and `TestWorktreeFreesOnlyTheWorker`.
 - **Not enforced:** `read_only` is the author's claim about a script or tool. Shell commands that a person approves run with their full rights.
 
@@ -44,6 +45,7 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - Auto mode never lifts a pause. Tests: `TestAutoMergeKeepsAWatcherPause`, and the paused case in `TestAutoAllow`.
   - Auto mode never merges a fix or a conflict resolver. Test: `TestFixIsNeverAutoApproved`.
   - A merge takes only the commit the task reported. A branch that moved since is refused with `branch_moved`, and the approval keeps waiting. Test: `TestApproveRefusals`.
+  - `/approve` and `/reject` with a task's ID answer that task or nothing. Test: `TestAnswerNamedTask`.
   - Merges run one at a time, and one never aborts another. Tests: `TestConcurrentMerges`, `TestAbortLeavesOtherMerges` and `TestApproveTwiceAtOnce`.
   - After a stop between a merge and its record, the merge is found from Git and only a person's `/approve` records it. Tests: `TestRecoverMergedTask`, `TestRecoverMergedTaskIsNotAuto`, `TestRecoverKeepsOtherStates`, `TestRecoverNeedsThisTasksMerge` and `TestRecoverKeepsLaterCommits`. See [ADR 0005](adr/0005-merge-recovery.md).
   - A workflow gate is answered only by a person, never by auto mode, and keeps its request id across a restart. `moons workflow approve` takes a typed yes on a terminal. Tests: `TestGateIsForAPerson`, `TestWorkflowThroughTheApp` and `TestWorkflowCommand`.
