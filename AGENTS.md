@@ -45,6 +45,8 @@ Instructions for coding agents (and people) who edit this repository.
 ## Commands
 
 ```bash
+scripts/ci.sh         # every check, before you open a PR: lint, tests on this machine, govulncheck, fuzz (FUZZTIME, default 10s), and the tests on Linux in Docker
+scripts/ci.sh lint test   # only some steps; GitHub runs lint, test and vuln on each PR
 gofmt -l .            # must print nothing
 go vet ./...
 go test -race ./...
