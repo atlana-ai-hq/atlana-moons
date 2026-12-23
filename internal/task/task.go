@@ -104,6 +104,9 @@ type Task struct {
 	// Merge is the commit approving the task made on the checked-out
 	// branch, and Into that branch (US-35: the PR starts there); "" when
 	// it changed nothing.
+	// Tip is the commit the branch was at when the task last reported: an
+	// approval merges that and nothing newer. "" in tasks from before.
+	Tip       string    `json:"tip,omitempty"`
 	Merge     string    `json:"merge,omitempty"`
 	Into      string    `json:"into,omitempty"`
 	Host      string    `json:"host,omitempty"`

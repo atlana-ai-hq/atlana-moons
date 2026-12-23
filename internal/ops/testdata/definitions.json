@@ -1,0 +1,355 @@
+[
+  {
+    "id": "context.manifest",
+    "version": 1,
+    "summary": "list a task's goal, limits and current evidence, what is missing, and what changed since an earlier manifest",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "task",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "since",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 32768
+    }
+  },
+  {
+    "id": "git.diff",
+    "version": 1,
+    "summary": "list what changed, or page through one file's patch",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "task",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "base",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "uncommitted",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "head",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 524288
+    }
+  },
+  {
+    "id": "git.summary",
+    "version": 1,
+    "summary": "show the branch, its commits and the changed files, of the project or a task",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "task",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 524288
+    }
+  },
+  {
+    "id": "go.build",
+    "version": 1,
+    "summary": "compile Go packages and keep no result",
+    "needs": [
+      "build"
+    ],
+    "input": [
+      {
+        "name": "task",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "module",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "packages",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "head",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 600000,
+      "max_output_bytes": 65536
+    }
+  },
+  {
+    "id": "go.test",
+    "version": 1,
+    "summary": "run Go tests and report what passed, failed, was skipped or never finished",
+    "needs": [
+      "test",
+      "network"
+    ],
+    "input": [
+      {
+        "name": "task",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "module",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "packages",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "head",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "run",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "race",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "allow_skips",
+        "type": "boolean",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 600000,
+      "max_output_bytes": 65536
+    }
+  },
+  {
+    "id": "go.vet",
+    "version": 1,
+    "summary": "run go vet on Go packages",
+    "needs": [
+      "build"
+    ],
+    "input": [
+      {
+        "name": "task",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "module",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "packages",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "head",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 600000,
+      "max_output_bytes": 65536
+    }
+  },
+  {
+    "id": "plan.context",
+    "version": 1,
+    "summary": "list the plan's streams, one stream's files and open tasks, or page through a file",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "stream",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "task",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "file",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 262144
+    }
+  },
+  {
+    "id": "project.inventory",
+    "version": 1,
+    "summary": "count the tracked files and find the modules, scripts and packs",
+    "needs": [
+      "read"
+    ],
+    "input": [],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 131072
+    }
+  },
+  {
+    "id": "project.validate",
+    "version": 1,
+    "summary": "check the project's and the global moon files",
+    "needs": [
+      "read"
+    ],
+    "input": [],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 262144
+    }
+  },
+  {
+    "id": "report.bundle",
+    "version": 1,
+    "summary": "sum up saved runs and say whether the evidence is complete",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "runs",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "require",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "task",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "head",
+        "type": "string",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 16384
+    }
+  },
+  {
+    "id": "run.read",
+    "version": 1,
+    "summary": "page through a saved run's result or raw output",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "run",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "log",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false
+      }
+    ],
+    "limits": {
+      "timeout_ms": 30000,
+      "max_output_bytes": 524288
+    }
+  },
+  {
+    "id": "script.run",
+    "version": 1,
+    "summary": "run one script a moon declares",
+    "needs": [
+      "read"
+    ],
+    "input": [
+      {
+        "name": "moon",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "script",
+        "type": "string",
+        "required": true
+      }
+    ],
+    "limits": {
+      "timeout_ms": 300000,
+      "max_output_bytes": 524288
+    },
+    "asks": true
+  }
+]

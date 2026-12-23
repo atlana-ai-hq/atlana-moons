@@ -64,7 +64,7 @@ func TestServe(t *testing.T) {
 	if d := decision(t, res[2]); d["behavior"] != "allow" || d["updatedInput"].(map[string]any)["path"] != "." {
 		t.Errorf("allow: %v", d)
 	}
-	if d := decision(t, res[3]); d["behavior"] != "deny" || d["message"] == "" {
+	if d := decision(t, res[3]); d["behavior"] != "deny" || d["message"] != Denied {
 		t.Errorf("deny: %v", d)
 	}
 	if res[4]["error"] == nil {
@@ -99,5 +99,25 @@ func TestAsk(t *testing.T) {
 	ln.Close()
 	if a := Ask(sock, Request{Tool: "x"}); a.Allow || a.Message == "" {
 		t.Errorf("no listener must deny with a reason: %+v", a)
+	}
+}
+
+// A denial with its own reason keeps it: only a person's plain "no" gets
+// Denied, which says the call didn't run and what the model may still do.
+func TestDenyMessage(t *testing.T) {
+	req := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"approve","arguments":{"tool_name":"Bash","input":{"command":"python3 x.py"}}}}`
+	for _, c := range []struct{ msg, want string }{
+		{"", Denied},
+		{"moons couldn't ask the user: gone", "moons couldn't ask the user: gone"},
+	} {
+		res := serve(t, req, func(Request) Answer { return Answer{Message: c.msg} })
+		if d := decision(t, res[0]); d["behavior"] != "deny" || d["message"] != c.want {
+			t.Errorf("%q: %v", c.msg, d)
+		}
+	}
+	for _, s := range []string{"did not run", "don't make it again", "tools you're allowed", "say what you need"} {
+		if !strings.Contains(Denied, s) {
+			t.Errorf("Denied doesn't say %q", s)
+		}
 	}
 }

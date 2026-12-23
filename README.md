@@ -286,6 +286,10 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons roles assign <moon> --stream <id>` | Give a worker its own git worktree (`roles status`, `roles release <moon>`) |
 | `moons roles distribute [--dry-run]` | Start a plan's ready streams as tasks of the free workers, through `moons serve` (`/distribute` in the app) |
 | `moons pause <moon>`, `moons resume <moon>` | Stop a moon until you resume it; a `role: watcher` moon makes moons do this when a secret leaks |
+| `moons op list`, `moons op run <id> [--input json] [--allow cap,…] [--log file] [--json]` | Run a known operation without a model: look at Git (`git.summary`, `git.diff`), the project and its plan (`project.inventory`, `project.validate`, `plan.context`), run one declared script (`script.run`) or check Go code (`go.test`, `go.build`, `go.vet`) ([how it decides](docs/adr/0001-deterministic-operations.md)) |
+| `moons op run run.read`, `moons op run report.bundle` | Read a saved run again, or sum several up and see whether the evidence is complete ([what is saved](docs/adr/0003-saved-runs.md)) |
+| `moons op run context.manifest`, `moons op run <git.summary\|git.diff> --reuse` | A task's goal, limits, current evidence and what changed since last time; take Git's saved answer when nothing changed ([when](docs/adr/0004-reuse-and-context.md)) |
+| `moons op enable go`, `moons op disable go` | Let this project use the Go pack; a person has to type yes in a terminal ([what it runs](docs/adr/0002-developer-packs.md)) |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
 | `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
 | `moons tasks [--all] [--json]` | List delegated tasks; `show`, `log` and `prune` work without the app |

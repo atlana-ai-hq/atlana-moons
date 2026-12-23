@@ -42,9 +42,22 @@ type Approvals interface {
 type Ran struct {
 	Script   Script
 	Result   Result
-	Declined bool   // the user didn't approve it; it didn't run
-	Note     string // why it didn't run, if it didn't
+	Declined bool    // the user didn't approve it; it didn't run
+	Note     string  // why it didn't run, if it didn't
+	Refusal  Refusal `json:",omitempty"` // the kind of Note, for code that decides on it
 }
+
+// Refusal says what stopped a script that didn't run.
+type Refusal string
+
+// Refusals.
+const (
+	RefusedByCheck   Refusal = "check"        // Gate.Check, for example the moon's role
+	RefusedUnasked   Refusal = "not_approved" // new or changed, and nobody could be asked
+	RefusedByUser    Refusal = "declined"
+	RefusedUnsafe    Refusal = "unsafe"    // it left the moon folder or changed after its approval
+	RefusedApprovals Refusal = "approvals" // the approvals can't be read, or asking failed
+)
 
 // Gate runs a moon's declared scripts for a turn, asking for approval when a
 // script is new or changed. It only ever runs scripts from Scripts.
@@ -221,25 +234,44 @@ func (g *Gate) Run(ctx context.Context, input string) []Ran {
 		if ctx.Err() != nil {
 			break
 		}
-		if g.Check != nil {
-			if err := g.Check(s); err != nil {
-				out = append(out, Ran{Script: s, Declined: true, Note: err.Error()})
-				continue
-			}
-		}
-		hash, ok, note := g.approved(ctx, s)
-		if !ok {
-			out = append(out, Ran{Script: s, Declined: true, Note: note})
-			continue
-		}
-		// Run the bytes that were approved: check again just before exec.
-		if err := g.recheck(s, hash); err != nil {
-			out = append(out, Ran{Script: s, Declined: true, Note: err.Error()})
-			continue
-		}
-		out = append(out, Ran{Script: s, Result: g.Runner.Run(ctx, s)})
+		out = append(out, g.run(ctx, s))
 	}
 	return out
+}
+
+// RunNamed runs the declared script called name, whatever its `when` says,
+// under the same check and approval as Run. ok is false when no script has
+// that name.
+func (g *Gate) RunNamed(ctx context.Context, name string) (ran Ran, ok bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, s := range g.Scripts {
+		if s.Name == name {
+			return g.run(ctx, s), true
+		}
+	}
+	return Ran{}, false
+}
+
+// run takes one script through the check, the approval and the recheck.
+func (g *Gate) run(ctx context.Context, s Script) Ran {
+	refused := func(why Refusal, note string) Ran {
+		return Ran{Script: s, Declined: true, Note: note, Refusal: why}
+	}
+	if g.Check != nil {
+		if err := g.Check(s); err != nil {
+			return refused(RefusedByCheck, err.Error())
+		}
+	}
+	hash, why, note := g.approved(ctx, s)
+	if why != "" {
+		return refused(why, note)
+	}
+	// Run the bytes that were approved: check again just before exec.
+	if err := g.recheck(s, hash); err != nil {
+		return refused(RefusedUnsafe, err.Error())
+	}
+	return Ran{Script: s, Result: g.Runner.Run(ctx, s)}
 }
 
 // recheck refuses a script whose program left the moon folder or whose
@@ -282,16 +314,17 @@ func insideDir(dir, p string) error {
 	return nil
 }
 
-func (g *Gate) approved(ctx context.Context, s Script) (string, bool, string) {
-	hash := g.Hash(s)
+// approved returns the script's hash, and why it may not run ("" when it may).
+func (g *Gate) approved(ctx context.Context, s Script) (hash string, why Refusal, note string) {
+	hash = g.Hash(s)
 	if err := g.unsafeLink(); err != nil {
-		return hash, false, err.Error()
+		return hash, RefusedUnsafe, err.Error()
 	}
 	var known map[string]string
 	if g.Approvals != nil {
 		m, err := g.Approvals.LoadApprovals(g.Moon)
 		if err != nil {
-			return hash, false, "can't read approvals: " + err.Error()
+			return hash, RefusedApprovals, "can't read approvals: " + err.Error()
 		}
 		known = m
 	}
@@ -300,25 +333,25 @@ func (g *Gate) approved(ctx context.Context, s Script) (string, bool, string) {
 	}
 	prev, seen := known[s.Name]
 	if prev == hash {
-		return hash, true, ""
+		return hash, "", ""
 	}
 	if g.Approve == nil {
-		return hash, false, "not approved"
+		return hash, RefusedUnasked, "not approved"
 	}
 	ok, err := g.Approve(ctx, Request{Moon: g.Moon, Script: s, Hash: hash, Changed: seen})
 	if err != nil {
-		return hash, false, "approval failed: " + err.Error()
+		return hash, RefusedApprovals, "approval failed: " + err.Error()
 	}
 	if !ok {
-		return hash, false, "declined by the user"
+		return hash, RefusedByUser, "declined by the user"
 	}
 	known[s.Name] = hash
 	if g.Approvals != nil {
 		if err := g.Approvals.SaveApprovals(g.Moon, known); err != nil {
-			return hash, true, "approved, but the approval couldn't be saved: " + err.Error()
+			return hash, "", "approved, but the approval couldn't be saved: " + err.Error()
 		}
 	}
-	return hash, true, ""
+	return hash, "", ""
 }
 
 // Block renders what the model gets from the scripts: only their trimmed

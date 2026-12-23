@@ -102,3 +102,17 @@ func TestAuto(t *testing.T) {
 		}
 	}
 }
+
+// Put keeps a request that has its own id (a workflow gate): asked again
+// after a restart it is one request, and auto mode doesn't answer it.
+func TestPut(t *testing.T) {
+	q := New(t.TempDir(), nil)
+	q.SetAuto(true)
+	g := Approval{ID: "a_gate1", Kind: KindWorkflowGate, Run: "w_000000000001"}
+	q.Put(g)
+	q.Put(g)
+	p := q.Pending()
+	if len(p) != 1 || p[0].AskedAt.IsZero() || p[0].Run != g.Run {
+		t.Fatalf("%+v", p)
+	}
+}

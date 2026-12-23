@@ -4,6 +4,63 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
+Run known work without a model, and put a budget on every model call.
+
+### Check before you update
+
+- **Attached terminals need the same version.** The session protocol is now v12 (workflows and budgets): `moons attach` from an older moons is refused with a message saying which side to upgrade.
+- **One thing is on by default: the rate-limit stop.** After 2 rate-limited calls in a row, moons makes no call until you type `/budget project resume`. Change the count with `moons.yaml` `budget.rate_limit_trips`. Every call is also counted in `.moons/state/budget.json`. The caps, the Go pack, workflows and `tasks.context: manifest` stay off until you turn them on.
+- Your moon files and `moons.yaml` keep working, and `moon.yaml` didn't change. To go back to v0.10.0, remove the new `moons.yaml` keys first: see [docs/deterministic-first.md](docs/deterministic-first.md#going-back).
+
+### Safety
+
+- Every model call now goes through the project's budget first, in chats, tasks, groups, channel summaries and backup models.
+  - `moons.yaml` `budget: {max_tokens, max_calls}` caps the project's calls together until you raise or reset them.
+  - `tasks.task_budget` caps one task.
+  - A task's calls stop once its goal's budget is used.
+  - When a cap is reached, the next call is refused before it reaches the provider. A call already running finishes and counts, so these are not hard limits.
+  - After 2 rate-limited calls in a row (`budget.rate_limit_trips`), no call is made until you type `/budget project resume`.
+  - A call with no usage reported counts an estimate, labelled as one.
+  - `/budget project` and `moons budget` show the budget and change it; `moons budget` changes it only after you type yes on a terminal.
+  - See [ADR 0006](docs/adr/0006-workflows-and-budgets.md).
+
+- `/approve` merges exactly the commit a task reported. A commit added to the task's branch after its report, outside its turns, is refused with `branch_moved` and the approval waits.
+- Merges into the project run one at a time, and a merge that fails never aborts another one in progress.
+- When moons stops between merging a task and recording it, the next start finds the merge in Git and keeps the task waiting with a note; `/approve` records it and nothing merges twice. `--auto-approve` leaves this to you.
+- A `moons/pr-<id>` pushed before a stop is picked up: its PR is found or opened, never opened twice.
+- The goal budget is documented as a soft limit, with how far it can go over.
+- See [docs/threat-model.md](docs/threat-model.md) for each boundary, who enforces it, its tests and the provider capability matrix, and [ADR 0005](docs/adr/0005-merge-recovery.md).
+
+### New
+
+- When you deny a moon's tool call, the moon is now told that it didn't run, not to make it again, and to go on with the tools it's allowed if it can, or else say what it needs. Before, it was only told "denied", and a moon sometimes stopped a task it could still finish, such as an edit it could make with its edit tool. Nothing it isn't allowed runs either way.
+- [docs/deterministic-first.md](docs/deterministic-first.md): run checks without a model, start the Go pack, turn the new settings on one at a time, go back to v0.10.0, and the checklist before moons is used on real work again.
+- [docs/operations.md](docs/operations.md) lists every operation, its input and its limits. It is generated from the operations themselves, so it can't drift.
+- `moons.yaml` `tasks.context: manifest` makes a task's follow-up turns shorter: after `/reject`, a conflict or your message, the task's moon gets every message it was sent and its last reply, but not its other earlier replies; the task's `context.manifest` stands in for them, marked as data. It is off by default (`history`). When the manifest can't be built, the turn sends the whole history and the task's chat says so. No saving is claimed yet: the first follow-up is bigger, and whether later ones save tokens will be measured. See [ADR 0007](docs/adr/0007-manifest-fed-task-turns.md).
+- Run known operations without a model. `moons op list` shows them and `moons op run <id> --input '<json>' [--json]` runs one: `project.validate` checks the moon files, and `script.run` runs one script a moon declares, with the same role, pause and approvals as in a turn. A script that isn't `read_only` needs `--allow write`, and a new or changed one asks on the terminal, or stays `blocked` when there is none. A refused operation exits 2 and never ran. `moon.yaml` doesn't change. See [ADR 0001](docs/adr/0001-deterministic-operations.md).
+- Inspect Git and the plan without a model. `git.summary` shows the branch and changed files of the project or of a task (`{"task":"t_…"}`), and flags a task whose branch isn't at the commit moons recorded. `git.diff` lists the changed files and pages through one file's patch. `project.inventory` and `plan.context` cover the project's files and the plan's streams. They only read, and nothing a repository configures runs.
+- Check Go code without a model. `go.test` returns counts, the failed tests with file and line, and the input that runs only those again; `go.build` and `go.vet` return the compiler's and vet's findings. Skipped, missing or unfinished tests never count as a pass. The three are off until you run `moons op enable go` in a terminal, once per project, and `go.test` also needs `--allow test,network` because moons can't keep a test off the network. `--log <file>` saves the raw output. See [ADR 0002](docs/adr/0002-developer-packs.md).
+- Keep the evidence. `moons op run` now saves each result and its raw output in `.moons/state/runs/`, with known secret shapes removed, for up to 14 days; Git ignores the folder. `run.read` pages through a saved run. `report.bundle` sums several up: `{"runs":"op_… op_…","require":"go.test go.vet","task":"t_…"}` lists what failed first, and a run that is missing, cut, edited or older than the last change makes the report incomplete, never a success. See [ADR 0003](docs/adr/0003-saved-runs.md).
+- Ask again for less. `moons op run git.summary|git.diff --reuse` takes the saved answer when the commit, the files, the branch, the task's record and Git's settings are all as they were, and says which run it came from; uncommitted files always run again, and `report.bundle` never counts a reused answer. `context.manifest` (`{"task":"t_…"}`) lists a task's goal, limits, current saved runs and what is missing, from moons' records alone; with `"since":"op_…"` it says only what changed since an earlier manifest. See [ADR 0004](docs/adr/0004-reuse-and-context.md).
+
+- Run steps in order without a model. A workflow in `.moons/workflows/<name>.yaml` chains operations, tasks and questions for you ("gates"), in at most 20 steps with no cycles.
+  - `/workflow run <name>` starts one. `/workflow status`, `cancel` and `resume` follow it, and `/workflow approve|reject <run> <step>` answers a gate. `moons workflow` lists and validates them, and sends the rest through `moons serve`.
+  - A task step is done when you approve its merge.
+  - A gate is asked only on evidence that is still current, waits for you even with `--auto-approve`, and is asked again after a restart.
+  - After a stop, an operation that may have changed something waits for `/workflow resume` and doesn't run again on its own.
+  - See [ADR 0006](docs/adr/0006-workflows-and-budgets.md).
+
+### Fixed
+
+- A message sent to a moon as soon as its turn ends now starts the next turn. Before, it could arrive in the moment between the moon reporting the end and leaving its busy state, and was refused with "the moon is busy with another turn".
+- `tasks.context: manifest`, from a code review:
+  - The moon's last reply goes back as its own turn, never inside a user message, so text it quoted from a file can't come back with a person's weight.
+  - The whole history still compacts when it is over the limit, so falling back to it never sends more than the moon's window.
+  - The manifest built for a turn isn't saved, so it can't push out the saved runs that `report.bundle` and workflow gates need.
+- Quitting no longer starts an orchestrator's turn. Before, a turn moons had queued for an orchestrator, such as a goal being done, could start after the app had stopped its moons, and write to the moon's files while moons was closing.
+
 ## [0.10.0] - 2026-12-15
 
 Let your AI agent set up moons for you.

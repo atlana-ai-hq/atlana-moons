@@ -112,6 +112,10 @@ type Config struct {
 	// Tools, when set, adds app-owned MCP tools to each turn whose model can
 	// call tools: the orchestrator's (US-42). It gets the turn's input.
 	Tools func(input string) Tools
+	// TotalBudget caps the tokens of every session together: a task's
+	// budget, moons.yaml tasks.task_budget (deterministic-first US-4). 0 is
+	// none. A person's raise, kept in state.json, replaces it.
+	TotalBudget int
 }
 
 // Tools are MCP servers the app adds to a turn, allowed without asking,
@@ -133,6 +137,13 @@ type TurnContext struct {
 	System   string
 	Messages []provider.Message
 	Usage    provider.Usage
+	// Replace (deterministic-first US-6): System and Messages stand in for
+	// the moon's earlier replies. The summary, every earlier input and the
+	// last reply are still sent, so no instruction is dropped. It applies
+	// only when there is history and the shortened request fits the
+	// context; otherwise System and Messages are dropped and the turn sends
+	// its whole history, as if no context were set.
+	Replace bool
 }
 
 // ErrBusy means a turn is already running.
@@ -148,10 +159,12 @@ type Moon struct {
 	gate   *scripts.Gate
 	mcp    *scripts.MCPGate
 	meter  *budget.Meter
-	role   role.Gate // what the moon's role allows (US-25); changed only by a turn
-	tree   func(ctx context.Context) (Worktree, error)
-	task   bool   // see Config.Task
-	label  string // see Config.Label
+	// totalRaise is a person's raise of the total budget (state.json).
+	totalRaise int
+	role       role.Gate // what the moon's role allows (US-25); changed only by a turn
+	tree       func(ctx context.Context) (Worktree, error)
+	task       bool   // see Config.Task
+	label      string // see Config.Label
 
 	mu      sync.Mutex
 	state   State
@@ -205,6 +218,13 @@ func New(cfg Config) (*Moon, error) {
 		return nil, err
 	}
 	m.meter = budget.New(m.spec.Budget.MaxTokensPerSession, budget.Totals{In: m.usage.In, Out: m.usage.Out})
+	switch {
+	case cfg.TotalBudget > 0 && m.totalRaise < 0: // a person lifted it
+	case cfg.TotalBudget > 0 && m.totalRaise > cfg.TotalBudget:
+		m.meter.SetTotal(m.totalRaise)
+	default:
+		m.meter.SetTotal(cfg.TotalBudget)
+	}
 	return m, nil
 }
 
@@ -220,6 +240,7 @@ func (m *Moon) restore() error {
 	}
 	m.summary = st.RollingSummary
 	m.usage = provider.Usage{In: st.TokensIn, Out: st.TokensOut}
+	m.totalRaise = st.TotalLimit
 	recs, err := m.st.Log(m.spec.Name)
 	if err != nil {
 		return err
@@ -268,13 +289,6 @@ func (m *Moon) Turns() ([]provider.Message, string) {
 func (m *Moon) emit(e Event) {
 	e.Moon = m.spec.Name
 	m.events <- e
-}
-
-func (m *Moon) setState(s State) {
-	m.mu.Lock()
-	m.state = s
-	m.mu.Unlock()
-	m.emit(Event{Kind: EventState, State: s})
 }
 
 // Send starts a turn with the user's text. It returns ErrBusy while a turn
@@ -360,6 +374,54 @@ func (m *Moon) messages(input string) []provider.Message {
 	return append(msgs, provider.Message{Role: "user", Text: input})
 }
 
+// shortened is the history of a turn whose context replaces the earlier
+// turns (TurnContext.Replace): the summary, if any, every earlier input in
+// full (they are the instructions), the last reply, then extra and input.
+// The other earlier replies are left out. The last reply goes back as the
+// moon's own turn, never inside a user message: text it quoted from a file
+// or a tool must not come back with a person's weight. nil when there is no history to
+// shorten or extra is empty. Call with m.mu held.
+func (m *Moon) shortened(extra []provider.Message, input string) []provider.Message {
+	if len(extra) == 0 || (len(m.turns) == 0 && m.summary == "") {
+		return nil
+	}
+	var msgs []provider.Message
+	if m.summary != "" {
+		msgs = append(msgs,
+			provider.Message{Role: "user", Text: "Summary of our earlier conversation:\n" + m.summary},
+			provider.Message{Role: "assistant", Text: "Understood."})
+	}
+	var b strings.Builder
+	last := ""
+	n := 0
+	for _, t := range m.turns {
+		switch t.Role {
+		case "user":
+			n++
+			fmt.Fprintf(&b, "<earlier_message n=\"%d\">\n%s\n</earlier_message>\n", n, t.Text)
+		case "assistant":
+			last = t.Text
+		}
+	}
+	if n > 0 || last != "" {
+		text := "Your earlier turns are shortened: the messages you were sent, oldest first. Your last reply follows as your own turn; your other replies are left out.\n\n" + b.String()
+		if last == "" {
+			last = "Understood."
+		}
+		msgs = append(msgs, provider.Message{Role: "user", Text: text}, provider.Message{Role: "assistant", Text: last})
+	}
+	msgs = append(msgs, extra...)
+	return append(msgs, provider.Message{Role: "user", Text: input})
+}
+
+func texts(msgs []provider.Message) []string {
+	out := make([]string, len(msgs))
+	for i, m := range msgs {
+		out[i] = m.Text
+	}
+	return out
+}
+
 func (m *Moon) turn(ctx context.Context, cancel context.CancelFunc, input string) {
 	defer cancel()
 	ctx, unguard := m.Guard(ctx)
@@ -400,27 +462,43 @@ func (m *Moon) ask(ctx context.Context, input string) (string, *provider.Usage, 
 		return "", nil, ctx.Err()
 	}
 	system := SystemPrompt(m.spec)
-	m.mu.Lock()
-	over := m.contextTokens(system)+estimate(input) > int(m.spec.Context.CompactAt*float64(m.spec.Context.MaxTokens))
-	m.mu.Unlock()
-	if over {
-		m.compact(ctx, system)
-	}
-
 	treeNote := m.useWorktree(ctx)
 	prompt := m.runScripts(ctx, input)
 	if ctx.Err() != nil {
 		return "", nil, ctx.Err()
 	}
 	tc := m.turnContext(ctx)
+	limit := int(m.spec.Context.CompactAt * float64(m.spec.Context.MaxTokens))
+	// The full history compacts when it is over the limit, also when a
+	// shortened turn would fit: it is what a turn falls back to when the
+	// manifest fails, so it must never grow past the window.
 	m.mu.Lock()
-	req := provider.Request{Model: m.spec.Model, System: system + treeNote + tc.System, Messages: m.messages(prompt), Dir: m.role.Worktree}
+	over := m.contextTokens(system)+estimate(input) > limit
+	m.mu.Unlock()
+	if over {
+		m.compact(ctx, system)
+	}
+	m.mu.Lock()
+	var msgs []provider.Message
+	if tc.Replace { // deterministic-first US-6: the shortened history, if it fits
+		msgs = m.shortened(tc.Messages, prompt)
+		if msgs != nil && estimate(append([]string{system, tc.System}, texts(msgs)...)...) > limit {
+			msgs = nil
+		}
+	}
+	if tc.Replace && msgs == nil { // what was meant to replace isn't added
+		tc.System, tc.Messages = "", nil
+	}
+	if msgs == nil {
+		msgs = m.messages(prompt)
+		if len(tc.Messages) > 0 {
+			last := msgs[len(msgs)-1]
+			msgs = append(append(msgs[:len(msgs)-1], tc.Messages...), last)
+		}
+	}
+	req := provider.Request{Model: m.spec.Model, System: system + treeNote + tc.System, Messages: msgs, Dir: m.role.Worktree}
 	req.Access, req.Dir = m.access()
 	m.mu.Unlock()
-	if len(tc.Messages) > 0 {
-		last := req.Messages[len(req.Messages)-1]
-		req.Messages = append(append(req.Messages[:len(req.Messages)-1], tc.Messages...), last)
-	}
 	var mcpNote string
 	req.MCP, req.AllowedTools, mcpNote = m.toolSet(ctx)
 	req.System += mcpNote
@@ -471,7 +549,10 @@ func (m *Moon) finish(ctx context.Context, input, reply string, usage *provider.
 	case err != nil:
 		m.mu.Unlock()
 		final, next = Event{Kind: EventError, Err: err}, Error
-		if isBudget(err) {
+		// Only the moon's own budget stops it until it is raised; the
+		// project's or a goal's refuses each call on its own
+		// (deterministic-first US-4), and raising the moon wouldn't help.
+		if isBudget(err) && m.meter.Check() != nil {
 			next = BudgetExceeded
 		}
 	default:
@@ -489,9 +570,12 @@ func (m *Moon) finish(ctx context.Context, input, reply string, usage *provider.
 	m.mu.Lock()
 	m.cancel = nil
 	m.pending = 0
+	// Leave Running before reporting, so a Send that follows the end event
+	// starts the next turn; the state event still comes after it.
+	m.state = next
 	m.mu.Unlock()
 	m.emit(final)
-	m.setState(next)
+	m.emit(Event{Kind: EventState, State: next})
 }
 
 // turnContext asks Config.Context for this turn's extra context and charges
@@ -503,6 +587,9 @@ func (m *Moon) turnContext(ctx context.Context) TurnContext {
 	tc, err := m.extra(ctx, m.spec.Name)
 	if err != nil {
 		m.emit(Event{Kind: EventWarning, Text: err.Error()})
+		if tc.Replace { // a failed context never stands in for the history
+			tc = TurnContext{Usage: tc.Usage}
+		}
 	}
 	m.mu.Lock()
 	m.usage.In += tc.Usage.In
@@ -515,7 +602,7 @@ func (m *Moon) turnContext(ctx context.Context) TurnContext {
 
 // stream runs one provider call. With live set, deltas are emitted.
 func (m *Moon) stream(ctx context.Context, req provider.Request, live bool) (string, *provider.Usage, error) {
-	if err := m.meter.Check(); err != nil {
+	if err := m.meter.Preflight(budget.Estimate(req)); err != nil {
 		return "", nil, err
 	}
 	req.Budget = m.meter.Check
@@ -640,7 +727,7 @@ func (m *Moon) record(role store.Role, text string, u *provider.Usage) {
 
 func (m *Moon) saveState() {
 	m.mu.Lock()
-	st := store.State{SessionID: m.session, RollingSummary: m.summary, TokensIn: m.usage.In, TokensOut: m.usage.Out}
+	st := store.State{SessionID: m.session, RollingSummary: m.summary, TokensIn: m.usage.In, TokensOut: m.usage.Out, TotalLimit: m.totalRaise}
 	m.mu.Unlock()
 	if err := m.st.SaveState(m.spec.Name, st); err != nil {
 		m.emit(Event{Kind: EventWarning, Text: i18n.Sprintf("can't save the moon state: %v", err)})

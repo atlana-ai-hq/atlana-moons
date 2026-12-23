@@ -173,6 +173,20 @@ func TestApproveRefusals(t *testing.T) {
 	if err := os.Remove(hook); err != nil {
 		t.Fatal(err)
 	}
+	// A commit made after the report, outside the task's turns: approving
+	// it would merge what nobody saw and the secret check never read.
+	tip := r.Task().Tip
+	if tip == "" || tip != gitT(t, r.Tree().Path, "rev-parse", "HEAD") {
+		t.Fatalf("tip %q", tip)
+	}
+	write(t, r.Tree().Path, "later.txt", "unseen\n")
+	gitT(t, r.Tree().Path, "add", "later.txt")
+	gitT(t, r.Tree().Path, "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "later")
+	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); codeOf(err) != worktree.CodeBranchMoved || !strings.Contains(err.Error(), "/reject") {
+		t.Errorf("moved: %v", err)
+	}
+	untouched("moved")
+	gitT(t, r.Tree().Path, "reset", "-q", "--hard", tip)
 	// An untracked file elsewhere is fine.
 	write(t, f.root, "notes.txt", "mine\n")
 	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); err != nil {
@@ -258,7 +272,7 @@ func TestApprovalRebuiltAfterRestart(t *testing.T) {
 	r := f.reported(t, "add b.txt")
 	f.sup.Stop()
 	sup := NewSupervisor(Config{Store: f.sup.cfg.Store, Trees: f.sup.cfg.Trees, Alerts: f.state})
-	t.Cleanup(sup.Stop)
+	stopAtEnd(t, sup)
 	if failed := sup.Restore(context.Background(), func(Task, moonspec.Moon) Template { return f.tpl(template()) }); len(failed) != 0 {
 		t.Fatal(failed)
 	}

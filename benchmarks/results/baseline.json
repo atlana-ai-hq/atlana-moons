@@ -1,0 +1,214 @@
+{
+  "v": 1,
+  "date": "2026-12-19",
+  "commit": "29eda15",
+  "fixture_digest": "sha256:290768472ed1effc9ac5f295d97ec44f2f5b3f39190b49345bb4757b34813885",
+  "records": [
+    {
+      "setup": "moons-deterministic",
+      "scenario": "deterministic-only",
+      "status": "captured",
+      "environment": "macOS 26.5.2, Apple M1 Pro, go1.27.5",
+      "evidence": "go test -run TestOpBenchmarkScenario -v ./internal/cli",
+      "note": "one run on the US-1 stream branch, not the commit above; wall times are illustrative",
+      "counters": {
+        "provider_calls": {
+          "value": 0,
+          "source": "measured"
+        },
+        "approvals": {
+          "value": 1,
+          "source": "measured"
+        },
+        "wall_ms_empty_build_cache": {
+          "value": 5865,
+          "source": "measured"
+        },
+        "wall_ms_warm_build_cache": {
+          "value": 1332,
+          "source": "measured"
+        }
+      }
+    },
+    {
+      "setup": "claude-code-direct",
+      "scenario": "mixed",
+      "status": "captured",
+      "version": "2.1.353",
+      "model": "claude-sonnet-5-5",
+      "effort": "default",
+      "environment": "one run on 2026-12-19; macOS 26.5.2, Apple M1 Pro, go1.27.5, empty build cache",
+      "note": "ran at the same time as codex-direct",
+      "counters": {
+        "turns": {
+          "value": 10,
+          "source": "reported"
+        },
+        "input_tokens": {
+          "value": 111339,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 99306,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 6125,
+          "source": "reported"
+        },
+        "reported_cost_usd": {
+          "value": 0.1192806,
+          "source": "reported"
+        },
+        "approvals": {
+          "value": 0,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": 3,
+          "source": "reported"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": 47913,
+          "source": "measured"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        }
+      }
+    },
+    {
+      "setup": "codex-direct",
+      "scenario": "mixed",
+      "status": "captured",
+      "version": "0.177.4",
+      "model": "gpt-6-sol",
+      "effort": "default",
+      "environment": "one run on 2026-12-19; macOS 26.5.2, Apple M1 Pro, go1.27.5, empty build cache",
+      "note": "ran at the same time as claude-code-direct; the user's Codex hooks file was not disabled",
+      "counters": {
+        "input_tokens": {
+          "value": 153524,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 128959,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 2151,
+          "source": "reported"
+        },
+        "turns": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "reported_cost_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "approvals": {
+          "value": 0,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": 53448,
+          "source": "measured"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        }
+      }
+    },
+    {
+      "setup": "moons-v0.10.0",
+      "scenario": "mixed",
+      "status": "captured",
+      "version": "v0.10.0 with Claude Code 2.1.353",
+      "model": "claude-sonnet-5-5",
+      "effort": "default",
+      "environment": "one run on 2026-12-19; macOS 26.5.2, Apple M1 Pro, go1.27.5, empty build cache",
+      "note": "a bug in run.py left the first approval unanswered for about 11 minutes. The same run was then finished by answering with the same rules, so it has no usable wall time, and the pause may have changed how much input was cached. The bug is fixed and was checked with a fake claude, not with another live run. A script answered the approvals in place of a person.",
+      "counters": {
+        "turns": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "input_tokens": {
+          "value": 124611,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 108951,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 6498,
+          "source": "reported"
+        },
+        "reported_cost_usd": {
+          "value": 0.1384711,
+          "source": "reported"
+        },
+        "approvals": {
+          "value": 8,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": 3,
+          "source": "measured"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        }
+      }
+    }
+  ]
+}

@@ -74,9 +74,10 @@ type appGoals struct {
 	updates chan tui.GoalAsk
 	tasks   *appTasks // set once, before the first turn
 	orchs   map[string]*orchGoals
-	names   []string // orchs' names, sorted
-	def     string   // moons.yaml orchestrator.default, valid or ""
-	why     error    // why there is none, when names is empty
+	names   []string       // orchs' names, sorted
+	def     string         // moons.yaml orchestrator.default, valid or ""
+	why     error          // why there is none, when names is empty
+	bg      sync.WaitGroup // alerts being handed to a planner
 }
 
 // orchGoals is one orchestrator (US-42): its planner, the socket its tools
@@ -87,7 +88,8 @@ type orchGoals struct {
 	ln      *orchmcp.Listener
 	turns   chan string // the orchestrator's turns from moons, in order (US-43)
 	stop    chan struct{}
-	name    string // the orchestrator's moon file, valid
+	done    chan struct{} // closed when deliver has returned
+	name    string        // the orchestrator's moon file, valid
 
 	mu      sync.Mutex
 	running bool       // its moon runs in this session
@@ -143,7 +145,7 @@ func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Qu
 
 // open starts the goals runtime of the orchestrator named name.
 func (g *appGoals) open(name string, queue *approve.Queue, budget int) (*orchGoals, error) {
-	o := &orchGoals{g: g, name: name, turns: make(chan string, 64), stop: make(chan struct{})}
+	o := &orchGoals{g: g, name: name, turns: make(chan string, 64), stop: make(chan struct{}), done: make(chan struct{})}
 	o.planner = goal.NewPlanner()
 	o.planner.Store, o.planner.Queue, o.planner.Moon = g.a.goalsDir(), queue, name
 	o.planner.Templates, o.planner.Known = o.templates, o.known
@@ -218,11 +220,13 @@ func (g *appGoals) started(name string, m *moon.Moon, err error) {
 	}
 }
 
-// close ends waiting plans and removes the sockets.
+// close ends waiting plans, removes the sockets and waits until no turn
+// from moons can start: shutdown settles the moons after this.
 func (g *appGoals) close() {
 	g.each(func(o *orchGoals) {
 		_ = o.ln.Close()
 		close(o.stop)
+		<-o.done
 	})
 }
 
@@ -239,11 +243,17 @@ func (o *orchGoals) notify(text string) {
 // once it is free: a turn of its own, or one waiting for the user, comes
 // first.
 func (o *orchGoals) deliver() {
+	defer close(o.done)
 	for {
 		select {
 		case <-o.stop:
 			return
 		case text := <-o.turns:
+			select {
+			case <-o.stop: // both were ready: quitting wins
+				return
+			default:
+			}
 			for !o.send(text) {
 				select {
 				case <-o.stop:
@@ -471,7 +481,7 @@ func (g *appGoals) onAlert(taskID string, a watch.Alert) {
 	if g == nil || len(g.names) == 0 || taskID == "" {
 		return
 	}
-	go func() {
+	g.bg.Go(func() {
 		t, err := g.a.tasksDir().Load(taskID)
 		if err != nil || t.Parent.Kind != "goal" {
 			return
@@ -479,7 +489,14 @@ func (g *appGoals) onAlert(taskID string, a watch.Alert) {
 		if o := g.goalOrch(t.Parent.ID); o != nil {
 			o.planner.OnAlert(t.Parent.ID, goal.Alert{Task: taskID, Rule: string(a.Rule), Severity: string(a.Severity), Paused: a.Action == watch.Paused})
 		}
-	}()
+	})
+}
+
+// wait waits for the alerts being handed to a planner, when the app quits.
+func (g *appGoals) wait() {
+	if g != nil {
+		g.bg.Wait()
+	}
 }
 
 // addWatcher writes a read-only watcher on the orchestrator's provider,

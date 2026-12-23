@@ -47,6 +47,7 @@ func TestGroupTurnsChargeAndPauseAtAMembersBudget(t *testing.T) {
 		"b": DriverMember{Spec: moonspec.Moon{Name: "b"}, Driver: scripted{"x", "b talks"}, Budget: bb},
 	}
 	m := &Manager{Dir: t.TempDir(), Members: func(n string) (Member, bool) { x, ok := by[n]; return x, ok }}
+	t.Cleanup(m.Stop) // waitDone can return just before pause saves
 	info, err := m.Open(context.Background(), Spec{Topic: "t", Members: []string{"a", "b"}, Limits: Limits{MaxTurns: 6}})
 	if err != nil {
 		t.Fatal(err)

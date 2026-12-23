@@ -1,0 +1,15 @@
+apiVersion: moons/v1
+name: quality
+provider: claude
+role: watcher
+context:
+  max_tokens: 60000
+goals:
+  purpose: Declares the project's checks.
+  tasks:
+    - Run the checks
+scripts:
+  - name: check
+    run: scripts/check.sh
+    timeout_s: 300
+    read_only: true

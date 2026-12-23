@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
 
 func budgetMoon(t *testing.T, limit int) (*Moon, *fakeDriver) {
@@ -115,5 +116,56 @@ func TestBudgetEnd(t *testing.T) {
 	waitState(t, m, Idle)
 	if calls(d) != 1 {
 		t.Errorf("an ended input was sent: %d calls", calls(d))
+	}
+}
+
+// A task's total budget (deterministic-first US-4) counts every session:
+// once used, no call is made, even after a restart; a person's raise lifts
+// it and is kept.
+func TestTotalBudget(t *testing.T) {
+	d := &fakeDriver{reply: func(int, provider.Request) ([]provider.Event, bool) {
+		return []provider.Event{{Kind: provider.EventTextDelta, Text: "done"}, {Kind: provider.EventUsage, Usage: &provider.Usage{In: 700, Out: 400}}, {Kind: provider.EventDone}}, false
+	}}
+	st := store.New(t.TempDir())
+	open := func(total int) *Moon {
+		m, err := New(Config{Spec: spec(60000), Driver: d, Store: st, TotalBudget: total})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	m := open(1000)
+	m.Send(context.Background(), "one")
+	until(t, m, EventTurnDone)
+	waitState(t, m, Idle)
+	blocked(t, m, d, "two")
+	if s := m.Budget(); !s.OverTotal() || s.Exceeded() {
+		t.Fatalf("%+v", s)
+	}
+
+	m = open(1000) // a restart: the tokens are in state.json
+	blocked(t, m, d, "three")
+	if err := m.RaiseBudget(context.Background(), 1000); !errors.Is(err, ErrBudgetNotRaised) {
+		t.Fatalf("%v", err)
+	}
+	if err := m.RaiseBudget(context.Background(), 5000); err != nil {
+		t.Fatal(err)
+	}
+	until(t, m, EventTurnDone) // "three" was sent
+	waitState(t, m, Idle)
+	if calls(d) != 2 {
+		t.Fatalf("%d calls", calls(d))
+	}
+	if m = open(1000); m.Budget().Total != 5000 {
+		t.Errorf("the raise wasn't kept: %+v", m.Budget())
+	}
+
+	// An input that alone would pass what is left isn't sent.
+	big := &fakeDriver{reply: d.reply}
+	m2, _ := New(Config{Spec: spec(60000), Driver: big, Store: store.New(t.TempDir()), TotalBudget: 1000})
+	m2.Send(context.Background(), string(make([]byte, 8000)))
+	until(t, m2, EventError)
+	if calls(big) != 0 {
+		t.Error("an input past the task's budget was sent")
 	}
 }

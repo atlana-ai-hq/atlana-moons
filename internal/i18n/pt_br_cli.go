@@ -76,6 +76,17 @@ Commands:
   tasks resolve <id> [@moon]  resolve a task's merge conflict in a new task, through "moons serve"
   pause <moon>                stop a moon now; it starts no turn until you resume it
   resume <moon>               let a paused moon go on
+  op list [--json]            list the operations moons runs without a model
+  op run <id> [--input json] [--allow cap,…] [--log file] [--reuse] [--json]
+                              run one; exits 2 when it was refused and never ran
+  op enable|disable <pack>    let this project use a pack, such as go (go.test, go.build, go.vet)
+  workflow [list] | validate | show <run>
+                              the workflows in .moons/workflows and their runs
+  workflow run <name> | status [run] | cancel|resume <run> | approve|reject <run> <step>
+                              run one or answer its gate, through "moons serve"
+  budget [status]             what the project's model calls used, against moons.yaml budget:
+  budget raise <tokens> [calls] | reset | resume
+                              change it after a typed yes, through "moons serve"
   help                        show this help
 
 Flags:
@@ -131,6 +142,17 @@ Comandos:
   tasks resolve <id> [@moon]  resolve o conflito de merge de uma tarefa numa tarefa nova, pelo "moons serve"
   pause <moon>                para um moon agora; ele não começa turnos até você retomar
   resume <moon>               deixa um moon pausado continuar
+  op list [--json]            lista as operações que o moons roda sem um modelo
+  op run <id> [--input json] [--allow cap,…] [--log arquivo] [--reuse] [--json]
+                              roda uma; sai com 2 quando foi recusada e não rodou
+  op enable|disable <pacote>  deixa este projeto usar um pacote, como o go (go.test, go.build, go.vet)
+  workflow [list] | validate | show <execução>
+                              os workflows em .moons/workflows e suas execuções
+  workflow run <nome> | status [execução] | cancel|resume <execução> | approve|reject <execução> <passo>
+                              roda um ou responde ao gate dele, pelo "moons serve"
+  budget [status]             o que as chamadas de modelo do projeto usaram, contra o budget: do moons.yaml
+  budget raise <tokens> [chamadas] | reset | resume
+                              muda isso depois de um sim digitado, pelo "moons serve"
   help                        mostra esta ajuda
 
 Flags:

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workflow.schema.json",
+  "title": "a moons workflow (moons/v1)",
+  "description": "A small, bounded set of steps that run in order of their needs: operations without a model, delegated tasks, and gates only a person answers (deterministic-first US-4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "name", "steps"],
+  "properties": {
+    "apiVersion": {"const": "moons/v1"},
+    "kind": {"const": "workflow"},
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"},
+    "description": {"type": "string", "maxLength": 500},
+    "max_parallel": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Steps that run at once; tasks also count toward tasks.max_running. Default 1."},
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$"},
+          "needs": {"type": "array", "maxItems": 20, "uniqueItems": true, "items": {"type": "string"}},
+          "op": {"type": "string", "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$", "description": "A registered operation (moons op list). It runs without a model."},
+          "input": {"type": "object", "description": "The operation's input, as for moons op run --input."},
+          "allow": {"type": "array", "uniqueItems": true, "items": {"enum": ["read", "test", "build", "write", "network"]}},
+          "task": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$", "description": "A moon to delegate a task to; the step is done when the task is merged."},
+          "prompt": {"type": "string", "minLength": 1, "maxLength": 8000},
+          "budget": {"type": "integer", "minimum": 1000, "description": "Tokens the step's task may use."},
+          "gate": {"type": "string", "minLength": 1, "maxLength": 500, "description": "A question only a person answers, never --auto-approve."},
+          "require": {"type": "array", "uniqueItems": true, "maxItems": 20, "items": {"type": "string"}, "description": "For a gate: op steps whose results must still be about the files as they are, checked just before it is asked."},
+          "retries": {"type": "integer", "minimum": 0, "maximum": 3, "description": "Tries again after a rate limit, an unavailable provider or the timeout of an operation that only reads."}
+        }
+      }
+    }
+  }
+}

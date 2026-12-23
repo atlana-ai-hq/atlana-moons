@@ -42,10 +42,26 @@ func (m *Moon) blockOnBudget(text string, err error) {
 // input that was blocked, if any.
 func (m *Moon) RaiseBudget(ctx context.Context, n int) error {
 	s := m.meter.Snapshot()
-	if n > 0 && n <= s.Session.Tokens() {
+	switch {
+	case s.OverTotal() && !s.Exceeded():
+		// A task's own budget stopped it (deterministic-first US-4): the
+		// raise is to that, and kept for after a restart.
+		if n > 0 && n <= s.Moon.Tokens() {
+			return ErrBudgetNotRaised
+		}
+		m.meter.SetTotal(n)
+		m.mu.Lock()
+		m.totalRaise = n
+		if n == 0 {
+			m.totalRaise = -1 // none, also after a restart
+		}
+		m.mu.Unlock()
+		m.saveState()
+	case n > 0 && n <= s.Session.Tokens():
 		return ErrBudgetNotRaised
+	default:
+		m.meter.SetLimit(n)
 	}
-	m.meter.SetLimit(n)
 	m.mu.Lock()
 	if m.state != BudgetExceeded {
 		m.mu.Unlock()

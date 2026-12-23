@@ -262,6 +262,8 @@ Follow your tasks:
 Approve or reject a finished task:
 
 - When a task reports, it waits for you. `/approve` merges its branch into the branch checked out in your project (`git merge --no-ff`), then removes its worktree and branch. A task that changed nothing just closes.
+- `/approve` merges the commit the task reported and nothing newer. If the branch got a commit after the report, from outside the task's turns, the merge is refused with `branch_moved` and waits; `/reject` sends the task back so it reports what it has. Merges into your project run one at a time.
+- If moons stops between merging a task and recording it, the next start finds the merge in Git: the task waits, paused with a note naming the merge commit, and `/approve` records it without merging again. `--auto-approve` leaves that to you. A worktree that is gone without a merge still fails the task.
 - `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn.
 - In a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
 - The merge is refused, and nothing is touched, when tracked files have uncommitted changes, when an untracked file is where the task adds one, or when HEAD is detached. Your git hooks and signing apply to the merge commit.
@@ -310,7 +312,7 @@ remote:
   wait: 2h            # how long merge waits for the checks (10m–24h)
 ```
 
-- After `/approve` merges a task into your branch, moons pushes that merge as `moons/pr-<id>` and opens a PR with `gh` into `base`. The PR's link goes to the chat you delegated from. It never pushes the base branch, never forces, and never pushes anything else. Work on a branch other than `base`: approving on `base` itself opens no PR.
+- After `/approve` merges a task into your branch, moons pushes that merge as `moons/pr-<id>` and opens a PR with `gh` into `base`. The PR's link goes to the chat you delegated from. It never pushes the base branch, never forces, and never pushes anything else. Work on a branch other than `base`: approving on `base` itself opens no PR. If moons stopped after pushing `moons/pr-<id>`, the next approval of the same work finds that PR, or opens it if there is none; a `moons/pr-<id>` at another commit is refused. Waiting for green checks (`merge: on_green`) doesn't carry over a restart: merge that PR yourself.
 - A goal opens one PR, when all its steps are merged; its steps open none.
 - With `merge: on_green`, moons checks the PR every 30 seconds and merges it (`--match-head-commit`, so a later push isn't merged) once every check passed, no review requested from a person is pending, and none asked for changes. A red check, a change request or a moved branch stops it, and after `wait`, or when you quit, it stops too. The PR then stays open for you.
 - `/remote` shows what is set; `/remote off` stops all pushes, PRs and merges for this run at once; `/remote on` lets them go on.
@@ -361,7 +363,7 @@ Once the plan is approved, the orchestrator delegates it one step at a time:
 - Each step asks you first, in its chat: the step, the moon and the prompt, marked "changed from the plan" when it differs. `/approve` starts the task in its own worktree; `/approve-rest` also approves the goal's later steps (each is still logged); `/reject <text>` sends it back with what to change.
 - The task's reports come to the orchestrator's chat, and you approve or reject its merge as usual. Once it is merged (or it failed, or you cancelled it), the orchestrator gets the report, marked as untrusted, and writes the next step from it. It may change a step or add one: you see each change before it starts.
 - A step rejected or failed twice stops the goal: the orchestrator asks you what to do, and `/resume <goal id>` lets it go on.
-- A goal can have a token budget: `/goal --budget 200k <text>`, or `tasks.goal_budget` in `moons.yaml` for every goal. When its tasks have used it, the goal stops: a task that runs finishes its turn and reports, and no new step starts. `/resume <goal id> --budget 400k` gives it more. `moons tasks show <task>` prints the goal's tokens and budget.
+- A goal can have a token budget: `/goal --budget 200k <text>`, or `tasks.goal_budget` in `moons.yaml` for every goal. When its tasks have used it, the goal stops: a task that runs finishes its turn and reports, and no new step starts. The budget is a soft limit: every task running at that moment finishes its turn, so a goal can end above its budget, by up to one turn per running task (`tasks.max_running` caps how many run at once). Moons can't reserve tokens ahead: providers report usage after a turn. Every token still counts in the goal's total. `/resume <goal id> --budget 400k` gives it more. `moons tasks show <task>` prints the goal's tokens and budget.
 - When every step is merged, the goal is done and the orchestrator tells you.
 
 When no moon fits a step, the orchestrator may propose a new one, a worker or a watcher: its name, provider, purpose, tasks and access show in its chat. `/approve` opens the `/new` wizard on its review, prefilled, so Enter writes `.moons/moons/<name>/moon.yaml`; `/edit` opens it at the first step; `/reject <text>`, or leaving the wizard, turns it down. A name in use opens the wizard on the name. Only you create an orchestrator. From `moons attach`, `/approve` writes the moon as proposed on the server.
@@ -405,6 +407,56 @@ The group tab opens. The moons take turns, each seeing the topic and the last tu
 - At a limit the group stops: `/extend [turns]` continues it, `/close` ends it.
 - A moon ends its reply with `RESOLVED: <decision>` when it thinks the topic is settled. The group closes when every member agrees, or as soon as a moon with `lead: true` says so.
 - `/close` ends it yourself at any time.
+
+### Run steps in order with a workflow
+
+A workflow runs known operations, tasks and your approvals in order, without a model deciding the order. Write `.moons/workflows/ship.yaml`:
+
+```yaml
+apiVersion: moons/v1
+kind: workflow
+name: ship
+steps:
+  - {id: look, op: git.summary}
+  - {id: fix, task: moon-dev, prompt: "Fix what the last review found", needs: [look]}
+  - {id: check, op: git.diff, needs: [fix]}
+  - {id: ok, gate: "Ship it?", needs: [check], require: [check]}
+```
+
+Then type `/workflow run ship`. Each step starts when the steps it `needs` are done. A task step is done when you `/approve` its merge. The gate asks you once the diff is checked again against the files as they are. Answer it with `/workflow approve <run> ok`, or `/workflow reject <run> ok <why>`. `--auto-approve` never answers a gate.
+
+- `/workflow status [run]` shows each step, and `/workflow cancel <run>` stops it; task branches stay.
+- After a restart the run comes back. An operation that may have changed something waits for `/workflow resume <run>`; it doesn't run again on its own.
+- `moons workflow validate` checks the files.
+
+### Cap what the project spends
+
+`moons.yaml` can cap every model call the project makes:
+
+```yaml
+budget:
+  max_tokens: 2000000   # the project's calls together
+  max_calls: 500
+tasks:
+  task_budget: 200000   # one task
+```
+
+Before each call moons checks these caps, and for a task its goal's budget too. Once one is reached, the next call isn't made. A call already running finishes and counts, so a cap can be passed by one call: these are not hard limits. After 2 rate-limited calls in a row, no call is made until you type `/budget project resume`. `/budget project` shows what was used (estimates marked) and `/budget project raise <tokens> [calls]` gives more. See [ADR 0006](adr/0006-workflows-and-budgets.md).
+
+### Run operations yourself
+
+To run moons' operations without a model, start the Go pack or roll back, see [Deterministic first](deterministic-first.md). [docs/operations.md](operations.md) lists the operations.
+
+### Shorten a task's follow-up turns
+
+A task's moon resends its whole conversation on each turn. With this in `moons.yaml`, a follow-up turn (after `/reject`, a conflict or your message) sends every message the moon was sent and its last reply, and the task's manifest in place of its other replies:
+
+```yaml
+tasks:
+  context: manifest   # default: history
+```
+
+The manifest is moons' records of the task: its state, its limits and the saved runs about its files. If it can't be built, the turn sends the whole history and the task's chat says so. The first follow-up is bigger than with `history`; later ones grow more slowly. It isn't yet measured to save tokens. See [ADR 0007](adr/0007-manifest-fed-task-turns.md).
 
 ## 5. Read the decision
 

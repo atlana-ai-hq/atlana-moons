@@ -129,8 +129,21 @@ func setup(t *testing.T, turn func(req provider.Request) string) *fixture {
 	sup := NewSupervisor(Config{
 		Store: Store{Dir: state}, Trees: trees, Alerts: state,
 	})
-	t.Cleanup(sup.Stop)
+	stopAtEnd(t, sup)
 	return &fixture{root: root, state: state, sup: sup, drv: drv}
+}
+
+// stopAtEnd closes sup when the test ends, before its folders are removed:
+// a moon writes after its task reports, and --auto-approve merges in the
+// background, so a test that ends on such an update would otherwise race
+// the removal.
+func stopAtEnd(t *testing.T, sup *Supervisor) {
+	t.Helper()
+	t.Cleanup(func() {
+		if !sup.Close(time.Now().Add(10 * time.Second)) {
+			t.Error("tasks still writing at the end of the test")
+		}
+	})
 }
 
 func template() moonspec.Moon {

@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,6 +52,8 @@ type Result struct {
 	StderrTail string // sanitized last StderrTailBytes of stderr
 	Truncated  bool
 	TimedOut   bool
+	Canceled   bool // the caller gave up before it finished
+	NotStarted bool // the program couldn't be started; StderrTail says why
 	Duration   time.Duration
 }
 
@@ -127,49 +130,93 @@ func (r Runner) Run(ctx context.Context, s Script) Result {
 	}
 	prog, args, err := r.Command(s.Run)
 	if err != nil {
-		return Result{ExitCode: -1, StderrTail: err.Error(), Duration: time.Since(start)}
+		return Result{ExitCode: -1, NotStarted: true, StderrTail: err.Error(), Duration: time.Since(start)}
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, prog, args...)
-	cmd.Dir = r.Root
-	cmd.Env = r.Environ()
-	setProcessGroup(cmd)
-	cmd.WaitDelay = time.Second // don't wait forever on children holding the pipes
-	out := &capture{head: limit, tail: limit}
-	errOut := &capture{tail: StderrTailBytes}
-	cmd.Stdout, cmd.Stderr = out, errOut
-	err = cmd.Run()
+	out := &Capture{head: limit, tail: limit}
+	errOut := &Capture{tail: StderrTailBytes}
+	end := Proc{Prog: prog, Args: args, Dir: r.Root, Env: r.Environ(), Stdout: out, Stderr: errOut}.Run(ctx)
 
-	res := Result{Duration: time.Since(start), TimedOut: errors.Is(ctx.Err(), context.DeadlineExceeded)}
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-	case errors.As(err, &exit):
-		res.ExitCode = exit.ExitCode()
-	default:
-		res.ExitCode = -1
-	}
-	if res.TimedOut && res.ExitCode == 0 {
-		res.ExitCode = -1
-	}
+	res := Result{ExitCode: end.Code, TimedOut: end.TimedOut, Canceled: end.Canceled, NotStarted: end.NotStarted, Duration: time.Since(start)}
 	res.Stdout, res.Truncated = out.trimmed(limit)
-	res.StderrTail = Sanitize(errOut.tailBytes())
-	if err != nil && exit == nil && !res.TimedOut {
-		res.StderrTail = strings.TrimSpace(res.StderrTail + "\n" + err.Error())
+	res.StderrTail = Sanitize(errOut.kept())
+	if end.Err != nil && !res.TimedOut {
+		res.StderrTail = strings.TrimSpace(res.StderrTail + "\n" + end.Err.Error())
 	}
 	return res
 }
 
-// capture keeps the first head bytes and the last tail bytes written to it,
+// Proc is one program to run with nothing but the environment it is given, no
+// input and no shell. It is stopped with its children when the context ends.
+type Proc struct {
+	Prog           string
+	Args           []string
+	Dir            string
+	Env            []string
+	Stdout, Stderr io.Writer
+}
+
+// End is how a Proc ended.
+type End struct {
+	Code       int // -1 when it has no exit code, or was stopped
+	TimedOut   bool
+	Canceled   bool
+	NotStarted bool
+	Err        error // a failure other than an exit code
+}
+
+// Run runs p until it ends or ctx does.
+func (p Proc) Run(ctx context.Context) End {
+	cmd := exec.CommandContext(ctx, p.Prog, p.Args...)
+	cmd.Dir, cmd.Env = p.Dir, p.Env
+	if cmd.Env == nil {
+		cmd.Env = []string{} // nil would pass the app's own environment on
+	}
+	setProcessGroup(cmd)
+	cmd.WaitDelay = time.Second // don't wait forever on children holding the pipes
+	cmd.Stdout, cmd.Stderr = p.Stdout, p.Stderr
+	err := cmd.Run()
+
+	end := End{TimedOut: errors.Is(ctx.Err(), context.DeadlineExceeded)}
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+	case errors.As(err, &exit):
+		end.Code = exit.ExitCode()
+	default:
+		end.Code, end.Err = -1, err
+	}
+	end.Canceled = err != nil && errors.Is(ctx.Err(), context.Canceled)
+	end.NotStarted = cmd.Process == nil && !end.TimedOut && !end.Canceled
+	if end.TimedOut && end.Code == 0 {
+		end.Code = -1
+	}
+	return end
+}
+
+// Capture keeps the first head bytes and the last tail bytes written to it,
 // and counts the rest, so memory stays bounded whatever the script prints.
-type capture struct {
+type Capture struct {
 	head, tail int
 	h, t       []byte
 	total      int
 }
 
-func (c *capture) Write(p []byte) (int, error) {
+// NewCapture keeps the first head and the last tail bytes.
+func NewCapture(head, tail int) *Capture { return &Capture{head: head, tail: tail} }
+
+// Cut reports whether something written wasn't kept.
+func (c *Capture) Cut() bool { return c.total > len(c.h)+len(c.t) }
+
+// Bytes is what was kept, as written. With Cut, a piece is missing between
+// head and tail.
+func (c *Capture) Bytes() []byte { return c.kept() }
+
+// Text is the sanitized output, cut to about limit bytes around a marker.
+func (c *Capture) Text(limit int) (text string, cut bool) { return c.trimmed(limit) }
+
+func (c *Capture) Write(p []byte) (int, error) {
 	c.total += len(p)
 	q := p
 	if room := c.head - len(c.h); room > 0 {
@@ -186,14 +233,14 @@ func (c *capture) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (c *capture) tailBytes() []byte { return append(append([]byte(nil), c.h...), c.t...) }
+func (c *Capture) kept() []byte { return append(append([]byte(nil), c.h...), c.t...) }
 
 // trimmed returns the sanitized output, cut to head + marker + tail when it
 // is longer than limit bytes.
-func (c *capture) trimmed(limit int) (string, bool) {
+func (c *Capture) trimmed(limit int) (string, bool) {
 	if c.total <= len(c.h)+len(c.t) {
 		// Everything was kept: sanitize first, then measure.
-		s := Sanitize(c.tailBytes())
+		s := Sanitize(c.kept())
 		if len(s) <= limit {
 			return s, false
 		}

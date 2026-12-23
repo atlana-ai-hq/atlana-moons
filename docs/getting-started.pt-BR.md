@@ -405,6 +405,56 @@ A aba do grupo abre. Os moons se revezam, cada um vendo o tema e os últimos tur
 - Um moon termina a resposta com `RESOLVED: <decisão>` quando acha que o tema está resolvido. O grupo fecha quando todos os membros concordam, ou assim que um moon com `lead: true` diz isso.
 - `/close` encerra quando você quiser.
 
+### Rode passos em ordem com um workflow
+
+Um workflow roda operações conhecidas, tarefas e as suas aprovações em ordem, sem um modelo decidir a ordem. Escreva `.moons/workflows/ship.yaml`:
+
+```yaml
+apiVersion: moons/v1
+kind: workflow
+name: ship
+steps:
+  - {id: look, op: git.summary}
+  - {id: fix, task: moon-dev, prompt: "Corrija o que a última revisão achou", needs: [look]}
+  - {id: check, op: git.diff, needs: [fix]}
+  - {id: ok, gate: "Posso entregar?", needs: [check], require: [check]}
+```
+
+Depois digite `/workflow run ship`. Cada passo começa quando os passos de que ele precisa (`needs`) terminam. Um passo de tarefa termina quando você aprova a mesclagem com `/approve`. O gate pergunta a você depois que o diff é conferido de novo com os arquivos como estão. Responda com `/workflow approve <execução> ok`, ou `/workflow reject <execução> ok <motivo>`. O `--auto-approve` nunca responde a um gate.
+
+- `/workflow status [execução]` mostra cada passo, e `/workflow cancel <execução>` para tudo; os branches das tarefas ficam.
+- Depois de reiniciar, a execução volta. Uma operação que pode ter mudado algo espera `/workflow resume <execução>`; ela não roda de novo sozinha.
+- `moons workflow validate` confere os arquivos.
+
+### Limite o que o projeto gasta
+
+O `moons.yaml` pode limitar todas as chamadas de modelo do projeto:
+
+```yaml
+budget:
+  max_tokens: 2000000   # as chamadas do projeto juntas
+  max_calls: 500
+tasks:
+  task_budget: 200000   # uma tarefa
+```
+
+Antes de cada chamada o moons confere esses limites e, para uma tarefa, também o budget da meta dela. Quando um é atingido, a próxima chamada não é feita. Uma chamada que já está rodando termina e conta, então um limite pode ser passado por uma chamada: não são limites rígidos. Depois de 2 chamadas seguidas limitadas por taxa, nenhuma chamada é feita até você digitar `/budget project resume`. `/budget project` mostra o que foi usado (estimativas marcadas) e `/budget project raise <tokens> [chamadas]` dá mais. Veja o [ADR 0006](adr/0006-workflows-and-budgets.md).
+
+### Rode as operações você mesmo
+
+Para rodar as operações do moons sem modelo, ligar o pacote Go ou voltar atrás, veja [Deterministic first](deterministic-first.md) (em inglês). O [docs/operations.md](operations.md) lista as operações.
+
+### Encurte os turnos seguintes de uma tarefa
+
+A moon de uma tarefa reenvia toda a conversa a cada turno. Com isto no `moons.yaml`, um turno seguinte (depois de `/reject`, de um conflito ou de uma mensagem sua) envia todas as mensagens que a moon recebeu e a última resposta dela, e o manifesto da tarefa no lugar das outras respostas:
+
+```yaml
+tasks:
+  context: manifest   # padrão: history
+```
+
+O manifesto são os registros do moons sobre a tarefa: o estado dela, os limites dela e as execuções salvas sobre os arquivos dela. Se ele não puder ser montado, o turno envia todo o histórico e o chat da tarefa avisa. O primeiro turno seguinte fica maior do que com `history`; os seguintes crescem mais devagar. Ainda não foi medido se economiza tokens. Veja o [ADR 0007](adr/0007-manifest-fed-task-turns.md).
+
 ## 5. Leia a decisão
 
 Quando o grupo fecha, o provedor do primeiro membro escreve um resumo da decisão: a decisão, os próximos passos, os pontos em aberto e os tokens usados. Ele aparece no fim da aba do grupo e é postado em `#frontend` como mensagem `group_decision`. Todo moon de `#frontend` recebe o resumo do canal no contexto no próximo turno.

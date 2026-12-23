@@ -61,6 +61,9 @@ type Supervisor struct {
 	// startMu makes counting and starting one step when a cap is set (US-49).
 	startMu sync.Mutex
 	fixMu   sync.Mutex // one fix decision at a time (US-36)
+	// bg counts the background merges and fix starts, so a test can wait
+	// for them before removing the project.
+	bg sync.WaitGroup
 }
 
 // Update is a change to a task, for the TUI and attached clients.
@@ -287,7 +290,17 @@ func (s *Supervisor) Restore(ctx context.Context, tpl func(Task, moonspec.Moon) 
 			continue
 		}
 		tree, ok, err := s.cfg.Trees.TaskTree(ctx, t.ID)
+		reported := t.Status == Reported || t.Status == Paused && t.ResumeTo == Reported
+		merged := ""
+		if reported && err == nil {
+			merged = s.cfg.Trees.MergedAt(ctx, t.ID, t.Tip)
+		}
 		switch {
+		case merged != "" && t.Status == Paused: // a person's or the watcher's pause stays
+		case merged != "": // moons stopped between the merge and its record
+			_ = t.To(Paused, now)
+			_ = s.cfg.Store.Moon(t.ID).Pause(t.Moon, store.Pause{By: "restart", TS: now.UTC(),
+				Reason: i18n.Sprintf("moons restarted after merging this task as %s, before recording it; /approve records that merge, nothing is merged again", shortSHA(merged))})
 		case (!ok || err != nil) && !t.Ended():
 			// Without its worktree the task has nowhere to work.
 			t.Status, t.ResumeTo, t.UpdatedAt = Failed, "", now.UTC()
@@ -431,7 +444,11 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 			return worktree.Merged{}, err
 		}
 	}
-	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t))
+	tip := r.t.Tip
+	if r.t.Host != "" { // checkFetchedLocked set the branch to what was pushed
+		tip = ""
+	}
+	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t), tip)
 	var conflict *worktree.ConflictError
 	if errors.As(err, &conflict) {
 		r.t.Conflicts++
@@ -494,7 +511,7 @@ func (s *Supervisor) autoMerge(id string) {
 	if !s.auto.Load() {
 		return
 	}
-	go func() {
+	s.bg.Go(func() {
 		ap, ok := s.cfg.Approvals.ForTask(approve.KindMerge, id)
 		r, running := s.Get(id)
 		if !ok || !running {
@@ -502,7 +519,15 @@ func (s *Supervisor) autoMerge(id string) {
 		}
 		r.mu.Lock()
 		stuck, resolver, fix := r.t.Conflicts >= maxAutoConflicts, r.t.Resolves != "", r.t.Parent.Kind == KindFix
+		tip := r.t.Tip
 		r.mu.Unlock()
+		found, cancel := context.WithTimeout(context.Background(), gitTimeout)
+		merged := s.cfg.Trees.MergedAt(found, id, tip)
+		cancel()
+		if merged != "" { // ecosystem US-2: a merge moons didn't record waits for a person
+			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s was merged as %s before moons stopped; auto-approve leaves recording it to you: /approve", id, shortSHA(merged))})
+			return
+		}
 		if fix { // US-36: a fix the watcher asked for is merged only by the user
 			s.tell(Update{Task: r.Task(), Run: r, Pending: true, Note: i18n.Sprintf("task %s is a fix for a watcher alert; auto-approve leaves its merge to you: /approve or /reject", id)})
 			return
@@ -537,7 +562,7 @@ func (s *Supervisor) autoMerge(id string) {
 			text += "\n" + m.Note
 		}
 		s.tell(Update{Task: r.Task(), Run: r, Pending: r.TaskPending(), Note: text})
-	}()
+	})
 }
 
 func short(sha string) string {
@@ -612,6 +637,40 @@ func (s *Supervisor) waiting(id string) (*Run, approve.Approval, error) {
 
 // Stop stops every task's turn and goroutine, for when the app closes. Their
 // status stays as it is.
+// Close stops the supervisor for good, for when the app quits: it cancels
+// every task's turn and waits, until the deadline, for what is still being
+// written (a turn ending, a background merge or fix start), then stops.
+// False means the deadline passed first; it stops anyway.
+func (s *Supervisor) Close(deadline time.Time) bool {
+	ok := true
+	settle := func() {
+		for _, r := range s.Runs() {
+			r.mo.Cancel()
+			for busy(r.mo.State()) {
+				if time.Now().After(deadline) {
+					ok = false
+					return
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+	}
+	settle()
+	done := make(chan struct{})
+	go func() { s.bg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Until(deadline)):
+		ok = false
+	}
+	settle() // a background merge may have sent a task back to work
+	s.Stop()
+	return ok
+}
+
+// busy is a moon state in which it may still write.
+func busy(st moon.State) bool { return st == moon.Running || st == moon.WaitingApproval }
+
 func (s *Supervisor) Stop() {
 	for _, r := range s.Runs() {
 		r.mo.Cancel()
@@ -641,7 +700,7 @@ type Run struct {
 // heard passes an alert about the task on (US-45).
 func (r *Run) heard(a watch.Alert) {
 	if r.s.cfg.Fix != nil && a.Task != "" {
-		go r.s.fixAlert(a) // heard may run while r.mu is held
+		r.s.bg.Go(func() { r.s.fixAlert(a) }) // heard may run while r.mu is held
 	}
 	if r.s.cfg.OnAlert != nil {
 		r.s.cfg.OnAlert(a.Task, a) // a.Task, not r.t: heard may run while r.mu is held
@@ -851,6 +910,7 @@ func (r *Run) afterTurn(reply string) error {
 	}
 	if r.t.Status == Reported { // US-50: other open tasks on the same files
 		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+		r.t.Tip, _ = r.s.cfg.Trees.TaskTip(ctx, r.t.ID) // "": approve checks nothing
 		r.overlap = r.overlapLocked(ctx)
 		cancel()
 		if r.overlap != "" {
@@ -1036,3 +1096,10 @@ func firstLine(s string) string {
 
 // afterShort is a short poll's wait.
 func afterShort() <-chan time.Time { return time.After(20 * time.Millisecond) }
+
+func shortSHA(s string) string {
+	if len(s) > 12 {
+		return s[:12]
+	}
+	return s
+}
