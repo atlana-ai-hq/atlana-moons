@@ -4,6 +4,16 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
+Run known work without a model, and put a budget on every model call.
+
+### Check before you update
+
+- **Attached terminals need the same version.** The session protocol is now v12 (workflows and budgets): `moons attach` from an older moons is refused with a message saying which side to upgrade.
+- **One thing is on by default: the rate-limit stop.** After 2 rate-limited calls in a row, moons makes no call until you type `/budget project resume`. Change the count with `moons.yaml` `budget.rate_limit_trips`. Every call is also counted in `.moons/state/budget.json`. The caps, the Go pack, workflows and `tasks.context: manifest` stay off until you turn them on.
+- Your moon files and `moons.yaml` keep working, and `moon.yaml` didn't change. To go back to v0.10.0, remove the new `moons.yaml` keys first: see [docs/deterministic-first.md](docs/deterministic-first.md#going-back).
+
 ### Safety
 
 - Every model call now goes through the project's budget first, in chats, tasks, groups, channel summaries and backup models.

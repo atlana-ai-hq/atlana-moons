@@ -1,6 +1,6 @@
 # Deterministic first: using, adopting and rolling back
 
-Since v0.10.0, moons runs known work without a model: checks, Git and plan lookups, evidence and workflows. This page shows how to use that work from the command line, how to start the Go pack, what changes when you update, how to go back, and what has to be true before moons is trusted with real work again. Everything here is in the unreleased version on `develop`.
+Since v0.11.0, moons runs known work without a model: checks, Git and plan lookups, evidence and workflows. This page shows how to use that work from the command line, how to start the Go pack, what changes when you update, how to go back, and what has to be true before moons is trusted with real work again.
 
 ## Run checks without a model
 
@@ -51,7 +51,7 @@ How the pack works, and the contract for other languages, is in [ADR 0002](adr/0
 
 ## Turn on the rest, one setting at a time
 
-Everything that changes how moons runs with a model is off until `moons.yaml` turns it on. Turn on one setting at a time, so you can tell what each one changed.
+Apart from the rate-limit stop (see [Updating from v0.10.0](#updating-from-v0100)), everything that changes how moons runs with a model is off until `moons.yaml` turns it on. Turn on one setting at a time, so you can tell what each one changed.
 
 | Setting | What it does | Guide |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ No token saving is claimed for `tasks.context` until a measured comparison exist
 
 ## Updating from v0.10.0
 
-- **Nothing changes until you turn it on.** Your moon files and `moons.yaml` keep working as they are. `moon.yaml` didn't change.
+- **Almost nothing changes until you turn it on.** Your moon files and `moons.yaml` keep working as they are, and `moon.yaml` didn't change. One thing is on by default: after 2 rate-limited calls in a row, moons makes no call until you type `/budget project resume` (`budget.rate_limit_trips` changes the count). Every call is also counted in `.moons/state/budget.json`.
 - **Both ends of `moons attach` must match.** The session protocol is now v12; an older client or server is refused with a message saying which side to upgrade.
 - **New folders under `.moons/state/`.** `runs/`, `budget.json` and `workflows/` appear as they're used. They're never committed.
 
@@ -74,7 +74,7 @@ To turn one feature off, remove its setting from `moons.yaml`. Restart `moons` o
 To go back to v0.10.0:
 
 1. Stop every `moons` and `moons serve` of the project.
-2. Remove these keys from every `moons.yaml`, project and global: `budget`, `ops`, `tasks.context` and `tasks.task_budget`. v0.10.0 refuses a file with any of them. It was checked against a v0.10.0 build: it reports `additional properties … not allowed`.
+2. Remove these keys from every `moons.yaml`, project and global: `budget`, `tasks.context` and `tasks.task_budget`. v0.10.0 refuses a file with any of them. It was checked against a v0.10.0 build: it reports `additional properties … not allowed`.
 3. Leave `.moons/workflows/` and `.moons/state/` as they are: v0.10.0 doesn't read them, and validates the project with them in place. A newer moons picks them up again after an upgrade.
 4. Run `moons validate` with the older binary before starting it.
 
