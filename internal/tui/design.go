@@ -73,11 +73,8 @@ func toned(t tone, text string) string {
 
 // Sizes that change the layout.
 const (
-	wideWidth    = 120 // the inspector fits beside the main pane
-	drawerWidth  = 100 // the drawer fits under the main pane
-	drawerHeight = 28  // rows of body: 30 with the header and the footer
-	inspectorW   = 36
-	drawerH      = 10
+	wideWidth  = 120 // the inspector fits beside the main pane
+	inspectorW = 36
 )
 
 // inspectorSize is the inspector's width, and whether it fits beside the main
@@ -87,15 +84,6 @@ func inspectorSize(w int) (int, bool) {
 		return inspectorW, true
 	}
 	return w, false
-}
-
-// drawerSize is the drawer's height in a body of h rows, and whether it fits
-// under the main pane; it takes the whole body when it doesn't.
-func drawerSize(w, h int) (int, bool) {
-	if w >= drawerWidth && h >= drawerHeight {
-		return drawerH, true
-	}
-	return h, false
 }
 
 // sized cuts or pads s to one row of exactly w cells.

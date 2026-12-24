@@ -11,12 +11,12 @@
 │    ! t_bbbbbbbbbbbb !1   ││Tasks                                                                                         ││ ! Review task t_aaaaaaaaaaaa ·   │
 │  ▸ Moons [1]             ││› ! report ready · t_aaaaaaaaaaaa · go-engineer                                               ││ go-engineer                      │
 │  ▸ Watchers [1]          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                            ││                                  │
-│  ▸ Finished tasks [1]    ││                                                                                              ││ Enter opens its chat             │
+│  ▸ Finished tasks [1]    ││                                                                                              ││                                  │
 │  ▸ Providers [1]         ││? Goals, workflo╭─ [Keys] ───────────────────────────────────────────────────────────╮        ││                                  │
 │                          ││                │ Tab            move between the sidebar and the main pane          │        ││                                  │
 │                          ││                │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │        ││                                  │
 │                          ││                │ Enter          open the selected row                               │        ││                                  │
-│                          ││                │ Tab ← →        in a decision, move between its buttons             │        ││                                  │
+│                          ││                │ Tab ← →        in a decision or details, move between the buttons  │        ││                                  │
 │                          ││                │ Esc            close what is on top                                │        ││                                  │
 │                          ││                │ m              Mission                                             │        ││                                  │
 │                          ││                │ f              Fleet: every moon and its work                      │        ││                                  │
@@ -24,7 +24,7 @@
 │                          ││                │ c              Communications: the chats and every command         │        ││                                  │
 │                          ││                │ /              Communications, with a command started              │        ││                                  │
 │                          ││                │ b              show or hide the sidebar                            │        ││                                  │
-│                          ││                │ l              event log                                           │        ││                                  │
+│                          ││                │ l              Activity: turns and tool calls                      │        ││                                  │
 │                          ││                │ ?              this help                                           │        ││                                  │
 │                          ││                │ Ctrl+C         quit                                                │        ││                                  │
 │                          ││                │ Shift+Tab      from Communications, back to Mission or Fleet       │        ││                                  │
@@ -34,15 +34,15 @@
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││[ Open the chat ]                 │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────╯
-╭─ Event log ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ 10:00:00 t_bbbbbbbbbbbb · asks a question                                                                                                                    │
-│ 10:00:00 tech-lead · waits for an answer                                                                                                                     │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ↑/↓ scroll · Esc close                                                                                                                                         

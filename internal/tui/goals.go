@@ -285,7 +285,6 @@ func (m *Model) onPlan(a GoalAsk) {
 	}
 	m.askSeq++
 	m.plans = append(m.plans, waitingPlan{ask: a, seq: m.askSeq})
-	m.logEvent(logDecision, a.Moon)
 	switch a.Kind {
 	case AskDelegate:
 		m.note(a.Moon, roleNote, delegateText(a))

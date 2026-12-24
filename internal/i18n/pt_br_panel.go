@@ -33,7 +33,6 @@ func init() {
 		"Next file":     "Próximo arquivo",
 		"↓ more":        "↓ mais",
 		"Tab buttons · Enter press · ↑/↓ scroll · Esc close":                                        "Tab botões · Enter aperta · ↑/↓ rola · Esc fecha",
-		"in a decision, move between its buttons":                                                   "numa decisão, ir de um botão a outro",
 		"This doesn't wait any more: it was answered or withdrawn. Nothing was answered from here.": "Isto não espera mais: foi respondido ou retirado. Nada foi respondido daqui.",
 		"To answer in the chat instead:":                                                            "Para responder pela conversa:",
 		"<what to change>":                                                                          "<o que mudar>",

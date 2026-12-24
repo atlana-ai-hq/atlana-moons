@@ -53,6 +53,7 @@ func (s *Server) Start(ctx context.Context) {
 	s.tasks = map[string]tui.Moon{}
 	s.last = map[string]moon.Last{}
 	s.mu.Unlock()
+	s.Sess.activity() // kept from now on
 	if s.Sess.Overview != nil {
 		go s.pumpOverview(ctx)
 	}
@@ -133,6 +134,7 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 				return
 			}
 			s.follow(m.Name(), e)
+			s.Sess.activity().Follow(e)
 			permID := ""
 			if e.Perm != nil {
 				s.mu.Lock()
@@ -185,6 +187,7 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 				delete(s.tasks, u.ID)
 				delete(s.last, u.ID)
 				s.mu.Unlock()
+				s.Sess.activity().Drop(u.ID)
 			}
 			s.broadcast(TypeTask, msg)
 		case <-ctx.Done():
@@ -597,6 +600,12 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, i18n.New("this session can't review tasks")
 		}
 		return v.ReviewTask(ctx, r)
+	case ReqActivity:
+		r, err := decode[mission.ActivityRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		return s.Sess.activity().Activity(ctx, r)
 	case ReqRemote:
 		r, err := decode[RemoteReq](e)
 		if err != nil {

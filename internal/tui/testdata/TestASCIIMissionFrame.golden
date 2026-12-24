@@ -4,7 +4,7 @@
 |  Fl| Tab            move between the sidebar and the main pane          |    |
 |  Co| ^ v PgUp PgDn  move, or scroll what is open                        |    |
 |    | Enter          open the selected row                               |    |
-|  v | Tab < >        in a decision, move between its buttons             |    |
+|  v | Tab < >        in a decision or details, move between the buttons  |    |
 |    | Esc            close what is on top                                |    |
 |  v | m              Mission                                             |    |
 |    | f              Fleet: every moon and its work                      |    |
@@ -12,7 +12,7 @@
 |  > | c              Communications: the chats and every command         |r   |
 |  > | /              Communications, with a command started              |neer|
 |  > | b              show or hide the sidebar                            |    |
-|  > | l              event log                                           |    |
+|  > | l              Activity: turns and tool calls                      |    |
 |    | ?              this help                                           |    |
 |    | Ctrl+C         quit                                                |    |
 |    | Shift+Tab      from Communications, back to Mission or Fleet       |    |

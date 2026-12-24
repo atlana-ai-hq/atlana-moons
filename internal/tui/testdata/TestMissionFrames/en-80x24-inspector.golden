@@ -10,7 +10,6 @@
 │                                                                              │
 │ ! Review task t_aaaaaaaaaaaa · go-engineer                                   │
 │                                                                              │
-│ Enter opens its chat                                                         │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -20,5 +19,6 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│[ Open the chat ]                                                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
- Enter chat · ↑/↓ scroll · Esc close                                            
+ Tab buttons · Enter press · ↑/↓ scroll · Esc close                             

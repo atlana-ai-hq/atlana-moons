@@ -7,7 +7,10 @@ package session
 
 import (
 	"context"
+	"sync"
+	"time"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/activity"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
@@ -53,6 +56,9 @@ func Options(ctx context.Context, s Session) []tui.Option {
 	}); ok && o.OverviewState() != nil {
 		opts = append(opts, tui.WithOverview(o.OverviewState()))
 	}
+	if a, ok := s.(interface{ ActivityState() tui.Activity }); ok && a.ActivityState() != nil {
+		opts = append(opts, tui.WithActivity(a.ActivityState()))
+	}
 	if a, ok := s.(interface{ AutoApproving() bool }); ok && a.AutoApproving() {
 		opts = append(opts, tui.WithAutoApprove())
 	}
@@ -76,7 +82,20 @@ type Local struct {
 	Overview func() mission.Overview
 	// Stop runs on Close (cancel turns, close logs); may be nil.
 	Stop func()
+
+	once sync.Once
+	act  *activity.Store
 }
+
+// activity is what the moons do from the first time it is asked for: when the
+// app or the server starts to listen.
+func (l *Local) activity() *activity.Store {
+	l.once.Do(func() { l.act = activity.New(time.Now) })
+	return l.act
+}
+
+// ActivityState returns the store the app fills and reads.
+func (l *Local) ActivityState() tui.Activity { return l.activity() }
 
 // AutoApproving reports whether the run answers approvals at once.
 func (l *Local) AutoApproving() bool { return l.AutoApprove }

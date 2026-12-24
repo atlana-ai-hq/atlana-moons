@@ -104,14 +104,11 @@ func TestWindowAndReveal(t *testing.T) {
 
 func TestLayersFitTheAgreedSizes(t *testing.T) {
 	for _, tc := range []struct {
-		w, h              int // the terminal; the body has two rows less
-		inspector, drawer bool
-	}{{80, 24, false, false}, {120, 40, true, true}, {160, 48, true, true}, {100, 30, false, true}, {160, 24, true, false}} {
+		w, h      int
+		inspector bool
+	}{{80, 24, false}, {120, 40, true}, {160, 48, true}, {100, 30, false}, {160, 24, true}} {
 		if _, ok := inspectorSize(tc.w); ok != tc.inspector {
 			t.Errorf("%dx%d: inspector beside = %v", tc.w, tc.h, ok)
-		}
-		if _, ok := drawerSize(tc.w, tc.h-2); ok != tc.drawer {
-			t.Errorf("%dx%d: drawer under = %v", tc.w, tc.h, ok)
 		}
 	}
 }

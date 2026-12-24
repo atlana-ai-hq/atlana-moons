@@ -397,7 +397,9 @@ func (m *Model) onDelegated(msg delegatedMsg) tea.Cmd {
 // to the chat that delegated the task, a discarded one leaves.
 func (m *Model) onTaskUpdate(u TaskUpdate) tea.Cmd {
 	cmds := []tea.Cmd{m.listenTasks()}
-	m.logEvent(logTask, u.ID)
+	if f, ok := m.activity.(activityFollower); ok && u.Removed {
+		f.Drop(u.ID)
+	}
 	switch {
 	case u.Removed:
 		m.removeTask(u.ID)
