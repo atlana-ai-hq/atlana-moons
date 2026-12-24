@@ -271,6 +271,17 @@ type BudgetReq struct {
 type WorkflowReq struct {
 	Chat string   `json:"chat,omitempty"`
 	Args []string `json:"args,omitempty"`
+	// Gate, when set, answers that gate only; Args is empty then (v13).
+	Gate *GateAnswer `json:"gate,omitempty"`
+}
+
+// GateAnswer answers the gate that asked as Approval.
+type GateAnswer struct {
+	Approval string `json:"approval"`
+	Run      string `json:"run"`
+	Step     string `json:"step"`
+	Yes      bool   `json:"yes"`
+	Note     string `json:"note,omitempty"`
 }
 
 type RemoteReq struct {

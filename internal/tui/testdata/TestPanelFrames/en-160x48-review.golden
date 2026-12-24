@@ -19,7 +19,7 @@
 │ │ M web/routes.go · +2 -3                                                                                                                                    │
 │ │ A logo.png · binary                                                                                                                                        │
 │                                                                                                                                                              │
-│ To answer, open the chat:                                                                                                                                    │
+│ To answer in the chat instead:                                                                                                                               │
 │ /approve t_aaaaaaaaaaaa                                                                                                                                      │
 │ /reject t_aaaaaaaaaaaa <what to change>                                                                                                                      │
 │                                                                                                                                                              │
@@ -43,6 +43,6 @@
 │                                                                                                                                                              │
 │                                                                                                                                                              │
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│[ Back ]  Open the chat    Check again    Next file                                                                                                           │
+│[ Back ]  Approve (blocked)    Reject    Open the chat    Check again    Next file                                                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  Tab buttons · Enter press · ↑/↓ scroll · Esc close                                                                                                             

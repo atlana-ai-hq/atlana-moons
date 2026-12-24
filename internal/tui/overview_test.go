@@ -141,7 +141,8 @@ func TestGateIsADecision(t *testing.T) {
 	if m.shell.chat || !strings.Contains(out, "Ship it?") || !strings.Contains(out, "/workflow approve w_1 ok") {
 		t.Fatalf("enter:\n%s", out)
 	}
-	keys(m, "tab", "enter")
+	to(t, m, buttonChat)
+	keys(m, "enter")
 	if !m.shell.chat || m.currentName() != "tech-lead" || m.ta.Value() != "" || len(d.done) != 0 {
 		t.Errorf("chat %v on %s, draft %q, done %v", m.shell.chat, m.currentName(), m.ta.Value(), d.done)
 	}

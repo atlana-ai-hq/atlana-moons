@@ -37,9 +37,14 @@ func (r *reviewer) ReviewTask(_ context.Context, q mission.ReviewRequest) (missi
 	return r.v, r.err
 }
 
-func (r *reviewer) ApproveInto(context.Context, string, string, mission.Target, string) (TaskMerge, error) {
-	r.done = append(r.done, "into")
-	return TaskMerge{}, nil
+func (r *reviewer) ApproveInto(_ context.Context, id, commit string, into mission.Target, _ string) (TaskMerge, error) {
+	r.done = append(r.done, "into "+id+" "+commit+" "+into.Branch+" "+into.Commit)
+	return TaskMerge{Into: into.Branch, Commit: "0123456789"}, r.err
+}
+
+func (r *reviewer) AnswerGate(_ context.Context, approval, run, step string, yes bool, note string) (string, error) {
+	r.done = append(r.done, strings.TrimSpace(fmt.Sprintf("gate %s %s %s %v %s", approval, run, step, yes, note)))
+	return "step answered", r.err
 }
 
 func goodReview() mission.TaskReview {
@@ -71,10 +76,22 @@ func deliverReviews(m *Model, cmd tea.Cmd) {
 		for _, c := range msg {
 			deliverReviews(m, c)
 		}
-	case reviewMsg:
+	case reviewMsg, answeredMsg:
 		_, next := m.Update(msg)
 		deliverReviews(m, next)
 	}
+}
+
+// to moves the focus of the open panel to a button.
+func to(t *testing.T, m *Model, id string) {
+	t.Helper()
+	for range 12 {
+		act(m, "tab")
+		if m.shell.top().panel.focus == id {
+			return
+		}
+	}
+	t.Fatalf("no button %q:\n%s", id, frame(m))
 }
 
 // panelTeam is team with a task that can be reviewed.
@@ -124,16 +141,24 @@ func TestPanelFrames(t *testing.T) {
 			}
 			open(m, reviewed)
 			shot("review")
-			act(m, "shift+tab", "enter") // the last button: Next file
+			to(t, m, buttonNext)
+			act(m, "enter")
 			shot("file")
 			act(m, "esc")
 			open(m, "question-3")
 			shot("permission")
+			act(m, "esc")
+			open(m, reviewed)
+			to(t, m, buttonNo)
+			act(m, "enter")
+			typeText(m, "keep the old route")
+			shot("reject")
 		}
 	}
 }
 
-// Holding Enter down, or any letter, answers nothing, for any request.
+// Holding Enter down, or any letter, answers nothing, for any request: not
+// even with the focus on a button that would.
 func TestPanelAnswersNothing(t *testing.T) {
 	m, ans, r := panelTeam(t, 80, 24)
 	m.Update(overviewMsg(records(m.now())))
@@ -146,15 +171,20 @@ func TestPanelAnswersNothing(t *testing.T) {
 		}
 		m.shell.layers = nil
 		open(m, d.ID)
-		for c := 'a'; c <= 'z'; c++ {
-			if strings.ContainsRune("bcfml", c) { // they open other views
-				continue
+		letters := func() {
+			for c := ' '; c <= '~'; c++ {
+				if strings.ContainsRune("bcfml?/", c) { // they open other views
+					continue
+				}
+				m.Update(tea.KeyPressMsg{Code: c, Text: string(c)})
 			}
-			m.Update(tea.KeyPressMsg{Code: c, Text: string(c)})
 		}
-		if l := m.shell.top(); l == nil || l.panel == nil || l.panel.focus != "" {
+		letters()
+		if l := m.shell.top(); l == nil || l.panel == nil || l.panel.focus != buttonBack {
 			t.Fatalf("%s: a letter moved something", d.ID)
 		}
+		act(m, "tab")
+		letters()
 		m.shell.layers = nil
 	}
 	if len(ans.list()) != 0 || len(r.done) != 0 || m.ta.Value() != "" {
@@ -169,7 +199,8 @@ func TestPanelReview(t *testing.T) {
 
 	r.v.Blockers = []mission.Blocker{{Text: "one"}, {Text: "two"}}
 	r.v.Trial, r.v.Conflicts, r.v.FiltersOff = mission.TrialConflicts, []string{"web/routes.go"}, []string{"lfs"}
-	act(m, "right", "right", "enter") // Check again
+	to(t, m, buttonCheck)
+	act(m, "enter")
 	wants(t, text(m), "✗ Blocked: one", "✗ Blocked: two", "! Conflicts in web/routes.go", "weren't run", "lfs")
 	if strings.Contains(text(m), "Nothing known") || m.shell.top().panel.focus != buttonCheck {
 		t.Error("blocked, and the focus stays")
@@ -206,7 +237,8 @@ func TestPanelBelongsToItsRequest(t *testing.T) {
 	m.merges[0].commit = "another"
 	wants(t, frame(m), "this review is of an older report")
 	r.v.Commit = "another"
-	act(m, "tab", "tab", "enter")
+	to(t, m, buttonCheck)
+	act(m, "enter")
 	if strings.Contains(frame(m), "older report") {
 		t.Error("checked again, and still old")
 	}
@@ -239,7 +271,8 @@ func TestPanelFilesAndPages(t *testing.T) {
 		return v, nil
 	}
 	open(m, reviewed)
-	act(m, "shift+tab", "enter")
+	to(t, m, buttonNext)
+	act(m, "enter")
 	wants(t, frame(m), "File 1 of 4", "│ +from 0", "↓ more", "The review")
 	if strings.Contains(text(m), "from 500") {
 		t.Error("read too early")

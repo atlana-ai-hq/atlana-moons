@@ -25,7 +25,7 @@
 │                        │ Ctrl+C         quit                                                │                        │
 │                        │ Shift+Tab      from Communications, back to Mission or Fleet       │                        │
 │                        │                                                                    │                        │
-│                        │ No key here approves or sends anything.                            │                        │
+│                        │ Only a decision's own buttons answer it; no letter does.           │                        │
 ╰────────────────────────╰────────────────────────────────────────────────────────────────────╯────────────────────────╯
 ╭─ Event log ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ 10:00:00 t_bbbbbbbbbbbb · asks a question                                                                            │

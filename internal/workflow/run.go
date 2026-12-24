@@ -72,6 +72,7 @@ type Step struct {
 	Status   StepStatus `json:"status"`
 	Attempts int        `json:"attempts,omitempty"`
 	Reruns   int        `json:"reruns,omitempty"` // a gate's required operations run again (once)
+	Asked    int        `json:"asked,omitempty"`  // how many times a gate asked before the run was resumed
 	TaskID   string     `json:"task_id,omitempty"`
 	OpRun    string     `json:"op_run,omitempty"`
 	Approval string     `json:"approval,omitempty"`

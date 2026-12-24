@@ -162,7 +162,9 @@ func TestMissionKeysDecideNothing(t *testing.T) {
 // commands do the rest.
 func TestDecisionOpensItsChat(t *testing.T) {
 	m, ans, d := team(t, 120, 40)
-	keys(m, "tab", "enter", "tab", "enter") // the permission comes first: a turn waits for it
+	keys(m, "tab", "enter") // the permission comes first: a turn waits for it
+	to(t, m, buttonChat)
+	keys(m, "enter")
 	if !m.shell.chat || m.currentName() != "t_bbbbbbbbbbbb" || !strings.Contains(frame(m), "Allow Bash?") {
 		t.Fatalf("chat %q:\n%s", m.currentName(), frame(m))
 	}
@@ -170,7 +172,9 @@ func TestDecisionOpensItsChat(t *testing.T) {
 	if got := ans.list(); len(got) != 1 || !got[0] {
 		t.Fatalf("answers %v", got)
 	}
-	keys(m, "shift+tab", "esc", "enter", "right", "enter") // now the oldest: the task's merge
+	keys(m, "shift+tab", "esc", "enter")
+	to(t, m, buttonChat)
+	keys(m, "enter") // now the oldest: the task's merge
 	if m.currentName() != "t_aaaaaaaaaaaa" {
 		t.Fatalf("chat %q", m.currentName())
 	}

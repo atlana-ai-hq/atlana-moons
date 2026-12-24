@@ -187,7 +187,6 @@ func init() {
 		"from Communications, back to Mission or Fleet": "de Comunicações, voltar à Missão ou à Frota",
 		"Fleet: every moon and its work":                "Frota: cada moon e o trabalho dele",
 		"in Fleet, filter by any text of a row":         "na Frota, filtrar por qualquer texto da linha",
-		"No key here approves or sends anything.":       "Nenhuma tecla aqui aprova ou envia algo.",
 
 		"the view to open: classic or mission":           "a tela a abrir: classic ou mission",
 		"unknown view %q (use classic or mission)":       "tela desconhecida %q (use classic ou mission)",
