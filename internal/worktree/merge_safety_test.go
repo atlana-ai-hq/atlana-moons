@@ -76,3 +76,52 @@ func TestAbortLeavesOtherMerges(t *testing.T) {
 		t.Errorf("own merge not aborted: %v", err)
 	}
 }
+
+// A merge that landed before moons stopped is recorded, and work left in the
+// task's folder since then is kept, not deleted.
+func TestRecoveredMergeKeepsUnsavedWork(t *testing.T) {
+	root := repo(t)
+	m := manager(root)
+	ctx := context.Background()
+	id := "t_0000000000d1"
+	a, err := m.AddTask(ctx, "moon-dev", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(a.Path, "x.txt"), "x\n")
+	commitIn(t, m, a, "work")
+	tip, err := m.TaskTip(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	git(t, root, "merge", "-q", "--no-ff", "-m", "Merge task "+id+" (moon-dev): x", tip)
+	write(t, filepath.Join(a.Path, "late.txt"), "unsaved\n")
+	res, err := m.MergeTask(ctx, id, "Merge task "+id, tip)
+	if err != nil || res.Commit != git(t, root, "rev-parse", "HEAD") || !strings.Contains(res.Note, "late.txt") {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if git(t, a.Path, "status", "--porcelain") != "?? late.txt" {
+		t.Error("the folder changed")
+	}
+	if err := m.DiscardTask(ctx, id); err != nil { // /discard still may
+		t.Error(err)
+	}
+}
+
+// A branch git won't delete doesn't keep an unchanged task waiting for ever.
+func TestUnchangedTaskClosesWhenItsBranchStays(t *testing.T) {
+	root := repo(t)
+	m := manager(root)
+	ctx := context.Background()
+	id := "t_0000000000d2"
+	a, err := m.AddTask(ctx, "moon-dev", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	git(t, a.Path, "checkout", "-q", "--detach")
+	git(t, root, "checkout", "-q", TaskBranch(id)) // the user looks at it: it can't be deleted
+	res, err := m.MergeTask(ctx, id, "Merge task "+id, a.Base)
+	if err != nil || res.Commit != "" || !strings.Contains(res.Note, "still there") {
+		t.Fatalf("%+v %v", res, err)
+	}
+}

@@ -45,6 +45,7 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - Auto mode never lifts a pause. Tests: `TestAutoMergeKeepsAWatcherPause`, and the paused case in `TestAutoAllow`.
   - Auto mode never merges a fix or a conflict resolver. Test: `TestFixIsNeverAutoApproved`.
   - A merge takes only the commit the task reported. A branch that moved since is refused with `branch_moved`, and the approval keeps waiting. Test: `TestApproveRefusals`.
+  - Approving removes the task's folder, so it is refused (`unsaved_work`) while that folder has uncommitted changes or a commit its branch lacks. Files git ignores are deleted. Tests: `TestApproveKeepsUnsavedWork` and `TestRecoveredMergeKeepsUnsavedWork`.
   - `/approve` and `/reject` with a task's ID answer that task or nothing. Test: `TestAnswerNamedTask`.
   - Merges run one at a time, and one never aborts another. Tests: `TestConcurrentMerges`, `TestAbortLeavesOtherMerges` and `TestApproveTwiceAtOnce`.
   - After a stop between a merge and its record, the merge is found from Git and only a person's `/approve` records it. Tests: `TestRecoverMergedTask`, `TestRecoverMergedTaskIsNotAuto`, `TestRecoverKeepsOtherStates`, `TestRecoverNeedsThisTasksMerge` and `TestRecoverKeepsLaterCommits`. See [ADR 0005](adr/0005-merge-recovery.md).

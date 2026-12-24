@@ -6,6 +6,8 @@ func init() {
 		"note": "nota",
 		"text": "texto",
 
+		"the task's folder %s has changes that aren't committed (%d): %s. Removing the folder would delete them. /reject the task so it commits them, or take them out of there yourself":                          "a pasta da tarefa %s tem mudanças sem commit (%d): %s. Remover a pasta as apagaria. Use /reject para a tarefa fazer o commit delas, ou tire-as de lá você mesmo",
+		"the task's folder %s is at commit %s, which its branch %s doesn't have. Removing the folder could lose it. /reject the task so it brings that work to its branch, or check out the branch there yourself": "a pasta da tarefa %s está no commit %s, que o branch dela %s não tem. Remover a pasta poderia perdê-lo. Use /reject para a tarefa levar esse trabalho ao branch, ou faça checkout do branch lá você mesmo",
 		"%s has uncommitted changes; commit or stash them, then /approve again":                "%s tem mudanças sem commit; faça commit ou stash delas e depois /approve de novo",
 		"%s has untracked files the merge would overwrite: %s; move them, then /approve again": "%s tem arquivos não rastreados que o merge sobrescreveria: %s; mova-os e depois /approve de novo",
 		"HEAD is detached in the project folder; check out a branch, then /approve again":      "o HEAD está destacado na pasta do projeto; faça checkout de um branch e depois /approve de novo",

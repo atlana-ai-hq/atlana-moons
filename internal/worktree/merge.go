@@ -2,6 +2,9 @@ package worktree
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -19,6 +22,8 @@ const (
 	CodeMergeFailed   = "merge_failed"
 	// CodeBranchMoved: the task's branch isn't at the commit that was reported.
 	CodeBranchMoved = "branch_moved"
+	// CodeUnsavedWork: the task's folder has work its branch doesn't.
+	CodeUnsavedWork = "unsaved_work"
 )
 
 // Merged is what MergeTask did.
@@ -44,10 +49,13 @@ func (e *ConflictError) Error() string {
 // person approving saw reported: anything committed since is refused.
 // When that commit was already merged (moons stopped before it recorded the
 // merge), the merge it finds is returned and nothing is merged again.
-// It refuses a detached HEAD, changes to tracked files and
+// A task with nothing to merge is only closed, whatever state the checkout
+// is in. For a merge it refuses a detached HEAD, changes to tracked files and
 // untracked files the merge would overwrite; it aborts a merge that
 // conflicts (*ConflictError) or that a hook stops. The merge commit follows
 // the user's git config: their hooks run and it is signed if they sign.
+// Either way, work in the task's folder that its branch doesn't have stops it
+// first: the folder is removed at the end.
 func (m *Manager) MergeTask(ctx context.Context, id, msg, tip string) (Merged, error) {
 	if !taskRe.MatchString(id) {
 		return Merged{}, &Error{CodeMergeFailed, i18n.Sprintf("invalid task id %q", id)}
@@ -55,10 +63,10 @@ func (m *Manager) MergeTask(ctx context.Context, id, msg, tip string) (Merged, e
 	root, branch := m.Root, TaskBranch(id)
 	defer lockRoot(root)()
 	into, err := m.git(ctx, root, "symbolic-ref", "--quiet", "--short", "HEAD")
-	if err != nil || into == "" {
-		return Merged{}, &Error{CodeDirtyCheckout, i18n.T("HEAD is detached in the project folder; check out a branch, then /approve again")}
+	if err != nil {
+		into = "" // detached
 	}
-	if tip != "" {
+	if tip != "" && into != "" {
 		if c := m.mergedAt(ctx, id, tip); c != "" {
 			res := Merged{Into: into, Commit: c, Note: i18n.Sprintf("the task was already merged as %s before moons stopped; recorded, nothing merged again", short(c))}
 			switch now, err := m.git(ctx, root, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); {
@@ -66,17 +74,12 @@ func (m *Manager) MergeTask(ctx context.Context, id, msg, tip string) (Merged, e
 			case now != tip: // commits nobody approved: keep them
 				res.Note = joinNote(res.Note, i18n.Sprintf("the branch %s has commits after the merged one; it was kept", branch))
 			default:
-				if err := m.DiscardTask(ctx, id); err != nil {
+				if err := m.CloseTask(ctx, id); err != nil {
 					res.Note = joinNote(res.Note, i18n.Sprintf("merged, but the task's worktree or branch is still there: %v", err))
 				}
 			}
 			return res, nil
 		}
-	}
-	if out, err := m.git(ctx, root, "status", "--porcelain", "--untracked-files=no"); err != nil {
-		return Merged{}, wrap(CodeMergeFailed, err)
-	} else if out != "" {
-		return Merged{}, &Error{CodeDirtyCheckout, i18n.Sprintf("%s has uncommitted changes; commit or stash them, then /approve again", into)}
 	}
 	now, err := m.git(ctx, root, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
 	if err != nil {
@@ -85,14 +88,27 @@ func (m *Manager) MergeTask(ctx context.Context, id, msg, tip string) (Merged, e
 	if tip != "" && now != tip {
 		return Merged{}, &Error{CodeBranchMoved, i18n.Sprintf("the branch %s moved since the task reported (%s, now %s); nothing was merged. /reject it so the task reports what it has now", branch, short(tip), short(now))}
 	}
+	if err := m.unsaved(ctx, id); err != nil {
+		return Merged{}, err
+	}
 	// From here on the commit, not the branch name: a branch that moves now
 	// can't change what is merged.
 	ahead, err := m.git(ctx, root, "rev-list", "--count", "HEAD.."+now)
 	if err != nil {
 		return Merged{}, wrap(CodeMergeFailed, err)
 	}
+	a, ok := m.findTask(id)
+	committed := !ok || now != a.Base // else it is where it started, even if HEAD isn't
 	res := Merged{Into: into}
-	if ahead != "0" {
+	if committed && into == "" { // also when HEAD has the commits: no branch may keep them
+		return Merged{}, &Error{CodeDirtyCheckout, i18n.T("HEAD is detached in the project folder; check out a branch, then /approve again")}
+	}
+	if committed && ahead != "0" {
+		if out, err := m.git(ctx, root, "status", "--porcelain", "--untracked-files=no"); err != nil {
+			return Merged{}, wrap(CodeMergeFailed, err)
+		} else if out != "" {
+			return Merged{}, &Error{CodeDirtyCheckout, i18n.Sprintf("%s has uncommitted changes; commit or stash them, then /approve again", into)}
+		}
 		if err := m.untrackedInTheWay(ctx, now, into); err != nil {
 			return Merged{}, err
 		}
@@ -103,10 +119,61 @@ func (m *Manager) MergeTask(ctx context.Context, id, msg, tip string) (Merged, e
 			return Merged{}, wrap(CodeMergeFailed, err)
 		}
 	}
-	if err := m.DiscardTask(ctx, id); err != nil {
+	if err := m.CloseTask(ctx, id); err != nil {
+		var e *Error
+		if res.Commit == "" && errors.As(err, &e) && e.Code == CodeUnsavedWork {
+			return Merged{}, err // nothing was done yet, so the approval can wait
+		}
 		res.Note = i18n.Sprintf("merged, but the task's worktree or branch is still there: %v", err)
 	}
 	return res, nil
+}
+
+// CloseTask is DiscardTask for a task whose work landed: it refuses while
+// the task's folder has work its branch doesn't.
+func (m *Manager) CloseTask(ctx context.Context, id string) error {
+	if err := m.unsaved(ctx, id); err != nil {
+		return err
+	}
+	return m.DiscardTask(ctx, id)
+}
+
+// unsaved refuses when removing task id's folder would lose work: changes no
+// commit has, or a commit checked out there that the task's branch lacks.
+// Files git ignores don't count. A task with no folder here has none.
+func (m *Manager) unsaved(ctx context.Context, id string) error {
+	a, ok := m.findTask(id)
+	if !ok {
+		return nil
+	}
+	if _, err := os.Stat(a.Path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	var files []string
+	for _, args := range [][]string{{"diff", "--name-only", "--no-renames", "HEAD", "--"}, {"ls-files", "--others", "--exclude-standard"}} {
+		out, err := m.git(ctx, a.Path, args...)
+		if err != nil {
+			return wrap(CodeUnsavedWork, err)
+		}
+		if out != "" {
+			files = append(files, strings.Split(out, "\n")...)
+		}
+	}
+	if n := len(files); n > 0 {
+		names := strings.Join(files[:min(n, 5)], ", ")
+		if n > 5 {
+			names += ", …"
+		}
+		return &Error{CodeUnsavedWork, i18n.Sprintf("the task's folder %s has changes that aren't committed (%d): %s. Removing the folder would delete them. /reject the task so it commits them, or take them out of there yourself", a.Path, n, names)}
+	}
+	head, err := m.git(ctx, a.Path, "rev-parse", "HEAD")
+	if err != nil {
+		return wrap(CodeUnsavedWork, err)
+	}
+	if !m.ancestor(ctx, head, "refs/heads/"+a.Branch) {
+		return &Error{CodeUnsavedWork, i18n.Sprintf("the task's folder %s is at commit %s, which its branch %s doesn't have. Removing the folder could lose it. /reject the task so it brings that work to its branch, or check out the branch there yourself", a.Path, short(head), a.Branch)}
+	}
+	return nil
 }
 
 // untrackedInTheWay refuses a merge that would write over untracked (or
