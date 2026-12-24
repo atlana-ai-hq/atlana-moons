@@ -65,7 +65,8 @@ type shell struct {
 	filtering bool // the Fleet filter is open
 	filter    string
 	layers    []layer // the last one is on top and has the keys
-	gen       int     // numbers the reviews asked for
+	gen       int     // numbers the reviews and answers asked for
+	notice    string  // what became of the last answer, until the next key
 	rolesAt   time.Time
 	log       []logEntry
 }
@@ -246,10 +247,11 @@ func (s *shell) toggle(k layerKind, key string) {
 }
 
 // shellKey handles a key in the shell; false leaves it to the classic app,
-// which is what Communications is. No key here approves, rejects, sends or
-// cancels anything.
+// which is what Communications is. Only a button of the decision panel answers
+// anything; no letter does.
 func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 	s, k := &m.shell, msg.String()
+	s.notice = ""
 	if s.chat {
 		// The wizard and the / list may use the key themselves.
 		if k != "shift+tab" || m.wiz != nil || m.pal.open || m.pal.asking != nil {
@@ -259,6 +261,9 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 		return true
 	}
 	if m.typing() && m.filterKey(k, msg) {
+		return true
+	}
+	if p := m.writing(); p != nil && m.reasonKey(p, k, msg) {
 		return true
 	}
 	switch k {
@@ -425,6 +430,9 @@ func (m *Model) shellPaste(msg tea.Msg) bool {
 	}
 	if m.typing() {
 		m.setFilter(m.shell.filter + p.Content)
+	}
+	if w := m.writing(); w != nil {
+		w.reason, _ = w.reason.Update(p)
 	}
 	return true
 }

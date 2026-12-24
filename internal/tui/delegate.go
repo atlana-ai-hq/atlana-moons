@@ -563,19 +563,20 @@ func (m *Model) approveTask(id, note string) {
 	m.note(from, roleNote, i18n.Sprintf("merging task %s…", id))
 	m.after = append(m.after, func() tea.Msg {
 		res, err := d.Approve(ctx, id, commit, note)
-		text := i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
-		if res.Commit != "" {
-			short := res.Commit
-			if len(short) > 7 {
-				short = short[:7]
-			}
-			text = i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, res.Into, short)
-		}
-		if res.Note != "" {
-			text += "\n" + res.Note
-		}
-		return taskDoneMsg{from: from, err: err, text: text}
+		return taskDoneMsg{from: from, err: err, text: mergedText(id, res)}
 	})
+}
+
+// mergedText says what approving task id did.
+func mergedText(id string, res TaskMerge) string {
+	text := i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
+	if res.Commit != "" {
+		text = i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, res.Into, shortCommit(res.Commit))
+	}
+	if res.Note != "" {
+		text += "\n" + res.Note
+	}
+	return text
 }
 
 func (m *Model) rejectTask(id, text string) error {

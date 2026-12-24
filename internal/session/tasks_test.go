@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"sync"
 	"testing"
@@ -91,6 +92,25 @@ func (d *reviewingTasks) ReviewTask(ctx context.Context, q mission.ReviewRequest
 
 func (d *reviewingTasks) ApproveInto(_ context.Context, id, commit string, into mission.Target, note string) (tui.TaskMerge, error) {
 	return tui.TaskMerge{Into: into.Branch, Commit: "new"}, d.do("into " + id + " " + commit + " " + into.Branch + " " + into.Commit + " " + note)
+}
+
+func (d *reviewingTasks) AnswerGate(_ context.Context, approval, run, step string, yes bool, note string) (string, error) {
+	return "answered", d.do(fmt.Sprintf("gate %s %s %s %v %s", approval, run, step, yes, note))
+}
+
+// A gate's answer names the question it was given to.
+func TestGateAnswerOverTheWire(t *testing.T) {
+	r := newRig(t)
+	d := &reviewingTasks{fakeTasks: &fakeTasks{updates: make(chan tui.TaskUpdate, 1)}}
+	r.srv.Sess.Tasks = d
+	r.srv.Start(r.ctx)
+	g := r.attach(t).Delegator().(tui.GateAnswerer)
+	if text, err := g.AnswerGate(context.Background(), "a_1", "w_1", "ok", false, "not yet"); err != nil || text != "answered" || d.done[0] != "gate a_1 w_1 ok false not yet" {
+		t.Errorf("%q %v %v", text, err, d.done)
+	}
+	if _, err := g.AnswerGate(context.Background(), "", "w_1", "ok", true, ""); err == nil || len(d.done) != 1 {
+		t.Errorf("an answer to no question in particular: %v", d.done)
+	}
 }
 
 // Mission-control US-3: an attached terminal gets the review the server

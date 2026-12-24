@@ -8,7 +8,7 @@
 │ t_bbbbbbbbbbbb quer usar Bash:                                               │
 │ │ make deploy                                                                │
 │                                                                              │
-│ Para responder, abra a conversa:                                             │
+│ Para responder pela conversa:                                                │
 │ Tab, depois y para sim ou n para não                                         │
 │                                                                              │
 │                                                                              │
@@ -19,6 +19,6 @@
 │                                                                              │
 │                                                                              │
 │──────────────────────────────────────────────────────────────────────────────│
-│[ Voltar ]  Abrir a conversa                                                  │
+│[ Voltar ]  Permitir uma vez    Negar    Abrir a conversa                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
  Tab botões · Enter aperta · ↑/↓ rola · Esc fecha                               

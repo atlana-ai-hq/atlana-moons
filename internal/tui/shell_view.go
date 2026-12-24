@@ -232,7 +232,7 @@ func helpLines() []string {
 	for _, h := range shellHelp {
 		out = append(out, " "+sized(h.keys, 14)+" "+i18n.T(h.does))
 	}
-	return append(out, "", toned(toneIdle, " "+i18n.T("No key here approves or sends anything.")))
+	return append(out, "", toned(toneIdle, " "+i18n.T("Only a decision's own buttons answer it; no letter does.")))
 }
 
 func (m *Model) logLines() []string {
@@ -486,7 +486,13 @@ func (m *Model) shellFooter() string {
 		}
 		if l.kind == layerPanel {
 			hint = i18n.T("Tab buttons · Enter press · ↑/↓ scroll · Esc close")
+			if m.writing() != nil {
+				hint = i18n.T("type the reason · Enter to the Send button · Esc back")
+			}
 		}
+	}
+	if m.shell.notice != "" {
+		hint = m.shell.notice
 	}
 	return styleStatus.Render(sized(" "+hint, m.width))
 }

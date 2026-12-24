@@ -65,7 +65,9 @@ func TestProposedMoonIsNotInTheTeam(t *testing.T) {
 		t.Error("it is an agent")
 	}
 	m.shell.mainFocus, m.shell.fleetKey = true, keyDecision+"p_2"
-	keys(m, "enter", "tab", "enter")
+	keys(m, "enter")
+	to(t, m, buttonChat)
+	keys(m, "enter")
 	if !m.shell.chat || m.currentName() != "tech-lead" {
 		t.Errorf("Enter opened %q", m.currentName())
 	}

@@ -74,6 +74,7 @@ Editing a plan or a group stays in the chat. A button opens it.
 17. **It goes into v13,** which isn't released yet, so people upgrade once:
     - `task_review`: a task, and optionally a file and where its page starts. The answer is the same struct for a local and an attached session.
     - `task_approve` gains the destination's branch and commit; `task_reject` gains the commit.
+    - `workflow` can carry one gate's answer with the ID of its question. A gate whose run is resumed asks again under a new ID, so an answer to the old question doesn't reach it.
 18. So US-2 and US-3 ship in the same release. If a release goes out before US-3 is done, these fields become v14.
 
 ## Consequences

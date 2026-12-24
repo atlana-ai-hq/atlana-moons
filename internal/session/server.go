@@ -642,6 +642,17 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if g := r.Gate; g != nil {
+			ga, ok := d.(tui.GateAnswerer)
+			if !ok || g.Approval == "" {
+				return nil, i18n.New("workflows aren't available in this session")
+			}
+			text, err := ga.AnswerGate(ctx, g.Approval, g.Run, g.Step, g.Yes, g.Note)
+			if err != nil {
+				return nil, err
+			}
+			return Distributed{Text: text}, nil
+		}
 		wd, ok := d.(tui.Workflower)
 		if !ok {
 			return nil, i18n.New("workflows aren't available in this session")

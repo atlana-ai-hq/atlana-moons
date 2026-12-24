@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -17,26 +18,42 @@ import (
 
 // The decision panel (docs/adr/0011-decision-panel.md) shows one request that
 // waits for the person: who asks, what for, and what an answer would do. It
-// belongs to that request: another one never takes its place. It doesn't
-// answer yet; the chats do.
+// belongs to that request: another one never takes its place. Its answers are
+// the chats' own (decision_answer.go).
 
 // Its buttons, by what they do. The focus is remembered by button, so one
 // that comes or goes doesn't move it to another.
 const (
 	buttonBack  = "back"
+	buttonYes   = "yes"
+	buttonRest  = "rest"
+	buttonNo    = "no"
+	buttonSend  = "send"
+	fieldReason = "reason" // not a button: where the text is typed
 	buttonChat  = "chat"
 	buttonCheck = "check"
 	buttonPrev  = "prev"
 	buttonNext  = "next"
 )
 
-type button struct{ id, label string }
+type button struct {
+	id, label string
+	off       bool // shown, and can't get the focus
+}
 
 // panel is the view state of an open decision.
 type panel struct {
 	d     mission.Decision // as it was when it opened
 	focus string           // a button; "" is Back
 	top   int
+
+	seen    string // the commit a task offered when the panel opened
+	sending bool   // an answer is on its way
+	sent    bool   // one was
+	fail    string // why the last one didn't go through
+	// The rejection being written; asking is set while its field shows.
+	asking bool
+	reason textinput.Model
 
 	// A task's review. gen tells the answers to the last check from older ones.
 	gen     int
@@ -66,7 +83,7 @@ type reviewMsg struct {
 func (m *Model) openDecision(key string) {
 	for _, d := range m.missionState().Decisions {
 		if keyDecision+d.ID == key {
-			p := &panel{d: d}
+			p := &panel{d: d, seen: m.seenCommit(d.ID), reason: newReason()}
 			m.shell.layers = append(m.shell.layers, layer{kind: layerPanel, key: key, panel: p})
 			if d.Kind == mission.DecideMerge {
 				m.checkReview(p)
@@ -79,7 +96,7 @@ func (m *Model) openDecision(key string) {
 // checkReview reads the review again, from its start.
 func (m *Model) checkReview(p *panel) {
 	m.shell.gen++
-	*p = panel{d: p.d, focus: p.focus, gen: m.shell.gen}
+	*p = panel{d: p.d, focus: p.focus, gen: m.shell.gen, seen: p.seen, sent: p.sent, fail: p.fail, reason: p.reason}
 	m.askReview(p, mission.ReviewRequest{Task: p.d.ID})
 }
 
@@ -177,47 +194,83 @@ func (m *Model) waits(p *panel) (mission.Decision, bool) {
 }
 
 func (m *Model) panelButtons(p *panel) []button {
-	out := []button{{buttonBack, i18n.T("Back")}}
-	if _, ok := m.waits(p); !ok {
+	out := []button{{id: buttonBack, label: i18n.T("Back")}}
+	if _, ok := m.waits(p); !ok || p.sending {
 		return out
 	}
-	out = append(out, button{buttonChat, i18n.T("Open the chat")})
+	if p.asking {
+		return append(out, button{id: buttonSend, label: i18n.T("Send the rejection")})
+	}
+	out = append(out, m.answerButtons(p)...)
+	out = append(out, button{id: buttonChat, label: i18n.T("Open the chat")})
 	if p.d.Kind != mission.DecideMerge {
 		return out
 	}
-	out = append(out, button{buttonCheck, i18n.T("Check again")})
+	out = append(out, button{id: buttonCheck, label: i18n.T("Check again")})
 	switch {
 	case p.file > 1:
-		out = append(out, button{buttonPrev, i18n.T("Previous file")})
+		out = append(out, button{id: buttonPrev, label: i18n.T("Previous file")})
 	case p.file == 1:
-		out = append(out, button{buttonPrev, i18n.T("The review")})
+		out = append(out, button{id: buttonPrev, label: i18n.T("The review")})
 	}
 	if p.file < len(p.review.Files) || p.review.Next > 0 {
-		out = append(out, button{buttonNext, i18n.T("Next file")})
+		out = append(out, button{id: buttonNext, label: i18n.T("Next file")})
 	}
 	return out
 }
 
-// focusedButton is the place of the button with the focus. Back takes it when
-// that button is gone.
-func focusedButton(p *panel, list []button) int {
-	return max(slices.IndexFunc(list, func(b button) bool { return b.id == p.focus }), 0)
+// asks reports whether the field for the reason shows: its Send button does.
+func asks(list []button) bool {
+	return slices.ContainsFunc(list, func(b button) bool { return b.id == buttonSend })
 }
 
-// panelKey handles a key in the panel. No key answers the request.
+// focusedButton is the place of the button with the focus, -1 for the text
+// field. Back takes it when that button is gone or off.
+func focusedButton(p *panel, list []button) int {
+	if asks(list) && p.focus == fieldReason {
+		return -1
+	}
+	return max(slices.IndexFunc(list, func(b button) bool { return b.id == p.focus && !b.off }), 0)
+}
+
+// moveFocus goes to the next button by step, and through the text field
+// while it shows.
+func moveFocus(p *panel, list []button, step int) {
+	stops := []string{}
+	if asks(list) {
+		stops = append(stops, fieldReason)
+	}
+	for _, b := range list {
+		if !b.off {
+			stops = append(stops, b.id)
+		}
+	}
+	i := max(slices.Index(stops, p.focus), 0)
+	p.focus = stops[(i+step+len(stops))%len(stops)]
+}
+
+// panelKey handles a key in the panel. Only Enter on a button answers, and
+// the first button is Back.
 func (m *Model) panelKey(p *panel, k string) {
 	list := m.panelButtons(p)
 	i := focusedButton(p, list)
+	if i >= 0 { // a button that went away doesn't get the focus back later
+		p.focus = list[i].id
+	}
 	w, h := m.bodySize()
 	lines, room := len(m.panelLines(p, w-2)), m.panelRoom(p, w, h)
 	end := max(lines-room, 0)
 	switch k {
 	case "esc":
+		if asks(list) {
+			stopAsking(p)
+			return
+		}
 		m.closeTop()
 	case "tab", "right":
-		p.focus = list[(i+1)%len(list)].id
+		moveFocus(p, list, 1)
 	case "shift+tab", "left":
-		p.focus = list[(i+len(list)-1)%len(list)].id
+		moveFocus(p, list, -1)
 	case "up":
 		p.top = max(min(p.top, end)-1, 0)
 	case "pgup":
@@ -232,14 +285,22 @@ func (m *Model) panelKey(p *panel, k string) {
 		}
 		p.top = min(p.top+step, end)
 	case "enter":
-		m.pressButton(p, list[i].id)
+		if i >= 0 {
+			m.pressButton(p, list[i].id)
+		}
 	}
 }
 
 func (m *Model) pressButton(p *panel, id string) {
 	switch id {
 	case buttonBack:
+		if asks(m.panelButtons(p)) {
+			stopAsking(p)
+			return
+		}
 		m.closeTop()
+	case buttonYes, buttonRest, buttonNo, buttonSend:
+		m.pressAnswer(p, id)
 	case buttonChat:
 		m.openChat(p.d.Chat)
 	case buttonCheck:
@@ -268,22 +329,34 @@ func buttonRows(list []button, focus, w int) []string {
 		if i == focus {
 			text = lipgloss.NewStyle().Bold(true).Foreground(colorNavy).Background(tokenIdentity).Render(text)
 		}
+		if b.off {
+			text = toned(toneIdle, text)
+		}
 		rows[len(rows)-1] += text
+	}
+	return rows
+}
+
+// panelFoot is what stays under the text: the field for the reason, if it is
+// open, and the buttons.
+func (m *Model) panelFoot(p *panel, w int) []string {
+	list := m.panelButtons(p)
+	rows := buttonRows(list, focusedButton(p, list), w)
+	if asks(list) {
+		rows = append([]string{reasonLine(p, w)}, rows...)
 	}
 	return rows
 }
 
 // panelRoom is how many lines of text show above the buttons.
 func (m *Model) panelRoom(p *panel, w, h int) int {
-	list := m.panelButtons(p)
-	return max(h-2-len(buttonRows(list, focusedButton(p, list), w-2))-1, 0)
+	return max(h-2-len(m.panelFoot(p, w-2))-1, 0)
 }
 
 // panelPane draws the panel over the whole body: its text scrolls, its
 // buttons stay.
 func (m *Model) panelPane(p *panel, w, h int, focused bool) []string {
-	list := m.panelButtons(p)
-	buttons := buttonRows(list, focusedButton(p, list), w-2)
+	buttons := m.panelFoot(p, w-2)
 	all := m.panelLines(p, w-2)
 	room := m.panelRoom(p, w, h)
 	lines, top := window(all, p.top, room)
@@ -373,6 +446,22 @@ func (t *panelText) quote(text string) { t.out = append(t.out, quoted(text, t.w)
 func (m *Model) panelLines(p *panel, w int) []string {
 	t := &panelText{w: w}
 	d, ok := m.waits(p)
+	if p.sending {
+		t.add(toneDecision, toneDecision.mark()+" "+decisionText(p.d))
+		t.gap()
+		t.say(i18n.T("Sending your answer… You can close this; what happened shows at the bottom and in the chat."))
+		return t.out
+	}
+	if p.fail != "" {
+		t.add(toneCritical, toneCritical.mark()+" "+i18n.Sprintf("Your answer didn't go through: %s", nameText(p.fail)))
+		t.gap()
+	}
+	if !ok && p.sent {
+		t.add(toneDecision, toneDecision.mark()+" "+decisionText(p.d))
+		t.gap()
+		t.say(i18n.T("This doesn't wait any more."))
+		return t.out
+	}
 	if !ok {
 		t.add(toneDecision, toneDecision.mark()+" "+decisionText(p.d))
 		t.gap()
@@ -380,7 +469,7 @@ func (m *Model) panelLines(p *panel, w int) []string {
 		return t.out
 	}
 	if p.file > 0 {
-		return m.fileLines(p, w)
+		return append(t.out, m.fileLines(p, w)...)
 	}
 	t.add(toneDecision, toneDecision.mark()+" "+decisionText(d))
 	if d.Kind == mission.DecideMerge {
@@ -388,7 +477,7 @@ func (m *Model) panelLines(p *panel, w int) []string {
 	} else {
 		m.requestText(t, d)
 	}
-	t.head(i18n.T("To answer, open the chat:"))
+	t.head(i18n.T("To answer in the chat instead:"))
 	switch d.Kind {
 	case mission.DecideMerge:
 		t.say("/approve " + d.ID)
@@ -400,7 +489,7 @@ func (m *Model) panelLines(p *panel, w int) []string {
 		t.say("/workflow approve " + step)
 		t.say("/workflow reject " + step + " " + i18n.T("<why>"))
 	default:
-		t.say(i18n.T("/approve, /edit or /reject. They answer that chat's own request, else the oldest one waiting."))
+		t.say(i18n.T("/approve, /edit or /reject, and /approve-rest for a step. They answer that chat's own request, else the oldest one waiting."))
 	}
 	return t.out
 }
@@ -495,7 +584,7 @@ func (m *Model) askText(t *panelText, a GoalAsk, no string) {
 	case AskPlan:
 		effect(t, i18n.T("the goal is stored and its steps can start"), no)
 	case AskDelegate:
-		effect(t, i18n.T("this step starts as one task. /approve-rest also approves the goal's later steps"), no)
+		effect(t, i18n.T("this step starts as one task. Approving the rest too starts the goal's later steps without asking"), no)
 	case AskMoon:
 		yes := i18n.T("the new-moon wizard opens in the chat, filled in; nothing is written before you finish it")
 		if m.newMoon == nil {

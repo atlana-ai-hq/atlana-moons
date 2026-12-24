@@ -588,6 +588,13 @@ func (d remoteTasks) Workflow(_ context.Context, chat string, args []string) (st
 	return res.Text, err
 }
 
+// AnswerGate implements tui.GateAnswerer (mission-control US-3).
+func (d remoteTasks) AnswerGate(_ context.Context, approval, run, step string, yes bool, note string) (string, error) {
+	var res Distributed
+	err := d.r.call(ReqWorkflow, WorkflowReq{Gate: &GateAnswer{Approval: approval, Run: run, Step: step, Yes: yes, Note: note}}, &res)
+	return res.Text, err
+}
+
 // Remote implements tui.Remoter (US-35).
 func (d remoteTasks) Remote(arg string) (string, error) {
 	var res Distributed
