@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 )
 
@@ -83,7 +84,8 @@ func (d *fakeDelegator) Approve(_ context.Context, id, commit, note string) (Tas
 	}
 	return TaskMerge{Into: "main", Commit: "abcdef1234567"}, nil
 }
-func (d *fakeDelegator) Reject(_ context.Context, id, text string) error {
+func (d *fakeDelegator) Reject(_ context.Context, id, commit, text string) error {
+	d.commit = commit
 	d.done = append(d.done, "reject "+id+" "+text)
 	return d.err
 }
@@ -383,7 +385,7 @@ func TestApproveAndRejectTasks(t *testing.T) {
 	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_aaaaaaaaaaaa", Moon: "moon-b-dev", Status: "approved"}})
 	// b reports: the report says how to answer.
 	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-b-dev", Status: "reported", Chat: "moon-a-ui", Pending: true,
-		Report: &TaskReport{Reply: "done"}}})
+		Report: &TaskReport{Reply: "done"}, Facts: mission.TaskFacts{Commit: "c0ffee"}}})
 	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "/approve t_bbbbbbbbbbbb merges it into your branch") {
 		t.Errorf("chat %q", got)
 	}
@@ -396,7 +398,7 @@ func TestApproveAndRejectTasks(t *testing.T) {
 		t.Errorf("done %v chat %q", d.done, got)
 	}
 	run("/reject smaller steps")
-	if strings.Join(d.done, ",") != "reject t_bbbbbbbbbbbb smaller steps" {
+	if strings.Join(d.done, ",") != "reject t_bbbbbbbbbbbb smaller steps" || d.commit != "c0ffee" {
 		t.Errorf("done %v", d.done)
 	}
 	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-b-dev", Status: "working"}})

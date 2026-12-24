@@ -66,10 +66,12 @@ func TestProposedMoonIsNotInTheTeam(t *testing.T) {
 	}
 	m.shell.mainFocus, m.shell.fleetKey = true, keyDecision+"p_2"
 	keys(m, "enter")
+	to(t, m, buttonChat)
+	keys(m, "enter")
 	if !m.shell.chat || m.currentName() != "tech-lead" {
 		t.Errorf("Enter opened %q", m.currentName())
 	}
-	keys(m, "shift+tab")
+	keys(m, "shift+tab", "esc")
 	if !m.inMission() || !m.shell.fleet {
 		t.Error("Shift+Tab goes back to Fleet")
 	}
@@ -95,7 +97,7 @@ func TestEveryFleetRowOpens(t *testing.T) {
 			if s[0] >= 40 && !m.shell.chat {
 				checkScreen(t, m, s[0], s[1])
 			}
-			if !m.shell.chat && (m.shell.top() == nil || strings.Contains(strings.Join(m.inspectorLines(r.key), ""), "any more")) {
+			if !m.shell.chat && (m.shell.top() == nil || m.shell.top().panel == nil && strings.Contains(strings.Join(m.inspectorLines(r.key), ""), "any more")) {
 				t.Errorf("%s shows nothing", r.key)
 			}
 			keys(m, "enter", "shift+tab", "esc")

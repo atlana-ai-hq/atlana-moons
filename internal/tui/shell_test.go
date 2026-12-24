@@ -137,7 +137,7 @@ func TestMissionKeysDecideNothing(t *testing.T) {
 	busy := m.moons[0].(roledMoon)
 	busy.setState(moon.Running)
 	for r := ' '; r <= '~'; r++ {
-		for _, before := range [][]string{nil, {"tab"}, {"l"}, {"?"}, {"f"}, {"f", "tab"}, {"f", "s"}, {"f", "s", "enter"}} {
+		for _, before := range [][]string{nil, {"tab"}, {"l"}, {"?"}, {"f"}, {"f", "tab"}, {"f", "s"}, {"f", "s", "enter"}, {"tab", "enter"}, {"tab", "enter", "tab"}, {"tab", "down", "enter"}} {
 			m.shell.chat = false
 			m.shell.show(false)
 			keys(m, before...)
@@ -158,11 +158,13 @@ func TestMissionKeysDecideNothing(t *testing.T) {
 	}
 }
 
-// Enter on a decision opens the chat that answers it, and that chat's own
+// The panel of a decision opens the chat that answers it, and that chat's own
 // commands do the rest.
 func TestDecisionOpensItsChat(t *testing.T) {
 	m, ans, d := team(t, 120, 40)
 	keys(m, "tab", "enter") // the permission comes first: a turn waits for it
+	to(t, m, buttonChat)
+	keys(m, "enter")
 	if !m.shell.chat || m.currentName() != "t_bbbbbbbbbbbb" || !strings.Contains(frame(m), "Allow Bash?") {
 		t.Fatalf("chat %q:\n%s", m.currentName(), frame(m))
 	}
@@ -170,7 +172,9 @@ func TestDecisionOpensItsChat(t *testing.T) {
 	if got := ans.list(); len(got) != 1 || !got[0] {
 		t.Fatalf("answers %v", got)
 	}
-	keys(m, "shift+tab", "enter") // now the oldest: the task's merge
+	keys(m, "shift+tab", "esc", "enter")
+	to(t, m, buttonChat)
+	keys(m, "enter") // now the oldest: the task's merge
 	if m.currentName() != "t_aaaaaaaaaaaa" {
 		t.Fatalf("chat %q", m.currentName())
 	}
@@ -265,7 +269,7 @@ func TestSidebarGroups(t *testing.T) {
 		t.Error("b hides the sidebar")
 	}
 	keys(m, "enter") // the main pane has the focus then
-	if !m.shell.chat {
+	if l := m.shell.top(); l == nil || l.kind != layerPanel {
 		t.Error("Enter opens the first decision")
 	}
 }

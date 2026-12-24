@@ -1,10 +1,10 @@
  MOONS - Mission                                          [! 3 waiting for you] 
 +- Team -------------------++- Mission ----------------------------------------+
-|> Mission                 ||Next decision                                     |
-|  Fl+- [Keys] -----------------------------------------------------------+    |
-|  Co| Tab            move between the sidebar and the main pane          |    |
-|    | ^ v PgUp PgDn  move, or scroll what is open                        |    |
-|  v | Enter          open the selected row                               |    |
+|> Mi+- [Keys] -----------------------------------------------------------+    |
+|  Fl| Tab            move between the sidebar and the main pane          |    |
+|  Co| ^ v PgUp PgDn  move, or scroll what is open                        |    |
+|    | Enter          open the selected row                               |    |
+|  v | Tab < >        in a decision, move between its buttons             |    |
 |    | Esc            close what is on top                                |    |
 |  v | m              Mission                                             |    |
 |    | f              Fleet: every moon and its work                      |    |
@@ -17,7 +17,7 @@
 |    | Ctrl+C         quit                                                |    |
 |    | Shift+Tab      from Communications, back to Mission or Fleet       |    |
 |    |                                                                    |    |
-|    | No key here approves or sends anything.                            |    |
+|    | Only a decision's own buttons answer it; no letter does.           |    |
 |    +--------------------------------------------------------------------+    |
 |                          ||                                                  |
 +--------------------------++--------------------------------------------------+

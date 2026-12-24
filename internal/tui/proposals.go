@@ -48,16 +48,11 @@ func init() {
 		if err != nil {
 			return err
 		}
-		if m.grp == nil {
-			return i18n.New("groups aren't available")
-		}
-		info, err := m.grp.Open(m.ctx, group.Spec{Topic: pp.p.Topic, Members: pp.p.Members, Channel: pp.ch, Limits: m.groupLimits})
+		id, err := m.openProposal(pp)
 		if err != nil {
 			return err
 		}
-		m.decide(pp, bus.ProposalApproved)
-		m.addGroup(info.ID)
-		m.selectGroup(info.ID)
+		m.selectGroup(id)
 		return nil
 	})
 	registerCommand("reject", "/reject [task] [text]", func(m *Model, args []string) error {
@@ -99,6 +94,20 @@ func init() {
 		m.props.prefill = "/open-group " + strings.Join(at, " ") + " " + pp.ch + " " + strconv.Quote(pp.p.Topic)
 		return nil
 	})
+}
+
+// openProposal approves a proposal: its group opens.
+func (m *Model) openProposal(pp pendingProposal) (string, error) {
+	if m.grp == nil {
+		return "", i18n.New("groups aren't available")
+	}
+	info, err := m.grp.Open(m.ctx, group.Spec{Topic: pp.p.Topic, Members: pp.p.Members, Channel: pp.ch, Limits: m.groupLimits})
+	if err != nil {
+		return "", err
+	}
+	m.decide(pp, bus.ProposalApproved)
+	m.addGroup(info.ID)
+	return info.ID, nil
 }
 
 // nextProposal is the oldest proposal waiting for an answer.

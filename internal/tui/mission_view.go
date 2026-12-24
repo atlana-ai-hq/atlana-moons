@@ -52,7 +52,7 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		if i == 1 {
 			head(i18n.T("Also waiting"))
 		}
-		rows = append(rows, shellRow{key: keyDecision + d.ID, chat: d.Chat, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
+		rows = append(rows, shellRow{key: keyDecision + d.ID, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
 	}
 	if st.Runs.Known != mission.Current { // no gate listed doesn't mean that none waits
 		line(toneUnknown, i18n.T("Workflow gates may be missing: /workflow"))

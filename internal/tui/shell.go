@@ -36,12 +36,14 @@ const (
 	layerInspector layerKind = iota
 	layerDrawer
 	layerHelp
+	layerPanel // a decision
 )
 
 type layer struct {
-	kind layerKind
-	key  string // the inspector's row
-	top  int    // its first line shown
+	kind  layerKind
+	key   string // the inspector's or the panel's row
+	top   int    // its first line shown
+	panel *panel // the decision, for layerPanel
 }
 
 // shell is the view state. Rows are remembered by key, never by place, so a
@@ -63,6 +65,8 @@ type shell struct {
 	filtering bool // the Fleet filter is open
 	filter    string
 	layers    []layer // the last one is on top and has the keys
+	gen       int     // numbers the reviews and answers asked for
+	notice    string  // what became of the last answer, until the next key
 	rolesAt   time.Time
 	log       []logEntry
 }
@@ -243,10 +247,11 @@ func (s *shell) toggle(k layerKind, key string) {
 }
 
 // shellKey handles a key in the shell; false leaves it to the classic app,
-// which is what Communications is. No key here approves, rejects, sends or
-// cancels anything.
+// which is what Communications is. Only a button of the decision panel answers
+// anything; no letter does.
 func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 	s, k := &m.shell, msg.String()
+	s.notice = ""
 	if s.chat {
 		// The wizard and the / list may use the key themselves.
 		if k != "shift+tab" || m.wiz != nil || m.pal.open || m.pal.asking != nil {
@@ -256,6 +261,9 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 		return true
 	}
 	if m.typing() && m.filterKey(k, msg) {
+		return true
+	}
+	if p := m.writing(); p != nil && m.reasonKey(p, k, msg) {
 		return true
 	}
 	switch k {
@@ -341,10 +349,17 @@ func (s *shell) show(fleet bool) {
 	}
 }
 
+func (m *Model) closeTop() { m.shell.layers = m.shell.layers[:len(m.shell.layers)-1] }
+
 func (m *Model) layerKey(l *layer, k string) {
+	if l.panel != nil {
+		m.panelKey(l.panel, k)
+		return
+	}
 	switch k {
 	case "esc":
-		m.shell.layers = m.shell.layers[:len(m.shell.layers)-1]
+		m.closeTop()
+		return
 	case "up":
 		l.top--
 	case "down":
@@ -367,12 +382,6 @@ func (m *Model) layerKey(l *layer, k string) {
 func (m *Model) layerChat(key string) string {
 	if id, ok := strings.CutPrefix(key, keyAgent); ok && m.byName(id) != nil {
 		return id
-	}
-	if d, ok := m.gate(key); ok {
-		if m.byName(d.Chat) == nil { // the one it was started in is gone: any chat answers
-			return m.currentName()
-		}
-		return d.Chat
 	}
 	return m.recordChat(key)
 }
@@ -406,11 +415,7 @@ func (m *Model) openRow(r shellRow) {
 		}
 		m.shell.expanded[id] = !m.expanded(id)
 	case keyDecision:
-		if _, ok := m.gate(r.key); ok { // its chat doesn't show the question again
-			m.shell.toggle(layerInspector, r.key)
-			return
-		}
-		m.openChat(r.chat)
+		m.openDecision(r.key)
 	case keyAgent, keyProvider, keyGoal, keyRun, keyAlert, keyBudget:
 		m.shell.toggle(layerInspector, r.key)
 	}
@@ -425,6 +430,9 @@ func (m *Model) shellPaste(msg tea.Msg) bool {
 	}
 	if m.typing() {
 		m.setFilter(m.shell.filter + p.Content)
+	}
+	if w := m.writing(); w != nil {
+		w.reason, _ = w.reason.Update(p)
 	}
 	return true
 }

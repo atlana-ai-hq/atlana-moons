@@ -3,9 +3,22 @@ package i18n
 // Mission Control (ADR 0009).
 func init() {
 	add(map[string]string{
-		"task %s now offers commit %s, not the one you saw (%s); nothing was merged. Read its latest report, then /approve again": "a tarefa %s agora oferece o commit %s, não o que você viu (%s); nada foi mesclado. Leia o relatório mais recente e use /approve de novo",
-		"can't read %s: %v": "não dá para ler %s: %v",
-		"switch between the classic view and Mission Control": "alterna entre a tela clássica e o Mission Control",
+		"task %s now offers commit %s, not the one you saw (%s); nothing was merged. Read its latest report, then approve again": "a tarefa %s agora oferece o commit %s, não o que você viu (%s); nada foi mesclado. Leia o relatório mais recente e aprove de novo",
+		"task %s now offers commit %s, not the one you saw (%s); it wasn't sent back. Read its latest report, then reject again": "a tarefa %s agora oferece o commit %s, não o que você viu (%s); ela não foi devolvida. Leia o relatório mais recente e recuse de novo",
+
+		"you reviewed a merge into %s, but the project folder is at %s now; nothing was merged. Look at the review again": "você revisou um merge em %s, mas a pasta do projeto está em %s agora; nada foi mesclado. Olhe a revisão de novo",
+		"no branch (%s)": "nenhum branch (%s)",
+		"a reviewed approval names the commit it would merge into": "uma aprovação revisada diz em qual commit seria feito o merge",
+		"the task runs on %s and its changes aren't here before the approval, so they can't be reviewed. Look at its branch, then use /approve in the chat": "a tarefa roda em %s e as mudanças dela não estão aqui antes da aprovação, então não dá para revisá-las. Olhe o branch dela e use /approve na conversa",
+		"moons doesn't know which commit the task reported. /reject it so it reports again, or look at its branch and use /approve in the chat":             "o moons não sabe qual commit a tarefa relatou. Use /reject para ela relatar de novo, ou olhe o branch dela e use /approve na conversa",
+		"the changes couldn't be read: %s":                                "não foi possível ler as mudanças: %s",
+		"a page of a review names its commit":                             "uma página de uma revisão diz o commit dela",
+		"this session can't review tasks":                                 "esta sessão não consegue revisar tarefas",
+		"too many reviews at once; try again":                             "revisões demais ao mesmo tempo; tente de novo",
+		"a trial merge needs two full commit ids":                         "um merge de teste precisa de dois ids de commit completos",
+		"git is set to use a merge driver, a program that isn't run here": "o git está configurado para usar um merge driver, um programa que não é executado aqui",
+		"can't read %s: %v":                                               "não dá para ler %s: %v",
+		"switch between the classic view and Mission Control":             "alterna entre a tela clássica e o Mission Control",
 		"view":                "tela",
 		"turn started":        "turno iniciado",
 		"turn done":           "turno concluído",
@@ -126,7 +139,6 @@ func init() {
 		"Workflow":                 "Workflow",
 		"Run":                      "Execução",
 		"Question":                 "Pergunta",
-		"To answer, in a chat:":    "Para responder, em um chat:",
 		"Enter opens the chat":     "Enter abre o chat",
 		"Enter opens its chat":     "Enter abre o chat",
 		"no":                       "não",
@@ -175,7 +187,6 @@ func init() {
 		"from Communications, back to Mission or Fleet": "de Comunicações, voltar à Missão ou à Frota",
 		"Fleet: every moon and its work":                "Frota: cada moon e o trabalho dele",
 		"in Fleet, filter by any text of a row":         "na Frota, filtrar por qualquer texto da linha",
-		"No key here approves or sends anything.":       "Nenhuma tecla aqui aprova ou envia algo.",
 
 		"the view to open: classic or mission":           "a tela a abrir: classic ou mission",
 		"unknown view %q (use classic or mission)":       "tela desconhecida %q (use classic ou mission)",

@@ -20,7 +20,7 @@ func TestApproveNamesTheCommitSeen(t *testing.T) {
 	ctx := context.Background()
 	r := f.reported(t, "change")
 	seen := r.TaskFacts().Commit
-	if err := f.sup.Reject(ctx, r.Name(), "again"); err != nil { // another terminal
+	if err := f.sup.Reject(ctx, r.Name(), r.TaskFacts().Commit, "again"); err != nil { // another terminal
 		t.Fatal(err)
 	}
 	u := nextUpdate(t, f.sup, r.Name(), func(u Update) bool { return u.Report != nil })

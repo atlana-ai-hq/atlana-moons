@@ -434,30 +434,35 @@ func (m *Model) answerPlan(a GoalAsk, answer, note string, steps []PlanStep, edi
 	from, g, ctx := m.currentName(), m.goals, m.ctx
 	m.after = append(m.after, func() tea.Msg {
 		err := g.Answer(ctx, a.ID, answer, note, steps)
-		var text string
-		switch {
-		case a.Kind == AskMoon && answer == PlanNo:
-			text = i18n.Sprintf("moon not created; %s has what you said", a.Moon)
-		case a.Kind == AskMoon:
-			text = i18n.Sprintf("moon %s created; %s goes on", note, a.Moon)
-			if note == "" {
-				text = i18n.Sprintf("moon %s created; %s goes on", a.Proposal.Name, a.Moon)
-			}
-		case a.Kind == AskDelegate && answer == PlanRest:
-			text = i18n.Sprintf("step approved, with the rest of goal %s; %s goes on", a.Goal, a.Moon)
-		case a.Kind == AskDelegate && answer == PlanYes:
-			text = i18n.Sprintf("step approved; %s goes on", a.Moon)
-		case a.Kind == AskDelegate:
-			text = i18n.Sprintf("step rejected; %s has what you said", a.Moon)
-		case answer == PlanYes:
-			text = i18n.Sprintf("plan approved: goal %s is stored, and %s goes on", a.Goal, a.Moon)
-		case answer == PlanEdit:
-			text = i18n.Sprintf("edited plan approved: goal %s is stored, and %s goes on", a.Goal, a.Moon)
-		default:
-			text = i18n.Sprintf("plan rejected; %s has what you said", a.Moon)
-		}
-		return planDoneMsg{from: from, err: err, text: text, edit: edit}
+		return planDoneMsg{from: from, err: err, text: answeredText(a, answer, note), edit: edit}
 	})
+}
+
+// answeredText says what an answer to a did.
+func answeredText(a GoalAsk, answer, note string) string {
+	var text string
+	switch {
+	case a.Kind == AskMoon && answer == PlanNo:
+		text = i18n.Sprintf("moon not created; %s has what you said", a.Moon)
+	case a.Kind == AskMoon:
+		text = i18n.Sprintf("moon %s created; %s goes on", note, a.Moon)
+		if note == "" {
+			text = i18n.Sprintf("moon %s created; %s goes on", a.Proposal.Name, a.Moon)
+		}
+	case a.Kind == AskDelegate && answer == PlanRest:
+		text = i18n.Sprintf("step approved, with the rest of goal %s; %s goes on", a.Goal, a.Moon)
+	case a.Kind == AskDelegate && answer == PlanYes:
+		text = i18n.Sprintf("step approved; %s goes on", a.Moon)
+	case a.Kind == AskDelegate:
+		text = i18n.Sprintf("step rejected; %s has what you said", a.Moon)
+	case answer == PlanYes:
+		text = i18n.Sprintf("plan approved: goal %s is stored, and %s goes on", a.Goal, a.Moon)
+	case answer == PlanEdit:
+		text = i18n.Sprintf("edited plan approved: goal %s is stored, and %s goes on", a.Goal, a.Moon)
+	default:
+		text = i18n.Sprintf("plan rejected; %s has what you said", a.Moon)
+	}
+	return text
 }
 
 func (m *Model) approvePlan(a GoalAsk, note string) {

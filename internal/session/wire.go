@@ -246,9 +246,12 @@ type Delegated struct {
 type TaskReq struct {
 	Task string `json:"task"`
 	Text string `json:"text,omitempty"`
-	// Commit is what the person approving saw reported; an approval that
+	// Commit is what the person saw reported; an approval or a rejection that
 	// doesn't name the commit the task offers is refused (v13).
 	Commit string `json:"commit,omitempty"`
+	// Into is where the person saw that the merge would go, when they
+	// reviewed it: into anything else, the approval is refused (v13).
+	Into *mission.Target `json:"into,omitempty"`
 }
 
 // DistributeReq starts the plan's ready streams as tasks (ReqDistribute,
@@ -268,6 +271,17 @@ type BudgetReq struct {
 type WorkflowReq struct {
 	Chat string   `json:"chat,omitempty"`
 	Args []string `json:"args,omitempty"`
+	// Gate, when set, answers that gate only; Args is empty then (v13).
+	Gate *GateAnswer `json:"gate,omitempty"`
+}
+
+// GateAnswer answers the gate that asked as Approval.
+type GateAnswer struct {
+	Approval string `json:"approval"`
+	Run      string `json:"run"`
+	Step     string `json:"step"`
+	Yes      bool   `json:"yes"`
+	Note     string `json:"note,omitempty"`
 }
 
 type RemoteReq struct {

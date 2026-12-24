@@ -17,6 +17,12 @@ type Workflower interface {
 	Workflow(ctx context.Context, chat string, args []string) (string, error)
 }
 
+// GateAnswerer answers one gate as the person saw it: approval is the
+// question's ID, and a gate that asks again since isn't answered.
+type GateAnswerer interface {
+	AnswerGate(ctx context.Context, approval, run, step string, yes bool, note string) (string, error)
+}
+
 func init() {
 	commandInfos["workflow"] = commandInfo{"run a workflow from .moons/workflows, see its runs, answer its gates", []ArgSpec{{"action", ArgText, true}}}
 	registerCommand("workflow", "/workflow [list] | run <name> | status [run] | approve <run> <step> [note] | reject <run> <step> <why> | cancel <run> | resume <run>", func(m *Model, args []string) error {

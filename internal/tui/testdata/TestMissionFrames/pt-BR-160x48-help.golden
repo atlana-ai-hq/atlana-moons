@@ -12,11 +12,11 @@
 │  ▸ Moons [1]             ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ · go-engineer                    │
 │  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                        ││                                  │
 │  ▸ Encerradas [1]        ││                                                                                              ││ Enter abre o chat                │
-│  ▸ Provedores [1]        ││? Metas, workflows, orçamento e alertas: desconhecido                                         ││                                  │
-│                          ││                ╭─ [Teclas] ─────────────────────────────────────────────────────────╮        ││                                  │
+│  ▸ Provedores [1]        ││? Metas, workflo╭─ [Teclas] ─────────────────────────────────────────────────────────╮        ││                                  │
 │                          ││                │ Tab            mover entre a barra lateral e o painel              │        ││                                  │
 │                          ││                │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │        ││                                  │
 │                          ││                │ Enter          abrir a linha selecionada                           │        ││                                  │
+│                          ││                │ Tab ← →        numa decisão, ir de um botão a outro                │        ││                                  │
 │                          ││                │ Esc            fechar o que está por cima                          │        ││                                  │
 │                          ││                │ m              Missão                                              │        ││                                  │
 │                          ││                │ f              Frota: cada moon e o trabalho dele                  │        ││                                  │
@@ -29,7 +29,7 @@
 │                          ││                │ Ctrl+C         sair                                                │        ││                                  │
 │                          ││                │ Shift+Tab      de Comunicações, voltar à Missão ou à Frota         │        ││                                  │
 │                          ││                │                                                                    │        ││                                  │
-│                          ││                │ Nenhuma tecla aqui aprova ou envia algo.                           │        ││                                  │
+│                          ││                │ Só os botões de uma decisão respondem a ela; nenhuma letra respond…│        ││                                  │
 │                          ││                ╰────────────────────────────────────────────────────────────────────╯        ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │

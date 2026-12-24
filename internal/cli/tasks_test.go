@@ -373,7 +373,7 @@ func TestApproveTasksThroughTheApp(t *testing.T) {
 	ta.report(d, second.Name())
 
 	// Rejected: the text is the same instance's next turn.
-	if err := d.Reject(ctx, second.Name(), "try again, smaller"); err != nil {
+	if err := d.Reject(ctx, second.Name(), tui.FactsOf(second).Commit, "try again, smaller"); err != nil {
 		t.Fatal(err)
 	}
 	if u := ta.report(d, second.Name()); !u.Pending {

@@ -588,6 +588,13 @@ func (d remoteTasks) Workflow(_ context.Context, chat string, args []string) (st
 	return res.Text, err
 }
 
+// AnswerGate implements tui.GateAnswerer (mission-control US-3).
+func (d remoteTasks) AnswerGate(_ context.Context, approval, run, step string, yes bool, note string) (string, error) {
+	var res Distributed
+	err := d.r.call(ReqWorkflow, WorkflowReq{Gate: &GateAnswer{Approval: approval, Run: run, Step: step, Yes: yes, Note: note}}, &res)
+	return res.Text, err
+}
+
 // Remote implements tui.Remoter (US-35).
 func (d remoteTasks) Remote(arg string) (string, error) {
 	var res Distributed
@@ -595,8 +602,22 @@ func (d remoteTasks) Remote(arg string) (string, error) {
 	return res.Text, err
 }
 
-func (d remoteTasks) Reject(_ context.Context, id, text string) error {
-	return d.r.call(ReqTaskReject, TaskReq{Task: id, Text: text}, nil)
+func (d remoteTasks) Reject(_ context.Context, id, commit, text string) error {
+	return d.r.call(ReqTaskReject, TaskReq{Task: id, Text: text, Commit: commit}, nil)
+}
+
+// ReviewTask implements tui.Reviewer (mission-control US-3).
+func (d remoteTasks) ReviewTask(_ context.Context, q mission.ReviewRequest) (mission.TaskReview, error) {
+	var v mission.TaskReview
+	err := d.r.call(ReqTaskReview, q, &v)
+	return v, err
+}
+
+// ApproveInto implements tui.Reviewer.
+func (d remoteTasks) ApproveInto(_ context.Context, id, commit string, into mission.Target, note string) (tui.TaskMerge, error) {
+	var m tui.TaskMerge
+	err := d.r.call(ReqTaskApprove, TaskReq{Task: id, Text: note, Commit: commit, Into: &into}, &m)
+	return m, err
 }
 
 // remoteTask is a task on the server.
