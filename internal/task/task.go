@@ -175,16 +175,30 @@ func (t *Task) To(s Status, now time.Time) error {
 // Ended reports whether t can't change any more.
 func (t Task) Ended() bool { return len(next[t.Status]) == 0 }
 
-// SetReport keeps the last reply, cut to MaxReport bytes on a rune boundary.
+// SetReport keeps the last reply. One over MaxReport bytes loses its middle,
+// and says so there: the end often has the decision or the question.
 func (t *Task) SetReport(reply string) {
 	if len(reply) > MaxReport {
-		cut := MaxReport
-		for cut > 0 && !utf8Start(reply[cut]) {
-			cut--
-		}
-		reply = reply[:cut]
+		reply = cutMiddle(reply, MaxReport)
 	}
 	t.Report = reply
+}
+
+// cutMiddle keeps the start and the end of s, with a line between them that
+// says how much is missing, in at most limit bytes. It cuts between runes.
+func cutMiddle(s string, limit int) string {
+	mark := func(n int) string {
+		return "\n\n" + i18n.Sprintf("[moons left out %d bytes here; the task's chat has the whole reply]", n) + "\n\n"
+	}
+	keep := limit - len(mark(len(s))) // the real count is never longer
+	head, tail := keep/2, len(s)-(keep-keep/2)
+	for head > 0 && !utf8Start(s[head]) {
+		head--
+	}
+	for tail < len(s) && !utf8Start(s[tail]) {
+		tail++
+	}
+	return s[:head] + mark(tail-head) + s[tail:]
 }
 
 func utf8Start(b byte) bool { return b&0xC0 != 0x80 }

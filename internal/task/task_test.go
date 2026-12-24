@@ -3,10 +3,13 @@ package task
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
@@ -96,9 +99,25 @@ func TestPauseResume(t *testing.T) {
 
 func TestSetReport(t *testing.T) {
 	tk := newTask(t)
-	tk.SetReport(strings.Repeat("é", MaxReport)) // 2 bytes each
-	if len(tk.Report) > MaxReport || !strings.HasSuffix(tk.Report, "é") {
+	full := "The start.\n" + strings.Repeat("é", MaxReport) + "\nDECISION: take the lock?" // 2 bytes each
+	tk.SetReport(full)
+	if len(tk.Report) > MaxReport || !utf8.ValidString(tk.Report) || !strings.HasPrefix(tk.Report, "The start.") || !strings.HasSuffix(tk.Report, "DECISION: take the lock?") {
 		t.Errorf("cut badly: %d bytes", len(tk.Report))
+	}
+	m := regexp.MustCompile(`\n\n\[moons left out (\d+) bytes here; [^\]]+\]\n\n`).FindStringSubmatch(tk.Report)
+	if m == nil {
+		t.Fatal("the cut isn't marked")
+	}
+	if n, _ := strconv.Atoi(m[1]); len(tk.Report)-len(m[0])+n != len(full) {
+		t.Errorf("says %d bytes are missing from %d; kept %d", n, len(full), len(tk.Report)-len(m[0]))
+	}
+	cut := tk.Report
+	if tk.SetReport(cut); tk.Report != cut { // a remote worker's report, cut there
+		t.Error("cut twice")
+	}
+	exact := strings.Repeat("x", MaxReport)
+	if tk.SetReport(exact); tk.Report != exact {
+		t.Error("a report at the limit changed")
 	}
 	tk.SetReport("done")
 	if tk.Report != "done" {

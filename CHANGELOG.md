@@ -17,6 +17,7 @@ What changed in each moons release. The release workflow publishes the section o
 ### Fixed
 
 - A task whose agent commits its own work no longer reports "no files changed": the report names the last commit and the files.
+- A task's report over 8 KiB keeps its start and its end, and says how much was left out between them. Before, the end was dropped without a word, so a question or decision there never reached the chat that delegated the task, or the orchestrator. The task's own chat still has the whole reply (for a task on another host, until you quit moons).
 - On a remote worker, commits the agent makes itself are pushed. Before, they stayed on the worker, and approving the task merged nothing. Cancelling a remote task no longer pushes commits that weren't checked.
 - A script question goes away when its turn is cancelled or another attached terminal answers it.
 
