@@ -94,7 +94,7 @@ func TestAttachedMissionFrame(t *testing.T) {
 	checkScreen(t, m, 80, 24)
 	golden.RequireEqual(t, frame(m))
 	// Nobody reads the pauses there: unknown, not "no".
-	keys(m, "down", "down", "down", "enter")
+	keys(m, "down", "down", "down", "down", "enter")
 	if out := frame(m); !strings.Contains(out, "tech-lead") || !strings.Contains(out, "Paused: unknown") {
 		t.Errorf("inspector:\n%s", out)
 	}
@@ -137,8 +137,9 @@ func TestMissionKeysDecideNothing(t *testing.T) {
 	busy := m.moons[0].(roledMoon)
 	busy.setState(moon.Running)
 	for r := ' '; r <= '~'; r++ {
-		for _, before := range [][]string{nil, {"tab"}, {"l"}, {"?"}} {
-			m.shell.chat, m.shell.layers = false, nil
+		for _, before := range [][]string{nil, {"tab"}, {"l"}, {"?"}, {"f"}, {"f", "tab"}, {"f", "s"}, {"f", "s", "enter"}} {
+			m.shell.chat = false
+			m.shell.show(false)
 			keys(m, before...)
 			m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 			if m.inMission() { // Esc in the chat cancels, as in the classic view

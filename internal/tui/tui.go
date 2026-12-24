@@ -368,7 +368,7 @@ func (m *Model) currentName() string {
 }
 
 func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if m.shell.on && m.shellKey(msg.String()) {
+	if m.shell.on && m.shellKey(msg) {
 		return m, nil
 	}
 	if cmd, ok := m.questionKey(msg.String()); ok {

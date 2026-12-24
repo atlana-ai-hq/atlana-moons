@@ -1,18 +1,18 @@
  MOONS · Missão                                                                                    [! 3 esperando você] 
 ╭─ [Equipe] ───────────────╮╭─ Missão ─────────────────────────────────────────────────────────────────────────────────╮
 │› Missão                  ││Próxima decisão                                                                           │
-│  Comunicações            ││› ! Permitir Bash? · t_bbbbbbbbbbbb                                                       │
-│                          ││                                                                                          │
-│  ▾ Orquestradores [1]    ││Também esperando                                                                          │
-│    ○ tech-lead !1        ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                          │
-│  ▾ Tarefas ativas [2]    ││  ! Responda ao plano de tech-lead                                                        │
-│    ! t_aaaaaaaaaaaa !1   ││? Podem faltar gates de workflow: /workflow                                               │
-│    ! t_bbbbbbbbbbbb !1   ││                                                                                          │
-│  ▸ Moons [1]             ││Tarefas                                                                                   │
-│  ▸ Watchers [1]          ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                       │
-│  ▸ Encerradas [1]        ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                    │
-│  ▸ Provedores [1]        ││                                                                                          │
-│                          ││? Metas, workflows, orçamento e alertas: desconhecido                                     │
+│  Frota                   ││› ! Permitir Bash? · t_bbbbbbbbbbbb                                                       │
+│  Comunicações            ││                                                                                          │
+│                          ││Também esperando                                                                          │
+│  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                          │
+│    ○ tech-lead !1        ││  ! Responda ao plano de tech-lead                                                        │
+│  ▾ Tarefas ativas [2]    ││? Podem faltar gates de workflow: /workflow                                               │
+│    ! t_aaaaaaaaaaaa !1   ││                                                                                          │
+│    ! t_bbbbbbbbbbbb !1   ││Tarefas                                                                                   │
+│  ▸ Moons [1]             ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                       │
+│  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                    │
+│  ▸ Encerradas [1]        ││                                                                                          │
+│  ▸ Provedores [1]        ││? Metas, workflows, orçamento e alertas: desconhecido                                     │
 │                          ││                                                                                          │
 │                          ││                                                                                          │
 │                          ││                                                                                          │
@@ -37,4 +37,4 @@
 │                          ││                                                                                          │
 │                          ││                                                                                          │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────╯
- Tab foco · Enter abrir · c chats · l registro · ? ajuda                                                                
+ Tab foco · Enter abrir · f frota · c chats · l registro · ? ajuda                                                      

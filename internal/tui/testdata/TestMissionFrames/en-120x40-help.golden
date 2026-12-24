@@ -1,32 +1,32 @@
  MOONS · Mission                                                                                  [! 3 waiting for you] 
 ╭─ Team ───────────────────╮╭─ Mission ────────────────────────────────────────────╮╭─ Details ────────────────────────╮
 │› Mission                 ││Next decision                                         ││ t_aaaaaaaaaaaa                   │
-│  Communications          ││  ! Allow Bash? · t_bbbbbbbbbbbb                      ││ ! report ready                   │
-│                          ││                                                      ││                                  │
-│  ▾ Orchestrators [1]     ││Also waiting                                          ││ Task of: go-engineer             │
-│    ○ tech-lead !1        ││  ! Review task t_aaaaaaaaaaaa · go-engineer          ││ Provider: claude                 │
-│  ▾ Active tasks [2]      ││  ! Answer the plan of tech-lead                      ││ Delegated by: unknown            │
-│    ! t_aaaaaaaaaaaa !1   ││? Workflow gates may be missing: /workflow            ││ Commit: unknown                  │
-│    ! t_bbbbbbbbbbbb !1   ││                                                      ││                                  │
-│  ▸ Moons [1]             ││Tasks                                                 ││ ! Review task t_aaaaaaaaaaaa ·   │
-│  ▸ Watchers [1]          ││› ! report ready · t_aaaaaaaaaaaa · go-engineer       ││ go-engineer                      │
-│  ▸ Finished tasks [1]  ╭─ [Keys] ───────────────────────────────────────────────────────────╮                        │
-│  ▸ Providers [1]       │ Tab            move between the sidebar and the main pane          │ns its chat             │
-│                        │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │                        │
-│                        │ Enter          open the selected row                               │                        │
+│  Fleet                   ││  ! Allow Bash? · t_bbbbbbbbbbbb                      ││ ! report ready                   │
+│  Communications          ││                                                      ││                                  │
+│                          ││Also waiting                                          ││ Task of: go-engineer             │
+│  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer          ││ Provider: claude                 │
+│    ○ tech-lead !1        ││  ! Answer the plan of tech-lead                      ││ Delegated by: unknown            │
+│  ▾ Active tasks [2]      ││? Workflow gates may be missing: /workflow            ││ Commit: unknown                  │
+│    ! t_aaaaaaaaaaaa !1   ││                                                      ││                                  │
+│    ! t_bbbbbbbbbbbb !1   ││Tasks                                                 ││ ! Review task t_aaaaaaaaaaaa ·   │
+│  ▸ Moons [1]           ╭─ [Keys] ───────────────────────────────────────────────────────────╮er                      │
+│  ▸ Watchers [1]        │ Tab            move between the sidebar and the main pane          │                        │
+│  ▸ Finished tasks [1]  │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │ns its chat             │
+│  ▸ Providers [1]       │ Enter          open the selected row                               │                        │
 │                        │ Esc            close what is on top                                │                        │
 │                        │ m              Mission                                             │                        │
+│                        │ f              Fleet: every moon and its work                      │                        │
+│                        │ s              in Fleet, filter by any text of a row               │                        │
 │                        │ c              Communications: the chats and every command         │                        │
 │                        │ /              Communications, with a command started              │                        │
 │                        │ b              show or hide the sidebar                            │                        │
 │                        │ l              event log                                           │                        │
 │                        │ ?              this help                                           │                        │
 │                        │ Ctrl+C         quit                                                │                        │
-│                        │ Shift+Tab      from Communications, back to Mission                │                        │
+│                        │ Shift+Tab      from Communications, back to Mission or Fleet       │                        │
 │                        │                                                                    │                        │
 │                        │ No key here approves or sends anything.                            │                        │
-│                        ╰────────────────────────────────────────────────────────────────────╯                        │
-╰──────────────────────────╯╰──────────────────────────────────────────────────────╯╰──────────────────────────────────╯
+╰────────────────────────╰────────────────────────────────────────────────────────────────────╯────────────────────────╯
 ╭─ Event log ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ 10:00:00 t_bbbbbbbbbbbb · asks a question                                                                            │
 │ 10:00:00 tech-lead · waits for an answer                                                                             │

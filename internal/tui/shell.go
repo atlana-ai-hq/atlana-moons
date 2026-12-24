@@ -49,14 +49,19 @@ type layer struct {
 // task or decision.
 type shell struct {
 	on, ascii bool
-	chat      bool // Communications is open, else Mission
+	chat      bool // Communications is open, else Mission or Fleet
+	fleet     bool // Fleet, else Mission
 	noSidebar bool
 	mainFocus bool // the main pane has the focus, else the sidebar
 	expanded  map[string]bool
 	sideKey   string
-	mainKey   string
+	mainKey   string // of Mission
+	fleetKey  string
 	sideTop   int
 	mainTop   int
+	fleetTop  int
+	filtering bool // the Fleet filter is open
+	filter    string
 	layers    []layer // the last one is on top and has the keys
 	rolesAt   time.Time
 	log       []logEntry
@@ -151,7 +156,8 @@ func (m *Model) chrome() int {
 	return 0
 }
 
-// inMission reports whether the Mission view is open: no text input there.
+// inMission reports whether Mission or Fleet is open: no chat there, and no
+// text input but the Fleet filter.
 func (m *Model) inMission() bool { return m.shell.on && !m.shell.chat }
 
 // missionState is what the views show now.
@@ -159,7 +165,7 @@ func (m *Model) missionState() mission.State {
 	in := mission.Input{Now: m.now(), Host: m.attached, Pauses: mission.PauseReading{At: m.shell.rolesAt}, Overview: m.overview, GateSeq: m.gateSeq}
 	for _, mo := range m.moons {
 		spec := mo.Spec()
-		a := mission.AgentInput{ID: mo.Name(), Kind: mission.KindTemplate, Provider: spec.Provider, Turn: string(mo.State()), Paused: m.roleInfo[mo.Name()].Paused, Last: lastEvent(m.last[mo.Name()])}
+		a := mission.AgentInput{ID: mo.Name(), Kind: mission.KindTemplate, Provider: spec.Provider, Model: spec.Model, Turn: string(mo.State()), Paused: m.roleInfo[mo.Name()].Paused, Last: lastEvent(m.last[mo.Name()])}
 		if spec.RoleEnforced() {
 			a.Role = string(spec.RoleName())
 			switch spec.EffectiveRole() {
@@ -239,14 +245,17 @@ func (s *shell) toggle(k layerKind, key string) {
 // shellKey handles a key in the shell; false leaves it to the classic app,
 // which is what Communications is. No key here approves, rejects, sends or
 // cancels anything.
-func (m *Model) shellKey(k string) bool {
-	s := &m.shell
+func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
+	s, k := &m.shell, msg.String()
 	if s.chat {
 		// The wizard and the / list may use the key themselves.
 		if k != "shift+tab" || m.wiz != nil || m.pal.open || m.pal.asking != nil {
 			return false
 		}
 		s.chat, m.askFocus = false, nil
+		return true
+	}
+	if m.typing() && m.filterKey(k, msg) {
 		return true
 	}
 	switch k {
@@ -264,8 +273,8 @@ func (m *Model) shellKey(k string) bool {
 	case "c":
 		m.openChat(m.currentName())
 		return true
-	case "m":
-		s.layers = nil
+	case "m", "f":
+		s.show(k == "f")
 		return true
 	case "/":
 		m.openChat(m.currentName())
@@ -278,6 +287,10 @@ func (m *Model) shellKey(k string) bool {
 	}
 	if l := s.top(); l != nil {
 		m.layerKey(l, k)
+		return true
+	}
+	if k == "s" && s.fleet {
+		s.filtering, s.mainFocus = true, true
 		return true
 	}
 	st := m.missionState()
@@ -313,6 +326,19 @@ func (m *Model) shellKey(k string) bool {
 		}
 	}
 	return true
+}
+
+// show opens Fleet or Mission, with no filter. The sidebar follows when a view is selected
+// there.
+func (s *shell) show(fleet bool) {
+	s.fleet, s.layers = fleet, nil
+	s.filtering, s.filter = false, ""
+	if s.sideKey == "" || strings.HasPrefix(s.sideKey, keyView) {
+		s.sideKey = keyView + viewMission
+		if fleet {
+			s.sideKey = keyView + viewFleet
+		}
+	}
 }
 
 func (m *Model) layerKey(l *layer, k string) {
@@ -355,6 +381,10 @@ func (m *Model) layerChat(key string) string {
 func (m *Model) focused(st mission.State) ([]shellRow, *string, *int) {
 	s := &m.shell
 	if s.mainFocus || !m.sidebarShown() {
+		if s.fleet {
+			rows, _ := m.fleetRows(st)
+			return rows, &s.fleetKey, &s.fleetTop
+		}
 		return m.mainRows(st), &s.mainKey, &s.mainTop
 	}
 	return m.sideRows(st), &s.sideKey, &s.sideTop
@@ -367,6 +397,8 @@ func (m *Model) openRow(r shellRow) {
 	case keyView:
 		if id == viewChat {
 			m.openChat(m.currentName())
+		} else {
+			m.shell.show(id == viewFleet)
 		}
 	case keyGroup:
 		if m.shell.expanded == nil {
@@ -384,9 +416,15 @@ func (m *Model) openRow(r shellRow) {
 	}
 }
 
-// shellPaste reports whether pasted text has nowhere to go: the Mission view
-// has no text input, and the draft must not change out of sight.
+// shellPaste takes pasted text while Mission or Fleet is open: the draft must
+// not change out of sight, so only the open filter gets it.
 func (m *Model) shellPaste(msg tea.Msg) bool {
-	_, ok := msg.(tea.PasteMsg)
-	return ok && m.inMission()
+	p, ok := msg.(tea.PasteMsg)
+	if !ok || !m.inMission() {
+		return false
+	}
+	if m.typing() {
+		m.setFilter(m.shell.filter + p.Content)
+	}
+	return true
 }

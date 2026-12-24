@@ -76,6 +76,7 @@ type AgentInput struct {
 	Kind     Kind
 	Template string // a task's moon
 	Provider string
+	Model    string // "" when the file sets none
 	Role     string // "" when the file sets none
 	Host     string // the worker machine a task runs on; "" here
 	Turn     string // the moon's state: idle, running, waiting_approval, budget_exceeded, error
@@ -130,13 +131,13 @@ type Input struct {
 
 // Agent is a moon or a task as the views show it.
 type Agent struct {
-	ID, Template, Provider, Role, Host string
-	Kind                               Kind
-	Status                             Status
-	Paused                             Fact[bool]
-	Waiting                            int // decisions its chat answers
-	Activity                           Activity
-	Facts                              TaskFacts
+	ID, Template, Provider, Model, Role, Host string
+	Kind                                      Kind
+	Status                                    Status
+	Paused                                    Fact[bool]
+	Waiting                                   int // decisions its chat answers
+	Activity                                  Activity
+	Facts                                     TaskFacts
 	// Goal and Step are the goal step a task works for, from recorded IDs
 	// only. Step is 0 when the goal doesn't name the task (any more).
 	Goal string
@@ -255,7 +256,7 @@ func Project(in Input) State {
 	}
 	moons := map[string]int{}
 	for _, a := range in.Agents {
-		v := Agent{ID: a.ID, Kind: a.Kind, Template: a.Template, Provider: a.Provider, Role: a.Role, Host: a.Host, Waiting: waiting[a.ID], Activity: activity(a.Turn, a.Last, in.Now), Facts: a.Facts}
+		v := Agent{ID: a.ID, Kind: a.Kind, Template: a.Template, Provider: a.Provider, Model: a.Model, Role: a.Role, Host: a.Host, Waiting: waiting[a.ID], Activity: activity(a.Turn, a.Last, in.Now), Facts: a.Facts}
 		if a.Kind == KindTask {
 			v.Goal, v.Step = steps[a.ID].Goal, steps[a.ID].Step
 			if v.Goal == "" && a.Facts.ParentKind == "goal" {

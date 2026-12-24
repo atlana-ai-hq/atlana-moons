@@ -1,18 +1,18 @@
  MOONS · Mission                                                                                                                          [! 4 waiting for you] 
 ╭─ [Team] ─────────────────╮╭─ Mission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │› Mission                 ││Next decision                                                                                                                     │
-│  Communications          ││› ! Allow Bash? · t_bbbbbbbbbbbb                                                                                                  │
-│                          ││                                                                                                                                  │
-│  ▾ Orchestrators [1]     ││Also waiting                                                                                                                      │
-│    ○ tech-lead !2        ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                                                                      │
-│  ▾ Active tasks [2]      ││  ! Answer the plan of tech-lead                                                                                                  │
-│    ! t_aaaaaaaaaaaa !1   ││  ! Answer the gate ok · ship                                                                                                     │
-│    ! t_bbbbbbbbbbbb !1   ││                                                                                                                                  │
-│  ▸ Moons [1]             ││Goals                                                                                                                             │
-│  ▸ Watchers [1]          ││  ● running · Add a login page                                                                                                    │
-│  ▸ Finished tasks [1]    ││    1 of 4 steps approved, 1 skipped                                                                                              │
-│  ▸ Providers [1]         ││    now: step 3 Handler · t_bbbbbbbbbbbb                                                                                          │
-│                          ││  ✗ stopped · Port to Windows · 0 of 1 steps approved                                                                             │
+│  Fleet                   ││› ! Allow Bash? · t_bbbbbbbbbbbb                                                                                                  │
+│  Communications          ││                                                                                                                                  │
+│                          ││Also waiting                                                                                                                      │
+│  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                                                                      │
+│    ○ tech-lead !2        ││  ! Answer the plan of tech-lead                                                                                                  │
+│  ▾ Active tasks [2]      ││  ! Answer the gate ok · ship                                                                                                     │
+│    ! t_aaaaaaaaaaaa !1   ││                                                                                                                                  │
+│    ! t_bbbbbbbbbbbb !1   ││Goals                                                                                                                             │
+│  ▸ Moons [1]             ││  ● running · Add a login page                                                                                                    │
+│  ▸ Watchers [1]          ││    1 of 4 steps approved, 1 skipped                                                                                              │
+│  ▸ Finished tasks [1]    ││    now: step 3 Handler · t_bbbbbbbbbbbb                                                                                          │
+│  ▸ Providers [1]         ││  ✗ stopped · Port to Windows · 0 of 1 steps approved                                                                             │
 │                          ││  ✓ done · Rename the tool · all registered steps approved                                                                        │
 │                          ││  4 older not shown                                                                                                               │
 │                          ││                                                                                                                                  │
@@ -45,4 +45,4 @@
 │                          ││                                                                                                                                  │
 │                          ││                                                                                                                                  │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- Tab focus · Enter open · c chats · l log · ? help                                                                                                              
+ Tab focus · Enter open · f fleet · c chats · l log · ? help                                                                                                    

@@ -25,6 +25,7 @@ const (
 	keyBudget   = "budget:"
 
 	viewMission = "mission"
+	viewFleet   = "fleet"
 	viewChat    = "chat"
 )
 
@@ -152,7 +153,7 @@ func (m *Model) expanded(group string) bool {
 
 // sideRows is the sidebar: the views, then the team by group.
 func (m *Model) sideRows(st mission.State) []shellRow {
-	rows := []shellRow{{key: keyView + viewMission, text: i18n.T("Mission")}, {key: keyView + viewChat, text: i18n.T("Communications")}, {}}
+	rows := []shellRow{{key: keyView + viewMission, text: i18n.T("Mission")}, {key: keyView + viewFleet, text: i18n.T("Fleet")}, {key: keyView + viewChat, text: i18n.T("Communications")}, {}}
 	group := func(id, title string, n int) bool {
 		if n == 0 {
 			return false
@@ -215,13 +216,15 @@ var shellHelp = []struct{ keys, does string }{
 	{"Enter", "open the selected row"},
 	{"Esc", "close what is on top"},
 	{"m", "Mission"},
+	{"f", "Fleet: every moon and its work"},
+	{"s", "in Fleet, filter by any text of a row"},
 	{"c", "Communications: the chats and every command"},
 	{"/", "Communications, with a command started"},
 	{"b", "show or hide the sidebar"},
 	{"l", "event log"},
 	{"?", "this help"},
 	{"Ctrl+C", "quit"},
-	{"Shift+Tab", "from Communications, back to Mission"},
+	{"Shift+Tab", "from Communications, back to Mission or Fleet"},
 }
 
 func helpLines() []string {
@@ -274,6 +277,13 @@ func (m *Model) inspectorLines(key string) []string {
 		out = append(out, field(i18n.T("Paused"), pausedText(a.Paused)))
 	}
 	out = append(out, field(i18n.T("Provider"), nameText(a.Provider)))
+	if a.Kind != mission.KindTask {
+		model := nameText(a.Model)
+		if model == "" {
+			model = i18n.T("not set")
+		}
+		out = append(out, field(i18n.T("Model"), model), field(i18n.T("Ready"), i18n.T("not checked here")))
+	}
 	if a.Role != "" {
 		out = append(out, field(i18n.T("Role"), nameText(a.Role)))
 	}
@@ -402,7 +412,13 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 		cols = append(cols, listPane(i18n.T("Team"), m.sideRows(st), s.sideKey, &s.sideTop, shellSidebarW, topH, free && !s.mainFocus))
 		mainW -= shellSidebarW
 	}
-	cols = append(cols, listPane(i18n.T("Mission"), m.mainRows(st), s.mainKey, &s.mainTop, mainW, topH, free && (s.mainFocus || !m.sidebarShown())))
+	focus := free && (s.mainFocus || !m.sidebarShown())
+	if s.fleet {
+		rows, found := m.fleetRows(st)
+		cols = append(cols, listPane(m.fleetTitle(len(found)), rows, s.fleetKey, &s.fleetTop, mainW, topH, focus))
+	} else {
+		cols = append(cols, listPane(i18n.T("Mission"), m.mainRows(st), s.mainKey, &s.mainTop, mainW, topH, focus))
+	}
 	if inspector != nil && side {
 		cols = append(cols, m.layerPane(*inspector, iw, topH, inspector == s.top()))
 	}
@@ -425,7 +441,10 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 // shellHeader names the app and the view, and counts what waits: once, in
 // every view.
 func (m *Model) shellHeader(st mission.State) string {
-	view := i18n.T("Mission")
+	view, back := i18n.T("Mission"), i18n.T("Shift+Tab Mission")
+	if m.shell.fleet {
+		view, back = i18n.T("Fleet"), i18n.T("Shift+Tab Fleet")
+	}
 	if m.shell.chat {
 		view = i18n.T("Communications")
 	}
@@ -441,7 +460,7 @@ func (m *Model) shellHeader(st mission.State) string {
 		right = i18n.Sprintf("[! %d waiting for you]", n) + " "
 	}
 	if m.shell.chat {
-		right = i18n.T("Shift+Tab Mission") + " · " + right
+		right = back + " · " + right
 	}
 	right = " " + right
 	left = sized(left, max(m.width-ansi.StringWidth(right), 0))
@@ -454,7 +473,13 @@ func (m *Model) shellHeader(st mission.State) string {
 }
 
 func (m *Model) shellFooter() string {
-	hint := i18n.T("Tab focus · Enter open · c chats · l log · ? help")
+	hint := i18n.T("Tab focus · Enter open · f fleet · c chats · l log · ? help")
+	switch {
+	case m.shell.fleet && m.shell.filtering:
+		hint = i18n.T("type to filter · ↑/↓ move · Enter open · Esc close")
+	case m.shell.fleet:
+		hint = i18n.T("Tab focus · Enter open · s filter · m mission · c chats · ? help")
+	}
 	if l := m.shell.top(); l != nil {
 		hint = i18n.T("↑/↓ scroll · Esc close")
 		if l.kind == layerInspector && m.layerChat(l.key) != "" {

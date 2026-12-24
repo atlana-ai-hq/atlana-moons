@@ -85,13 +85,7 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		faint(i18n.T("No task is open."))
 	}
 	for _, a := range st.Active {
-		text := statusLine(a.Status) + " · " + nameText(a.ID) + " · " + nameText(a.Template)
-		if a.Activity.Kind != mission.ActivityQuestion { // the status says that
-			if s := activityText(a.Activity); s != "" {
-				text += " · " + s
-			}
-		}
-		rows = append(rows, shellRow{key: keyAgent + a.ID, text: text})
+		rows = append(rows, shellRow{key: keyAgent + a.ID, text: taskText(a)})
 	}
 
 	var runs []mission.Run

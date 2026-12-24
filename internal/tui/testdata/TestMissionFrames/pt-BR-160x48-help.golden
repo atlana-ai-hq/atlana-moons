@@ -1,36 +1,36 @@
  MOONS · Missão                                                                                                                            [! 3 esperando você] 
 ╭─ Equipe ─────────────────╮╭─ Missão ─────────────────────────────────────────────────────────────────────────────────────╮╭─ Detalhes ───────────────────────╮
 │› Missão                  ││Próxima decisão                                                                               ││ t_aaaaaaaaaaaa                   │
-│  Comunicações            ││  ! Permitir Bash? · t_bbbbbbbbbbbb                                                           ││ ! relatório pronto               │
-│                          ││                                                                                              ││                                  │
-│  ▾ Orquestradores [1]    ││Também esperando                                                                              ││ Tarefa de: go-engineer           │
-│    ○ tech-lead !1        ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                              ││ Provedor: claude                 │
-│  ▾ Tarefas ativas [2]    ││  ! Responda ao plano de tech-lead                                                            ││ Delegada por: desconhecido       │
-│    ! t_aaaaaaaaaaaa !1   ││? Podem faltar gates de workflow: /workflow                                                   ││ Commit: desconhecido             │
-│    ! t_bbbbbbbbbbbb !1   ││                                                                                              ││                                  │
-│  ▸ Moons [1]             ││Tarefas                                                                                       ││ ! Revise a tarefa t_aaaaaaaaaaaa │
-│  ▸ Watchers [1]          ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ · go-engineer                    │
-│  ▸ Encerradas [1]        ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                        ││                                  │
-│  ▸ Provedores [1]        ││                                                                                              ││ Enter abre o chat                │
-│                          ││? Metas, workflows, orçamento e alertas: desconhecido                                         ││                                  │
-│                          ││                                                                                              ││                                  │
+│  Frota                   ││  ! Permitir Bash? · t_bbbbbbbbbbbb                                                           ││ ! relatório pronto               │
+│  Comunicações            ││                                                                                              ││                                  │
+│                          ││Também esperando                                                                              ││ Tarefa de: go-engineer           │
+│  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                              ││ Provedor: claude                 │
+│    ○ tech-lead !1        ││  ! Responda ao plano de tech-lead                                                            ││ Delegada por: desconhecido       │
+│  ▾ Tarefas ativas [2]    ││? Podem faltar gates de workflow: /workflow                                                   ││ Commit: desconhecido             │
+│    ! t_aaaaaaaaaaaa !1   ││                                                                                              ││                                  │
+│    ! t_bbbbbbbbbbbb !1   ││Tarefas                                                                                       ││ ! Revise a tarefa t_aaaaaaaaaaaa │
+│  ▸ Moons [1]             ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ · go-engineer                    │
+│  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                        ││                                  │
+│  ▸ Encerradas [1]        ││                                                                                              ││ Enter abre o chat                │
+│  ▸ Provedores [1]        ││? Metas, workflows, orçamento e alertas: desconhecido                                         ││                                  │
 │                          ││                ╭─ [Teclas] ─────────────────────────────────────────────────────────╮        ││                                  │
 │                          ││                │ Tab            mover entre a barra lateral e o painel              │        ││                                  │
 │                          ││                │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │        ││                                  │
 │                          ││                │ Enter          abrir a linha selecionada                           │        ││                                  │
 │                          ││                │ Esc            fechar o que está por cima                          │        ││                                  │
 │                          ││                │ m              Missão                                              │        ││                                  │
+│                          ││                │ f              Frota: cada moon e o trabalho dele                  │        ││                                  │
+│                          ││                │ s              na Frota, filtrar por qualquer texto da linha       │        ││                                  │
 │                          ││                │ c              Comunicações: os chats e os comandos                │        ││                                  │
 │                          ││                │ /              Comunicações, com um comando iniciado               │        ││                                  │
 │                          ││                │ b              mostrar ou esconder a barra lateral                 │        ││                                  │
 │                          ││                │ l              registro de eventos                                 │        ││                                  │
 │                          ││                │ ?              esta ajuda                                          │        ││                                  │
 │                          ││                │ Ctrl+C         sair                                                │        ││                                  │
-│                          ││                │ Shift+Tab      de Comunicações, voltar à Missão                    │        ││                                  │
+│                          ││                │ Shift+Tab      de Comunicações, voltar à Missão ou à Frota         │        ││                                  │
 │                          ││                │                                                                    │        ││                                  │
 │                          ││                │ Nenhuma tecla aqui aprova ou envia algo.                           │        ││                                  │
 │                          ││                ╰────────────────────────────────────────────────────────────────────╯        ││                                  │
-│                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │

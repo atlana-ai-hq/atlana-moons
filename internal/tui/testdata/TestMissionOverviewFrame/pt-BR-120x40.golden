@@ -1,18 +1,18 @@
  MOONS · Missão                                                                                    [! 4 esperando você] 
 ╭─ [Equipe] ───────────────╮╭─ Missão ─────────────────────────────────────────────────────────────────────────────────╮
 │› Missão                  ││Próxima decisão                                                                           │
-│  Comunicações            ││› ! Permitir Bash? · t_bbbbbbbbbbbb                                                       │
-│                          ││                                                                                          │
-│  ▾ Orquestradores [1]    ││Também esperando                                                                          │
-│    ○ tech-lead !2        ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                          │
-│  ▾ Tarefas ativas [2]    ││  ! Responda ao plano de tech-lead                                                        │
-│    ! t_aaaaaaaaaaaa !1   ││  ! Responda ao gate ok · ship                                                            │
-│    ! t_bbbbbbbbbbbb !1   ││                                                                                          │
-│  ▸ Moons [1]             ││Metas                                                                                     │
-│  ▸ Watchers [1]          ││  ● rodando · Add a login page                                                            │
-│  ▸ Encerradas [1]        ││    1 de 4 passos aprovados, 1 pulado(s)                                                  │
-│  ▸ Provedores [1]        ││    agora: passo 3 Handler · t_bbbbbbbbbbbb                                               │
-│                          ││  ✗ parado · Port to Windows · 0 de 1 passos aprovados                                    │
+│  Frota                   ││› ! Permitir Bash? · t_bbbbbbbbbbbb                                                       │
+│  Comunicações            ││                                                                                          │
+│                          ││Também esperando                                                                          │
+│  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                          │
+│    ○ tech-lead !2        ││  ! Responda ao plano de tech-lead                                                        │
+│  ▾ Tarefas ativas [2]    ││  ! Responda ao gate ok · ship                                                            │
+│    ! t_aaaaaaaaaaaa !1   ││                                                                                          │
+│    ! t_bbbbbbbbbbbb !1   ││Metas                                                                                     │
+│  ▸ Moons [1]             ││  ● rodando · Add a login page                                                            │
+│  ▸ Watchers [1]          ││    1 de 4 passos aprovados, 1 pulado(s)                                                  │
+│  ▸ Encerradas [1]        ││    agora: passo 3 Handler · t_bbbbbbbbbbbb                                               │
+│  ▸ Provedores [1]        ││  ✗ parado · Port to Windows · 0 de 1 passos aprovados                                    │
 │                          ││  ✓ concluído · Rename the tool · todos os passos registrados aprovados                   │
 │                          ││  4 mais antigos não mostrados                                                            │
 │                          ││                                                                                          │
@@ -37,4 +37,4 @@
 │                          ││                                                                                          │
 │                          ││                                                                                          │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────╯
- Tab foco · Enter abrir · c chats · l registro · ? ajuda                                                                
+ Tab foco · Enter abrir · f frota · c chats · l registro · ? ajuda                                                      
