@@ -72,7 +72,7 @@ func TestEveryMissionRowOpens(t *testing.T) {
 			if s[0] >= 40 && !m.shell.chat { // the classic chat needs more room
 				checkScreen(t, m, s[0], s[1])
 			}
-			if !m.shell.chat && (m.shell.top() == nil || strings.Contains(strings.Join(m.inspectorLines(r.key), ""), "any more")) {
+			if !m.shell.chat && (m.shell.top() == nil || m.shell.top().panel == nil && strings.Contains(strings.Join(m.inspectorLines(r.key), ""), "any more")) {
 				t.Errorf("%s shows nothing", r.key)
 			}
 			keys(m, "enter", "shift+tab", "esc")
@@ -125,8 +125,8 @@ func TestBudgetAndCountText(t *testing.T) {
 	}
 }
 
-// Enter shows a gate's question and command; Enter again opens the chat its
-// run started in. Nothing is answered.
+// The panel shows a gate's question and command, and opens the chat its run
+// started in. Nothing is answered.
 func TestGateIsADecision(t *testing.T) {
 	m, _, d := team(t, 120, 40)
 	m.Update(overviewMsg(records(m.now())))
@@ -141,7 +141,7 @@ func TestGateIsADecision(t *testing.T) {
 	if m.shell.chat || !strings.Contains(out, "Ship it?") || !strings.Contains(out, "/workflow approve w_1 ok") {
 		t.Fatalf("enter:\n%s", out)
 	}
-	keys(m, "enter")
+	keys(m, "tab", "enter")
 	if !m.shell.chat || m.currentName() != "tech-lead" || m.ta.Value() != "" || len(d.done) != 0 {
 		t.Errorf("chat %v on %s, draft %q, done %v", m.shell.chat, m.currentName(), m.ta.Value(), d.done)
 	}
@@ -150,7 +150,7 @@ func TestGateIsADecision(t *testing.T) {
 	o.Runs.Items = nil
 	m.Update(overviewMsg(o))
 	keys(m, "shift+tab")
-	if out := frame(m); !strings.Contains(out, "It isn't there any more.") || len(m.gateSeq) != 0 {
+	if out := frame(m); !strings.Contains(out, "This doesn't wait any more") || strings.Contains(out, "Open the chat") || len(m.gateSeq) != 0 {
 		t.Errorf("answered:\n%s", out)
 	}
 }

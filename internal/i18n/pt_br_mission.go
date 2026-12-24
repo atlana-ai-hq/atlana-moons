@@ -139,7 +139,6 @@ func init() {
 		"Workflow":                 "Workflow",
 		"Run":                      "Execução",
 		"Question":                 "Pergunta",
-		"To answer, in a chat:":    "Para responder, em um chat:",
 		"Enter opens the chat":     "Enter abre o chat",
 		"Enter opens its chat":     "Enter abre o chat",
 		"no":                       "não",

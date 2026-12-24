@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -80,37 +79,6 @@ func lastEvent(l moon.Last) mission.LastEvent {
 		moon.EventTurnDone: mission.EventEnded, moon.EventCancelled: mission.EventEnded, moon.EventError: mission.EventEnded,
 	}[l.Kind]
 	return mission.LastEvent{Kind: kind, Tool: l.Tool, At: l.At, Seen: l.Seen}
-}
-
-// gate is the waiting workflow gate a row or layer key names.
-func (m *Model) gate(key string) (mission.Decision, bool) {
-	id, ok := strings.CutPrefix(key, keyDecision)
-	if !ok {
-		return mission.Decision{}, false
-	}
-	for _, d := range m.missionState().Decisions {
-		if d.ID == id && d.Kind == mission.DecideGate {
-			return d, true
-		}
-	}
-	return mission.Decision{}, false
-}
-
-// gateLines is a gate's question and how to answer it.
-func gateLines(d mission.Decision) []string {
-	field := func(name, value string) string { return " " + toned(toneIdle, name+": ") + value }
-	question := nameText(d.Question)
-	if question == "" {
-		question = i18n.T("unknown")
-	}
-	step := nameText(d.Run) + " " + nameText(d.About)
-	return []string{
-		" " + toned(toneDecision, toneDecision.mark()) + " " + decisionText(d), "",
-		field(i18n.T("Question"), question),
-		field(i18n.T("Workflow"), nameText(d.Actor)), field(i18n.T("Run"), nameText(d.Run)), "",
-		" " + i18n.T("To answer, in a chat:"), " /workflow approve " + step, " /workflow reject " + step + " <why>",
-		"", toned(toneIdle, i18n.T("Enter opens the chat")),
-	}
 }
 
 // parentText is who delegated a task, by its recorded IDs.

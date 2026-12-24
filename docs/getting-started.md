@@ -241,7 +241,9 @@ Ask each moon about the task, for example "The settings page feels cramped on mo
 `moons --ui mission` opens a view of the whole team: what waits for you, the open tasks and who is at work. `moons attach --ui mission` does the same on a server, and `/ui` switches at any time without losing a draft or anything that waits. The classic view stays the default.
 
 - Tab moves between the sidebar and the main pane, ↑ and ↓ move, Enter opens the selected row, and Esc closes what is on top.
-- Enter on a decision opens the chat that answers it. On a workflow gate it shows the question and the `/workflow` command first; Enter again opens the chat. Nothing is approved from Mission or Fleet.
+- Enter on a decision opens its panel: who asks, what for, and what approving or rejecting would do. Tab, ← and → move between its buttons, Enter presses one, ↑ and ↓ scroll, and Esc closes it. It opens on **Back**, so pressing Enter again only closes it.
+- For a task, the panel shows its report, where the merge would go, everything that would stop it, the likely conflicts and the changed files; **Next file** shows each patch. **Check again** reads it all again. Reviewing changes nothing in your repository.
+- The panel doesn't answer yet: **Open the chat** takes you where `/approve` and `/reject` work. Nothing is approved from Mission or Fleet.
 - `c` opens Communications, the classic chats with every command; Shift+Tab goes back.
 - `f` opens Fleet, and `m` goes back to Mission. Fleet lists each orchestrator with its open goals, their sub-goals and open tasks, then the tasks you delegated yourself, the other moons, the watchers, and the moons an orchestrator proposed but nobody created yet. The provider and model are the ones each moon's file sets; moons doesn't check here whether they answer.
 - In Fleet, `s` opens a filter. Type any part of a row (a name, an ID, a status, a provider): only the rows with every word stay, with what they belong to. Enter opens the selected row and Esc closes the filter.

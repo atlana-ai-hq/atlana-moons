@@ -19,7 +19,7 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### New
 
-- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you (workflow gates too), each goal with its approved and current steps, the open tasks and what their workers are doing or how long they have been quiet, open workflow runs, the project's budget, the newest alerts and the whole team. Press `f` for Fleet: every moon with the goals and tasks it answers for, the tasks you delegated yourself and the moons that are only proposed, with a filter on `s`. Enter shows the details of a row or opens the chat that answers it. It doesn't approve anything itself and stores nothing. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md).
+- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you (workflow gates too), each goal with its approved and current steps, the open tasks and what their workers are doing or how long they have been quiet, open workflow runs, the project's budget, the newest alerts and the whole team. Press `f` for Fleet: every moon with the goals and tasks it answers for, the tasks you delegated yourself and the moons that are only proposed, with a filter on `s`. Enter shows the details of a row. On a decision it opens a panel with who asks, what for and what each answer would do; for a task's merge, also its report, what would stop the merge, likely conflicts and every changed file's patch. It doesn't approve anything itself and stores nothing. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md).
 
 ### Fixed
 
