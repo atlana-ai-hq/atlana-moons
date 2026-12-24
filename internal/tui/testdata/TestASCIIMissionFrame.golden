@@ -1,7 +1,7 @@
  MOONS - Mission                                          [! 3 waiting for you] 
 +- Team -------------------++- Mission ----------------------------------------+
-|> Mission                 ||? Goal progress: unknown                          |
-|  Communications          ||                                                  |
+|> Mission                 ||Next decision                                     |
+|  Communications          ||> ! Allow Bash? - t_bbbbbbbbbbbb                  |
 |    +- [Keys] -----------------------------------------------------------+    |
 |  v | Tab            move between the sidebar and the main pane          |    |
 |    | ^ v PgUp PgDn  move, or scroll what is open                        |    |
@@ -9,10 +9,10 @@
 |    | Esc            close what is on top                                |    |
 |    | m              Mission                                             |    |
 |  > | c              Communications: the chats and every command         |    |
-|  > | /              Communications, with a command started              |    |
-|  > | b              show or hide the sidebar                            |    |
-|  > | l              event log                                           |r   |
-|    | ?              this help                                           |neer|
+|  > | /              Communications, with a command started              |r   |
+|  > | b              show or hide the sidebar                            |neer|
+|  > | l              event log                                           |    |
+|    | ?              this help                                           |    |
 |    | Ctrl+C         quit                                                |    |
 |    | Shift+Tab      from Communications, back to Mission                |    |
 |    |                                                                    |    |

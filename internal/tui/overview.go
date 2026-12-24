@@ -113,33 +113,6 @@ func gateLines(d mission.Decision) []string {
 	}
 }
 
-// goalLines counts the approved steps of each open goal. It never turns them
-// into a percentage or calls the work complete.
-func goalLines(p mission.Part[mission.GoalView]) []string {
-	var out []string
-	switch p.Known {
-	case mission.Unknown:
-		text := i18n.T("Goal progress: unknown")
-		if p.Err != "" {
-			text += " · " + nameText(p.Err)
-		}
-		out = append(out, toned(toneUnknown, toneUnknown.mark()+" "+text))
-	case mission.Stale:
-		out = append(out, toned(toneUnknown, toneUnknown.mark()+" "+i18n.T("Goal progress may be out of date")))
-	}
-	for _, g := range p.Items {
-		if !g.Open() {
-			continue
-		}
-		text := i18n.Sprintf("%d of %d steps approved", g.Approved, len(g.Steps))
-		if g.Skipped > 0 {
-			text += ", " + i18n.Sprintf("%d skipped", g.Skipped)
-		}
-		out = append(out, "  "+text+" · "+nameText(g.Request))
-	}
-	return out
-}
-
 // parentText is who delegated a task, by its recorded IDs.
 func parentText(a mission.Agent) string {
 	parent := nameText(a.Facts.Parent)
@@ -196,6 +169,10 @@ func spanText(d time.Duration) string {
 		return i18n.Sprintf("%d s", int(d.Seconds()))
 	case d < time.Hour:
 		return i18n.Sprintf("%d min", int(d.Minutes()))
+	case d >= 48*time.Hour:
+		return i18n.Sprintf("%d d", int(d.Hours())/24)
+	case int(d.Minutes())%60 == 0:
+		return i18n.Sprintf("%d h", int(d.Hours()))
 	}
 	return i18n.Sprintf("%d h %d min", int(d.Hours()), int(d.Minutes())%60)
 }

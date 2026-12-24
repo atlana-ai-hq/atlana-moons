@@ -1,18 +1,18 @@
  MOONS · Mission · auto-approve on · attached to build-b… [! 3 waiting for you] 
 ╭─ [Team] ─────────────────╮╭─ Mission ────────────────────────────────────────╮
-│› Mission                 ││? Goal progress: unknown                          │
-│  Communications          ││                                                  │
-│                          ││Next decision                                     │
-│  ▾ Orchestrators [1]     ││› ! Allow Bash? · t_bbbbbbbbbbbb                  │
-│    ○ tech-lead !1        ││                                                  │
-│  ▾ Active tasks [2]      ││Also waiting                                      │
-│    ! t_aaaaaaaaaaaa !1   ││  ! Review task t_aaaaaaaaaaaa · go-engineer      │
-│    ! t_bbbbbbbbbbbb !1   ││  ! Answer the plan of tech-lead                  │
-│  ▸ Moons [1]             ││? Workflow gates may be missing: /workflow        │
-│  ▸ Watchers [1]          ││                                                  │
-│  ▸ Finished tasks [1]    ││Tasks                                             │
-│  ▸ Providers [1]         ││  ! report ready · t_aaaaaaaaaaaa · go-engineer   │
-│                          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer│
+│› Mission                 ││Next decision                                     │
+│  Communications          ││› ! Allow Bash? · t_bbbbbbbbbbbb                  │
+│                          ││                                                  │
+│  ▾ Orchestrators [1]     ││Also waiting                                      │
+│    ○ tech-lead !1        ││  ! Review task t_aaaaaaaaaaaa · go-engineer      │
+│  ▾ Active tasks [2]      ││  ! Answer the plan of tech-lead                  │
+│    ! t_aaaaaaaaaaaa !1   ││? Workflow gates may be missing: /workflow        │
+│    ! t_bbbbbbbbbbbb !1   ││                                                  │
+│  ▸ Moons [1]             ││Tasks                                             │
+│  ▸ Watchers [1]          ││  ! report ready · t_aaaaaaaaaaaa · go-engineer   │
+│  ▸ Finished tasks [1]    ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer│
+│  ▸ Providers [1]         ││                                                  │
+│                          ││? Goals, workflows, budget and alerts: unknown    │
 │                          ││                                                  │
 │                          ││                                                  │
 │                          ││                                                  │

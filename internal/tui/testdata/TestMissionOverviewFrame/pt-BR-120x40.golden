@@ -1,0 +1,40 @@
+ MOONS · Missão                                                                                    [! 4 esperando você] 
+╭─ [Equipe] ───────────────╮╭─ Missão ─────────────────────────────────────────────────────────────────────────────────╮
+│› Missão                  ││Próxima decisão                                                                           │
+│  Comunicações            ││› ! Permitir Bash? · t_bbbbbbbbbbbb                                                       │
+│                          ││                                                                                          │
+│  ▾ Orquestradores [1]    ││Também esperando                                                                          │
+│    ○ tech-lead !2        ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                          │
+│  ▾ Tarefas ativas [2]    ││  ! Responda ao plano de tech-lead                                                        │
+│    ! t_aaaaaaaaaaaa !1   ││  ! Responda ao gate ok · ship                                                            │
+│    ! t_bbbbbbbbbbbb !1   ││                                                                                          │
+│  ▸ Moons [1]             ││Metas                                                                                     │
+│  ▸ Watchers [1]          ││  ● rodando · Add a login page                                                            │
+│  ▸ Encerradas [1]        ││    1 de 4 passos aprovados, 1 pulado(s)                                                  │
+│  ▸ Provedores [1]        ││    agora: passo 3 Handler · t_bbbbbbbbbbbb                                               │
+│                          ││  ✗ parado · Port to Windows · 0 de 1 passos aprovados                                    │
+│                          ││  ✓ concluído · Rename the tool · todos os passos registrados aprovados                   │
+│                          ││  4 mais antigos não mostrados                                                            │
+│                          ││                                                                                          │
+│                          ││Tarefas                                                                                   │
+│                          ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                       │
+│                          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                    │
+│                          ││                                                                                          │
+│                          ││Workflows                                                                                 │
+│                          ││  ! esperando · ship · 1 de 2 passos concluídos                                           │
+│                          ││                                                                                          │
+│                          ││Orçamento                                                                                 │
+│                          ││  ○ 91k de 500k tokens · 40 chamadas, sem limite                                          │
+│                          ││                                                                                          │
+│                          ││Alertas                                                                                   │
+│                          ││  ✗ alta · go-engineer · há 1 min · a key in a file                                       │
+│                          ││  ! média · sentry · há 2 h · third                                                       │
+│                          ││  ○ baixa · sentry · há 3 h · second                                                      │
+│                          ││  1 mais antigos: /alerts                                                                 │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────╯
+ Tab foco · Enter abrir · c chats · l registro · ? ajuda                                                                

@@ -178,6 +178,8 @@ type State struct {
 	Watchers      []Agent
 	Providers     []Provider
 	Decisions     []Decision // the next one first
+	Records       Known      // of the last overview: Unknown when none was read
+	ReadAt        time.Time
 	Goals         Part[GoalView]
 	Runs          Part[Run]
 	Alerts        Part[Alert]
@@ -195,6 +197,7 @@ func Project(in Input) State {
 		st.Decisions[i].Known = Current // the app holds these itself
 	}
 	fresh := reading(in.Overview.At, in.Now)
+	st.Records, st.ReadAt = fresh, in.Overview.At
 	goals := part(in.Overview.Goals, fresh)
 	st.Goals = Part[GoalView]{Known: goals.Known, Err: goals.Err, More: goals.More}
 	steps := map[string]Agent{}
