@@ -5,11 +5,15 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
+	"github.com/atlana-ai-hq/atlana-moons/internal/gitinspect"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/ops"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/localapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/remotepr"
@@ -149,9 +153,77 @@ func (t *appTasks) Approve(ctx context.Context, id, commit, note string) (tui.Ta
 	return tui.TaskMerge{Into: m.Into, Commit: m.Commit, Note: m.Note}, err
 }
 
+// ApproveInto implements tui.Reviewer.
+func (t *appTasks) ApproveInto(ctx context.Context, id, commit string, into mission.Target, note string) (tui.TaskMerge, error) {
+	m, err := t.sup.ApproveInto(ctx, id, commit, into, note)
+	return tui.TaskMerge{Into: m.Into, Commit: m.Commit, Note: m.Note}, err
+}
+
+// reviewTimeout bounds one review: an attached terminal waits for it.
+const reviewTimeout = 45 * time.Second
+
+// ReviewTask implements tui.Reviewer. It reads and never writes: not the
+// repository, not the run history.
+func (t *appTasks) ReviewTask(ctx context.Context, q mission.ReviewRequest) (mission.TaskReview, error) {
+	ctx, cancel := context.WithTimeout(ctx, reviewTimeout)
+	defer cancel()
+	deps := t.a.opDeps(t.log, nil)
+	if q.Page() {
+		v := mission.TaskReview{Task: q.Task, Commit: q.Commit}
+		if q.Commit == "" { // else pages of two reports could be read as one
+			return v, i18n.New("a page of a review names its commit")
+		}
+		d, derr := deps.TaskDiff(ctx, q.Task, q.Commit, q.Path, q.Offset)
+		if derr != nil {
+			return v, &task.Error{Code: derr.Code, Message: derr.Message}
+		}
+		addDiff(&v, d)
+		return v, nil
+	}
+	v, err := t.sup.Review(ctx, q.Task)
+	if err != nil || v.Host != "" || v.Merged != "" || v.Commit == "" {
+		return v, err
+	}
+	d, derr := deps.TaskDiff(ctx, q.Task, v.Commit, "", 0)
+	if derr != nil { // what can't be shown can't be approved from here
+		v.Blockers = append(v.Blockers, mission.Blocker{Code: derr.Code, Text: i18n.Sprintf("the changes couldn't be read: %s", derr.Message)})
+	} else {
+		addDiff(&v, d)
+	}
+	if v.Commits > 0 {
+		files, err := deps.TrialMerge(ctx, v.Into.Commit, v.Commit)
+		switch {
+		case err != nil:
+			t.log.Info("trial merge not run", "task", q.Task, "err", err.Error())
+			v.Trial = mission.TrialUnknown
+		case len(files) > 0:
+			v.Trial, v.Conflicts = mission.TrialConflicts, files[:min(maxConflicts, len(files))]
+		default:
+			v.Trial = mission.TrialClean
+		}
+	}
+	return v, nil
+}
+
+// maxConflicts bounds the conflicting files a review names.
+const maxConflicts = 200
+
+func addDiff(v *mission.TaskReview, d ops.DiffOutput) {
+	file := func(c gitinspect.Change) mission.ReviewFile {
+		return mission.ReviewFile{Path: c.Path, Status: c.Status, Added: c.Added, Deleted: c.Deleted, Binary: c.Binary, Kind: c.Kind}
+	}
+	for _, c := range d.Files {
+		v.Files = append(v.Files, file(c))
+	}
+	v.TotalFiles, v.Added, v.Deleted, v.Next, v.FiltersOff = d.TotalFiles, d.Added, d.Deleted, d.NextOffset, d.FiltersOff
+	if p := d.Patch; p != nil {
+		v.Patch = &mission.ReviewPatch{ReviewFile: file(p.Change), Text: p.Text, Bytes: p.Bytes, Complete: p.Complete, Redacted: p.Redacted}
+	}
+}
+
 // Reject implements tui.Delegator.
-func (t *appTasks) Reject(ctx context.Context, id, text string) error {
-	if err := t.sup.Reject(ctx, id, text); err != nil {
+func (t *appTasks) Reject(ctx context.Context, id, commit, text string) error {
+	if err := t.sup.Reject(ctx, id, commit, text); err != nil {
 		return err
 	}
 	if tk, err := t.a.tasksDir().Load(id); err == nil {

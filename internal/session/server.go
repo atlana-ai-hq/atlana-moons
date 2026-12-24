@@ -14,6 +14,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
@@ -368,6 +369,29 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 	if err := c.send("", TypeWelcome, s.snapshot(), ""); err != nil {
 		return err
 	}
+	answer := func(ctx context.Context, e Envelope) error {
+		body, err := s.handle(ctx, e)
+		errText := ""
+		if err != nil {
+			errText = err.Error()
+		}
+		return c.send(e.ID, TypeResult, body, errText)
+	}
+	// Reviews only read and can take a while, so one at a time runs beside
+	// the other requests: an answer to a question mustn't wait for a diff.
+	reviews := make(chan Envelope, 8)
+	reading, stop := context.WithCancel(ctx)
+	defer stop()
+	go func() {
+		for {
+			select {
+			case <-reading.Done():
+				return
+			case e := <-reviews:
+				_ = answer(reading, e) // a dead connection ends the loop below
+			}
+		}
+	}()
 	for {
 		e, err := c.read()
 		if err != nil {
@@ -376,12 +400,17 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 			}
 			return err
 		}
-		body, err := s.handle(ctx, e)
-		errText := ""
-		if err != nil {
-			errText = err.Error()
+		if e.Type == ReqTaskReview {
+			select {
+			case reviews <- e:
+			default:
+				if err := c.send(e.ID, TypeResult, nil, i18n.T("too many reviews at once; try again")); err != nil {
+					return err
+				}
+			}
+			continue
 		}
-		if err := c.send(e.ID, TypeResult, body, errText); err != nil {
+		if err := answer(ctx, e); err != nil {
 			return err
 		}
 	}
@@ -542,11 +571,32 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		case ReqTaskDiscard:
 			return nil, d.Discard(ctx, r.Task)
 		case ReqTaskApprove:
+			if r.Into != nil {
+				v, ok := d.(tui.Reviewer)
+				if !ok {
+					return nil, i18n.New("this session can't review tasks")
+				}
+				return v.ApproveInto(ctx, r.Task, r.Commit, *r.Into, r.Text)
+			}
 			return d.Approve(ctx, r.Task, r.Commit, r.Text)
 		case ReqTaskReject:
-			return nil, d.Reject(ctx, r.Task, r.Text)
+			return nil, d.Reject(ctx, r.Task, r.Commit, r.Text)
 		}
 		return nil, d.Resume(ctx, r.Task)
+	case ReqTaskReview:
+		r, err := decode[mission.ReviewRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.Reviewer)
+		if !ok {
+			return nil, i18n.New("this session can't review tasks")
+		}
+		return v.ReviewTask(ctx, r)
 	case ReqRemote:
 		r, err := decode[RemoteReq](e)
 		if err != nil {
