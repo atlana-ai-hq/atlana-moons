@@ -1,6 +1,6 @@
 # ADR 0009: Mission Control shell
 
-- Status: proposed, for review with mission-control US-1
+- Status: accepted, with mission-control US-1
 - Date: 2026-12-23
 
 ## Context
