@@ -236,6 +236,18 @@ When a moon asks to use a tool or run a script, the question shows over its chat
 
 Ask each moon about the task, for example "The settings page feels cramped on mobile: what would you change?". Each moon keeps its own context window and compacts older turns when it fills up.
 
+### Mission Control (preview)
+
+`moons --ui mission` opens a view of the whole team: what waits for you, the open tasks and who is at work. `moons attach --ui mission` does the same on a server, and `/ui` switches at any time without losing a draft or anything that waits. The classic view stays the default.
+
+- Tab moves between the sidebar and the main pane, ↑ and ↓ move, Enter opens the selected row, and Esc closes what is on top.
+- Enter on a decision opens the chat that answers it. Nothing is approved from the Mission view.
+- `c` opens Communications, the classic chats with every command; Shift+Tab goes back.
+- `l` shows the event log, `b` hides the sidebar and `?` lists every key.
+- What moons can't tell yet, such as a goal's progress, shows as unknown.
+
+See [ADR 0009](adr/0009-mission-control-shell.md).
+
 ### Delegate a task
 
 Hand a job to a fresh instance of a moon, from any chat:

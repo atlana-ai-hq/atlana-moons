@@ -128,6 +128,9 @@ type Model struct {
 	roles       Roles               // nil: no role badges or /pause (US-30)
 	roleInfo    map[string]RoleInfo // the last poll
 	resumeAsked string              // the watcher-paused moon /resume warned about
+
+	shell shell            // Mission Control's view state (ADR 0009)
+	now   func() time.Time // tests replace it
 }
 
 // Option changes a new Model.
@@ -162,7 +165,7 @@ func New(moons []Moon, opts ...Option) *Model {
 	ta.Focus()
 	m := &Model{
 		moons: moons, chats: map[string]*chat{}, vp: viewport.New(), ta: ta,
-		width: 80, height: 24, ctx: context.Background(),
+		width: 80, height: 24, ctx: context.Background(), now: time.Now,
 	}
 	for _, mo := range moons {
 		m.chats[mo.Name()] = &chat{}
@@ -225,7 +228,7 @@ func (m *Model) layout() {
 		chatW = 20
 	}
 	m.ta.SetWidth(chatW - 2)
-	vh := m.height - m.ta.Height() - 2 /* prompt border */ - 1 /* status */ - 2 /* chat border */
+	vh := m.height - m.chrome() - m.ta.Height() - 2 /* prompt border */ - 1 /* status */ - 2 /* chat border */
 	if vh < 3 {
 		vh = 3
 	}
@@ -313,16 +316,26 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onEvent(moon.Event{Moon: msg.Moon, Kind: moon.EventPermission, Perm: msg.Permission})
 
 	case tea.MouseClickMsg:
+		if m.inMission() {
+			return m, nil
+		}
+		msg.Y -= m.chrome()
 		m.onClick(msg)
 		return m, nil
 
 	case tea.MouseWheelMsg:
+		if m.inMission() {
+			return m, nil
+		}
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd
 
 	case tea.KeyPressMsg:
 		return m.onKey(msg)
+	}
+	if m.shellPaste(msg) {
+		return m, nil
 	}
 	var cmd tea.Cmd
 	m.ta, cmd = m.ta.Update(msg)
@@ -343,6 +356,9 @@ func (m *Model) currentName() string {
 }
 
 func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.shell.on && m.shellKey(msg.String()) {
+		return m, nil
+	}
 	if cmd, ok := m.questionKey(msg.String()); ok {
 		return m, cmd
 	}
@@ -494,6 +510,7 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 		return nil
 	}
 	visible := e.Moon == m.currentName()
+	m.logMoon(e)
 	switch e.Kind {
 	case moon.EventTurnDone, moon.EventCancelled, moon.EventError:
 		m.dropApprovals(e.Moon) // the turn is over: nothing waits for them
@@ -738,7 +755,15 @@ func (m *Model) baseStatus() string {
 
 // Render returns the screen as a string (the View content).
 func (m *Model) Render() string {
-	mainH := m.height - 1
+	if m.shell.on {
+		return m.renderShell()
+	}
+	return m.renderClassic()
+}
+
+// renderClassic is the classic screen, and Mission Control's Communications.
+func (m *Model) renderClassic() string {
+	mainH := m.height - m.chrome() - 1
 	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(overlay(m.vp.View(), m.overlayLines(m.vp.Width())))
 	prompt := styleFocus.Width(m.vp.Width() + 2).Render(m.promptView())
 	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)

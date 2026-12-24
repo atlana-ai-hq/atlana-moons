@@ -291,6 +291,7 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons op run context.manifest`, `moons op run <git.summary\|git.diff> --reuse` | A task's goal, limits, current evidence and what changed since last time; take Git's saved answer when nothing changed ([when](docs/adr/0004-reuse-and-context.md)) |
 | `moons op enable go`, `moons op disable go` | Let this project use the Go pack; a person has to type yes in a terminal ([what it runs](docs/adr/0002-developer-packs.md)) |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
+| `moons --ui mission` | Open Mission Control, a preview of a view of the whole team (also with `moons attach`) |
 | `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
 | `moons tasks [--all] [--json]` | List delegated tasks; `show`, `log` and `prune` work without the app |
 | `moons tasks approve\|reject\|cancel\|discard\|resume <id>` | Answer a task through the running `moons serve` |
@@ -308,6 +309,7 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | `/summarize` | Retry a decision summary that failed |
 | `/delegate @moon <prompt>` | Start a task on a new instance of a moon, in its own worktree |
 | `/approve [task] [text]`, `/reject [task] <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
+| `/ui [classic\|mission]` | Switch between the classic view and Mission Control |
 | `/approve-rest` | Approve the orchestrator's delegation and the rest of its goal |
 | `/cancel [task]`, `/discard [task]` | Stop a task (its branch stays), or delete a cancelled one |
 | `/resolve [task] [@moon]` | Start a task that resolves a task's merge conflict |

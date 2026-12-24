@@ -1,0 +1,40 @@
+ MOONS · Missão                                                                                    [! 3 esperando você] 
+╭─ Equipe ─────────────────╮╭─ Missão ─────────────────────────────────────────────╮╭─ Detalhes ───────────────────────╮
+│› Missão                  ││? Progresso da meta: desconhecido                     ││ t_aaaaaaaaaaaa                   │
+│  Comunicações            ││                                                      ││ ! relatório pronto               │
+│                          ││Próxima decisão                                       ││                                  │
+│  ▾ Orquestradores [1]    ││  ! Permitir Bash? · t_bbbbbbbbbbbb                   ││ Tarefa de: go-engineer           │
+│    ○ tech-lead !1        ││                                                      ││ Provedor: claude                 │
+│  ▾ Tarefas ativas [2]    ││Também esperando                                      ││ Meta e commit: desconhecido      │
+│    ! t_aaaaaaaaaaaa !1   ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││                                  │
+│    ! t_bbbbbbbbbbbb !1   ││  ! Responda ao plano de tech-lead                    ││ ! Revise a tarefa t_aaaaaaaaaaaa │
+│  ▸ Moons [1]             ││                                                      ││ · go-engineer                    │
+│  ▸ Watchers [1]          ││Tarefas                                               ││                                  │
+│  ▸ Encerradas [1]      ╭─ [Teclas] ─────────────────────────────────────────────────────────╮e o chat                │
+│  ▸ Provedores [1]      │ Tab            mover entre a barra lateral e o painel              │                        │
+│                        │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │                        │
+│                        │ Enter          abrir a linha selecionada                           │                        │
+│                        │ Esc            fechar o que está por cima                          │                        │
+│                        │ m              Missão                                              │                        │
+│                        │ c              Comunicações: os chats e os comandos                │                        │
+│                        │ /              Comunicações, com um comando iniciado               │                        │
+│                        │ b              mostrar ou esconder a barra lateral                 │                        │
+│                        │ l              registro de eventos                                 │                        │
+│                        │ ?              esta ajuda                                          │                        │
+│                        │ Ctrl+C         sair                                                │                        │
+│                        │ Shift+Tab      de Comunicações, voltar à Missão                    │                        │
+│                        │                                                                    │                        │
+│                        │ Nenhuma tecla aqui aprova ou envia algo.                           │                        │
+│                        ╰────────────────────────────────────────────────────────────────────╯                        │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────╯╰──────────────────────────────────╯
+╭─ Registro de eventos ────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ 10:00:00 t_bbbbbbbbbbbb · faz uma pergunta                                                                           │
+│ 10:00:00 tech-lead · espera uma resposta                                                                             │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ rolar · Esc fechar                                                                                                 

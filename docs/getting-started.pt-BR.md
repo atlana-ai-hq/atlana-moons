@@ -235,6 +235,18 @@ Quando um moon pede para usar uma ferramenta ou rodar um script, a pergunta apar
 
 Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações fica apertada no celular: o que você mudaria?". Cada moon tem a própria janela de contexto e resume os turnos antigos quando ela enche.
 
+### Mission Control (prévia)
+
+`moons --ui mission` abre uma visão da equipe inteira: o que espera por você, as tarefas abertas e quem está trabalhando. `moons attach --ui mission` faz o mesmo em um servidor, e `/ui` alterna a qualquer momento sem perder um rascunho nem nada que espera. A tela clássica continua sendo a padrão.
+
+- Tab move entre a barra lateral e o painel, ↑ e ↓ movem, Enter abre a linha selecionada e Esc fecha o que está por cima.
+- Enter em uma decisão abre o chat que a responde. Nada é aprovado a partir da tela Missão.
+- `c` abre Comunicações, os chats clássicos com todos os comandos; Shift+Tab volta.
+- `l` mostra o registro de eventos, `b` esconde a barra lateral e `?` lista todas as teclas.
+- O que o moons ainda não sabe, como o progresso de uma meta, aparece como desconhecido.
+
+Veja o [ADR 0009](adr/0009-mission-control-shell.md).
+
 ### Delegue uma tarefa
 
 Passe um trabalho para uma nova instância de um moon, de qualquer chat:

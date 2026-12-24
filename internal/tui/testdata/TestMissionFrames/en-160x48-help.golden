@@ -1,0 +1,48 @@
+ MOONS · Mission                                                                                                                          [! 3 waiting for you] 
+╭─ Team ───────────────────╮╭─ Mission ────────────────────────────────────────────────────────────────────────────────────╮╭─ Details ────────────────────────╮
+│› Mission                 ││? Goal progress: unknown                                                                      ││ t_aaaaaaaaaaaa                   │
+│  Communications          ││                                                                                              ││ ! report ready                   │
+│                          ││Next decision                                                                                 ││                                  │
+│  ▾ Orchestrators [1]     ││  ! Allow Bash? · t_bbbbbbbbbbbb                                                              ││ Task of: go-engineer             │
+│    ○ tech-lead !1        ││                                                                                              ││ Provider: claude                 │
+│  ▾ Active tasks [2]      ││Also waiting                                                                                  ││ Goal and commit: unknown         │
+│    ! t_aaaaaaaaaaaa !1   ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                                  ││                                  │
+│    ! t_bbbbbbbbbbbb !1   ││  ! Answer the plan of tech-lead                                                              ││ ! Review task t_aaaaaaaaaaaa ·   │
+│  ▸ Moons [1]             ││                                                                                              ││ go-engineer                      │
+│  ▸ Watchers [1]          ││Tasks                                                                                         ││                                  │
+│  ▸ Finished tasks [1]    ││› ! report ready · t_aaaaaaaaaaaa · go-engineer                                               ││ Enter opens its chat             │
+│  ▸ Providers [1]         ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                            ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                ╭─ [Keys] ───────────────────────────────────────────────────────────╮        ││                                  │
+│                          ││                │ Tab            move between the sidebar and the main pane          │        ││                                  │
+│                          ││                │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │        ││                                  │
+│                          ││                │ Enter          open the selected row                               │        ││                                  │
+│                          ││                │ Esc            close what is on top                                │        ││                                  │
+│                          ││                │ m              Mission                                             │        ││                                  │
+│                          ││                │ c              Communications: the chats and every command         │        ││                                  │
+│                          ││                │ /              Communications, with a command started              │        ││                                  │
+│                          ││                │ b              show or hide the sidebar                            │        ││                                  │
+│                          ││                │ l              event log                                           │        ││                                  │
+│                          ││                │ ?              this help                                           │        ││                                  │
+│                          ││                │ Ctrl+C         quit                                                │        ││                                  │
+│                          ││                │ Shift+Tab      from Communications, back to Mission                │        ││                                  │
+│                          ││                │                                                                    │        ││                                  │
+│                          ││                │ No key here approves or sends anything.                            │        ││                                  │
+│                          ││                ╰────────────────────────────────────────────────────────────────────╯        ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────╯
+╭─ Event log ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ 10:00:00 t_bbbbbbbbbbbb · asks a question                                                                                                                    │
+│ 10:00:00 tech-lead · waits for an answer                                                                                                                     │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ scroll · Esc close                                                                                                                                         

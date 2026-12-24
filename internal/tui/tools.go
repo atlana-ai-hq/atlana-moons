@@ -17,6 +17,7 @@ import (
 type approval struct {
 	moon string
 	perm *provider.Permission
+	seq  int // its place among everything that waits
 }
 
 // ApprovalRequestMsg is the tech spec's TUI message for a permission request.
@@ -130,7 +131,8 @@ func (m *Model) onToolEvent(c *chat, e moon.Event) {
 		c.entries = append(c.entries, entry{role: r, tool: e.Tool})
 	case moon.EventPermission:
 		if e.Perm != nil {
-			m.queue = append(m.queue, approval{moon: e.Moon, perm: e.Perm})
+			m.askSeq++
+			m.queue = append(m.queue, approval{moon: e.Moon, perm: e.Perm, seq: m.askSeq})
 		}
 	}
 }
