@@ -65,7 +65,7 @@ const (
 func (s Status) Finished() bool { return s == StatusApproved || s == StatusCancelled }
 
 // PauseReading is the last reading of who is paused. A session that can't read
-// pauses leaves At zero.
+// pauses itself leaves At zero; the overview's pauses are used then.
 type PauseReading struct {
 	At time.Time
 }
@@ -81,6 +81,8 @@ type AgentInput struct {
 	Turn     string // the moon's state: idle, running, waiting_approval, budget_exceeded, error
 	Task     string // a task's status: working, reported, approved, cancelled, failed, paused
 	Paused   bool   // as of Input.Pauses
+	Facts    TaskFacts
+	Last     LastEvent
 }
 
 // DecisionKind is what a person is asked.
@@ -95,6 +97,7 @@ const (
 	DecideGroup      DecisionKind = "group"
 	DecidePermission DecisionKind = "permission"
 	DecideScript     DecisionKind = "script"
+	DecideGate       DecisionKind = "gate" // of a workflow; comes from the overview
 )
 
 // blocks reports whether a turn stands still until the answer.
@@ -108,6 +111,10 @@ type Decision struct {
 	About string // a task or goal ID, a tool, a topic; "" when there is nothing to add
 	Chat  string // the chat that answers it
 	Seq   int    // the order they came in
+	// Run and Question are a gate's: its run, whose step is About and whose
+	// workflow is Actor, and what it asks ("" when that can't be read).
+	Run, Question string
+	Known         Known // Stale when it may have been answered already
 }
 
 // Input is what the app hands over.
@@ -117,6 +124,8 @@ type Input struct {
 	Agents    []AgentInput
 	Decisions []Decision
 	Pauses    PauseReading
+	Overview  Overview       // the last one read; the zero value is none
+	GateSeq   map[string]int // the Seq of each gate's request ID
 }
 
 // Agent is a moon or a task as the views show it.
@@ -126,7 +135,31 @@ type Agent struct {
 	Status                             Status
 	Paused                             Fact[bool]
 	Waiting                            int // decisions its chat answers
+	Activity                           Activity
+	Facts                              TaskFacts
+	// Goal and Step are the goal step a task works for, from recorded IDs
+	// only. Step is 0 when the goal doesn't name the task (any more).
+	Goal string
+	Step int
 }
+
+// Part is a section of the overview and how far it can be trusted. Unknown
+// ones can still have Items: the records that could be read.
+type Part[T any] struct {
+	Known Known
+	Err   string // why it is Unknown, when a record couldn't be read
+	Items []T
+	More  int // older ones left out
+}
+
+// GoalView is a goal and its steps, counted.
+type GoalView struct {
+	Goal
+	Approved, Skipped int // of len(Steps)
+}
+
+// Open reports whether the goal is proposed or running.
+func (g GoalView) Open() bool { return g.Status == "proposed" || g.Status == "running" }
 
 // Provider is a provider the moons are set to use. Whether it or its models
 // are ready isn't known here, so there is no field for it.
@@ -145,18 +178,52 @@ type State struct {
 	Watchers      []Agent
 	Providers     []Provider
 	Decisions     []Decision // the next one first
-	// GoalProgress is steps done out of all. Protocol v12 doesn't carry it,
-	// so it is Unknown until US-2.
-	GoalProgress Fact[[2]int]
+	Goals         Part[GoalView]
+	Runs          Part[Run]
+	Alerts        Part[Alert]
+	Budget        Fact[Budget]
 }
 
-// StaleAfter is how old a reading of the pauses may be.
+// StaleAfter is how old a reading may be.
 const StaleAfter = 10 * time.Second
 
 // Project works the state out. The same input gives the same state, and the
 // input isn't changed.
 func Project(in Input) State {
 	st := State{Host: in.Host, Decisions: slices.Clone(in.Decisions)}
+	for i := range st.Decisions {
+		st.Decisions[i].Known = Current // the app holds these itself
+	}
+	fresh := reading(in.Overview.At, in.Now)
+	goals := part(in.Overview.Goals, fresh)
+	st.Goals = Part[GoalView]{Known: goals.Known, Err: goals.Err, More: goals.More}
+	steps := map[string]Agent{}
+	for _, g := range goals.Items {
+		v := GoalView{Goal: g}
+		for _, s := range g.Steps {
+			switch s.Status {
+			case "done":
+				v.Approved++
+			case "skipped":
+				v.Skipped++
+			}
+			if s.Task != "" {
+				steps[s.Task] = Agent{Goal: g.ID, Step: s.N}
+			}
+		}
+		st.Goals.Items = append(st.Goals.Items, v)
+	}
+	st.Runs, st.Alerts = part(in.Overview.Runs, fresh), part(in.Overview.Alerts, fresh)
+	if b := part(in.Overview.Budget, fresh); len(b.Items) > 0 {
+		st.Budget = Fact[Budget]{Value: b.Items[0], Known: b.Known}
+	}
+	for _, r := range st.Runs.Items {
+		for _, s := range r.Steps {
+			if s.Status == "waiting" && s.Approval != "" {
+				st.Decisions = append(st.Decisions, Decision{ID: s.Approval, Kind: DecideGate, Actor: r.Workflow, About: s.ID, Chat: r.Chat, Seq: in.GateSeq[s.Approval], Run: r.ID, Question: s.Question, Known: fresh})
+			}
+		}
+	}
 	slices.SortStableFunc(st.Decisions, func(a, b Decision) int {
 		if a.Kind.blocks() != b.Kind.blocks() {
 			if a.Kind.blocks() {
@@ -168,24 +235,35 @@ func Project(in Input) State {
 	})
 	waiting := map[string]int{}
 	merges := map[string]bool{}
-	for _, d := range in.Decisions {
+	for _, d := range st.Decisions {
 		waiting[d.Chat]++
 		if d.Kind == DecideMerge {
 			merges[d.About] = true
 		}
 	}
-	pauses := Unknown
-	if !in.Pauses.At.IsZero() {
-		pauses = Current
-		if in.Now.Sub(in.Pauses.At) > StaleAfter {
-			pauses = Stale
+	pauses, paused := reading(in.Pauses.At, in.Now), map[string]Known{}
+	own := pauses != Unknown // AgentInput.Paused is of that reading
+	if !own {
+		p := part(in.Overview.Pauses, fresh)
+		pauses = p.Known
+		for _, x := range p.Items { // known even when another moon's pause can't be read
+			paused[x.Moon] = fresh
 		}
 	}
 	moons := map[string]int{}
 	for _, a := range in.Agents {
-		v := Agent{ID: a.ID, Kind: a.Kind, Template: a.Template, Provider: a.Provider, Role: a.Role, Host: a.Host, Waiting: waiting[a.ID]}
+		v := Agent{ID: a.ID, Kind: a.Kind, Template: a.Template, Provider: a.Provider, Role: a.Role, Host: a.Host, Waiting: waiting[a.ID], Activity: activity(a.Turn, a.Last, in.Now), Facts: a.Facts}
+		if a.Kind == KindTask {
+			v.Goal, v.Step = steps[a.ID].Goal, steps[a.ID].Step
+			if v.Goal == "" && a.Facts.ParentKind == "goal" {
+				v.Goal = a.Facts.Parent
+			}
+		}
 		if a.Kind != KindTask {
-			v.Paused = Fact[bool]{Known: pauses, Value: a.Paused && pauses != Unknown}
+			v.Paused = Fact[bool]{Known: pauses, Value: a.Paused && own}
+			if k, ok := paused[a.ID]; ok {
+				v.Paused = Fact[bool]{Known: k, Value: true}
+			}
 			if a.Provider != "" {
 				moons[a.Provider]++
 			}
@@ -209,6 +287,26 @@ func Project(in Input) State {
 	}
 	slices.SortFunc(st.Providers, func(a, b Provider) int { return cmp.Compare(a.Name, b.Name) })
 	return st
+}
+
+// reading is how far a reading made at can be trusted now.
+func reading(at, now time.Time) Known {
+	switch {
+	case at.IsZero():
+		return Unknown
+	case now.Sub(at) > StaleAfter:
+		return Stale
+	}
+	return Current
+}
+
+// part is s as read then; Unknown when not every record could be read.
+func part[T any](s Section[T], fresh Known) Part[T] {
+	p := Part[T]{Known: fresh, Err: s.Err, Items: s.Items, More: s.More}
+	if !s.Read {
+		p.Known = Unknown
+	}
+	return p
 }
 
 // status is one word for a turn's state and a task's. A live turn comes first:

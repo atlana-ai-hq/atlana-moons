@@ -8,7 +8,7 @@
 │  ▾ Active tasks [2]      ││Also waiting                                      │
 │    ! t_aaaaaaaaaaaa !1   ││  ! Review task t_aaaaaaaaaaaa · go-engineer      │
 │    ! t_bbbbbbbbbbbb !1   ││  ! Answer the plan of tech-lead                  │
-│  ▸ Moons [1]             ││  Workflow gates don't show here: /workflow       │
+│  ▸ Moons [1]             ││? Workflow gates may be missing: /workflow        │
 │  ▸ Watchers [1]          ││                                                  │
 │  ▸ Finished tasks [1]    ││Tasks                                             │
 │  ▸ Providers [1]         ││  ! report ready · t_aaaaaaaaaaaa · go-engineer   │

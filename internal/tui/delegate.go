@@ -331,6 +331,7 @@ func (m *Model) addTask(t Moon) bool {
 	}
 	m.moons = slices.Insert(m.moons, at, t)
 	m.chats[name] = &chat{}
+	m.knowLast(t)
 	m.keepSelection(selected)
 	return true
 }
@@ -347,6 +348,7 @@ func (m *Model) removeTask(id string) {
 	}
 	m.moons = slices.Delete(m.moons, i, i+1)
 	delete(m.chats, id)
+	delete(m.last, id)
 	m.keepSelection(selected)
 }
 

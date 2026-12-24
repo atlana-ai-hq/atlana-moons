@@ -241,12 +241,13 @@ Ask each moon about the task, for example "The settings page feels cramped on mo
 `moons --ui mission` opens a view of the whole team: what waits for you, the open tasks and who is at work. `moons attach --ui mission` does the same on a server, and `/ui` switches at any time without losing a draft or anything that waits. The classic view stays the default.
 
 - Tab moves between the sidebar and the main pane, ↑ and ↓ move, Enter opens the selected row, and Esc closes what is on top.
-- Enter on a decision opens the chat that answers it. Nothing is approved from the Mission view.
+- Enter on a decision opens the chat that answers it. On a workflow gate it shows the question and the `/workflow` command first; Enter again opens the chat. Nothing is approved from the Mission view.
 - `c` opens Communications, the classic chats with every command; Shift+Tab goes back.
 - `l` shows the event log, `b` hides the sidebar and `?` lists every key.
-- What moons can't tell yet, such as a goal's progress, shows as unknown.
+- A goal shows how many of its steps are approved. The details of a task (Enter on it) say who delegated it, its commit, and what its worker is doing or how long it has been quiet.
+- moons reads this every 2 seconds. What it can't read shows as unknown, and what it hasn't read for 10 seconds as possibly out of date.
 
-See [ADR 0009](adr/0009-mission-control-shell.md).
+See [ADR 0009](adr/0009-mission-control-shell.md) and [ADR 0010](adr/0010-mission-overview-protocol.md).
 
 ### Delegate a task
 

@@ -156,10 +156,10 @@ func (m *Model) inMission() bool { return m.shell.on && !m.shell.chat }
 
 // missionState is what the views show now.
 func (m *Model) missionState() mission.State {
-	in := mission.Input{Now: m.now(), Host: m.attached, Pauses: mission.PauseReading{At: m.shell.rolesAt}}
+	in := mission.Input{Now: m.now(), Host: m.attached, Pauses: mission.PauseReading{At: m.shell.rolesAt}, Overview: m.overview, GateSeq: m.gateSeq}
 	for _, mo := range m.moons {
 		spec := mo.Spec()
-		a := mission.AgentInput{ID: mo.Name(), Kind: mission.KindTemplate, Provider: spec.Provider, Turn: string(mo.State()), Paused: m.roleInfo[mo.Name()].Paused}
+		a := mission.AgentInput{ID: mo.Name(), Kind: mission.KindTemplate, Provider: spec.Provider, Turn: string(mo.State()), Paused: m.roleInfo[mo.Name()].Paused, Last: lastEvent(m.last[mo.Name()])}
 		if spec.RoleEnforced() {
 			a.Role = string(spec.RoleName())
 			switch spec.EffectiveRole() {
@@ -171,6 +171,7 @@ func (m *Model) missionState() mission.State {
 		}
 		if t, ok := mo.(taskRun); ok {
 			a.Kind, a.Template, a.Task = mission.KindTask, t.TaskOf(), t.TaskStatus()
+			a.Facts = FactsOf(mo)
 			if h, ok := mo.(interface{ TaskHost() string }); ok {
 				a.Host = h.TaskHost()
 			}
@@ -330,6 +331,9 @@ func (m *Model) layerKey(l *layer, k string) {
 		if id, ok := strings.CutPrefix(l.key, keyAgent); ok && l.kind == layerInspector && m.byName(id) != nil {
 			m.openChat(id)
 		}
+		if d, ok := m.gate(l.key); ok && l.kind == layerInspector {
+			m.openChat(d.Chat)
+		}
 	}
 	// The drawing knows how long the layer is; keep top inside it.
 	_, h := m.bodySize()
@@ -359,6 +363,10 @@ func (m *Model) openRow(r shellRow) {
 		}
 		m.shell.expanded[id] = !m.expanded(id)
 	case keyDecision:
+		if _, ok := m.gate(r.key); ok { // its chat doesn't show the question again
+			m.shell.toggle(layerInspector, r.key)
+			return
+		}
 		m.openChat(r.chat)
 	case keyAgent, keyProvider:
 		m.shell.toggle(layerInspector, r.key)

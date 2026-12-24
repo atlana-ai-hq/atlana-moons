@@ -315,7 +315,7 @@ func TestMissionCleansNames(t *testing.T) {
 func TestEmptyMissionMentionsGates(t *testing.T) {
 	m := New([]Moon{newFake("moon-a-ui")}, PlainText(), WithUI(UIMission, false))
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	if out := frame(m); !strings.Contains(out, "No decision is listed.") || !strings.Contains(out, "Workflow gates don't show here: /workflow") {
+	if out := frame(m); !strings.Contains(out, "No decision is listed.") || !strings.Contains(out, "Workflow gates may be missing: /workflow") {
 		t.Errorf("frame:\n%s", out)
 	}
 }
