@@ -103,7 +103,8 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - Channel summaries reach other moons marked as untrusted.
   - With `tasks.context: manifest`, a task's manifest reaches its moon marked as records, never instructions, without its copy of the goal. The prompt and every other message the moon was sent are still sent in full. The moon's last reply goes back as its own turn, never inside a user message. A manifest that can't be built, or one about another task, is never used. Tests: `TestManifestFedTaskTurns`, `TestManifestFallsBackToHistory` and `TestContextReplacesEarlierReplies`.
   - Known secret shapes pause a moon and are never committed or sent. Tests: `TestSecretInMessageIsNotSent`, `TestSecretPausesAndCommitsNothing` and `TestSecretInWorkPauses`. An alert never quotes the secret it found.
-- **Not enforced:** secrets in other shapes, and commits an agent makes itself with `git commit` during a turn: the check reads only what moons commits. A tool that needs no approval may already have run by the time its alert shows.
+  - A known secret in a commit the agent made itself with `git commit` pauses the task, even if a later commit removed it, and is never merged by `/approve` or pushed by a remote worker's moons. Tests: `TestSecretInOwnCommitPauses`, `TestApproveChecksOwnCommits` and `TestTaskRunOwnCommits`.
+- **Not enforced:** secrets in other shapes, in commit messages, or in files git treats as binary. An agent that can run `git push` can push its commits before the check at the end of the turn. A tool that needs no approval may already have run by the time its alert shows.
 
 ## Scenarios
 

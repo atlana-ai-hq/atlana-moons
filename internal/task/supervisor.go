@@ -1,6 +1,7 @@
 package task
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -79,8 +80,8 @@ type Update struct {
 // Report is what a task tells the chat that delegated it when a turn ends.
 type Report struct {
 	Reply  string   `json:"reply,omitempty"`
-	Commit string   `json:"commit,omitempty"` // "" when the turn changed nothing
-	Files  []string `json:"files,omitempty"`  // what the commit changed
+	Commit string   `json:"commit,omitempty"` // the last commit of the turn, by moons or the agent; "" when it changed nothing
+	Files  []string `json:"files,omitempty"`  // what the turn's commits changed
 	Err    string   `json:"err,omitempty"`    // why the turn failed
 	Note   string   `json:"note,omitempty"`   // why nothing was committed (a secret, git)
 }
@@ -444,9 +445,12 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 			return worktree.Merged{}, err
 		}
 	}
-	tip := r.t.Tip
-	if r.t.Host != "" { // checkFetchedLocked set the branch to what was pushed
-		tip = ""
+	tip := ""
+	if r.t.Host == "" { // checkFetchedLocked set the branch to what was pushed
+		if tip, err = r.checkCommitsLocked(ctx); err != nil {
+			r.mu.Unlock()
+			return worktree.Merged{}, err
+		}
 	}
 	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t), tip)
 	var conflict *worktree.ConflictError
@@ -910,7 +914,6 @@ func (r *Run) afterTurn(reply string) error {
 	}
 	if r.t.Status == Reported { // US-50: other open tasks on the same files
 		ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
-		r.t.Tip, _ = r.s.cfg.Trees.TaskTip(ctx, r.t.ID) // "": approve checks nothing
 		r.overlap = r.overlapLocked(ctx)
 		cancel()
 		if r.overlap != "" {
@@ -954,48 +957,132 @@ func (r *Run) cancel(ctx context.Context) error {
 	return err
 }
 
-// commitLocked commits every change in the worktree with msg, after the
-// watcher's secret check. A known secret pauses the task and commits
-// nothing; a possible one only raises an alert.
+// commitLocked checks the commits the agent made itself, then commits every
+// other change in the worktree with msg. Both go through the watcher's
+// secret check first: a known secret pauses the task and commits nothing; a
+// possible one only raises an alert. It returns the last commit and the
+// files all of them changed, and moves Tip to what was checked.
 func (r *Run) commitLocked(msg string) (sha string, files []string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
 	trees := r.s.cfg.Trees
+	own, notes, err := r.ownCommitsLocked(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	if n := len(own.Commits); n > 0 {
+		sha, files = own.Commits[n-1], own.Files
+	}
 	diff, err := trees.StageTask(ctx, r.tree)
 	if err != nil {
 		_ = trees.UnstageTask(ctx, r.tree)
-		return "", nil, errors.New(i18n.Sprintf("can't commit task %s: %v", r.t.ID, err))
+		return sha, files, errors.New(i18n.Sprintf("can't commit task %s: %v", r.t.ID, err))
 	}
-	if diff == "" {
-		return "", nil, nil
-	}
-	_, hits := watch.Scan(watch.Reply, added(diff))
-	var notes []string
-	for _, h := range hits {
-		if h.Rule != watch.SecretLeak {
-			continue
-		}
-		if h.Severity == watch.High {
+	if diff != "" {
+		high, more := r.secretsLocked(diff)
+		if high != nil {
 			_ = trees.UnstageTask(ctx, r.tree)
-			return "", nil, r.pauseLocked(h)
+			return sha, files, r.pauseLocked(*high, false)
 		}
-		notes = append(notes, r.alert(h, watch.Alerted, i18n.Sprintf("possible %s in the changes of task %s", h.What, r.t.ID)))
+		notes = append(notes, more...)
+		made, err := trees.CommitTask(ctx, r.tree, msg)
+		if err != nil {
+			_ = trees.UnstageTask(ctx, r.tree)
+			return sha, files, errors.New(i18n.Sprintf("can't commit task %s: %v", r.t.ID, err))
+		}
+		sha = made
+		r.t.Commits = append(r.t.Commits, sha)
+		r.t.Tip, _ = trees.TaskTip(ctx, r.t.ID) // "": approve checks from the start
+		changed, _ := trees.FilesOf(ctx, r.tree, sha)
+		for _, f := range changed {
+			if !slices.Contains(files, f) {
+				files = append(files, f)
+			}
+		}
 	}
-	sha, err = trees.CommitTask(ctx, r.tree, msg)
-	if err != nil {
-		_ = trees.UnstageTask(ctx, r.tree)
-		return "", nil, errors.New(i18n.Sprintf("can't commit task %s: %v", r.t.ID, err))
-	}
-	r.t.Commits = append(r.t.Commits, sha)
-	files, _ = trees.FilesOf(ctx, r.tree, sha)
 	if len(notes) > 0 {
 		return sha, files, errors.New(strings.Join(notes, "\n"))
 	}
 	return sha, files, nil
 }
 
-// pauseLocked pauses the task for a secret found in its changes.
-func (r *Run) pauseLocked(h watch.Hit) error {
+// ownCommitsLocked checks what the branch gained since Tip, the last commit
+// checked: commits the agent made itself. When they can't be read, nothing
+// counts as checked and the next turn starts over.
+func (r *Run) ownCommitsLocked(ctx context.Context) (own worktree.New, notes []string, err error) {
+	trees := r.s.cfg.Trees
+	tip, err := trees.TaskTip(ctx, r.t.ID)
+	if err == nil {
+		own, err = trees.NewCommits(ctx, tip, cmp.Or(r.t.Tip, r.t.Base))
+	}
+	if err != nil {
+		r.t.Tip = ""
+		return worktree.New{}, nil, errors.New(i18n.Sprintf("can't check the commits of task %s: %v", r.t.ID, err))
+	}
+	high, notes := r.secretsLocked(own.Diff)
+	if high != nil { // Tip stays: the next turn checks these commits again
+		return worktree.New{}, nil, r.pauseLocked(*high, true)
+	}
+	r.t.Tip = tip
+	for _, c := range own.Commits {
+		if !slices.Contains(r.t.Commits, c) {
+			r.t.Commits = append(r.t.Commits, c)
+		}
+	}
+	return own, notes, nil
+}
+
+// checkCommitsLocked is the second secret check, on every commit a merge
+// would bring in, and returns the commit it checked. It also covers tasks
+// that reported to a moons that didn't check the agent's own commits.
+func (r *Run) checkCommitsLocked(ctx context.Context) (tip string, err error) {
+	trees := r.s.cfg.Trees
+	if tip = r.t.Tip; tip == "" {
+		if tip, err = trees.TaskTip(ctx, r.t.ID); err != nil {
+			return "", nil // no branch: MergeTask says so
+		}
+	}
+	all, err := trees.NewCommits(ctx, tip, r.t.Base)
+	if err != nil {
+		return "", err
+	}
+	if h := highSecret(all.Diff); h != nil {
+		text := i18n.Sprintf("%s in the commits of task %s", h.What, r.t.ID)
+		r.alertWith(alertID(), *h, watch.Alerted, text)
+		return "", &Error{CodeInvalidTransition, i18n.Sprintf("watcher: %s; nothing was merged. A later commit that removes the key isn't enough: it stays in the history. Rewrite the commits in %s and /reject the task so it reports again, or /cancel it. Replace the key", text, r.tree.Dir)}
+	}
+	return tip, nil
+}
+
+// highSecret is the first known secret a diff adds.
+func highSecret(diff string) *watch.Hit {
+	_, hits := watch.Scan(watch.Reply, added(diff))
+	for _, h := range hits {
+		if h.Rule == watch.SecretLeak && h.Severity == watch.High {
+			return &h
+		}
+	}
+	return nil
+}
+
+// secretsLocked looks for secrets in what diff adds: the first known one,
+// or else an alert and a note for each possible one.
+func (r *Run) secretsLocked(diff string) (high *watch.Hit, notes []string) {
+	if high = highSecret(diff); high != nil {
+		return high, nil
+	}
+	_, hits := watch.Scan(watch.Reply, added(diff))
+	for _, h := range hits {
+		if h.Rule == watch.SecretLeak {
+			notes = append(notes, r.alert(h, watch.Alerted, i18n.Sprintf("possible %s in the changes of task %s", h.What, r.t.ID)))
+		}
+	}
+	return nil, notes
+}
+
+// pauseLocked pauses the task for a secret found in its changes, or in
+// commits the agent made itself (committed).
+func (r *Run) pauseLocked(h watch.Hit, committed bool) error {
 	text := i18n.Sprintf("%s in the changes of task %s", h.What, r.t.ID)
 	now := r.s.cfg.Now().UTC()
 	id := alertID()
@@ -1006,6 +1093,9 @@ func (r *Run) pauseLocked(h watch.Hit) error {
 		_ = r.t.To(Paused, now)
 	}
 	r.alertWith(id, h, watch.Paused, text)
+	if committed {
+		return errors.New(i18n.Sprintf("watcher: %s, in a commit the agent made itself. Task %s is paused and nothing was merged. Removing the key in a new commit isn't enough: it stays in the history. Rewrite the commits in %s and replace the key: the provider may already have it. Then run `moons resume %s`", text, r.t.ID, r.tree.Dir, r.t.ID))
+	}
 	return errors.New(i18n.Sprintf("watcher: %s. Nothing was committed and task %s is paused. Remove the key from %s and replace it: the provider may already have it. Then run `moons resume %s`", text, r.t.ID, r.tree.Dir, r.t.ID))
 }
 

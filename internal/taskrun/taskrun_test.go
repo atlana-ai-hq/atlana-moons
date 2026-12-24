@@ -257,6 +257,39 @@ func TestTaskRunSecretIsNotPushed(t *testing.T) {
 	}
 }
 
+// What the agent commits itself is pushed too, after the same check.
+func TestTaskRunOwnCommits(t *testing.T) {
+	for name, tc := range map[string]struct {
+		text   string
+		pushed bool
+	}{
+		"clean":  {"two\n", true},
+		"secret": {"ANTHROPIC_API_KEY=sk-ant-api03-Zx9Qw8Er7Ty6Ui5Op4As3Df2Gh1Jk0Lz\n", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bare, base := origin(t)
+			s := serve(t, &driver{turn: func(dir string) string {
+				_ = os.WriteFile(filepath.Join(dir, "b.txt"), []byte(tc.text), 0o644)
+				git(t, dir, "add", "b.txt")
+				git(t, dir, "commit", "-qm", "own")
+				return "committed b.txt"
+			}})
+			s.send(t, remote.TypeTask, newSpec(bare, base))
+			if tc.pushed {
+				s.next(t, remote.TypePushed, nil)
+			} else {
+				s.next(t, remote.TypePaused, nil)
+				s.send(t, remote.TypeCancel, nil)
+			}
+			_ = s.end(t)
+			refs := git(t, bare, "for-each-ref", "--format=%(refname)")
+			if got := strings.Contains(refs, "moons/task-"); got != tc.pushed {
+				t.Errorf("pushed %v: %s", got, refs)
+			}
+		})
+	}
+}
+
 // Cancel commits what the task changed as wip and pushes it.
 func TestTaskRunCancelPushesWork(t *testing.T) {
 	bare, base := origin(t)

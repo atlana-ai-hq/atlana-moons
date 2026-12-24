@@ -50,8 +50,8 @@ func (m *Manager) CheckPushed(ctx context.Context, sha, remote string) error {
 }
 
 // FetchTask fetches task id's branch from remote, checks its tip is want,
-// the last commit the worker said it pushed, and returns the diff of what
-// it adds to base. The branch is not created yet: see SetTaskBranch.
+// the last commit the worker said it pushed, and returns the diff of each
+// commit it adds to base. The branch is not created yet: see SetTaskBranch.
 func (m *Manager) FetchTask(ctx context.Context, remote, id, base, want string) (diff string, err error) {
 	if !taskRe.MatchString(id) {
 		return "", &Error{CodeMergeFailed, i18n.Sprintf("invalid task id %q", id)}
@@ -68,7 +68,7 @@ func (m *Manager) FetchTask(ctx context.Context, remote, id, base, want string) 
 	if tip != want {
 		return "", &Error{CodeFetchMismatch, i18n.Sprintf("%s on %s is at %s, but the worker last pushed %s; nothing was merged", TaskBranch(id), remote, short(tip), short(want))}
 	}
-	return m.git(ctx, m.Root, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=0", base, tip, "--")
+	return m.addedBy(ctx, tip, base)
 }
 
 // SetTaskBranch points task id's local branch at sha, for the merge.
