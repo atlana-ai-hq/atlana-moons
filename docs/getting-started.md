@@ -267,7 +267,7 @@ Or type `/delegate @moon-dev` and give the prompt when asked. The task opens in 
 Follow your tasks:
 
 - The sidebar shows each task under its moon: ✓ reported, ⏸ paused, ✗ failed, · cancelled. Select one to open its chat; a message there makes it work again.
-- When a turn ends, the task reports to the chat you delegated from: its reply, the commit and the files changed. A turn that fails fails the task, and says why.
+- When a turn ends, the task reports to the chat you delegated from: its reply, the commit and the files changed. A reply over 8 KiB loses its middle there, and a line says how much; the task's chat has it whole (for a task on another host, until you quit moons). A turn that fails fails the task, and says why.
 - `/cancel [task]` stops a task: what it changed so far is committed as `wip` and the branch stays. `/discard [task]` then deletes the branch, the worktree and the chat. In a task's chat you can leave out the task.
 - When you quit, open tasks stop; the next `moons` brings them back paused, with their chats. `/resume` in a task's chat (or `moons resume <id>`) lets one go on.
 - A terminal attached to `moons serve` sees the same tasks and can delegate too.

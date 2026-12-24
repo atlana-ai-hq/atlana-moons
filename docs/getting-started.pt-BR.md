@@ -266,7 +266,7 @@ Ou digite `/delegate @moon-dev` e dê o pedido quando ele perguntar. A tarefa ab
 Acompanhe suas tarefas:
 
 - A barra lateral mostra cada tarefa abaixo do moon dela: ✓ com relatório, ⏸ pausada, ✗ falhou, · cancelada. Selecione uma para abrir o chat; uma mensagem ali a faz trabalhar de novo.
-- Quando um turno termina, a tarefa manda um relatório ao chat de onde você delegou: a resposta, o commit e os arquivos mudados. Um turno que falha faz a tarefa falhar, e diz por quê.
+- Quando um turno termina, a tarefa manda um relatório ao chat de onde você delegou: a resposta, o commit e os arquivos mudados. Uma resposta com mais de 8 KiB perde o meio ali, e uma linha diz quanto; o chat da tarefa tem ela inteira (numa tarefa em outro host, até você sair do moons). Um turno que falha faz a tarefa falhar, e diz por quê.
 - `/cancel [tarefa]` para uma tarefa: o que ela mudou até ali vai para um commit `wip` e o branch fica. `/discard [tarefa]` depois apaga o branch, a worktree e o chat. No chat de uma tarefa você pode deixar a tarefa de fora.
 - Quando você sai, as tarefas abertas param; o próximo `moons` as traz de volta pausadas, com os chats. `/resume` no chat de uma tarefa (ou `moons resume <id>`) a deixa continuar.
 - Um terminal conectado ao `moons serve` vê as mesmas tarefas e também pode delegar.
