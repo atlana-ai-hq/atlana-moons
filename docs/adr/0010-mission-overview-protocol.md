@@ -27,7 +27,7 @@ Mission Control can't show a goal's progress, a task's goal or commit, or a wait
 | Where | Added |
 | --- | --- |
 | Overview: goals | ID, orchestrator, first 200 characters of the request, status, stop reason, budget and tokens spent, parent goal; for each step its number, title, moon, status, task or sub-goal, and failures |
-| Overview: workflows | run ID, name, status; for each step its status, task and note; for a waiting gate its request ID and question |
+| Overview: workflows | run ID, name, status, the chat it started in; for each step its status, task, code and note; for a waiting gate its request ID and question |
 | Overview: project | tokens and calls used, how many are estimates, the caps, and the rate-limit stop with its reason |
 | Overview: safety | each moon's pause (who, why) and the newest 20 alerts |
 | Tasks | parent (who delegated it), reported commit, merge approval ID, created and updated times |
@@ -74,7 +74,7 @@ Some providers report a tool only once it ended, or not at all. So quiet is show
 12. A task's report and its commit travel in the same message, so a terminal always knows which commit it shows. `/approve` sends that commit.
 13. moons refuses the approval when the task has reported another commit since, merges nothing, and shows the new report. An attached approval without a commit is refused too.
 14. `--auto-approve` doesn't change: it answers each report as it arrives.
-15. The check is its own PR, right after v13 and before any release that has v13.
+15. The check is its own PR, right after v13 and before any release that has v13. The commit field comes with it, so no build accepts the field and ignores it.
 
 ### The Fleet view
 

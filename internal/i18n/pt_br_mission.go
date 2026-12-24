@@ -3,6 +3,7 @@ package i18n
 // Mission Control (ADR 0009).
 func init() {
 	add(map[string]string{
+		"can't read %s: %v": "não dá para ler %s: %v",
 		"switch between the classic view and Mission Control": "alterna entre a tela clássica e o Mission Control",
 		"view":                "tela",
 		"turn started":        "turno iniciado",

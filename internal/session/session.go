@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -65,6 +66,9 @@ type Local struct {
 	Tasks        tui.Delegator // nil: no /delegate (US-38)
 	Goals        tui.Goals     // nil: no /goal (US-42)
 	AutoApprove  bool          // --auto-approve: the status bar says so (US-41)
+	// Overview reads what the records say, for Mission Control; it reads
+	// files, so it is called away from the UI loop. nil: no overview.
+	Overview func() mission.Overview
 	// Stop runs on Close (cancel turns, close logs); may be nil.
 	Stop func()
 }

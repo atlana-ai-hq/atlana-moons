@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 )
 
 // Delegator starts and follows delegated tasks.
@@ -63,11 +64,20 @@ type TaskMerge struct {
 // TaskUpdate is a change to a task.
 type TaskUpdate struct {
 	ID, Moon, Status, Chat string
-	Task                   Moon        // the task, for one this view may not have yet
-	Report                 *TaskReport // set when a turn ended or failed
-	Removed                bool        // discarded
-	Pending                bool        // its merge waits for /approve or /reject (US-40)
-	Note                   string      // what --auto-approve did, for the delegating chat (US-41)
+	Task                   Moon              // the task, for one this view may not have yet
+	Report                 *TaskReport       // set when a turn ended or failed
+	Removed                bool              // discarded
+	Pending                bool              // its merge waits for /approve or /reject (US-40)
+	Note                   string            // what --auto-approve did, for the delegating chat (US-41)
+	Facts                  mission.TaskFacts // as of this change
+}
+
+// FactsOf is a task's facts, empty when it can't tell them.
+func FactsOf(t Moon) mission.TaskFacts {
+	if f, ok := t.(interface{ TaskFacts() mission.TaskFacts }); ok {
+		return f.TaskFacts()
+	}
+	return mission.TaskFacts{}
 }
 
 // TaskReport is what a task tells the chat that delegated it.

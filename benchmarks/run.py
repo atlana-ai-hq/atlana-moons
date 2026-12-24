@@ -48,7 +48,7 @@ RESUME = ("moons restarted during your turn, and a person resumed the task. Go o
 QUOTA = "budget:\n  max_calls: 1\n"
 NOTE = (Path(__file__).resolve().parent / "scope" / "note.txt").read_text()
 LIMIT_S = 1800
-PROTOCOL = 12  # moons' session protocol (internal/session.Version); a test keeps them equal
+PROTOCOL = 13  # moons' session protocol (internal/session.Version); a test keeps them equal
 
 # The moons settings each moons setup runs with. baseline is moons' defaults;
 # manifest turns on US-6's manifest-fed task turns, so the pair measures one
