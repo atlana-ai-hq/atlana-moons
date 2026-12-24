@@ -129,6 +129,7 @@ type taskUpdateMsg struct{ u TaskUpdate }
 // taskDoneMsg ends a /cancel, /discard or /resume run in the background.
 type taskDoneMsg struct {
 	from, text string
+	gate       string // the workflow gate it answered
 	err        error
 }
 
@@ -464,6 +465,7 @@ func (m *Model) onTaskDone(msg taskDoneMsg) tea.Cmd {
 	if msg.err != nil {
 		m.note(msg.from, roleError, msg.err.Error())
 	} else {
+		m.gateAnswered(msg.gate)
 		m.note(msg.from, roleNote, msg.text)
 	}
 	m.refresh()

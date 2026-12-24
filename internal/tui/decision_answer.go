@@ -21,6 +21,7 @@ import (
 type answeredMsg struct {
 	gen  int
 	chat string
+	gate string // the gate it answered
 	text string
 	err  error
 }
@@ -241,10 +242,13 @@ func (m *Model) answerAsk(p *panel, id, reason string) {
 func (m *Model) sendAnswer(p *panel, do func(context.Context) (string, error)) {
 	m.shell.gen++
 	p.gen, p.sending, p.sent, p.loading, p.focus, p.top = m.shell.gen, true, true, false, "", 0
-	ctx, gen, chat := m.ctx, p.gen, p.d.Chat
+	ctx, gen, chat, gate := m.ctx, p.gen, p.d.Chat, ""
+	if p.d.Kind == mission.DecideGate {
+		gate = p.d.ID
+	}
 	m.after = append(m.after, func() tea.Msg {
 		text, err := do(ctx)
-		return answeredMsg{gen: gen, chat: chat, text: text, err: err}
+		return answeredMsg{gen: gen, chat: chat, gate: gate, text: text, err: err}
 	})
 }
 
@@ -262,6 +266,7 @@ func (m *Model) onAnswered(msg answeredMsg) {
 	}
 	defer m.refresh()
 	if msg.err == nil {
+		m.gateAnswered(msg.gate)
 		m.note(msg.chat, roleNote, msg.text)
 		m.shell.notice = toneDone.mark() + " " + nameText(msg.text)
 		if p != nil {

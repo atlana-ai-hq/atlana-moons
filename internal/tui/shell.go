@@ -166,7 +166,7 @@ func (m *Model) inMission() bool { return m.shell.on && !m.shell.chat }
 
 // missionState is what the views show now.
 func (m *Model) missionState() mission.State {
-	in := mission.Input{Now: m.now(), Host: m.attached, Pauses: mission.PauseReading{At: m.shell.rolesAt}, Overview: m.overview, GateSeq: m.gateSeq}
+	in := mission.Input{Now: m.now(), Host: m.attached, Pauses: mission.PauseReading{At: m.shell.rolesAt}, Overview: m.overview, GateSeq: m.gateSeq, Answered: m.gateDone}
 	for _, mo := range m.moons {
 		spec := mo.Spec()
 		a := mission.AgentInput{ID: mo.Name(), Kind: mission.KindTemplate, Provider: spec.Provider, Model: spec.Model, Turn: string(mo.State()), Paused: m.roleInfo[mo.Name()].Paused, Last: lastEvent(m.last[mo.Name()])}

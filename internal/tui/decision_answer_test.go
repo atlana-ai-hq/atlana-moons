@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/scripts"
 )
@@ -204,6 +205,7 @@ func TestPanelAnswersTheOrchestrator(t *testing.T) {
 
 	m.Update(overviewMsg(records(m.now())))
 	push(t, m, "a_9", buttonYes)
+	m.gateDone = nil // as if it hadn't been answered
 	push(t, m, "a_9", buttonNo)
 	typeText(m, "not today")
 	act(m, "enter", "enter")
@@ -260,5 +262,54 @@ func TestPanelOpensTheWizard(t *testing.T) {
 	push(t, m, "p_3", buttonYes)
 	if m.wiz == nil || m.inMission() || m.currentName() != "tech-lead" || len(g.answers) != 0 {
 		t.Errorf("wizard %v, mission %v, answers %v", m.wiz != nil, m.inMission(), g.answers)
+	}
+}
+
+// An answered gate leaves the list at once, not at the next reading; one that
+// asks again has a new ID and is listed.
+func TestAnsweredGateLeavesAtOnce(t *testing.T) {
+	listed := func(m *Model, id string) bool {
+		return slices.ContainsFunc(m.missionState().Decisions, func(d mission.Decision) bool { return d.ID == id })
+	}
+	answer := map[string]func(*testing.T, *Model){
+		"panel": func(t *testing.T, m *Model) { push(t, m, "a_9", buttonYes) },
+		"chat": func(t *testing.T, m *Model) {
+			m.openChat("tech-lead")
+			typeText(m, "/workflow approve w_1 ok")
+			_, cmd := m.Update(press("enter"))
+			deliverReviews(m, cmd)
+		},
+	}
+	for name, do := range answer {
+		t.Run(name, func(t *testing.T) {
+			m, _, r := panelTeam(t, 100, 40)
+			o := records(m.now())
+			m.Update(overviewMsg(o))
+			r.err = errors.New("no")
+			do(t, m)
+			if !listed(m, "a_9") {
+				t.Fatal("a refused answer took it off")
+			}
+			r.err = nil
+			do(t, m)
+			if len(r.done) != 2 || listed(m, "a_9") {
+				t.Fatalf("done %q, still listed %v", r.done, listed(m, "a_9"))
+			}
+			m.Update(overviewMsg(o)) // a reading from before the answer
+			if listed(m, "a_9") {
+				t.Error("an old reading brought it back")
+			}
+			for i := range o.Runs.Items {
+				for j := range o.Runs.Items[i].Steps {
+					if s := &o.Runs.Items[i].Steps[j]; s.Approval == "a_9" {
+						s.Approval = "a_10"
+					}
+				}
+			}
+			m.Update(overviewMsg(o))
+			if !listed(m, "a_10") || len(m.gateDone) != 0 {
+				t.Errorf("asks again: listed %v, kept %v", listed(m, "a_10"), m.gateDone)
+			}
+		})
 	}
 }

@@ -152,3 +152,35 @@ func TestGroupRealKeys(t *testing.T) {
 		t.Errorf("b = %+v", b)
 	}
 }
+
+// A task's turns are its moon's, also when it is the moon's only work.
+func TestReportCountsTasks(t *testing.T) {
+	dir := t.TempDir()
+	put := func(name, text string) {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	turn := `{"v":1,"ts":"2026-12-01T10:00:00Z","role":"assistant","usage":{"in":100,"out":20,"cached":50,"cost_usd":0.01}}` + "\n"
+	put("moons/dev/log.jsonl", turn)
+	put("tasks/t_a/task.json", `{"v":1,"id":"t_a","moon":"dev"}`)
+	put("tasks/t_a/log.jsonl", turn+turn)
+	put("tasks/t_b/task.json", `{"v":1,"id":"t_b","moon":"docs"}`)
+	put("tasks/t_b/log.jsonl", turn)
+	put("tasks/t_c/log.jsonl", turn) // its task.json is gone
+	put("tasks/t_d/task.json", `{"v":1,"id":"t_d","moon":"dev"}`)
+	rows, err := Report([]string{dir}, ByMoon, time.Time{})
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("%v %+v", err, rows)
+	}
+	if d := find(rows, "dev"); d.Tokens() != 360 || d.Cached != 150 || d.Records != 3 || !d.CostKnown {
+		t.Errorf("dev %+v", d)
+	}
+	if find(rows, "docs").Tokens() != 120 || find(rows, "t_c").Tokens() != 120 {
+		t.Errorf("rows %+v", rows)
+	}
+}

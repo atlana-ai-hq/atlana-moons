@@ -118,22 +118,29 @@ func summarize(in json.RawMessage) string {
 	}
 	obj, ok := v.(map[string]any)
 	if !ok {
-		b, _ := json.Marshal(v)
-		return cut(string(b))
+		return cut(plainJSON(v))
 	}
 	var parts []string
 	for _, k := range keyFields {
 		if val, ok := obj[k]; ok {
-			b, _ := json.Marshal(val)
-			parts = append(parts, k+"="+string(b))
+			parts = append(parts, k+"="+plainJSON(val))
 			delete(obj, k)
 		}
 	}
 	if len(obj) > 0 {
-		b, _ := json.Marshal(obj)
-		parts = append(parts, cut(string(b)))
+		parts = append(parts, cut(plainJSON(obj)))
 	}
 	return strings.Join(parts, " ")
+}
+
+// plainJSON is v as JSON a person can read: json.Marshal would write the
+// &, < and > of a command as \u0026, \u003c and \u003e.
+func plainJSON(v any) string {
+	var b strings.Builder
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	_ = e.Encode(v)
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 // cut keeps the first summaryBudget characters of s.
