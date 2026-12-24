@@ -13,6 +13,7 @@ What changed in each moons release. The release workflow publishes the section o
 - Typing can't approve anything any more. A permission or script question used to take the next `y`, `a`, `n` or `d` you typed, even in the middle of a message, and a script question took it from any chat. Now the question shows over its moon's chat, your typing goes on in the prompt, and only Tab, then `y` or `n`, answers it. Each question needs its own Tab. Esc goes back to the prompt without answering.
 - `/approve <task>` and `/reject <task> <text>` answer the task you name. Before, they answered the oldest one waiting and kept the ID as a note. A task that isn't waiting is refused.
 - `/approve` merges only the commit your terminal showed. If the task has reported another one since, nothing is merged and moons asks you to read the new report. `moons tasks approve` takes the commit the task offers when you run it.
+- `/approve` no longer deletes work that wasn't committed. It removes the task's folder, so it is refused while that folder has uncommitted changes, or a commit the task's branch doesn't have, and says which.
 - Commits an agent makes itself with `git commit` now go through the secret check too. A known key in one of them pauses the task, even when a later commit removed it, because the history would still be merged. `/approve` checks every commit again, for local and remote tasks, so tasks that reported before this version are covered.
 
 ### New
@@ -24,6 +25,7 @@ What changed in each moons release. The release workflow publishes the section o
 - A task whose agent commits its own work no longer reports "no files changed": the report names the last commit and the files.
 - A task's report over 8 KiB keeps its start and its end, and says how much was left out between them. Before, the end was dropped without a word, so a question or decision there never reached the chat that delegated the task, or the orchestrator. The task's own chat still has the whole reply (for a task on another host, until you quit moons).
 - On a remote worker, commits the agent makes itself are pushed. Before, they stayed on the worker, and approving the task merged nothing. Cancelling a remote task no longer pushes commits that weren't checked.
+- `/approve` closes a task that committed nothing even when your checkout has uncommitted changes or a detached HEAD. Before, it was refused although there was nothing to merge. With an older commit checked out, it merged the commits the task had started from; now it merges nothing.
 - A script question goes away when its turn is cancelled or another attached terminal answers it.
 
 ## [0.11.0] - 2026-12-22
