@@ -1,18 +1,18 @@
  MOONS · Missão                                                                                    [! 4 esperando você] 
 ╭─ Equipe ─────────────────╮╭─ Missão ─────────────────────────────────────────────╮╭─ [Detalhes] ─────────────────────╮
 │› Missão                  ││Próxima decisão                                       ││ g_1                              │
-│  Comunicações            ││  ! Permitir Bash? · t_bbbbbbbbbbbb                   ││ ● rodando · 1 de 4 passos        │
-│                          ││                                                      ││ aprovados, 1 pulado(s)           │
-│  ▾ Orquestradores [1]    ││Também esperando                                      ││                                  │
-│    ○ tech-lead !2        ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││ Pedido: Add a login page         │
-│  ▾ Tarefas ativas [2]    ││  ! Responda ao plano de tech-lead                    ││ Orquestrador: tech-lead          │
-│    ! t_aaaaaaaaaaaa !1   ││  ! Responda ao gate ok · ship                        ││ 41k de 200k tokens               │
-│    ! t_bbbbbbbbbbbb !1   ││                                                      ││                                  │
-│  ▸ Moons [1]             ││Metas                                                 ││ Passos                           │
-│  ▸ Watchers [1]          ││› ● rodando · Add a login page                        ││ 1 ✓ concluído · Schema · go-     │
-│  ▸ Encerradas [1]        ││    1 de 4 passos aprovados, 1 pulado(s)              ││ engineer · t_cccccccccccc        │
-│  ▸ Provedores [1]        ││    agora: passo 3 Handler · t_bbbbbbbbbbbb           ││ 2 ○ pulado · Docs · go-engineer  │
-│                          ││  ✗ parado · Port to Windows · 0 de 1 passos aprovados││ · falhou 2×                      │
+│  Frota                   ││  ! Permitir Bash? · t_bbbbbbbbbbbb                   ││ ● rodando · 1 de 4 passos        │
+│  Comunicações            ││                                                      ││ aprovados, 1 pulado(s)           │
+│                          ││Também esperando                                      ││                                  │
+│  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││ Pedido: Add a login page         │
+│    ○ tech-lead !2        ││  ! Responda ao plano de tech-lead                    ││ Orquestrador: tech-lead          │
+│  ▾ Tarefas ativas [2]    ││  ! Responda ao gate ok · ship                        ││ 41k de 200k tokens               │
+│    ! t_aaaaaaaaaaaa !1   ││                                                      ││                                  │
+│    ! t_bbbbbbbbbbbb !1   ││Metas                                                 ││ Passos                           │
+│  ▸ Moons [1]             ││› ● rodando · Add a login page                        ││ 1 ✓ concluído · Schema · go-     │
+│  ▸ Watchers [1]          ││    1 de 4 passos aprovados, 1 pulado(s)              ││ engineer · t_cccccccccccc        │
+│  ▸ Encerradas [1]        ││    agora: passo 3 Handler · t_bbbbbbbbbbbb           ││ 2 ○ pulado · Docs · go-engineer  │
+│  ▸ Provedores [1]        ││  ✗ parado · Port to Windows · 0 de 1 passos aprovados││ · falhou 2×                      │
 │                          ││  ✓ concluído · Rename the tool · todos os passos reg…││ 3 ● delegado · Handler · go-     │
 │                          ││  4 mais antigos não mostrados                        ││ engineer · t_bbbbbbbbbbbb        │
 │                          ││                                                      ││ precisa de resposta              │

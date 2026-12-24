@@ -1,18 +1,18 @@
  MOONS · Mission                                                                                  [! 3 waiting for you] 
 ╭─ [Team] ─────────────────╮╭─ Mission ────────────────────────────────────────────────────────────────────────────────╮
 │› Mission                 ││Next decision                                                                             │
-│  Communications          ││› ! Allow Bash? · t_bbbbbbbbbbbb                                                          │
-│                          ││                                                                                          │
-│  ▾ Orchestrators [1]     ││Also waiting                                                                              │
-│    ○ tech-lead !1        ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                              │
-│  ▾ Active tasks [2]      ││  ! Answer the plan of tech-lead                                                          │
-│    ! t_aaaaaaaaaaaa !1   ││? Workflow gates may be missing: /workflow                                                │
-│    ! t_bbbbbbbbbbbb !1   ││                                                                                          │
-│  ▸ Moons [1]             ││Tasks                                                                                     │
-│  ▸ Watchers [1]          ││  ! report ready · t_aaaaaaaaaaaa · go-engineer                                           │
-│  ▸ Finished tasks [1]    ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                        │
-│  ▸ Providers [1]         ││                                                                                          │
-│                          ││? Goals, workflows, budget and alerts: unknown                                            │
+│  Fleet                   ││› ! Allow Bash? · t_bbbbbbbbbbbb                                                          │
+│  Communications          ││                                                                                          │
+│                          ││Also waiting                                                                              │
+│  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                              │
+│    ○ tech-lead !1        ││  ! Answer the plan of tech-lead                                                          │
+│  ▾ Active tasks [2]      ││? Workflow gates may be missing: /workflow                                                │
+│    ! t_aaaaaaaaaaaa !1   ││                                                                                          │
+│    ! t_bbbbbbbbbbbb !1   ││Tasks                                                                                     │
+│  ▸ Moons [1]             ││  ! report ready · t_aaaaaaaaaaaa · go-engineer                                           │
+│  ▸ Watchers [1]          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                        │
+│  ▸ Finished tasks [1]    ││                                                                                          │
+│  ▸ Providers [1]         ││? Goals, workflows, budget and alerts: unknown                                            │
 │                          ││                                                                                          │
 │                          ││                                                                                          │
 │                          ││                                                                                          │
@@ -37,4 +37,4 @@
 │                          ││                                                                                          │
 │                          ││                                                                                          │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────╯
- Tab focus · Enter open · c chats · l log · ? help                                                                      
+ Tab focus · Enter open · f fleet · c chats · l log · ? help                                                            

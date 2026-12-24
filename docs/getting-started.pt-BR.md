@@ -240,8 +240,10 @@ Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações f
 `moons --ui mission` abre uma visão da equipe inteira: o que espera por você, as tarefas abertas e quem está trabalhando. `moons attach --ui mission` faz o mesmo em um servidor, e `/ui` alterna a qualquer momento sem perder um rascunho nem nada que espera. A tela clássica continua sendo a padrão.
 
 - Tab move entre a barra lateral e o painel, ↑ e ↓ movem, Enter abre a linha selecionada e Esc fecha o que está por cima.
-- Enter em uma decisão abre o chat que a responde. Em um gate de workflow, ele mostra antes a pergunta e o comando `/workflow`; Enter de novo abre o chat. Nada é aprovado a partir da tela Missão.
+- Enter em uma decisão abre o chat que a responde. Em um gate de workflow, ele mostra antes a pergunta e o comando `/workflow`; Enter de novo abre o chat. Nada é aprovado a partir da Missão ou da Frota.
 - `c` abre Comunicações, os chats clássicos com todos os comandos; Shift+Tab volta.
+- `f` abre a Frota, e `m` volta à Missão. A Frota lista cada orquestrador com as metas abertas dele, as submetas e as tarefas abertas delas, depois as tarefas que você mesmo delegou, os outros moons, os watchers e os moons que um orquestrador propôs mas que ninguém criou ainda. O provedor e o modelo são os que o arquivo de cada moon define; o moons não verifica aqui se eles respondem.
+- Na Frota, `s` abre um filtro. Digite qualquer parte de uma linha (um nome, um ID, um status, um provedor): só ficam as linhas que têm todas as palavras, com aquilo a que pertencem. Enter abre a linha selecionada e Esc fecha o filtro.
 - `l` mostra o registro de eventos, `b` esconde a barra lateral e `?` lista todas as teclas.
 - Uma meta mostra quantos dos seus passos foram aprovados e qual está em andamento. As três últimas metas que terminaram também aparecem: "todos os passos registrados aprovados" quer dizer só isso, não que o trabalho maior acabou.
 - Abaixo vêm as execuções de workflow abertas, o orçamento do projeto e os três alertas mais recentes. Enter em qualquer um deles, ou em uma meta, mostra os detalhes; Enter de novo abre o chat.

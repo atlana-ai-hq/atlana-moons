@@ -79,7 +79,7 @@ Some providers report a tool only once it ended, or not at all. So quiet is show
 ### The Fleet view
 
 16. `f` opens Fleet: orchestrators with their goals' tasks and sub-goals, tasks you delegated yourself, templates, watchers, and moons that are proposed but not created. A proposed moon never looks active.
-17. `s` opens a filter. While it is open, letters go to it, and Esc closes it. As in Mission, no key approves, rejects, sends or cancels.
+17. `s` opens a filter. While it is open, letters go to it, and Esc closes it. Details opened over it have the keys until they close, as everywhere. As in Mission, no key approves, rejects, sends or cancels.
 18. "Configured" and "ready" stay apart. A moon's file sets its provider and model; whether they answer isn't checked, and the view says so.
 
 ## Consequences

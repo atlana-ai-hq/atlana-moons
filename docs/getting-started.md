@@ -241,8 +241,10 @@ Ask each moon about the task, for example "The settings page feels cramped on mo
 `moons --ui mission` opens a view of the whole team: what waits for you, the open tasks and who is at work. `moons attach --ui mission` does the same on a server, and `/ui` switches at any time without losing a draft or anything that waits. The classic view stays the default.
 
 - Tab moves between the sidebar and the main pane, ↑ and ↓ move, Enter opens the selected row, and Esc closes what is on top.
-- Enter on a decision opens the chat that answers it. On a workflow gate it shows the question and the `/workflow` command first; Enter again opens the chat. Nothing is approved from the Mission view.
+- Enter on a decision opens the chat that answers it. On a workflow gate it shows the question and the `/workflow` command first; Enter again opens the chat. Nothing is approved from Mission or Fleet.
 - `c` opens Communications, the classic chats with every command; Shift+Tab goes back.
+- `f` opens Fleet, and `m` goes back to Mission. Fleet lists each orchestrator with its open goals, their sub-goals and open tasks, then the tasks you delegated yourself, the other moons, the watchers, and the moons an orchestrator proposed but nobody created yet. The provider and model are the ones each moon's file sets; moons doesn't check here whether they answer.
+- In Fleet, `s` opens a filter. Type any part of a row (a name, an ID, a status, a provider): only the rows with every word stay, with what they belong to. Enter opens the selected row and Esc closes the filter.
 - `l` shows the event log, `b` hides the sidebar and `?` lists every key.
 - A goal shows how many of its steps are approved and which one is at work. The last three goals that ended show too: "all registered steps approved" means just that, not that the wider work is finished.
 - Below come the open workflow runs, the project's budget and the three newest alerts. Enter on any of them, or on a goal, shows its details; Enter again opens its chat.
