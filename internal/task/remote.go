@@ -270,6 +270,7 @@ func (m *remoteMoon) hangUp() {
 }
 
 func (m *remoteMoon) emit(e moon.Event) {
+	e.At = m.r.s.cfg.Now() // when this machine heard of it: the worker sends no time
 	select {
 	case m.events <- e:
 	case <-m.r.stop:

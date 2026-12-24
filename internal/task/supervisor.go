@@ -15,6 +15,7 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -745,6 +746,15 @@ func (r *Run) TaskPending() bool {
 	return ok
 }
 
+// TaskFacts is what the task's record says about it, for Mission Control.
+func (r *Run) TaskFacts() mission.TaskFacts { return r.FactsAt(r.Task()) }
+
+// FactsAt is TaskFacts as the record was at t, one of the task's updates.
+func (r *Run) FactsAt(t Task) mission.TaskFacts {
+	a, _ := r.s.cfg.Approvals.ForTask(approve.KindMerge, t.ID)
+	return mission.TaskFacts{ParentKind: t.Parent.Kind, Parent: t.Parent.ID, Commit: t.Offered(), Approval: a.ID, Created: t.CreatedAt, Updated: t.UpdatedAt}
+}
+
 // TaskStatus is the task's status.
 func (r *Run) TaskStatus() string {
 	r.mu.Lock()
@@ -890,7 +900,7 @@ func (r *Run) fail(err error) {
 // note shows text in the task's chat as a warning.
 func (r *Run) note(text string) {
 	select {
-	case r.out <- moon.Event{Moon: r.t.ID, Kind: moon.EventWarning, Text: text}:
+	case r.out <- moon.Event{Moon: r.t.ID, Kind: moon.EventWarning, Text: text, At: r.s.cfg.Now()}:
 	default: // nobody reads: the chat is gone
 	}
 }

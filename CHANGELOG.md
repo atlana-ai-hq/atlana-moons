@@ -4,6 +4,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Check before you update
+
+- **Attached terminals need the same version.** The session protocol is now v13 (the mission overview): `moons attach` from an older moons is refused with a message saying which side to upgrade. Remote workers are not affected.
+
 ### Safety
 
 - Typing can't approve anything any more. A permission or script question used to take the next `y`, `a`, `n` or `d` you typed, even in the middle of a message, and a script question took it from any chat. Now the question shows over its moon's chat, your typing goes on in the prompt, and only Tab, then `y` or `n`, answers it. Each question needs its own Tab. Esc goes back to the prompt without answering.

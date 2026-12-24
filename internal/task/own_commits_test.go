@@ -134,3 +134,20 @@ func TestApproveChecksOwnCommits(t *testing.T) {
 		t.Error("merged, or the approval is gone")
 	}
 }
+
+// The facts name the commit an approval would merge, in the same update as
+// the report.
+func TestTaskFacts(t *testing.T) {
+	f := setup(t, func(req provider.Request) string {
+		write(t, req.Dir, "a.md", "a\n")
+		return "Done."
+	})
+	r, u := f.report(t, "write")
+	got := r.FactsAt(u.Task)
+	if got.Commit == "" || got.Commit != u.Report.Commit || got.ParentKind != "user" || got.Approval == "" || got.Created.IsZero() || got != r.TaskFacts() {
+		t.Errorf("facts %+v, report %+v", got, u.Report)
+	}
+	if (Task{Host: "box", Base: "b", Tip: "t"}).Offered() != "b" || (Task{Host: "box", Base: "b", Pushed: "p"}).Offered() != "p" {
+		t.Error("a remote task offers what its worker pushed, or its base")
+	}
+}

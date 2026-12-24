@@ -13,6 +13,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -55,6 +56,10 @@ type Remote struct {
 	pmu      sync.Mutex    // guards plans
 	plans    []tui.GoalAsk // waiting, oldest first
 	pupdates chan tui.GoalAsk
+
+	clock       time.Duration    // this machine's clock minus the server's
+	hasOverview bool             // the server has an overview (v13)
+	overview    mission.Overview // guarded by mu
 
 	approvals *tui.ScriptApprovals
 	gevents   chan group.Event
@@ -110,6 +115,11 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 }
 
 func (r *Remote) load(s Snapshot) {
+	r.clock = time.Since(s.Now)
+	if s.Overview != nil {
+		r.hasOverview = true
+		r.onOverview(OverviewMsg{Overview: s.Overview})
+	}
 	r.limits = s.Limits
 	r.auto = s.Auto
 	r.goals, r.plans = s.Goals, s.Plans
@@ -192,6 +202,7 @@ func (r *Remote) dispatch(e Envelope) {
 			return
 		}
 		if m := r.anyMoon(u.Event.Moon); m != nil {
+			u.Event.At = r.here(u.Event.At)
 			m.mu.Lock()
 			m.state, m.usage = u.State, u.Total
 			m.mu.Unlock()
@@ -206,6 +217,11 @@ func (r *Remote) dispatch(e Envelope) {
 		var a tui.GoalAsk
 		if json.Unmarshal(e.Body, &a) == nil {
 			r.onPlan(a)
+		}
+	case TypeOverview:
+		var o OverviewMsg
+		if json.Unmarshal(e.Body, &o) == nil {
+			r.onOverview(o)
 		}
 	case TypeChannel:
 		var p ChannelPost
@@ -277,7 +293,7 @@ func (r *Remote) noteDecided(d Decided) {
 	if d.Allow {
 		text = i18n.T("another attached terminal allowed an approval request")
 	}
-	r.moons[0].events <- moon.Event{Moon: r.moons[0].name, Kind: moon.EventWarning, Text: text}
+	r.moons[0].events <- moon.Event{Moon: r.moons[0].name, Kind: moon.EventWarning, Text: text, At: time.Now()}
 }
 
 // onApproval asks this TUI; called with r.mu held.
@@ -304,7 +320,9 @@ func (r *Remote) onApproval(a Approval) {
 			return
 		}
 		if m := r.anyMoon(a.Perm.Moon); m != nil {
-			m.events <- a.Perm.Event(r.replier(a.ID))
+			ev := a.Perm.Event(r.replier(a.ID))
+			ev.At = r.here(ev.At)
+			m.events <- ev
 		}
 	}
 }
@@ -384,7 +402,7 @@ func (r *Remote) anyMoon(name string) *remoteMoon {
 }
 
 func (r *Remote) newMoon(name string, mi MoonInfo) *remoteMoon {
-	return &remoteMoon{r: r, name: name, spec: mi.Spec, state: mi.State, usage: mi.Usage, events: make(chan moon.Event, 1024)}
+	return &remoteMoon{r: r, name: name, spec: mi.Spec, state: mi.State, usage: mi.Usage, last: r.lastHere(mi.Last), events: make(chan moon.Event, 1024)}
 }
 
 // task returns the task ti describes, made if this client didn't have it,
@@ -395,7 +413,7 @@ func (r *Remote) task(ti TaskInfo) (*remoteTask, bool) {
 	if t, ok := r.tasks[ti.ID]; ok {
 		return t, false
 	}
-	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status, pending: ti.Pending, host: ti.Host}
+	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status, pending: ti.Pending, host: ti.Host, facts: ti.Facts}
 	r.tasks[ti.ID] = t
 	r.torder = append(r.torder, ti.ID)
 	return t, true
@@ -413,7 +431,7 @@ func (r *Remote) onTask(msg TaskMsg) {
 	}
 	if t != nil {
 		t.mu.Lock()
-		t.status, t.pending = msg.Status, msg.Pending
+		t.status, t.pending, t.facts = msg.Status, msg.Pending, msg.Facts
 		t.mu.Unlock()
 	}
 	if msg.Removed {
@@ -422,7 +440,7 @@ func (r *Remote) onTask(msg TaskMsg) {
 		r.torder = slices.DeleteFunc(r.torder, func(id string) bool { return id == msg.ID })
 		r.tmu.Unlock()
 	}
-	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed, Pending: msg.Pending, Note: msg.Note}
+	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed, Pending: msg.Pending, Note: msg.Note, Facts: msg.Facts}
 	if t != nil && !msg.Removed {
 		u.Task = t
 	}
@@ -585,9 +603,17 @@ func (d remoteTasks) Reject(_ context.Context, id, text string) error {
 type remoteTask struct {
 	*remoteMoon
 	of, chat string
-	host     string // the worker it runs on (US-33)
-	status   string // guarded by remoteMoon.mu
-	pending  bool   // guarded by remoteMoon.mu
+	host     string            // the worker it runs on (US-33)
+	status   string            // guarded by remoteMoon.mu
+	pending  bool              // guarded by remoteMoon.mu
+	facts    mission.TaskFacts // guarded by remoteMoon.mu
+}
+
+// TaskFacts is what the server's record says about the task.
+func (t *remoteTask) TaskFacts() mission.TaskFacts {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.facts
 }
 
 // TaskHost is the worker the task runs on.
@@ -658,8 +684,13 @@ type remoteMoon struct {
 	mu     sync.Mutex
 	state  moon.State
 	usage  provider.Usage
+	last   moon.Last // its newest event when this client heard of it
 	events chan moon.Event
 }
+
+// LastEvent is the moon's newest event from before this client attached;
+// later ones arrive through Events.
+func (m *remoteMoon) LastEvent() moon.Last { return m.last }
 
 func (m *remoteMoon) Name() string        { return m.name }
 func (m *remoteMoon) Spec() moonspec.Moon { return m.spec }

@@ -222,7 +222,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	return &session.Local{
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
-		Tasks:  tasks, Goals: goals, AutoApprove: a.autoApprove,
+		Tasks:  tasks, Goals: goals, AutoApprove: a.autoApprove, Overview: (&overviewReader{a: a, roles: roles}).read,
 		Stop: shutdown(log, moons, tasks, goals, groups),
 	}, true
 }
