@@ -248,7 +248,9 @@ Ask each moon about the task, for example "The settings page feels cramped on mo
 - `c` opens Communications, the classic chats with every command; Shift+Tab goes back.
 - `f` opens Fleet, and `m` goes back to Mission. Fleet lists each orchestrator with its open goals, their sub-goals and open tasks, then the tasks you delegated yourself, the other moons, the watchers, and the moons an orchestrator proposed but nobody created yet. The provider and model are the ones each moon's file sets; moons doesn't check here whether they answer.
 - In Fleet, `s` opens a filter. Type any part of a row (a name, an ID, a status, a provider): only the rows with every word stay, with what they belong to. Enter opens the selected row and Esc closes the filter.
-- `l` shows the event log, `b` hides the sidebar and `?` lists every key.
+- `l` opens Activity: each turn, tool call, question and warning of the whole team, with how long it took, newest at the bottom. For one moon or task, open its details and press **Activity**. Enter on a row shows its input and output. The list follows the newest row until you move up; End follows it again.
+- Activity is kept in memory only, from when moons started, and is gone when it stops. It keeps the last 500 rows of each moon or task, the first 4 KiB of an input, and both ends of an output over 64 KiB; known secrets are cut out. **failed** means the provider said the tool call failed, not that the task did. Only the Claude and OpenCode CLIs report tool calls, and OpenCode only once they end; for the other providers you see the turns.
+- `b` hides the sidebar and `?` lists every key.
 - A goal shows how many of its steps are approved and which one is at work. The last three goals that ended show too: "all registered steps approved" means just that, not that the wider work is finished.
 - Below come the open workflow runs, the project's budget and the three newest alerts. Enter on any of them, or on a goal, shows its details; Enter again opens its chat.
 - The details of a task (Enter on it) say who delegated it, its commit, and what its worker is doing or how long it has been quiet.

@@ -11,8 +11,8 @@
 │    ! t_bbbbbbbbbbbb !1 ╭─ [Keys] ───────────────────────────────────────────────────────────╮task t_aaaaaaaaaaaa ·   │
 │  ▸ Moons [1]           │ Tab            move between the sidebar and the main pane          │er                      │
 │  ▸ Watchers [1]        │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │                        │
-│  ▸ Finished tasks [1]  │ Enter          open the selected row                               │ns its chat             │
-│  ▸ Providers [1]       │ Tab ← →        in a decision, move between its buttons             │                        │
+│  ▸ Finished tasks [1]  │ Enter          open the selected row                               │                        │
+│  ▸ Providers [1]       │ Tab ← →        in a decision or details, move between the buttons  │                        │
 │                        │ Esc            close what is on top                                │                        │
 │                        │ m              Mission                                             │                        │
 │                        │ f              Fleet: every moon and its work                      │                        │
@@ -20,21 +20,21 @@
 │                        │ c              Communications: the chats and every command         │                        │
 │                        │ /              Communications, with a command started              │                        │
 │                        │ b              show or hide the sidebar                            │                        │
-│                        │ l              event log                                           │                        │
+│                        │ l              Activity: turns and tool calls                      │                        │
 │                        │ ?              this help                                           │                        │
 │                        │ Ctrl+C         quit                                                │                        │
 │                        │ Shift+Tab      from Communications, back to Mission or Fleet       │                        │
 │                        │                                                                    │                        │
 │                        │ Only a decision's own buttons answer it; no letter does.           │                        │
-╰────────────────────────╰────────────────────────────────────────────────────────────────────╯────────────────────────╯
-╭─ Event log ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ 10:00:00 t_bbbbbbbbbbbb · asks a question                                                                            │
-│ 10:00:00 tech-lead · waits for an answer                                                                             │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                        ╰────────────────────────────────────────────────────────────────────╯                        │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││[ Open the chat ]                 │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────╯╰──────────────────────────────────╯
  ↑/↓ scroll · Esc close                                                                                                 

@@ -24,16 +24,17 @@ import (
 // Its buttons, by what they do. The focus is remembered by button, so one
 // that comes or goes doesn't move it to another.
 const (
-	buttonBack  = "back"
-	buttonYes   = "yes"
-	buttonRest  = "rest"
-	buttonNo    = "no"
-	buttonSend  = "send"
-	fieldReason = "reason" // not a button: where the text is typed
-	buttonChat  = "chat"
-	buttonCheck = "check"
-	buttonPrev  = "prev"
-	buttonNext  = "next"
+	buttonBack     = "back"
+	buttonActivity = "activity"
+	buttonYes      = "yes"
+	buttonRest     = "rest"
+	buttonNo       = "no"
+	buttonSend     = "send"
+	fieldReason    = "reason" // not a button: where the text is typed
+	buttonChat     = "chat"
+	buttonCheck    = "check"
+	buttonPrev     = "prev"
+	buttonNext     = "next"
 )
 
 type button struct {

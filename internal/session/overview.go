@@ -148,3 +148,19 @@ func (r *Remote) lastHere(l *moon.Last) moon.Last {
 	out.At, out.Seen = r.here(out.At), r.here(out.Seen)
 	return out
 }
+
+// ActivityState reads the server's activity.
+func (r *Remote) ActivityState() tui.Activity { return remoteActivity{r} }
+
+type remoteActivity struct{ r *Remote }
+
+// Activity implements tui.Activity, with times on this machine's clock.
+func (a remoteActivity) Activity(_ context.Context, q mission.ActivityRequest) (mission.ActivityPage, error) {
+	var p mission.ActivityPage
+	err := a.r.call(ReqActivity, q, &p)
+	p.Since = a.r.here(p.Since)
+	for i := range p.Rows {
+		p.Rows[i].At, p.Rows[i].End = a.r.here(p.Rows[i].At), a.r.here(p.Rows[i].End)
+	}
+	return p, err
+}

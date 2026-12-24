@@ -9,7 +9,6 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
-	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 )
 
@@ -34,16 +33,20 @@ type layerKind int
 
 const (
 	layerInspector layerKind = iota
-	layerDrawer
+	layerActivity            // what everyone or one agent did
+	layerOutput              // one row of it
 	layerHelp
 	layerPanel // a decision
 )
 
 type layer struct {
 	kind  layerKind
-	key   string // the inspector's or the panel's row
+	key   string // the inspector's or the panel's row, or whose activity
 	top   int    // its first line shown
+	focus string // the inspector's button
 	panel *panel // the decision, for layerPanel
+	act   *activityView
+	out   *outputView
 }
 
 // shell is the view state. Rows are remembered by key, never by place, so a
@@ -68,70 +71,6 @@ type shell struct {
 	gen       int     // numbers the reviews and answers asked for
 	notice    string  // what became of the last answer, until the next key
 	rolesAt   time.Time
-	log       []logEntry
-}
-
-// maxLog bounds the event log.
-const maxLog = 200
-
-// logEntry is an event's kind and who it was about; never message text.
-type logEntry struct {
-	at   time.Time // when this terminal received it
-	kind string
-	who  string
-}
-
-func (m *Model) logEvent(kind, who string) {
-	l := &m.shell.log
-	*l = append(*l, logEntry{at: m.now(), kind: kind, who: who})
-	if len(*l) > maxLog {
-		*l = slices.Delete(*l, 0, len(*l)-maxLog)
-	}
-}
-
-// Event kinds of the log.
-const (
-	logStarted   = "started"
-	logDone      = "done"
-	logCancelled = "cancelled"
-	logFailed    = "failed"
-	logTool      = "tool"
-	logQuestion  = "question"
-	logTask      = "task"
-	logDecision  = "decision"
-)
-
-func logText(kind string) string {
-	switch kind {
-	case logStarted:
-		return i18n.T("turn started")
-	case logDone:
-		return i18n.T("turn done")
-	case logCancelled:
-		return i18n.T("turn cancelled")
-	case logFailed:
-		return i18n.T("turn failed")
-	case logTool:
-		return i18n.T("used a tool")
-	case logQuestion:
-		return i18n.T("asks a question")
-	case logTask:
-		return i18n.T("task changed")
-	case logDecision:
-		return i18n.T("waits for an answer")
-	}
-	return kind
-}
-
-// logMoon logs the moon events worth a line.
-func (m *Model) logMoon(e moon.Event) {
-	kind := map[moon.EventKind]string{
-		moon.EventTurnStart: logStarted, moon.EventTurnDone: logDone, moon.EventCancelled: logCancelled,
-		moon.EventError: logFailed, moon.EventToolCall: logTool, moon.EventPermission: logQuestion,
-	}[e.Kind]
-	if kind != "" {
-		m.logEvent(kind, e.Moon)
-	}
 }
 
 func init() {
@@ -146,6 +85,7 @@ func init() {
 		}
 		m.shell.on, m.shell.chat = on, false
 		m.askFocus = nil
+		m.resumeActivity()
 		m.layout()
 		return nil
 	})
@@ -258,6 +198,7 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 			return false
 		}
 		s.chat, m.askFocus = false, nil
+		m.resumeActivity()
 		return true
 	}
 	if m.typing() && m.filterKey(k, msg) {
@@ -273,7 +214,7 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 		s.toggle(layerHelp, "")
 		return true
 	case "l":
-		s.toggle(layerDrawer, "")
+		m.toggleActivity()
 		return true
 	case "b":
 		s.noSidebar = !s.noSidebar
@@ -356,10 +297,23 @@ func (m *Model) layerKey(l *layer, k string) {
 		m.panelKey(l.panel, k)
 		return
 	}
+	if l.act != nil {
+		m.activityKey(l.act, k)
+		return
+	}
+	buttons := m.layerButtons(*l)
 	switch k {
 	case "esc":
 		m.closeTop()
 		return
+	case "tab", "right", "shift+tab", "left":
+		if n := len(buttons); n > 0 {
+			step := 1
+			if k == "shift+tab" || k == "left" {
+				step = n - 1
+			}
+			l.focus = buttons[(buttonIndex(buttons, l.focus)+step)%n].id
+		}
 	case "up":
 		l.top--
 	case "down":
@@ -369,13 +323,48 @@ func (m *Model) layerKey(l *layer, k string) {
 	case "pgdown":
 		l.top += 10
 	case "enter":
+		if len(buttons) > 0 {
+			m.pressLayer(*l, buttons[buttonIndex(buttons, l.focus)].id)
+			return
+		}
 		if chat := m.layerChat(l.key); chat != "" && l.kind == layerInspector {
 			m.openChat(chat)
 		}
 	}
 	// The drawing knows how long the layer is; keep top inside it.
 	_, h := m.bodySize()
-	l.top = max(min(l.top, len(m.layerLines(*l))-(m.layerHeight(*l, h)-2)), 0)
+	l.top = max(min(l.top, len(m.layerLines(*l))-m.layerRoom(*l, h)), 0)
+}
+
+// layerButtons are the buttons of an agent's details; none for another layer.
+func (m *Model) layerButtons(l layer) []button {
+	id, ok := strings.CutPrefix(l.key, keyAgent)
+	if l.kind != layerInspector || !ok {
+		return nil
+	}
+	var out []button
+	if m.byName(id) != nil {
+		out = append(out, button{id: buttonChat, label: i18n.T("Open the chat")})
+	}
+	if m.activity != nil {
+		out = append(out, button{id: buttonActivity, label: i18n.T("Activity")})
+	}
+	return out
+}
+
+// buttonIndex is the button with the focus; the first when it is gone.
+func buttonIndex(list []button, id string) int {
+	return max(slices.IndexFunc(list, func(b button) bool { return b.id == id }), 0)
+}
+
+func (m *Model) pressLayer(l layer, button string) {
+	id := strings.TrimPrefix(l.key, keyAgent)
+	switch button {
+	case buttonChat:
+		m.openChat(id)
+	case buttonActivity:
+		m.openActivity(id)
+	}
 }
 
 // layerChat is the chat Enter opens from the details of key; "" for none.

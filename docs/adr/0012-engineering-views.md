@@ -1,6 +1,6 @@
 # ADR 0012: activity, reports, Git and evidence in Mission Control
 
-- Status: proposed, for review with mission-control US-4
+- Status: accepted, with mission-control US-4
 - Date: 2026-12-24
 - Builds on: [ADR 0009](0009-mission-control-shell.md), [ADR 0010](0010-mission-overview-protocol.md) and [ADR 0011](0011-decision-panel.md)
 
@@ -73,7 +73,7 @@ The parts to read them exist: moon events, the task's log, `git.summary`, `git.d
 ### Protocol
 
 27. It goes into **v13**, which isn't released. Four read-only requests, each answered with the same struct for a local and an attached session:
-    - `activity`: everyone or one moon or task, after a row number; or one row's input and output.
+    - `activity`: the rows of everyone or of one moon or task that changed after a revision number; or one row's input and output.
     - `task_report`: a task and where the page starts.
     - `git`: the project or a task, and optionally committed or uncommitted, a file, a page and the commit on screen.
     - `evidence`: the lists of runs and alerts, or one run's page.

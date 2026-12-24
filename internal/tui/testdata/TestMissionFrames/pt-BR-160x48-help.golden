@@ -11,12 +11,12 @@
 │    ! t_bbbbbbbbbbbb !1   ││Tarefas                                                                                       ││ ! Revise a tarefa t_aaaaaaaaaaaa │
 │  ▸ Moons [1]             ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ · go-engineer                    │
 │  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                        ││                                  │
-│  ▸ Encerradas [1]        ││                                                                                              ││ Enter abre o chat                │
+│  ▸ Encerradas [1]        ││                                                                                              ││                                  │
 │  ▸ Provedores [1]        ││? Metas, workflo╭─ [Teclas] ─────────────────────────────────────────────────────────╮        ││                                  │
 │                          ││                │ Tab            mover entre a barra lateral e o painel              │        ││                                  │
 │                          ││                │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │        ││                                  │
 │                          ││                │ Enter          abrir a linha selecionada                           │        ││                                  │
-│                          ││                │ Tab ← →        numa decisão, ir de um botão a outro                │        ││                                  │
+│                          ││                │ Tab ← →        numa decisão ou nos detalhes, mover entre os botões │        ││                                  │
 │                          ││                │ Esc            fechar o que está por cima                          │        ││                                  │
 │                          ││                │ m              Missão                                              │        ││                                  │
 │                          ││                │ f              Frota: cada moon e o trabalho dele                  │        ││                                  │
@@ -24,7 +24,7 @@
 │                          ││                │ c              Comunicações: os chats e os comandos                │        ││                                  │
 │                          ││                │ /              Comunicações, com um comando iniciado               │        ││                                  │
 │                          ││                │ b              mostrar ou esconder a barra lateral                 │        ││                                  │
-│                          ││                │ l              registro de eventos                                 │        ││                                  │
+│                          ││                │ l              Atividade: turnos e uso de ferramentas              │        ││                                  │
 │                          ││                │ ?              esta ajuda                                          │        ││                                  │
 │                          ││                │ Ctrl+C         sair                                                │        ││                                  │
 │                          ││                │ Shift+Tab      de Comunicações, voltar à Missão ou à Frota         │        ││                                  │
@@ -34,15 +34,15 @@
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││[ Abrir a conversa ]              │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────╯
-╭─ Registro de eventos ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ 10:00:00 t_bbbbbbbbbbbb · faz uma pergunta                                                                                                                   │
-│ 10:00:00 tech-lead · espera uma resposta                                                                                                                     │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ↑/↓ rolar · Esc fechar                                                                                                                                         

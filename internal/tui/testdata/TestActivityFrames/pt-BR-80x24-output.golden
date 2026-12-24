@@ -1,16 +1,16 @@
  MOONS · Missão                                            [! 3 esperando você] 
-╭─ [Registro de eventos] ──────────────────────────────────────────────────────╮
-│ 10:00:00 t_bbbbbbbbbbbb · faz uma pergunta                                   │
-│ 10:00:00 tech-lead · espera uma resposta                                     │
+╭─ [Detalhes] ─────────────────────────────────────────────────────────────────╮
+│ ✗ falhou · t_bbbbbbbbbbbb                                                    │
+│ Ferramenta: Bash                                                             │
+│ Hora: 2026-12-23 09:59:33                                                    │
+│ Duração: 1 s                                                                 │
 │                                                                              │
+│ Entrada                                                                      │
+│ │ {"command":"go test ./one && make lint"}                                   │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│ Saída                                                                        │
+│ │ --- FAIL: TestOne                                                          │
+│ │ FAIL                                                                       │
 │                                                                              │
 │                                                                              │
 │                                                                              │

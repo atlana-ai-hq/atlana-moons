@@ -1,11 +1,11 @@
- MOONS · Mission                                          [! 3 waiting for you] 
-╭─ [Event log] ────────────────────────────────────────────────────────────────╮
-│ 10:00:00 t_bbbbbbbbbbbb · asks a question                                    │
-│ 10:00:00 tech-lead · waits for an answer                                     │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+ MOONS · Missão                                            [! 3 esperando você] 
+╭─ [Atividade] ────────────────────────────────────────────────────────────────╮
+│ Na memória desde 2026-12-23 09:59; some quando o moons para.                 │
+│  09:59:00 t_bbbbbbbbbbbb ○ perguntou · Bash · make deploy                    │
+│  09:59:31 tech-lead ✓ concluído · turno · 4 s                                │
+│  09:59:32 t_bbbbbbbbbbbb ● rodando · turno · há 28 s                         │
+│  09:59:33 t_bbbbbbbbbbbb ✗ falhou · Bash · 1 s · go test ./one && make lint  │
+│› 09:59:36 t_bbbbbbbbbbbb ● rodando · Bash · há 24 s · go test ./two && make …│
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
- ↑/↓ scroll · Esc close                                                         
+ ↑/↓ mover · Enter detalhes · End mais novo · Esc fechar                        

@@ -88,7 +88,6 @@ func (m *Model) updateUS6(msg tea.Msg) (tea.Cmd, bool) {
 	case ScriptApprovalMsg:
 		m.askSeq++
 		m.us6.pending, m.us6.seq = &msg, m.askSeq
-		m.logEvent(logQuestion, msg.Request.Moon)
 		m.note(msg.Request.Moon, roleNote, approvalQuestion(msg.Request))
 		return msg.gone(), true
 	case scriptGoneMsg:
