@@ -309,3 +309,13 @@ func TestMissionCleansNames(t *testing.T) {
 	}
 	checkBlock(t, strings.Split(ansi.Strip(out), "\n"), 80, 24)
 }
+
+// The app isn't told about workflow gates, so an empty list must not claim
+// that nothing waits.
+func TestEmptyMissionMentionsGates(t *testing.T) {
+	m := New([]Moon{newFake("moon-a-ui")}, PlainText(), WithUI(UIMission, false))
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	if out := frame(m); !strings.Contains(out, "No decision is listed.") || !strings.Contains(out, "Workflow gates don't show here: /workflow") {
+		t.Errorf("frame:\n%s", out)
+	}
+}

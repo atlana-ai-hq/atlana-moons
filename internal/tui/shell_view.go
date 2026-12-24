@@ -189,7 +189,7 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 	}
 	rows = append(rows, head(i18n.T("Next decision")))
 	if len(st.Decisions) == 0 {
-		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("Nothing waits for you."))})
+		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No decision is listed."))})
 	}
 	for i, d := range st.Decisions {
 		if i == 1 {
@@ -197,6 +197,9 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		}
 		rows = append(rows, shellRow{key: keyDecision + d.ID, chat: d.Chat, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
 	}
+	// The app isn't told about waiting gates (protocol v12), so an empty list
+	// doesn't mean that nothing waits.
+	rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("Workflow gates don't show here: /workflow"))})
 	rows = append(rows, shellRow{}, head(i18n.T("Tasks")))
 	if len(st.Active) == 0 {
 		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No task is open."))})
@@ -440,7 +443,7 @@ func (m *Model) shellHeader(st mission.State) string {
 	if st.Host != "" {
 		left += " · " + i18n.Sprintf("attached to %s", nameText(st.Host))
 	}
-	right := i18n.T("nothing waits") + " "
+	right := i18n.T("no decision listed") + " "
 	if n := len(st.Decisions); n > 0 {
 		right = i18n.Sprintf("[! %d waiting for you]", n) + " "
 	}

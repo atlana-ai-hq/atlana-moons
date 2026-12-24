@@ -8,11 +8,11 @@
 │  ▾ Tarefas ativas [2]    ││Também esperando                                      ││ Meta e commit: desconhecido      │
 │    ! t_aaaaaaaaaaaa !1   ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││                                  │
 │    ! t_bbbbbbbbbbbb !1   ││  ! Responda ao plano de tech-lead                    ││ ! Revise a tarefa t_aaaaaaaaaaaa │
-│  ▸ Moons [1]             ││                                                      ││ · go-engineer                    │
-│  ▸ Watchers [1]          ││Tarefas                                               ││                                  │
-│  ▸ Encerradas [1]        ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer   ││ Enter abre o chat                │
-│  ▸ Provedores [1]        ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer││                                  │
-│                          ││                                                      ││                                  │
+│  ▸ Moons [1]             ││  Gates de workflow não aparecem: /workflow           ││ · go-engineer                    │
+│  ▸ Watchers [1]          ││                                                      ││                                  │
+│  ▸ Encerradas [1]        ││Tarefas                                               ││ Enter abre o chat                │
+│  ▸ Provedores [1]        ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer   ││                                  │
+│                          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer││                                  │
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │

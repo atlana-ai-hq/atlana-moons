@@ -10,9 +10,9 @@
 |    | m              Mission                                             |    |
 |  > | c              Communications: the chats and every command         |    |
 |  > | /              Communications, with a command started              |    |
-|  > | b              show or hide the sidebar                            |r   |
-|  > | l              event log                                           |neer|
-|    | ?              this help                                           |    |
+|  > | b              show or hide the sidebar                            |    |
+|  > | l              event log                                           |r   |
+|    | ?              this help                                           |neer|
 |    | Ctrl+C         quit                                                |    |
 |    | Shift+Tab      from Communications, back to Mission                |    |
 |    |                                                                    |    |

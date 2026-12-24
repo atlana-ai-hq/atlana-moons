@@ -49,7 +49,7 @@ Letters are shortcuts only in the Mission view, which has no text input. In Comm
 
 - The classic app's frames don't change with the flag off; its golden files are the guard.
 - `tui.go` still mixes state and drawing. The shell calls it, so a change there affects both views.
-- US-1 can't show goal progress. It says so.
+- US-1 can't show goal progress or a waiting workflow gate: the app isn't told about either. It says so, and never claims that nothing waits.
 - The event log starts when the app does and holds names and kinds, never message text. Its times are when this terminal received each event.
 
 ## Alternatives

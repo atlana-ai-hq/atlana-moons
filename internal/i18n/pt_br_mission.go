@@ -39,8 +39,9 @@ func init() {
 		"Next decision":          "Próxima decisão",
 		"Also waiting":           "Também esperando",
 		"Goal progress: unknown": "Progresso da meta: desconhecido",
-		"Nothing waits for you.": "Nada espera por você.",
-		"No task is open.":       "Nenhuma tarefa aberta.",
+		"No decision is listed.": "Nenhuma decisão na lista.",
+		"Workflow gates don't show here: /workflow": "Gates de workflow não aparecem: /workflow",
+		"No task is open.":                          "Nenhuma tarefa aberta.",
 
 		"Details":                  "Detalhes",
 		"Event log":                "Registro de eventos",
@@ -61,7 +62,7 @@ func init() {
 		"yes":                      "sim",
 		"%s (may be out of date)":  "%s (pode estar desatualizado)",
 
-		"nothing waits":          "nada espera",
+		"no decision listed":     "nenhuma decisão na lista",
 		"[! %d waiting for you]": "[! %d esperando você]",
 		"Shift+Tab Mission":      "Shift+Tab Missão",
 		"Tab focus · Enter open · c chats · l log · ? help": "Tab foco · Enter abrir · c chats · l registro · ? ajuda",

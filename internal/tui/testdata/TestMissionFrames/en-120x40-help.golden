@@ -8,8 +8,8 @@
 │  ▾ Active tasks [2]      ││Also waiting                                          ││ Goal and commit: unknown         │
 │    ! t_aaaaaaaaaaaa !1   ││  ! Review task t_aaaaaaaaaaaa · go-engineer          ││                                  │
 │    ! t_bbbbbbbbbbbb !1   ││  ! Answer the plan of tech-lead                      ││ ! Review task t_aaaaaaaaaaaa ·   │
-│  ▸ Moons [1]             ││                                                      ││ go-engineer                      │
-│  ▸ Watchers [1]          ││Tasks                                                 ││                                  │
+│  ▸ Moons [1]             ││  Workflow gates don't show here: /workflow           ││ go-engineer                      │
+│  ▸ Watchers [1]          ││                                                      ││                                  │
 │  ▸ Finished tasks [1]  ╭─ [Keys] ───────────────────────────────────────────────────────────╮ns its chat             │
 │  ▸ Providers [1]       │ Tab            move between the sidebar and the main pane          │                        │
 │                        │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │                        │

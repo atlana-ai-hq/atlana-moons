@@ -8,8 +8,8 @@
 │  ▾ Tarefas ativas [2]    ││Também esperando                                      ││ Meta e commit: desconhecido      │
 │    ! t_aaaaaaaaaaaa !1   ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││                                  │
 │    ! t_bbbbbbbbbbbb !1   ││  ! Responda ao plano de tech-lead                    ││ ! Revise a tarefa t_aaaaaaaaaaaa │
-│  ▸ Moons [1]             ││                                                      ││ · go-engineer                    │
-│  ▸ Watchers [1]          ││Tarefas                                               ││                                  │
+│  ▸ Moons [1]             ││  Gates de workflow não aparecem: /workflow           ││ · go-engineer                    │
+│  ▸ Watchers [1]          ││                                                      ││                                  │
 │  ▸ Encerradas [1]      ╭─ [Teclas] ─────────────────────────────────────────────────────────╮e o chat                │
 │  ▸ Provedores [1]      │ Tab            mover entre a barra lateral e o painel              │                        │
 │                        │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │                        │
