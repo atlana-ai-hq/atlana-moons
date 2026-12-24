@@ -1,18 +1,18 @@
  MOONS · Missão                                            [! 3 esperando você] 
 ╭─ [Equipe] ───────────────╮╭─ Missão ─────────────────────────────────────────╮
-│› Missão                  ││? Progresso da meta: desconhecido                 │
-│  Comunicações            ││                                                  │
-│                          ││Próxima decisão                                   │
-│  ▾ Orquestradores [1]    ││› ! Permitir Bash? · t_bbbbbbbbbbbb               │
-│    ○ tech-lead !1        ││                                                  │
-│  ▾ Tarefas ativas [2]    ││Também esperando                                  │
-│    ! t_aaaaaaaaaaaa !1   ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer  │
-│    ! t_bbbbbbbbbbbb !1   ││  ! Responda ao plano de tech-lead                │
-│  ▸ Moons [1]             ││? Podem faltar gates de workflow: /workflow       │
-│  ▸ Watchers [1]          ││                                                  │
-│  ▸ Encerradas [1]        ││Tarefas                                           │
-│  ▸ Provedores [1]        ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engine…│
-│                          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-eng…│
+│› Missão                  ││Próxima decisão                                   │
+│  Comunicações            ││› ! Permitir Bash? · t_bbbbbbbbbbbb               │
+│                          ││                                                  │
+│  ▾ Orquestradores [1]    ││Também esperando                                  │
+│    ○ tech-lead !1        ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer  │
+│  ▾ Tarefas ativas [2]    ││  ! Responda ao plano de tech-lead                │
+│    ! t_aaaaaaaaaaaa !1   ││? Podem faltar gates de workflow: /workflow       │
+│    ! t_bbbbbbbbbbbb !1   ││                                                  │
+│  ▸ Moons [1]             ││Tarefas                                           │
+│  ▸ Watchers [1]          ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engine…│
+│  ▸ Encerradas [1]        ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-eng…│
+│  ▸ Provedores [1]        ││                                                  │
+│                          ││? Metas, workflows, orçamento e alertas: desconhe…│
 │                          ││                                                  │
 │                          ││                                                  │
 │                          ││                                                  │

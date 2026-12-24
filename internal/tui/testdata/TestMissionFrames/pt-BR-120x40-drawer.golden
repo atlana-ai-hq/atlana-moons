@@ -1,18 +1,18 @@
  MOONS · Missão                                                                                    [! 3 esperando você] 
 ╭─ Equipe ─────────────────╮╭─ Missão ─────────────────────────────────────────────╮╭─ Detalhes ───────────────────────╮
-│› Missão                  ││? Progresso da meta: desconhecido                     ││ t_aaaaaaaaaaaa                   │
-│  Comunicações            ││                                                      ││ ! relatório pronto               │
-│                          ││Próxima decisão                                       ││                                  │
-│  ▾ Orquestradores [1]    ││  ! Permitir Bash? · t_bbbbbbbbbbbb                   ││ Tarefa de: go-engineer           │
-│    ○ tech-lead !1        ││                                                      ││ Provedor: claude                 │
-│  ▾ Tarefas ativas [2]    ││Também esperando                                      ││ Delegada por: desconhecido       │
-│    ! t_aaaaaaaaaaaa !1   ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││ Commit: desconhecido             │
-│    ! t_bbbbbbbbbbbb !1   ││  ! Responda ao plano de tech-lead                    ││                                  │
-│  ▸ Moons [1]             ││? Podem faltar gates de workflow: /workflow           ││ ! Revise a tarefa t_aaaaaaaaaaaa │
-│  ▸ Watchers [1]          ││                                                      ││ · go-engineer                    │
-│  ▸ Encerradas [1]        ││Tarefas                                               ││                                  │
-│  ▸ Provedores [1]        ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer   ││ Enter abre o chat                │
-│                          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer││                                  │
+│› Missão                  ││Próxima decisão                                       ││ t_aaaaaaaaaaaa                   │
+│  Comunicações            ││  ! Permitir Bash? · t_bbbbbbbbbbbb                   ││ ! relatório pronto               │
+│                          ││                                                      ││                                  │
+│  ▾ Orquestradores [1]    ││Também esperando                                      ││ Tarefa de: go-engineer           │
+│    ○ tech-lead !1        ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││ Provedor: claude                 │
+│  ▾ Tarefas ativas [2]    ││  ! Responda ao plano de tech-lead                    ││ Delegada por: desconhecido       │
+│    ! t_aaaaaaaaaaaa !1   ││? Podem faltar gates de workflow: /workflow           ││ Commit: desconhecido             │
+│    ! t_bbbbbbbbbbbb !1   ││                                                      ││                                  │
+│  ▸ Moons [1]             ││Tarefas                                               ││ ! Revise a tarefa t_aaaaaaaaaaaa │
+│  ▸ Watchers [1]          ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer   ││ · go-engineer                    │
+│  ▸ Encerradas [1]        ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer││                                  │
+│  ▸ Provedores [1]        ││                                                      ││ Enter abre o chat                │
+│                          ││? Metas, workflows, orçamento e alertas: desconhecido ││                                  │
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │

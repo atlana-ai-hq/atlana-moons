@@ -328,16 +328,27 @@ func (m *Model) layerKey(l *layer, k string) {
 	case "pgdown":
 		l.top += 10
 	case "enter":
-		if id, ok := strings.CutPrefix(l.key, keyAgent); ok && l.kind == layerInspector && m.byName(id) != nil {
-			m.openChat(id)
-		}
-		if d, ok := m.gate(l.key); ok && l.kind == layerInspector {
-			m.openChat(d.Chat)
+		if chat := m.layerChat(l.key); chat != "" && l.kind == layerInspector {
+			m.openChat(chat)
 		}
 	}
 	// The drawing knows how long the layer is; keep top inside it.
 	_, h := m.bodySize()
 	l.top = max(min(l.top, len(m.layerLines(*l))-(m.layerHeight(*l, h)-2)), 0)
+}
+
+// layerChat is the chat Enter opens from the details of key; "" for none.
+func (m *Model) layerChat(key string) string {
+	if id, ok := strings.CutPrefix(key, keyAgent); ok && m.byName(id) != nil {
+		return id
+	}
+	if d, ok := m.gate(key); ok {
+		if m.byName(d.Chat) == nil { // the one it was started in is gone: any chat answers
+			return m.currentName()
+		}
+		return d.Chat
+	}
+	return m.recordChat(key)
 }
 
 // focused is the pane with the focus: its rows, selection and scroll.
@@ -368,7 +379,7 @@ func (m *Model) openRow(r shellRow) {
 			return
 		}
 		m.openChat(r.chat)
-	case keyAgent, keyProvider:
+	case keyAgent, keyProvider, keyGoal, keyRun, keyAlert, keyBudget:
 		m.shell.toggle(layerInspector, r.key)
 	}
 }

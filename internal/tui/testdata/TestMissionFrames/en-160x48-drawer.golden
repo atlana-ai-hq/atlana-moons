@@ -1,18 +1,18 @@
  MOONS · Mission                                                                                                                          [! 3 waiting for you] 
 ╭─ Team ───────────────────╮╭─ Mission ────────────────────────────────────────────────────────────────────────────────────╮╭─ Details ────────────────────────╮
-│› Mission                 ││? Goal progress: unknown                                                                      ││ t_aaaaaaaaaaaa                   │
-│  Communications          ││                                                                                              ││ ! report ready                   │
-│                          ││Next decision                                                                                 ││                                  │
-│  ▾ Orchestrators [1]     ││  ! Allow Bash? · t_bbbbbbbbbbbb                                                              ││ Task of: go-engineer             │
-│    ○ tech-lead !1        ││                                                                                              ││ Provider: claude                 │
-│  ▾ Active tasks [2]      ││Also waiting                                                                                  ││ Delegated by: unknown            │
-│    ! t_aaaaaaaaaaaa !1   ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                                  ││ Commit: unknown                  │
-│    ! t_bbbbbbbbbbbb !1   ││  ! Answer the plan of tech-lead                                                              ││                                  │
-│  ▸ Moons [1]             ││? Workflow gates may be missing: /workflow                                                    ││ ! Review task t_aaaaaaaaaaaa ·   │
-│  ▸ Watchers [1]          ││                                                                                              ││ go-engineer                      │
-│  ▸ Finished tasks [1]    ││Tasks                                                                                         ││                                  │
-│  ▸ Providers [1]         ││› ! report ready · t_aaaaaaaaaaaa · go-engineer                                               ││ Enter opens its chat             │
-│                          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                            ││                                  │
+│› Mission                 ││Next decision                                                                                 ││ t_aaaaaaaaaaaa                   │
+│  Communications          ││  ! Allow Bash? · t_bbbbbbbbbbbb                                                              ││ ! report ready                   │
+│                          ││                                                                                              ││                                  │
+│  ▾ Orchestrators [1]     ││Also waiting                                                                                  ││ Task of: go-engineer             │
+│    ○ tech-lead !1        ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                                  ││ Provider: claude                 │
+│  ▾ Active tasks [2]      ││  ! Answer the plan of tech-lead                                                              ││ Delegated by: unknown            │
+│    ! t_aaaaaaaaaaaa !1   ││? Workflow gates may be missing: /workflow                                                    ││ Commit: unknown                  │
+│    ! t_bbbbbbbbbbbb !1   ││                                                                                              ││                                  │
+│  ▸ Moons [1]             ││Tasks                                                                                         ││ ! Review task t_aaaaaaaaaaaa ·   │
+│  ▸ Watchers [1]          ││› ! report ready · t_aaaaaaaaaaaa · go-engineer                                               ││ go-engineer                      │
+│  ▸ Finished tasks [1]    ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                            ││                                  │
+│  ▸ Providers [1]         ││                                                                                              ││ Enter opens its chat             │
+│                          ││? Goals, workflows, budget and alerts: unknown                                                ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │

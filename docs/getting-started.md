@@ -244,7 +244,9 @@ Ask each moon about the task, for example "The settings page feels cramped on mo
 - Enter on a decision opens the chat that answers it. On a workflow gate it shows the question and the `/workflow` command first; Enter again opens the chat. Nothing is approved from the Mission view.
 - `c` opens Communications, the classic chats with every command; Shift+Tab goes back.
 - `l` shows the event log, `b` hides the sidebar and `?` lists every key.
-- A goal shows how many of its steps are approved. The details of a task (Enter on it) say who delegated it, its commit, and what its worker is doing or how long it has been quiet.
+- A goal shows how many of its steps are approved and which one is at work. The last three goals that ended show too: "all registered steps approved" means just that, not that the wider work is finished.
+- Below come the open workflow runs, the project's budget and the three newest alerts. Enter on any of them, or on a goal, shows its details; Enter again opens its chat.
+- The details of a task (Enter on it) say who delegated it, its commit, and what its worker is doing or how long it has been quiet.
 - moons reads this every 2 seconds. What it can't read shows as unknown, and what it hasn't read for 10 seconds as possibly out of date.
 
 See [ADR 0009](adr/0009-mission-control-shell.md) and [ADR 0010](adr/0010-mission-overview-protocol.md).

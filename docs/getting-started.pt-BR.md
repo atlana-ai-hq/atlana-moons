@@ -243,7 +243,9 @@ Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações f
 - Enter em uma decisão abre o chat que a responde. Em um gate de workflow, ele mostra antes a pergunta e o comando `/workflow`; Enter de novo abre o chat. Nada é aprovado a partir da tela Missão.
 - `c` abre Comunicações, os chats clássicos com todos os comandos; Shift+Tab volta.
 - `l` mostra o registro de eventos, `b` esconde a barra lateral e `?` lista todas as teclas.
-- Uma meta mostra quantos dos seus passos foram aprovados. Os detalhes de uma tarefa (Enter nela) dizem quem a delegou, o commit dela e o que o worker está fazendo ou há quanto tempo está quieto.
+- Uma meta mostra quantos dos seus passos foram aprovados e qual está em andamento. As três últimas metas que terminaram também aparecem: "todos os passos registrados aprovados" quer dizer só isso, não que o trabalho maior acabou.
+- Abaixo vêm as execuções de workflow abertas, o orçamento do projeto e os três alertas mais recentes. Enter em qualquer um deles, ou em uma meta, mostra os detalhes; Enter de novo abre o chat.
+- Os detalhes de uma tarefa (Enter nela) dizem quem a delegou, o commit dela e o que o worker está fazendo ou há quanto tempo está quieto.
 - O moons lê isso a cada 2 segundos. O que ele não consegue ler aparece como desconhecido, e o que não lê há 10 segundos, como possivelmente desatualizado.
 
 Veja o [ADR 0009](adr/0009-mission-control-shell.md) e o [ADR 0010](adr/0010-mission-overview-protocol.md).

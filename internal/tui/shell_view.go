@@ -19,6 +19,10 @@ const (
 	keyAgent    = "agent:"
 	keyProvider = "provider:"
 	keyDecision = "decision:"
+	keyGoal     = "goal:"
+	keyRun      = "run:"
+	keyAlert    = "alert:"
+	keyBudget   = "budget:"
 
 	viewMission = "mission"
 	viewChat    = "chat"
@@ -186,39 +190,6 @@ func (m *Model) sideRows(st mission.State) []shellRow {
 	return rows
 }
 
-// mainRows is the Mission view: progress, what waits, and the tasks.
-func (m *Model) mainRows(st mission.State) []shellRow {
-	head := func(s string) shellRow { return shellRow{text: styleHeading.Render(s)} }
-	var rows []shellRow
-	for _, line := range goalLines(st.Goals) {
-		rows = append(rows, shellRow{text: line})
-	}
-	if len(rows) > 0 {
-		rows = append(rows, shellRow{})
-	}
-	rows = append(rows, head(i18n.T("Next decision")))
-	if len(st.Decisions) == 0 {
-		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No decision is listed."))})
-	}
-	for i, d := range st.Decisions {
-		if i == 1 {
-			rows = append(rows, shellRow{}, head(i18n.T("Also waiting")))
-		}
-		rows = append(rows, shellRow{key: keyDecision + d.ID, chat: d.Chat, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
-	}
-	if st.Runs.Known != mission.Current { // no gate listed doesn't mean that none waits
-		rows = append(rows, shellRow{text: toned(toneUnknown, toneUnknown.mark()+" "+i18n.T("Workflow gates may be missing: /workflow"))})
-	}
-	rows = append(rows, shellRow{}, head(i18n.T("Tasks")))
-	if len(st.Active) == 0 {
-		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No task is open."))})
-	}
-	for _, a := range st.Active {
-		rows = append(rows, shellRow{key: keyAgent + a.ID, text: statusLine(a.Status) + " · " + nameText(a.ID) + " · " + nameText(a.Template)})
-	}
-	return rows
-}
-
 // layerLines is a layer's text.
 func (m *Model) layerLines(l layer) []string {
 	switch l.kind {
@@ -287,6 +258,9 @@ func (m *Model) inspectorLines(key string) []string {
 	}
 	if d, ok := m.gate(key); ok {
 		return gateLines(d)
+	}
+	if lines := m.recordLines(st, kind+":", id); lines != nil {
+		return lines
 	}
 	a, ok := st.Agent(id)
 	if !ok {
@@ -483,7 +457,7 @@ func (m *Model) shellFooter() string {
 	hint := i18n.T("Tab focus · Enter open · c chats · l log · ? help")
 	if l := m.shell.top(); l != nil {
 		hint = i18n.T("↑/↓ scroll · Esc close")
-		if l.kind == layerInspector {
+		if l.kind == layerInspector && m.layerChat(l.key) != "" {
 			hint = i18n.T("Enter chat · ↑/↓ scroll · Esc close")
 		}
 	}
