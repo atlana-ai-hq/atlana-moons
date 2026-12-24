@@ -162,6 +162,9 @@ func TestTaskFactsOverTheWire(t *testing.T) {
 	now := time.Now().UTC().Round(0)
 	want := mission.TaskFacts{ParentKind: "goal", Parent: "g_1", Commit: "bbb", Approval: "a_1", Created: now, Updated: now}
 	ft.updates <- tui.TaskUpdate{ID: task.name, Status: "reported", Pending: true, Report: &tui.TaskReport{Commit: "bbb"}, Facts: want}
+	if _, err := d.Approve(r.ctx, task.name, "bbb", "ok"); err != nil || ft.done[0] != "approve "+task.name+" bbb ok" {
+		t.Errorf("approve %v %v", err, ft.done)
+	}
 	if u := next(t, d.Updates()); u.Facts != want || tui.FactsOf(mo) != want {
 		t.Errorf("update %+v, task %+v", u.Facts, tui.FactsOf(mo))
 	}

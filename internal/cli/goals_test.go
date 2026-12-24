@@ -571,7 +571,7 @@ func TestGoalDelegatesThroughTheApp(t *testing.T) {
 					if u.Chat != "moon-lead" {
 						t.Errorf("reports go to %q", u.Chat)
 					}
-					if _, err := d.Approve(ctx, id, ""); err != nil {
+					if _, err := d.Approve(ctx, id, u.Facts.Commit, ""); err != nil {
 						t.Fatal(err)
 					}
 					return

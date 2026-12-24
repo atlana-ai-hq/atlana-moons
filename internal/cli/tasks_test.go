@@ -335,12 +335,12 @@ func TestApproveTasksThroughTheApp(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("mine\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Approve(ctx, first.Name(), ""); err == nil || !strings.Contains(err.Error(), "dirty_checkout") {
+	if _, err := d.Approve(ctx, first.Name(), tui.FactsOf(first).Commit, ""); err == nil || !strings.Contains(err.Error(), "dirty_checkout") {
 		t.Fatalf("dirty: %v", err)
 	}
 	git("checkout", "--", "a.txt")
 	git("checkout", "-q", "--detach")
-	if _, err := d.Approve(ctx, first.Name(), ""); err == nil || !strings.Contains(err.Error(), "check out a branch") {
+	if _, err := d.Approve(ctx, first.Name(), tui.FactsOf(first).Commit, ""); err == nil || !strings.Contains(err.Error(), "check out a branch") {
 		t.Fatalf("detached: %v", err)
 	}
 	git("checkout", "-q", branch)
@@ -349,7 +349,7 @@ func TestApproveTasksThroughTheApp(t *testing.T) {
 	}
 
 	// Approved: merged --no-ff, worktree and branch gone.
-	m, err := d.Approve(ctx, first.Name(), "")
+	m, err := d.Approve(ctx, first.Name(), tui.FactsOf(first).Commit, "")
 	if err != nil || m.Into != branch || m.Commit != git("rev-parse", "HEAD") {
 		t.Fatalf("%+v %v", m, err)
 	}
@@ -364,7 +364,7 @@ func TestApproveTasksThroughTheApp(t *testing.T) {
 	}
 	git("commit", "-qam", "user change")
 	userHead := git("rev-parse", "HEAD")
-	if _, err := d.Approve(ctx, second.Name(), ""); err == nil || !strings.Contains(err.Error(), "merge_conflict") {
+	if _, err := d.Approve(ctx, second.Name(), tui.FactsOf(second).Commit, ""); err == nil || !strings.Contains(err.Error(), "merge_conflict") {
 		t.Fatalf("conflict: %v", err)
 	}
 	if git("rev-parse", "HEAD") != userHead || git("status", "--porcelain", "--untracked-files=no") != "" {

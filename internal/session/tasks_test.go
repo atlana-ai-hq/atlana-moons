@@ -63,8 +63,8 @@ func (d *fakeTasks) do(what string) error {
 func (d *fakeTasks) Cancel(_ context.Context, id string) error  { return d.do("cancel " + id) }
 func (d *fakeTasks) Discard(_ context.Context, id string) error { return d.do("discard " + id) }
 func (d *fakeTasks) Resume(_ context.Context, id string) error  { return d.do("resume " + id) }
-func (d *fakeTasks) Approve(_ context.Context, id, note string) (tui.TaskMerge, error) {
-	return tui.TaskMerge{Into: "main", Commit: "abc"}, d.do("approve " + id + " " + note)
+func (d *fakeTasks) Approve(_ context.Context, id, commit, note string) (tui.TaskMerge, error) {
+	return tui.TaskMerge{Into: "main", Commit: "abc"}, d.do("approve " + id + " " + commit + " " + note)
 }
 func (d *fakeTasks) Reject(_ context.Context, id, text string) error {
 	return d.do("reject " + id + " " + text)
@@ -111,7 +111,7 @@ func TestTasksOverTheWire(t *testing.T) {
 		t.Error("not pending on the client")
 	}
 	// US-40: approve and reject from the client.
-	if m, err := d.Approve(context.Background(), "t_aaaaaaaaaaaa", "ok"); err != nil || m.Into != "main" || m.Commit != "abc" {
+	if m, err := d.Approve(context.Background(), "t_aaaaaaaaaaaa", "abc", "ok"); err != nil || m.Into != "main" || m.Commit != "abc" {
 		t.Fatalf("%+v %v", m, err)
 	}
 	if err := d.Reject(context.Background(), "t_aaaaaaaaaaaa", "smaller"); err != nil {
@@ -142,7 +142,7 @@ func TestTasksOverTheWire(t *testing.T) {
 		}
 	}
 	ft.mu.Lock()
-	if len(ft.done) != 5 || ft.done[0] != "approve t_aaaaaaaaaaaa ok" || ft.done[1] != "reject t_aaaaaaaaaaaa smaller" || ft.done[4] != "discard t_bbbbbbbbbbbb" {
+	if len(ft.done) != 5 || ft.done[0] != "approve t_aaaaaaaaaaaa abc ok" || ft.done[1] != "reject t_aaaaaaaaaaaa smaller" || ft.done[4] != "discard t_bbbbbbbbbbbb" {
 		t.Errorf("done %v", ft.done)
 	}
 	ft.mu.Unlock()

@@ -60,7 +60,7 @@ func TestApproveMerges(t *testing.T) {
 	f.sup.cfg.Approvals = approve.New(f.state, nil)
 	r := f.reported(t, "change a.txt")
 	head := gitT(t, f.root, "rev-parse", "HEAD")
-	m, err := f.sup.Approve(context.Background(), r.Name(), "looks good")
+	m, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "looks good")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestApproveMerges(t *testing.T) {
 		t.Errorf("log %+v %v", log, err)
 	}
 	// Nothing waits any more.
-	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); codeOf(err) != approve.CodeGone {
+	if _, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); codeOf(err) != approve.CodeGone {
 		t.Errorf("approve again: %v", err)
 	}
 }
@@ -105,7 +105,7 @@ func TestApproveWithoutChangesJustCloses(t *testing.T) {
 	f := setup(t, func(provider.Request) string { return "Nothing to do" })
 	r := f.reported(t, "look around")
 	head := gitT(t, f.root, "rev-parse", "HEAD")
-	m, err := f.sup.Approve(context.Background(), r.Name(), "")
+	m, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 	if err != nil || m.Commit != "" {
 		t.Fatalf("%+v %v", m, err)
 	}
@@ -134,7 +134,7 @@ func TestApproveRefusals(t *testing.T) {
 	}
 	// Changes to a tracked file.
 	write(t, f.root, "a.txt", "mine\n")
-	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); codeOf(err) != worktree.CodeDirtyCheckout || !strings.Contains(err.Error(), "commit or stash") {
+	if _, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); codeOf(err) != worktree.CodeDirtyCheckout || !strings.Contains(err.Error(), "commit or stash") {
 		t.Errorf("dirty: %v", err)
 	}
 	untouched("dirty")
@@ -144,7 +144,7 @@ func TestApproveRefusals(t *testing.T) {
 	gitT(t, f.root, "checkout", "--", "a.txt")
 	// An untracked file where the task adds one.
 	write(t, f.root, "new.txt", "mine\n")
-	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); codeOf(err) != worktree.CodeDirtyCheckout || !strings.Contains(err.Error(), "new.txt") {
+	if _, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); codeOf(err) != worktree.CodeDirtyCheckout || !strings.Contains(err.Error(), "new.txt") {
 		t.Errorf("untracked: %v", err)
 	}
 	untouched("untracked")
@@ -153,7 +153,7 @@ func TestApproveRefusals(t *testing.T) {
 	}
 	// Detached HEAD.
 	gitT(t, f.root, "checkout", "-q", "--detach")
-	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); codeOf(err) != worktree.CodeDirtyCheckout || !strings.Contains(err.Error(), "check out a branch") {
+	if _, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); codeOf(err) != worktree.CodeDirtyCheckout || !strings.Contains(err.Error(), "check out a branch") {
 		t.Errorf("detached: %v", err)
 	}
 	untouched("detached")
@@ -163,7 +163,7 @@ func TestApproveRefusals(t *testing.T) {
 	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho no merges today >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); codeOf(err) != worktree.CodeMergeFailed {
+	if _, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); codeOf(err) != worktree.CodeMergeFailed {
 		t.Errorf("hook: %v", err)
 	}
 	untouched("hook")
@@ -182,14 +182,14 @@ func TestApproveRefusals(t *testing.T) {
 	write(t, r.Tree().Path, "later.txt", "unseen\n")
 	gitT(t, r.Tree().Path, "add", "later.txt")
 	gitT(t, r.Tree().Path, "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "later")
-	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); codeOf(err) != worktree.CodeBranchMoved || !strings.Contains(err.Error(), "/reject") {
+	if _, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); codeOf(err) != worktree.CodeBranchMoved || !strings.Contains(err.Error(), "/reject") {
 		t.Errorf("moved: %v", err)
 	}
 	untouched("moved")
 	gitT(t, r.Tree().Path, "reset", "-q", "--hard", tip)
 	// An untracked file elsewhere is fine.
 	write(t, f.root, "notes.txt", "mine\n")
-	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); err != nil {
+	if _, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -204,7 +204,7 @@ func TestApproveConflict(t *testing.T) {
 	write(t, f.root, "a.txt", "user\n")
 	gitT(t, f.root, "commit", "-qam", "user change")
 	head := gitT(t, f.root, "rev-parse", "HEAD")
-	_, err := f.sup.Approve(context.Background(), r.Name(), "")
+	_, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 	var c *worktree.ConflictError
 	if !errors.As(err, &c) || c.Into != "main" || strings.Join(c.Files, ",") != "a.txt" {
 		t.Fatalf("%v", err)
@@ -280,7 +280,7 @@ func TestApprovalRebuiltAfterRestart(t *testing.T) {
 	if !ok || back.Task().Status != Paused || !back.TaskPending() {
 		t.Fatalf("restored %+v", back.Task())
 	}
-	if _, err := sup.Approve(context.Background(), r.Name(), ""); err != nil {
+	if _, err := sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(f.root, "b.txt")); string(b) != "b\n" || back.Task().Status != Approved {

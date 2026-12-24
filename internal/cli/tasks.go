@@ -144,8 +144,8 @@ func (t *appTasks) Cancel(ctx context.Context, id string) error { return t.sup.C
 func (t *appTasks) Discard(ctx context.Context, id string) error { return t.sup.Discard(ctx, id) }
 
 // Approve implements tui.Delegator.
-func (t *appTasks) Approve(ctx context.Context, id, note string) (tui.TaskMerge, error) {
-	m, err := t.sup.Approve(ctx, id, note)
+func (t *appTasks) Approve(ctx context.Context, id, commit, note string) (tui.TaskMerge, error) {
+	m, err := t.sup.Approve(ctx, id, commit, note)
 	return tui.TaskMerge{Into: m.Into, Commit: m.Commit, Note: m.Note}, err
 }
 

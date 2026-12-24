@@ -54,7 +54,15 @@ func (a *App) taskAction(verb string, args []string) int {
 	switch verb {
 	case "approve":
 		var m tui.TaskMerge
-		if m, err = d.Approve(ctx, id, text); err == nil {
+		// This command is new to the task: it can only name what the task
+		// offers now, not what the person read before.
+		commit := ""
+		for _, t := range d.Tasks() {
+			if t.Name() == id {
+				commit = tui.FactsOf(t).Commit
+			}
+		}
+		if m, err = d.Approve(ctx, id, commit, text); err == nil {
 			msg = i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
 			if m.Commit != "" {
 				msg = i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, m.Into, m.Commit[:min(7, len(m.Commit))])

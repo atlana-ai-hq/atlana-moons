@@ -246,6 +246,9 @@ type Delegated struct {
 type TaskReq struct {
 	Task string `json:"task"`
 	Text string `json:"text,omitempty"`
+	// Commit is what the person approving saw reported; an approval that
+	// doesn't name the commit the task offers is refused (v13).
+	Commit string `json:"commit,omitempty"`
 }
 
 // DistributeReq starts the plan's ready streams as tasks (ReqDistribute,

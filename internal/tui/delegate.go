@@ -39,9 +39,10 @@ type Delegator interface {
 	Cancel(ctx context.Context, id string) error
 	Discard(ctx context.Context, id string) error
 	Resume(ctx context.Context, id string) error
-	// Approve merges a reported task into the checked-out branch (US-40);
+	// Approve merges a reported task into the checked-out branch (US-40),
+	// unless it offers another commit than the one the person saw;
 	// note goes to the approval log.
-	Approve(ctx context.Context, id, note string) (TaskMerge, error)
+	Approve(ctx context.Context, id, commit, note string) (TaskMerge, error)
 	// Reject sends a reported task back to work with text as its next turn.
 	Reject(ctx context.Context, id, text string) error
 	// Resolve starts a task of the moon named name ("" for id's own) that
@@ -288,7 +289,7 @@ func (m *Model) loadTasks() {
 	for _, t := range m.tasks.Tasks() {
 		m.addTask(t)
 		if p, ok := t.(pendingTask); ok && p.TaskPending() {
-			m.waitMerge(t.Name())
+			m.waitMerge(t.Name(), FactsOf(t).Commit)
 		}
 	}
 }
@@ -391,7 +392,7 @@ func (m *Model) onTaskUpdate(u TaskUpdate) tea.Cmd {
 		cmds = append(cmds, listen(u.Task))
 	}
 	if u.Pending && !u.Removed {
-		m.waitMerge(u.ID)
+		m.waitMerge(u.ID, u.Facts.Commit)
 	} else {
 		m.dropMerge(u.ID)
 	}
@@ -474,12 +475,25 @@ func taskStatus(t taskRun) string {
 // queue with the group proposals: the oldest goes first, unless the open
 // chat is a waiting task.
 
-// waitMerge queues task id's merge, once.
-func (m *Model) waitMerge(id string) {
-	if !slices.ContainsFunc(m.merges, func(w waiting) bool { return w.id == id }) {
-		m.askSeq++
-		m.merges = append(m.merges, waiting{id: id, seq: m.askSeq})
+// waitMerge queues task id's merge, once; commit is what the update shown
+// now says approving it would merge.
+func (m *Model) waitMerge(id, commit string) {
+	if i := slices.IndexFunc(m.merges, func(w waiting) bool { return w.id == id }); i >= 0 {
+		m.merges[i].commit = commit
+		return
 	}
+	m.askSeq++
+	m.merges = append(m.merges, waiting{id: id, seq: m.askSeq, commit: commit})
+}
+
+// seenCommit is the commit this terminal last showed for task id's merge.
+func (m *Model) seenCommit(id string) string {
+	for _, w := range m.merges {
+		if w.id == id {
+			return w.commit
+		}
+	}
+	return ""
 }
 
 func (m *Model) dropMerge(id string) {
@@ -488,8 +502,9 @@ func (m *Model) dropMerge(id string) {
 
 // waiting is a task whose merge waits; seq orders it among the proposals.
 type waiting struct {
-	id  string
-	seq int
+	id     string
+	seq    int
+	commit string // what this terminal showed
 }
 
 // mergeTarget is the task an answer goes to: the open chat's, when it
@@ -532,9 +547,10 @@ func (m *Model) namedMerge(args []string) (string, []string, error) {
 
 func (m *Model) approveTask(id, note string) {
 	from, d, ctx := m.currentName(), m.tasks, m.ctx
+	commit := m.seenCommit(id)
 	m.note(from, roleNote, i18n.Sprintf("merging task %s…", id))
 	m.after = append(m.after, func() tea.Msg {
-		res, err := d.Approve(ctx, id, note)
+		res, err := d.Approve(ctx, id, commit, note)
 		text := i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
 		if res.Commit != "" {
 			short := res.Commit

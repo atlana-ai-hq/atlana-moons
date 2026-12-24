@@ -241,7 +241,7 @@ func TestRemoteTaskReportsAndMerges(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(p.work, "b.txt")); err == nil {
 		t.Fatal("b.txt is here before the merge")
 	}
-	m, err := s.Approve(context.Background(), r.Name(), "")
+	m, err := s.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestRemoteFetchIsChecked(t *testing.T) {
 				t.Fatal(err)
 			}
 			waitFor(t, s, r.Name(), status(task.Reported))
-			_, err = s.Approve(context.Background(), r.Name(), "")
+			_, err = s.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("approve: %v", err)
 			}
@@ -362,7 +362,7 @@ func TestRemoteDisconnectAndResume(t *testing.T) {
 		t.Errorf("retry spec %+v", sp)
 	}
 	waitFor(t, s, r.Name(), status(task.Reported))
-	if _, err := s.Approve(context.Background(), r.Name(), ""); err != nil {
+	if _, err := s.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(p.work, "b.txt")); string(b) != "done\n" {
