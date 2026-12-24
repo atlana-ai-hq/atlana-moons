@@ -96,6 +96,7 @@ type Model struct {
 	subs     map[string]<-chan bus.ChannelMsg
 	feeds    map[string]*feed
 	queue    []approval // permission requests, oldest first (US-5)
+	askFocus any        // the question that has the keys (ask.go), nil: the prompt has them
 
 	hist        history        // sent prompts, for ↑ and ↓
 	grp         Groups         // nil: no groups (US-8)
@@ -342,8 +343,8 @@ func (m *Model) currentName() string {
 }
 
 func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if m.approvalKey(msg) {
-		return m, nil
+	if cmd, ok := m.questionKey(msg.String()); ok {
+		return m, cmd
 	}
 	if m.wiz != nil && msg.String() != "ctrl+c" {
 		cmd := m.wiz.Key(msg)
@@ -405,6 +406,7 @@ func (m *Model) selectMoon(i int) {
 		return
 	}
 	m.sel = (i%n + n) % n
+	m.askFocus = nil
 	m.refresh()
 	m.vp.GotoBottom()
 }

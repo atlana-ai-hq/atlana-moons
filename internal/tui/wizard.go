@@ -615,6 +615,12 @@ func (m *Model) overlayLines(w int) []string {
 		}
 		return append(lines, make([]string, max(m.vp.Height()-len(lines), 0))...)
 	}
+	if q := m.question(); q != nil && m.questionShown() {
+		if m.us6.pending != q.id && m.asked() != nil {
+			return nil // the prompt box shows all of it
+		}
+		return q.lines
+	}
 	return m.paletteLines(w)
 }
 

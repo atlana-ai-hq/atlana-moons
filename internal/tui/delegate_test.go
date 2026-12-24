@@ -382,7 +382,7 @@ func TestApproveAndRejectTasks(t *testing.T) {
 	// b reports: the report says how to answer.
 	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-b-dev", Status: "reported", Chat: "moon-a-ui", Pending: true,
 		Report: &TaskReport{Reply: "done"}}})
-	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "/approve merges it into your branch") {
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "/approve t_bbbbbbbbbbbb merges it into your branch") {
 		t.Errorf("chat %q", got)
 	}
 	// /reject needs what to change; /edit is for proposals.

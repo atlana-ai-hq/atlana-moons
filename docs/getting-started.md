@@ -232,6 +232,8 @@ When the rule alerts on a task, moons starts a task of that worker in its own wo
 
 Run `moons`. The sidebar lists the moons, then the channels, then the groups. Ctrl+N and Ctrl+P switch between them; Enter sends, Esc cancels a reply.
 
+When a moon asks to use a tool or run a script, the question shows over its chat; other moons that ask get a `!1` badge. Press Tab, then `y` or `n`. What you type before Tab goes to your message and never answers a question.
+
 Ask each moon about the task, for example "The settings page feels cramped on mobile: what would you change?". Each moon keeps its own context window and compacts older turns when it fills up.
 
 ### Delegate a task
@@ -265,7 +267,7 @@ Approve or reject a finished task:
 - `/approve` merges the commit the task reported and nothing newer. If the branch got a commit after the report, from outside the task's turns, the merge is refused with `branch_moved` and waits; `/reject` sends the task back so it reports what it has. Merges into your project run one at a time.
 - If moons stops between merging a task and recording it, the next start finds the merge in Git: the task waits, paused with a note naming the merge commit, and `/approve` records it without merging again. `--auto-approve` leaves that to you. A worktree that is gone without a merge still fails the task.
 - `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn.
-- In a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
+- Name a task to answer that one: `/approve t_…` or `/reject t_… <what to change>`. A task that isn't waiting is refused. Without a name, in a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
 - The merge is refused, and nothing is touched, when tracked files have uncommitted changes, when an untracked file is where the task adds one, or when HEAD is detached. Your git hooks and signing apply to the merge commit.
 - A conflict changes nothing: the merge is aborted and the task gets the conflicting files as its next prompt. When a task whose merge brought those files in did the last change, the prompt also says what that task was asked and its report, marked as untrusted.
 - A report says when another open task changes the same files, and which to approve first (the one that reported first). The approval shows it too.

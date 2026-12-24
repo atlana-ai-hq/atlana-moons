@@ -4,6 +4,15 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Safety
+
+- Typing can't approve anything any more. A permission or script question used to take the next `y`, `a`, `n` or `d` you typed, even in the middle of a message, and a script question took it from any chat. Now the question shows over its moon's chat, your typing goes on in the prompt, and only Tab, then `y` or `n`, answers it. Each question needs its own Tab. Esc goes back to the prompt without answering.
+- `/approve <task>` and `/reject <task> <text>` answer the task you name. Before, they answered the oldest one waiting and kept the ID as a note. A task that isn't waiting is refused.
+
+### Fixed
+
+- A script question goes away when its turn is cancelled or another attached terminal answers it.
+
 ## [0.11.0] - 2026-12-22
 
 Run known work without a model, and put a budget on every model call.

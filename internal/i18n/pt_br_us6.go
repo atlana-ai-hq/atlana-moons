@@ -9,8 +9,8 @@ func init() {
 		"script %s ran in %s":           "script %s rodou em %s",
 		"script %s declined":            "script %s recusado",
 		"script %s approved":            "script %s aprovado",
-		"Run script %s (`%s`)? The approval covers the moon folder only, not files outside it. y = yes, n = no":                                   "Rodar o script %s (`%s`)? A aprovação cobre só a pasta do moon, não arquivos fora dela. y = sim, n = não",
-		"Script %s changed since you approved it. Run it (`%s`)? The approval covers the moon folder only, not files outside it. y = yes, n = no": "O script %s mudou desde que você o aprovou. Rodar (`%s`)? A aprovação cobre só a pasta do moon, não arquivos fora dela. y = sim, n = não",
+		"Run script %s (`%s`)? The approval covers the moon folder only, not files outside it. Tab to answer, then y = yes, n = no":                                   "Rodar o script %s (`%s`)? A aprovação cobre só a pasta do moon, não arquivos fora dela. Tab para responder, depois y = sim, n = não",
+		"Script %s changed since you approved it. Run it (`%s`)? The approval covers the moon folder only, not files outside it. Tab to answer, then y = yes, n = no": "O script %s mudou desde que você o aprovou. Rodar (`%s`)? A aprovação cobre só a pasta do moon, não arquivos fora dela. Tab para responder, depois y = sim, n = não",
 		"no moon selected": "nenhum moon selecionado",
 	})
 }

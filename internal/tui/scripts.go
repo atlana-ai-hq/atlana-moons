@@ -12,7 +12,7 @@ import (
 )
 
 // ScriptApprovals bridges moons asking to run a new or changed script and
-// the user answering y/n in the TUI. Its Approve method is a scripts.Approver.
+// the user answering in the TUI. Its Approve method is a scripts.Approver.
 type ScriptApprovals struct {
 	reqs chan ScriptApprovalMsg
 }
@@ -21,6 +21,22 @@ type ScriptApprovals struct {
 type ScriptApprovalMsg struct {
 	Request scripts.Request
 	Reply   chan bool
+	// Done closes when nobody waits for the answer any more: the turn was
+	// cancelled, or another terminal answered. nil: it always waits.
+	Done <-chan struct{}
+}
+
+// scriptGoneMsg withdraws a request whose Done closed.
+type scriptGoneMsg struct{ p *ScriptApprovalMsg }
+
+func (p *ScriptApprovalMsg) gone() tea.Cmd {
+	if p.Done == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		<-p.Done
+		return scriptGoneMsg{p}
+	}
 }
 
 // NewScriptApprovals returns an empty bridge.
@@ -30,7 +46,7 @@ func NewScriptApprovals() *ScriptApprovals {
 
 // Approve blocks until the user answers or ctx is done.
 func (a *ScriptApprovals) Approve(ctx context.Context, req scripts.Request) (bool, error) {
-	msg := ScriptApprovalMsg{Request: req, Reply: make(chan bool, 1)}
+	msg := ScriptApprovalMsg{Request: req, Reply: make(chan bool, 1), Done: ctx.Done()}
 	select {
 	case a.reqs <- msg:
 	case <-ctx.Done():
@@ -65,28 +81,30 @@ func (m *Model) listenApprovals() tea.Cmd {
 	return func() tea.Msg { return <-a.reqs }
 }
 
-// updateUS6 handles US-6 messages and keys; ok is false when msg isn't one.
+// updateUS6 handles US-6 messages; ok is false when msg isn't one.
 func (m *Model) updateUS6(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case ScriptApprovalMsg:
 		m.us6.pending = &msg
 		m.note(msg.Request.Moon, roleNote, approvalQuestion(msg.Request))
-		return nil, true
-	case tea.KeyPressMsg:
-		p := m.us6.pending
-		if p == nil {
-			return nil, false
+		return msg.gone(), true
+	case scriptGoneMsg:
+		if m.us6.pending != msg.p {
+			return nil, true // answered already
 		}
-		switch msg.String() {
-		case "y", "Y", "n", "N", "esc":
-			ok := msg.String() == "y" || msg.String() == "Y"
-			p.Reply <- ok
-			m.us6.pending = nil
-			m.note(p.Request.Moon, roleNote, approvalAnswer(p.Request, ok))
-			return m.listenApprovals(), true
-		}
+		m.us6.pending = nil
+		return m.listenApprovals(), true
 	}
 	return nil, false
+}
+
+// answerScript answers the waiting script request.
+func (m *Model) answerScript(ok bool) tea.Cmd {
+	p := m.us6.pending
+	p.Reply <- ok
+	m.us6.pending = nil
+	m.note(p.Request.Moon, roleNote, approvalAnswer(p.Request, ok))
+	return m.listenApprovals()
 }
 
 // approvalQuestion asks about a script, an MCP server or a local endpoint.
@@ -95,17 +113,17 @@ func approvalQuestion(r scripts.Request) string {
 	case r.MCP != nil:
 		cmd := mcpCommandLine(r.MCP)
 		if r.Changed {
-			return i18n.Sprintf("MCP server %s changed since you approved it. Start it (`%s`)? y = yes, n = no", r.MCP.Server, cmd)
+			return i18n.Sprintf("MCP server %s changed since you approved it. Start it (`%s`)? Tab to answer, then y = yes, n = no", r.MCP.Server, cmd)
 		}
-		return i18n.Sprintf("Start MCP server %s (`%s`)? y = yes, n = no", r.MCP.Server, cmd)
+		return i18n.Sprintf("Start MCP server %s (`%s`)? Tab to answer, then y = yes, n = no", r.MCP.Server, cmd)
 	case r.Endpoint != "":
-		return i18n.Sprintf("Send this moon's conversation and LOCAL_API_KEY to %s? y = yes, n = no", r.Endpoint)
+		return i18n.Sprintf("Send this moon's conversation and LOCAL_API_KEY to %s? Tab to answer, then y = yes, n = no", r.Endpoint)
 	}
 	s := r.Script
 	if r.Changed {
-		return i18n.Sprintf("Script %s changed since you approved it. Run it (`%s`)? The approval covers the moon folder only, not files outside it. y = yes, n = no", s.Name, s.Run)
+		return i18n.Sprintf("Script %s changed since you approved it. Run it (`%s`)? The approval covers the moon folder only, not files outside it. Tab to answer, then y = yes, n = no", s.Name, s.Run)
 	}
-	return i18n.Sprintf("Run script %s (`%s`)? The approval covers the moon folder only, not files outside it. y = yes, n = no", s.Name, s.Run)
+	return i18n.Sprintf("Run script %s (`%s`)? The approval covers the moon folder only, not files outside it. Tab to answer, then y = yes, n = no", s.Name, s.Run)
 }
 
 func approvalAnswer(r scripts.Request, ok bool) string {
