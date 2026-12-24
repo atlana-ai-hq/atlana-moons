@@ -43,11 +43,21 @@ type Delegator interface {
 	// unless it offers another commit than the one the person saw;
 	// note goes to the approval log.
 	Approve(ctx context.Context, id, commit, note string) (TaskMerge, error)
-	// Reject sends a reported task back to work with text as its next turn.
-	Reject(ctx context.Context, id, text string) error
+	// Reject sends a reported task back to work with text as its next turn,
+	// unless it offers another commit than the one the person saw.
+	Reject(ctx context.Context, id, commit, text string) error
 	// Resolve starts a task of the moon named name ("" for id's own) that
 	// resolves task id's merge conflict (US-50).
 	Resolve(ctx context.Context, id, name string) (task Moon, note string, err error)
+}
+
+// Reviewer shows what approving a task would do, and approves what was
+// shown (mission-control US-3).
+type Reviewer interface {
+	ReviewTask(ctx context.Context, q mission.ReviewRequest) (mission.TaskReview, error)
+	// ApproveInto is Approve, refused too when the merge would go into
+	// another branch or commit than into.
+	ApproveInto(ctx context.Context, id, commit string, into mission.Target, note string) (TaskMerge, error)
 }
 
 // RemoteDelegator runs a task on a worker machine (US-33): /delegate --on.
@@ -573,8 +583,9 @@ func (m *Model) rejectTask(id, text string) error {
 		return i18n.New("say what to change: /reject <text>")
 	}
 	from, d, ctx := m.currentName(), m.tasks, m.ctx
+	commit := m.seenCommit(id)
 	m.after = append(m.after, func() tea.Msg {
-		err := d.Reject(ctx, id, text)
+		err := d.Reject(ctx, id, commit, text)
 		return taskDoneMsg{from: from, err: err, text: i18n.Sprintf("task %s is back at work with what you said", id)}
 	})
 	return nil

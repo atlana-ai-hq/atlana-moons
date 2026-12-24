@@ -429,11 +429,23 @@ func (s *Supervisor) Discard(ctx context.Context, id string) error {
 // commit is the one the person saw reported (TaskFacts), "" when they saw
 // none: if the task offers another one by now, nothing is merged.
 func (s *Supervisor) Approve(ctx context.Context, id, commit, note string) (worktree.Merged, error) {
-	return s.approve(ctx, id, note, approve.ByUser, &commit)
+	return s.approve(ctx, id, note, approveByUser(commit, worktree.Target{}))
 }
 
-// approve merges task id; seen, when set, is the commit the answer is about.
-func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By, seen *string) (worktree.Merged, error) {
+// answer is who approves a merge and what they saw.
+type answer struct {
+	by     approve.By
+	commit *string         // nil for auto-approve, which looks at none
+	into   worktree.Target // the zero value for any
+}
+
+func approveByUser(commit string, into worktree.Target) answer {
+	return answer{by: approve.ByUser, commit: &commit, into: into}
+}
+
+// approve merges task id.
+func (s *Supervisor) approve(ctx context.Context, id, note string, a answer) (worktree.Merged, error) {
+	by := a.by
 	r, ap, err := s.waiting(id)
 	if err != nil {
 		return worktree.Merged{}, err
@@ -443,11 +455,11 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 		r.mu.Unlock()
 		return worktree.Merged{}, err
 	}
-	if now := r.t.Offered(); seen != nil && *seen != now {
-		// Whoever asked may have missed the update that says so: tell again.
-		s.tell(Update{Task: r.copyLocked(), Run: r, Pending: true})
-		r.mu.Unlock()
-		return worktree.Merged{}, &Error{CodeReportedAgain, i18n.Sprintf("task %s now offers commit %s, not the one you saw (%s); nothing was merged. Read its latest report, then /approve again", id, shownSHA(now), shownSHA(*seen))}
+	if a.commit != nil {
+		if now, again := r.reportedAgainLocked(*a.commit); again {
+			r.mu.Unlock()
+			return worktree.Merged{}, &Error{CodeReportedAgain, i18n.Sprintf("task %s now offers commit %s, not the one you saw (%s); nothing was merged. Read its latest report, then approve again", id, now, shownSHA(*a.commit))}
+		}
 	}
 	if r.t.Host != "" { // US-33: fetch what the worker pushed and check it
 		if err := r.checkFetchedLocked(ctx); err != nil {
@@ -462,7 +474,7 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 			return worktree.Merged{}, err
 		}
 	}
-	merged, err := s.cfg.Trees.MergeTask(ctx, id, mergeMessage(r.t), tip)
+	merged, err := s.cfg.Trees.MergeTaskInto(ctx, id, mergeMessage(r.t), tip, a.into)
 	var conflict *worktree.ConflictError
 	if errors.As(err, &conflict) {
 		r.t.Conflicts++
@@ -567,7 +579,7 @@ func (s *Supervisor) autoMerge(id string) {
 		if !r.settle(ctx) { // a conflict can start the next turn
 			return
 		}
-		m, err := s.approve(ctx, id, "", approve.ByAuto, nil)
+		m, err := s.approve(ctx, id, "", answer{by: approve.ByAuto})
 		text := i18n.Sprintf("auto-approved: %s %s", ap.Kind, ap.Summary)
 		var conflict *worktree.ConflictError
 		switch {
@@ -594,9 +606,21 @@ func short(sha string) string {
 	return sha
 }
 
+// reportedAgainLocked is the commit the task offers, for a person, and
+// whether it is another one than they saw.
+func (r *Run) reportedAgainLocked(seen string) (now string, again bool) {
+	now = r.t.Offered()
+	if seen == now {
+		return "", false
+	}
+	// Whoever asked may have missed the update that says so: tell again.
+	r.s.tell(Update{Task: r.copyLocked(), Run: r, Pending: true})
+	return shownSHA(now), true
+}
+
 // Reject sends reported task id back to work: text is its next turn, in the
-// same instance (US-40).
-func (s *Supervisor) Reject(ctx context.Context, id, text string) error {
+// same instance (US-40). commit is the one the person saw, as in Approve.
+func (s *Supervisor) Reject(ctx context.Context, id, commit, text string) error {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return &Error{CodeInvalidTask, i18n.T("say what to change: /reject <text>")}
@@ -606,7 +630,11 @@ func (s *Supervisor) Reject(ctx context.Context, id, text string) error {
 		return err
 	}
 	r.mu.Lock()
-	err = r.readyLocked()
+	if err = r.readyLocked(); err == nil {
+		if now, again := r.reportedAgainLocked(commit); again {
+			err = &Error{CodeReportedAgain, i18n.Sprintf("task %s now offers commit %s, not the one you saw (%s); it wasn't sent back. Read its latest report, then reject again", id, now, shownSHA(commit))}
+		}
+	}
 	r.mu.Unlock()
 	if err != nil {
 		return err

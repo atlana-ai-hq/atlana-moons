@@ -196,6 +196,58 @@ func (in *Inspector) gitCut(ctx context.Context, limit int, args ...string) (out
 	return o.Bytes(), o.Cut(), nil
 }
 
+// TrialMerge lists the files that would conflict if commit tip were merged
+// into commit onto; none when it would merge cleanly. What git writes on the
+// way goes to a temporary folder, never into the repository; it may only touch
+// the time of a file there that already has the same object. A merge driver
+// is a program, so with one set nothing is tried.
+func (in *Inspector) TrialMerge(ctx context.Context, onto, tip string) ([]string, error) {
+	if !isSHA(onto) || !isSHA(tip) {
+		return nil, &Error{CodeUnknownRef, i18n.T("a trial merge needs two full commit ids")}
+	}
+	keys, err := in.git(ctx, 1<<20, "config", "--name-only", "-z", "--list")
+	if err != nil {
+		return nil, err
+	}
+	for k := range strings.SplitSeq(string(keys), "\x00") {
+		if strings.HasPrefix(k, "merge.") && strings.HasSuffix(k, ".driver") {
+			return nil, &Error{CodeInspectError, i18n.T("git is set to use a merge driver, a program that isn't run here")}
+		}
+	}
+	objects, err := in.git(ctx, 64<<10, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	if err != nil {
+		return nil, err
+	}
+	tmp, err := os.MkdirTemp("", "moons-merge-")
+	if err != nil {
+		return nil, &Error{CodeInspectError, err.Error()}
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	env := append(slices.Clone(in.env), "GIT_OBJECT_DIRECTORY="+tmp,
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES="+strconv.Quote(strings.TrimRight(string(objects), "\r\n")))
+	o, e := scripts.NewCapture(maxList, 0), scripts.NewCapture(0, 2048)
+	end := scripts.Proc{Prog: in.bin, Args: []string{"--no-pager", "-C", in.Dir, "-c", "merge.renormalize=false",
+		"merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", onto, tip}, Dir: in.Dir, Env: env, Stdout: o, Stderr: e}.Run(ctx)
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case end.Err != nil:
+		return nil, &Error{CodeInspectError, end.Err.Error()}
+	case end.Code == 0:
+		return nil, nil
+	case end.Code != 1 || o.Cut():
+		msg, _ := e.Text(2048)
+		return nil, &Error{CodeInspectError, i18n.Sprintf("git %s failed: %s", "merge-tree", strings.TrimSpace(msg))}
+	}
+	var files []string
+	for i, f := range strings.Split(string(o.Bytes()), "\x00") {
+		if i > 0 && f != "" && !slices.Contains(files, in.rel(f)) { // the first is the tree
+			files = append(files, in.rel(f))
+		}
+	}
+	return files, nil
+}
+
 // exitError is git ending with an exit code of its own.
 type exitError struct{ err *Error }
 

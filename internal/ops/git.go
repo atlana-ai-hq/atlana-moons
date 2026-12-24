@@ -506,6 +506,32 @@ func (d Deps) diff(ctx context.Context, in diffInput) Outcome {
 	return end(o)
 }
 
+// TaskDiff is git.diff of a task for a person's review: a page of its changed
+// files or, with path, of one's patch. It isn't a run, so nothing is saved.
+// head, when set, refuses another commit.
+func (d Deps) TaskDiff(ctx context.Context, id, head, path string, offset int) (DiffOutput, *Error) {
+	if offset < 0 {
+		return DiffOutput{}, &Error{Code: CodeInvalidInput, Message: i18n.T("offset can't be negative")}
+	}
+	o := d.diff(ctx, diffInput{Task: id, Head: head, Path: path, Offset: offset})
+	if out, ok := o.Output.(DiffOutput); ok && o.Err == nil {
+		return out, nil
+	}
+	if o.Err == nil {
+		o.Err = &Error{Code: gitinspect.CodeInspectError, Message: string(o.Status)}
+	}
+	return DiffOutput{}, o.Err
+}
+
+// TrialMerge lists what would conflict: see gitinspect.Inspector.TrialMerge.
+func (d Deps) TrialMerge(ctx context.Context, onto, tip string) ([]string, error) {
+	in, err := gitinspect.Open(ctx, d.Root, d.LookPath, d.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	return in.TrialMerge(ctx, onto, tip)
+}
+
 func stale(want, got string) Outcome {
 	return fail(Blocked, CodeStaleSnapshot, i18n.Sprintf("the commit is %s now, not %s: look again before you decide", got, want))
 }

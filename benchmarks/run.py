@@ -303,7 +303,7 @@ def moons(a, work, env, raw):
                         if not rounds:
                             break
                         # The review comes back as a person's /reject would.
-                        reject_id = srv.send("task_reject", {"task": task, "text": rounds.pop(0)})
+                        reject_id = srv.send("task_reject", {"task": task, "commit": (b.get("facts") or {}).get("commit", ""), "text": rounds.pop(0)})
                         sent, waiting = sent + 1, True
                 if time.monotonic() > end:
                     status = "timed_out"

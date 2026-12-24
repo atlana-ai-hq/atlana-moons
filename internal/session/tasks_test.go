@@ -2,9 +2,11 @@ package session
 
 import (
 	"context"
+	"reflect"
 	"sync"
 	"testing"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
@@ -66,8 +68,65 @@ func (d *fakeTasks) Resume(_ context.Context, id string) error  { return d.do("r
 func (d *fakeTasks) Approve(_ context.Context, id, commit, note string) (tui.TaskMerge, error) {
 	return tui.TaskMerge{Into: "main", Commit: "abc"}, d.do("approve " + id + " " + commit + " " + note)
 }
-func (d *fakeTasks) Reject(_ context.Context, id, text string) error {
-	return d.do("reject " + id + " " + text)
+func (d *fakeTasks) Reject(_ context.Context, id, commit, text string) error {
+	return d.do("reject " + id + " " + commit + " " + text)
+}
+
+// reviewingTasks is fakeTasks with a review that waits for its turn.
+type reviewingTasks struct {
+	*fakeTasks
+	asked chan mission.ReviewRequest
+	reply chan mission.TaskReview
+}
+
+func (d *reviewingTasks) ReviewTask(ctx context.Context, q mission.ReviewRequest) (mission.TaskReview, error) {
+	d.asked <- q
+	select {
+	case v := <-d.reply:
+		return v, nil
+	case <-ctx.Done():
+		return mission.TaskReview{}, ctx.Err()
+	}
+}
+
+func (d *reviewingTasks) ApproveInto(_ context.Context, id, commit string, into mission.Target, note string) (tui.TaskMerge, error) {
+	return tui.TaskMerge{Into: into.Branch, Commit: "new"}, d.do("into " + id + " " + commit + " " + into.Branch + " " + into.Commit + " " + note)
+}
+
+// Mission-control US-3: an attached terminal gets the review the server
+// made, whole, and other requests don't wait for it.
+func TestReviewOverTheWire(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	d := &reviewingTasks{fakeTasks: &fakeTasks{updates: make(chan tui.TaskUpdate, 1)}, asked: make(chan mission.ReviewRequest, 1), reply: make(chan mission.TaskReview)}
+	r.srv.Sess.Tasks = d
+	r.srv.Start(r.ctx)
+	c := r.attach(t).Delegator().(tui.Reviewer)
+
+	want := mission.TaskReview{Task: "t_aaaaaaaaaaaa", Moon: "moon-a", Report: "done", Commit: "abc", Checked: true,
+		Into: mission.Target{Branch: "main", Commit: "def"}, Commits: 2, Blockers: []mission.Blocker{{Code: "dirty_checkout", Text: "x"}},
+		Trial: mission.TrialConflicts, Conflicts: []string{"a.go"}, TotalFiles: 1, Added: 3, Next: 7, FiltersOff: []string{"lfs"},
+		Files: []mission.ReviewFile{{Path: "a.go", Status: "M", Added: 3}},
+		Patch: &mission.ReviewPatch{ReviewFile: mission.ReviewFile{Path: "a.go", Status: "M"}, Text: "+x", Bytes: 2, Complete: true, Redacted: true}}
+	q := mission.ReviewRequest{Task: "t_aaaaaaaaaaaa", Path: "a.go", Offset: 5, Commit: "abc"}
+	got := make(chan mission.TaskReview, 1)
+	go func() {
+		v, err := c.ReviewTask(ctx, q)
+		if err != nil {
+			t.Error(err)
+		}
+		got <- v
+	}()
+	if asked := next(t, d.asked); asked != q {
+		t.Errorf("asked %+v", asked)
+	}
+	// The review still runs, and the approval goes through.
+	if m, err := c.ApproveInto(ctx, "t_aaaaaaaaaaaa", "abc", want.Into, "ok"); err != nil || m.Into != "main" || d.done[0] != "into t_aaaaaaaaaaaa abc main def ok" {
+		t.Fatalf("%+v %v %v", m, err, d.done)
+	}
+	d.reply <- want
+	if v := next(t, got); !reflect.DeepEqual(v, want) {
+		t.Errorf("got %+v", v)
+	}
 }
 
 // US-39 over serve/attach: the snapshot has the tasks; their chats, status
@@ -114,7 +173,7 @@ func TestTasksOverTheWire(t *testing.T) {
 	if m, err := d.Approve(context.Background(), "t_aaaaaaaaaaaa", "abc", "ok"); err != nil || m.Into != "main" || m.Commit != "abc" {
 		t.Fatalf("%+v %v", m, err)
 	}
-	if err := d.Reject(context.Background(), "t_aaaaaaaaaaaa", "smaller"); err != nil {
+	if err := d.Reject(context.Background(), "t_aaaaaaaaaaaa", "abc", "smaller"); err != nil {
 		t.Fatal(err)
 	}
 	if tr.TaskStatus() != "reported" {
@@ -142,7 +201,7 @@ func TestTasksOverTheWire(t *testing.T) {
 		}
 	}
 	ft.mu.Lock()
-	if len(ft.done) != 5 || ft.done[0] != "approve t_aaaaaaaaaaaa abc ok" || ft.done[1] != "reject t_aaaaaaaaaaaa smaller" || ft.done[4] != "discard t_bbbbbbbbbbbb" {
+	if len(ft.done) != 5 || ft.done[0] != "approve t_aaaaaaaaaaaa abc ok" || ft.done[1] != "reject t_aaaaaaaaaaaa abc smaller" || ft.done[4] != "discard t_bbbbbbbbbbbb" {
 		t.Errorf("done %v", ft.done)
 	}
 	ft.mu.Unlock()

@@ -70,6 +70,7 @@ const (
 	ReqTaskResume      = "task_resume"
 	ReqTaskApprove     = "task_approve"
 	ReqTaskReject      = "task_reject"
+	ReqTaskReview      = "task_review" // mission-control US-3, v13
 	ReqOrchestrator    = "orchestrator"
 	ReqGoalAnswer      = "plan_answer"
 	ReqGoalResume      = "goal_resume"  // US-43

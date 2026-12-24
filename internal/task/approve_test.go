@@ -228,10 +228,10 @@ func TestReject(t *testing.T) {
 	})
 	f.sup.cfg.Approvals = approve.New(f.state, nil)
 	r := f.reported(t, "write the docs")
-	if err := f.sup.Reject(context.Background(), r.Name(), "  "); codeOf(err) != CodeInvalidTask {
+	if err := f.sup.Reject(context.Background(), r.Name(), r.TaskFacts().Commit, "  "); codeOf(err) != CodeInvalidTask {
 		t.Errorf("empty: %v", err)
 	}
-	if err := f.sup.Reject(context.Background(), r.Name(), "shorter, please"); err != nil {
+	if err := f.sup.Reject(context.Background(), r.Name(), r.TaskFacts().Commit, "shorter, please"); err != nil {
 		t.Fatal(err)
 	}
 	nextUpdate(t, f.sup, r.Name(), func(u Update) bool { return u.Task.Status == Working })
@@ -256,7 +256,7 @@ func TestReject(t *testing.T) {
 		t.Fatal(err)
 	}
 	nextUpdate(t, f.sup, r.Name(), func(u Update) bool { return u.Task.Status == Working })
-	if err := f.sup.Reject(context.Background(), r.Name(), "again"); codeOf(err) != approve.CodeGone {
+	if err := f.sup.Reject(context.Background(), r.Name(), r.TaskFacts().Commit, "again"); codeOf(err) != approve.CodeGone {
 		t.Errorf("working: %v", err)
 	}
 	// Let that turn end before the folder goes.

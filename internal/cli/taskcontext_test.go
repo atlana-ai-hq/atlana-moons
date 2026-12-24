@@ -79,7 +79,7 @@ func rejectedTurn(t *testing.T, ta *taskApp, d *recorder) (string, provider.Requ
 	}
 	drainMoon(m)
 	ta.report(del, m.Name())
-	if err := del.Reject(ctx, m.Name(), "try again, smaller"); err != nil {
+	if err := del.Reject(ctx, m.Name(), tui.FactsOf(m).Commit, "try again, smaller"); err != nil {
 		t.Fatal(err)
 	}
 	ta.report(del, m.Name())

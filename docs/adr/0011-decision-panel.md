@@ -53,11 +53,12 @@ Editing a plan or a group stays in the chat. A button opens it.
 | HEAD is detached, uncommitted changes to tracked files, or untracked files in the way (only when there are commits to merge) | blocked |
 | The branch moved since the report, or the task's folder has unsaved work | blocked |
 | The task is paused | blocked |
+| moons doesn't know which commit it reported (a task from an older moons) | blocked; `/approve` still works |
 | It runs on another machine: its changes aren't here before the approval | blocked; `/approve` still works |
 | Something couldn't be read | blocked, as unknown |
 | It would conflict | allowed; the panel says that approving sends the conflict to the task, as today |
 
-10. The conflict check is a trial merge whose objects go to a temporary folder, never into the repository. If it can't run, the panel says "conflicts: not checked".
+10. The conflict check is a trial merge whose objects go to a temporary folder, never into the repository. Git may refresh the time of an object file the repository already has; no content changes. If it can't run, for example because git is set to use a merge driver (a program), the panel says "conflicts: not checked".
 11. The secret check stays part of approving. The review doesn't claim that it passed.
 12. **moons never** stashes, resets, commits or switches branches to clear a blocker. The panel names the blocker, and a button checks again.
 
