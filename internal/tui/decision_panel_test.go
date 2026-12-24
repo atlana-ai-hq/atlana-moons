@@ -42,6 +42,11 @@ func (r *reviewer) ApproveInto(_ context.Context, id, commit string, into missio
 	return TaskMerge{Into: into.Branch, Commit: "0123456789"}, r.err
 }
 
+func (r *reviewer) Workflow(_ context.Context, _ string, args []string) (string, error) {
+	r.done = append(r.done, strings.Join(args, " "))
+	return "answered", r.err
+}
+
 func (r *reviewer) AnswerGate(_ context.Context, approval, run, step string, yes bool, note string) (string, error) {
 	r.done = append(r.done, strings.TrimSpace(fmt.Sprintf("gate %s %s %s %v %s", approval, run, step, yes, note)))
 	return "step answered", r.err
@@ -76,7 +81,7 @@ func deliverReviews(m *Model, cmd tea.Cmd) {
 		for _, c := range msg {
 			deliverReviews(m, c)
 		}
-	case reviewMsg, answeredMsg:
+	case reviewMsg, answeredMsg, taskDoneMsg:
 		_, next := m.Update(msg)
 		deliverReviews(m, next)
 	}

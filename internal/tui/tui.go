@@ -134,6 +134,7 @@ type Model struct {
 	readOverview func() mission.Overview
 	overview     mission.Overview
 	gateSeq      map[string]int
+	gateDone     map[string]bool // gates answered here that the last reading still has
 	last         map[string]moon.Last
 	resumeAsked  string // the watcher-paused moon /resume warned about
 

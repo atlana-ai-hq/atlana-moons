@@ -67,7 +67,7 @@ func (a *App) usageReport(args []string) int {
 	tw.Flush()
 	fmt.Fprintln(a.Stdout, i18n.T("CACHED is the part of IN the provider read from its cache."))
 	if by == usage.ByMoon {
-		fmt.Fprintln(a.Stdout, i18n.T("A moon's row includes its group turns and channel summary refreshes."))
+		fmt.Fprintln(a.Stdout, i18n.T("A moon's row includes its tasks, group turns and channel summary refreshes. Tasks on a remote worker and tasks whose folders were removed aren't counted."))
 	}
 	return ExitOK
 }

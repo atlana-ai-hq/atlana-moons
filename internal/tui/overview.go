@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"maps"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -55,7 +56,32 @@ func (m *Model) onOverview(o mission.Overview) tea.Cmd {
 		}
 	}
 	m.gateSeq = seq
+	maps.DeleteFunc(m.gateDone, func(id string, _ bool) bool { return seq[id] == 0 })
 	return m.pollOverview(OverviewPoll)
+}
+
+// gateAnswered takes a gate off the decisions at once: the records say so only
+// at the next reading. A gate that asks again has another ID.
+func (m *Model) gateAnswered(id string) {
+	if id == "" {
+		return
+	}
+	if m.gateDone == nil {
+		m.gateDone = map[string]bool{}
+	}
+	m.gateDone[id] = true
+}
+
+// gateOf is the request ID a run's step waits with; "" when none is known.
+func (m *Model) gateOf(run, step string) string {
+	for _, r := range m.overview.Runs.Items {
+		for _, s := range r.Steps {
+			if r.ID == run && s.ID == step {
+				return s.Approval
+			}
+		}
+	}
+	return ""
 }
 
 // knowLast takes what the session knows a moon did before this app listened.

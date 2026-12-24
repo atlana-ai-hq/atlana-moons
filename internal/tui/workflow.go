@@ -31,9 +31,13 @@ func init() {
 			return i18n.New("workflows aren't available in this session")
 		}
 		from := m.currentName()
+		gate := ""
+		if len(args) > 2 && (args[0] == "approve" || args[0] == "reject") {
+			gate = m.gateOf(args[1], args[2])
+		}
 		m.after = append(m.after, func() tea.Msg {
 			text, err := w.Workflow(context.Background(), from, args)
-			return taskDoneMsg{from: from, err: err, text: text}
+			return taskDoneMsg{from: from, err: err, text: text, gate: gate}
 		})
 		return nil
 	})

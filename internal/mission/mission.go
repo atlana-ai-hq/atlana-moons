@@ -125,8 +125,9 @@ type Input struct {
 	Agents    []AgentInput
 	Decisions []Decision
 	Pauses    PauseReading
-	Overview  Overview       // the last one read; the zero value is none
-	GateSeq   map[string]int // the Seq of each gate's request ID
+	Overview  Overview        // the last one read; the zero value is none
+	GateSeq   map[string]int  // the Seq of each gate's request ID
+	Answered  map[string]bool // request IDs of gates answered since that reading
 }
 
 // Agent is a moon or a task as the views show it.
@@ -223,7 +224,7 @@ func Project(in Input) State {
 	}
 	for _, r := range st.Runs.Items {
 		for _, s := range r.Steps {
-			if s.Status == "waiting" && s.Approval != "" {
+			if s.Status == "waiting" && s.Approval != "" && !in.Answered[s.Approval] {
 				st.Decisions = append(st.Decisions, Decision{ID: s.Approval, Kind: DecideGate, Actor: r.Workflow, About: s.ID, Chat: r.Chat, Seq: in.GateSeq[s.Approval], Run: r.ID, Question: s.Question, Known: fresh})
 			}
 		}
