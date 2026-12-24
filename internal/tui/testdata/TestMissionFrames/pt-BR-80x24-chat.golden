@@ -1,0 +1,24 @@
+ MOONS · Comunicações                   Shift+Tab Missão · [! 3 esperando você] 
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││· tech-lead propõe um plano de 0 passos:            │
+│○ tech-lead             ││/approve guarda como meta; /edit deixa você mudar os│
+│  claude · orchestrator ││passos; /reject <texto> devolve com o que mudar.    │
+│○ go-engineer           ││                                                    │
+│  claude                ││                                                    │
+│  ✓ t_aaaaaaaaaaaa      ││                                                    │
+│    tarefa · com        ││                                                    │
+│relatório               ││                                                    │
+│  ? t_bbbbbbbbbbbb !1   ││                                                    │
+│    tarefa · trabalhando││                                                    │
+│  · t_cccccccccccc      ││                                                    │
+│    tarefa · aprovada   ││                                                    │
+│○ sentry                ││                                                    │
+│  claude · watcher      ││                                                    │
+│                        ││                                                    │
+│←/→ troca               │╰────────────────────────────────────────────────────╯
+│ctrl+c sai              │╭────────────────────────────────────────────────────╮
+│                        ││Mensagem ao moon · Enter envia · Alt+Enter nova     │
+│                        ││linha · Esc cancela                                 │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ tech-lead · claude · ocioso · tokens 120 entrada / 34 saída                    

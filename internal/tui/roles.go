@@ -75,6 +75,7 @@ func (m *Model) pollRoles(wait time.Duration) tea.Cmd {
 
 func (m *Model) onRoles(msg rolesMsg) tea.Cmd {
 	m.roleInfo = msg
+	m.shell.rolesAt = m.now()
 	return m.pollRoles(RolePoll)
 }
 

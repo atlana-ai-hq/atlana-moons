@@ -86,6 +86,11 @@ func TestAttachLocalAndOverSSH(t *testing.T) {
 		t.Fatalf("local attach: %d %q %q\n%s", code, out, errOut, screen)
 	}
 
+	// Mission Control works on an attached session too (ADR 0009).
+	if code, _, errOut, screen := attachApp(env, "--ui", "mission"); code != ExitOK || !strings.Contains(screen, "MOONS · Mission · attached to") {
+		t.Fatalf("attach --ui mission: %d %q\n%s", code, errOut, screen)
+	}
+
 	fakeSSH(&env, "ok")
 	code, out, errOut, screen = attachApp(env, "me@vps", "--root", env.Cwd)
 	if code != ExitOK || !strings.Contains(screen, "attached to me@vps") || !strings.Contains(out, "detached") {
