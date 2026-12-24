@@ -69,7 +69,7 @@ func TestRecoverMergedTask(t *testing.T) {
 			if p, _ := sup.cfg.Store.Moon(r.Name()).Paused("moon-dev"); !strings.Contains(p.Reason, shortSHA(merge)) {
 				t.Errorf("reason %q", p.Reason)
 			}
-			m, err := sup.Approve(context.Background(), r.Name(), "")
+			m, err := sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -154,7 +154,7 @@ func TestApproveTwiceAtOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
 	for i := range errs {
-		wg.Go(func() { _, errs[i] = f.sup.Approve(context.Background(), r.Name(), "") })
+		wg.Go(func() { _, errs[i] = f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "") })
 	}
 	wg.Wait()
 	if (errs[0] == nil) == (errs[1] == nil) {
@@ -178,7 +178,7 @@ func TestRecoverKeepsLaterCommits(t *testing.T) {
 	gitT(t, r.Tree().Path, "add", "later.txt")
 	gitT(t, r.Tree().Path, "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "later")
 	sup := f.restart(t, false)
-	m, err := sup.Approve(context.Background(), r.Name(), "")
+	m, err := sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 	if err != nil {
 		t.Fatal(err)
 	}

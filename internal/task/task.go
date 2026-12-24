@@ -7,6 +7,7 @@
 package task
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -45,8 +46,11 @@ const (
 // Error codes.
 const (
 	CodeInvalidTransition = "invalid_transition"
-	CodeInvalidTask       = "invalid_task"
-	CodeUnknownTask       = "unknown_task"
+	// CodeReportedAgain: the task offers another commit than the one the
+	// person approving saw.
+	CodeReportedAgain = "reported_again"
+	CodeInvalidTask   = "invalid_task"
+	CodeUnknownTask   = "unknown_task"
 )
 
 // Error is a failure with a stable code.
@@ -170,6 +174,16 @@ func (t *Task) To(s Status, now time.Time) error {
 	}
 	t.Status, t.UpdatedAt = s, now.UTC()
 	return nil
+}
+
+// Offered is the commit approving t would merge: the one it reported, or for
+// a remote task the one its worker pushed. "" in tasks from before moons
+// kept it.
+func (t Task) Offered() string {
+	if t.Host == "" {
+		return t.Tip
+	}
+	return cmp.Or(t.Pushed, t.Base)
 }
 
 // Ended reports whether t can't change any more.

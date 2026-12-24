@@ -1,0 +1,48 @@
+ MOONS · Mission                                                                                                                          [! 4 waiting for you] 
+╭─ Team ───────────────────╮╭─ Mission ────────────────────────────────────────────────────────────────────────────────────╮╭─ [Details] ──────────────────────╮
+│› Mission                 ││Next decision                                                                                 ││ g_1                              │
+│  Fleet                   ││  ! Allow Bash? · t_bbbbbbbbbbbb                                                              ││ ● running · 1 of 4 steps         │
+│  Communications          ││                                                                                              ││ approved, 1 skipped              │
+│                          ││Also waiting                                                                                  ││                                  │
+│  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                                  ││ Request: Add a login page        │
+│    ○ tech-lead !2        ││  ! Answer the plan of tech-lead                                                              ││ Orchestrator: tech-lead          │
+│  ▾ Active tasks [2]      ││  ! Answer the gate ok · ship                                                                 ││ 41k of 200k tokens               │
+│    ! t_aaaaaaaaaaaa !1   ││                                                                                              ││                                  │
+│    ! t_bbbbbbbbbbbb !1   ││Goals                                                                                         ││ Steps                            │
+│  ▸ Moons [1]             ││› ● running · Add a login page                                                                ││ 1 ✓ done · Schema · go-engineer  │
+│  ▸ Watchers [1]          ││    1 of 4 steps approved, 1 skipped                                                          ││ · t_cccccccccccc                 │
+│  ▸ Finished tasks [1]    ││    now: step 3 Handler · t_bbbbbbbbbbbb                                                      ││ 2 ○ skipped · Docs · go-engineer │
+│  ▸ Providers [1]         ││  ✗ stopped · Port to Windows · 0 of 1 steps approved                                         ││ · failed 2×                      │
+│                          ││  ✓ done · Rename the tool · all registered steps approved                                    ││ 3 ● delegated · Handler · go-    │
+│                          ││  4 older not shown                                                                           ││ engineer · t_bbbbbbbbbbbb needs  │
+│                          ││                                                                                              ││ an answer                        │
+│                          ││Tasks                                                                                         ││ 4 ○ planned · Tests · go-        │
+│                          ││  ! report ready · t_aaaaaaaaaaaa · go-engineer                                               ││ engineer                         │
+│                          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                            ││                                  │
+│                          ││                                                                                              ││ Enter opens the chat             │
+│                          ││Workflows                                                                                     ││                                  │
+│                          ││  ! waiting · ship · 1 of 2 steps done                                                        ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││Budget                                                                                        ││                                  │
+│                          ││  ○ 91k of 500k tokens · 40 calls, no limit                                                   ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││Alerts                                                                                        ││                                  │
+│                          ││  ✗ high · go-engineer · 1 min ago · a key in a file                                          ││                                  │
+│                          ││  ! medium · sentry · 2 h ago · third                                                         ││                                  │
+│                          ││  ○ low · sentry · 3 h ago · second                                                           ││                                  │
+│                          ││  1 older: /alerts                                                                            ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────╯
+ Enter chat · ↑/↓ scroll · Esc close                                                                                                                            

@@ -21,6 +21,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -125,9 +126,16 @@ type Model struct {
 	autoApprove bool
 	after       []tea.Cmd // commands a slash command started, run after this update
 
-	roles       Roles               // nil: no role badges or /pause (US-30)
-	roleInfo    map[string]RoleInfo // the last poll
-	resumeAsked string              // the watcher-paused moon /resume warned about
+	roles    Roles               // nil: no role badges or /pause (US-30)
+	roleInfo map[string]RoleInfo // the last poll
+
+	// Mission Control's data (ADR 0010): what reads the overview, the last
+	// one, the order its gates were first seen in, and each moon's last event.
+	readOverview func() mission.Overview
+	overview     mission.Overview
+	gateSeq      map[string]int
+	last         map[string]moon.Last
+	resumeAsked  string // the watcher-paused moon /resume warned about
 
 	shell shell            // Mission Control's view state (ADR 0009)
 	now   func() time.Time // tests replace it
@@ -164,11 +172,12 @@ func New(moons []Moon, opts ...Option) *Model {
 	ta.SetStyles(st)
 	ta.Focus()
 	m := &Model{
-		moons: moons, chats: map[string]*chat{}, vp: viewport.New(), ta: ta,
+		moons: moons, chats: map[string]*chat{}, last: map[string]moon.Last{}, vp: viewport.New(), ta: ta,
 		width: 80, height: 24, ctx: context.Background(), now: time.Now,
 	}
 	for _, mo := range moons {
 		m.chats[mo.Name()] = &chat{}
+		m.knowLast(mo)
 	}
 	for _, o := range opts {
 		o(m)
@@ -202,7 +211,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.grp != nil {
 		cmds = append(cmds, listenGroups(m.grp))
 	}
-	cmds = append(cmds, m.pollRoles(0), m.listenTasks(), m.listenPlans())
+	cmds = append(cmds, m.pollRoles(0), m.pollOverview(0), m.listenTasks(), m.listenPlans())
 	return tea.Batch(cmds...)
 }
 
@@ -282,6 +291,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case rolesMsg:
 		return m, m.onRoles(msg)
 
+	case overviewMsg:
+		return m, m.onOverview(mission.Overview(msg))
+
 	case delegatedMsg:
 		return m, m.onDelegated(msg)
 
@@ -356,7 +368,7 @@ func (m *Model) currentName() string {
 }
 
 func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if m.shell.on && m.shellKey(msg.String()) {
+	if m.shell.on && m.shellKey(msg) {
 		return m, nil
 	}
 	if cmd, ok := m.questionKey(msg.String()); ok {
@@ -511,6 +523,7 @@ func (m *Model) onEvent(e moon.Event) tea.Cmd {
 	}
 	visible := e.Moon == m.currentName()
 	m.logMoon(e)
+	m.follow(e)
 	switch e.Kind {
 	case moon.EventTurnDone, moon.EventCancelled, moon.EventError:
 		m.dropApprovals(e.Moon) // the turn is over: nothing waits for them

@@ -146,7 +146,7 @@ goals:
 	if got := run(t, bare, "rev-parse", "refs/heads/"+task.Branch(r.Name())); got != u.Report.Commit {
 		t.Errorf("origin's branch at %s, want %s", got, u.Report.Commit)
 	}
-	if _, err := s.Approve(context.Background(), r.Name(), ""); err != nil {
+	if _, err := s.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(filepath.Join(work, "hello.txt")); err != nil || len(b) == 0 {

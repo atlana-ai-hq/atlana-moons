@@ -2,9 +2,11 @@ package session
 
 import (
 	"errors"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -22,6 +24,7 @@ type MoonInfo struct {
 	Spec  moonspec.Moon  `json:"spec"`
 	State moon.State     `json:"state"`
 	Usage provider.Usage `json:"usage"`
+	Last  *moon.Last     `json:"last,omitempty"` // its newest event (v13)
 }
 
 // MoonEvent is a moon.Event on the wire.
@@ -34,6 +37,7 @@ type MoonEvent struct {
 	Usage *provider.Usage    `json:"usage,omitempty"`
 	Err   string             `json:"err,omitempty"`
 	Tool  *provider.ToolInfo `json:"tool,omitempty"`
+	At    time.Time          `json:"at,omitzero"` // on the server's clock (v13)
 	// PermID names a tool permission request; it is answered with Answer.
 	PermID      string `json:"perm_id,omitempty"`
 	PermTool    string `json:"perm_tool,omitempty"`
@@ -42,7 +46,7 @@ type MoonEvent struct {
 
 // FromMoonEvent converts e; permID is "" unless e carries a permission.
 func FromMoonEvent(e moon.Event, permID string) MoonEvent {
-	w := MoonEvent{Moon: e.Moon, Kind: e.Kind, State: e.State, Text: e.Text, Turns: e.Turns, Usage: e.Usage, Tool: e.Tool}
+	w := MoonEvent{Moon: e.Moon, Kind: e.Kind, State: e.State, Text: e.Text, Turns: e.Turns, Usage: e.Usage, Tool: e.Tool, At: e.At}
 	if e.Err != nil {
 		w.Err = e.Err.Error()
 	}
@@ -54,7 +58,7 @@ func FromMoonEvent(e moon.Event, permID string) MoonEvent {
 
 // Event converts w back; reply answers its permission request, if any.
 func (w MoonEvent) Event(reply func(allow bool)) moon.Event {
-	e := moon.Event{Moon: w.Moon, Kind: w.Kind, State: w.State, Text: w.Text, Turns: w.Turns, Usage: w.Usage, Tool: w.Tool}
+	e := moon.Event{Moon: w.Moon, Kind: w.Kind, State: w.State, Text: w.Text, Turns: w.Turns, Usage: w.Usage, Tool: w.Tool, At: w.At}
 	if w.Err != "" {
 		e.Err = errors.New(w.Err)
 	}
@@ -137,6 +141,9 @@ type Snapshot struct {
 	Auto      bool          `json:"auto_approve,omitempty"` // the server runs with --auto-approve (US-41)
 	Goals     bool          `json:"goals,omitempty"`        // /goal works (US-42)
 	Plans     []tui.GoalAsk `json:"plans,omitempty"`        // plans waiting for an answer
+	Now       time.Time     `json:"now"`                    // the server's clock (v13)
+	// Overview is nil when the server has none (v13).
+	Overview *mission.Overview `json:"overview,omitempty"`
 }
 
 // Requests from clients.
@@ -196,26 +203,28 @@ type UsageReq struct {
 
 // TaskInfo is a task in a snapshot or a task message.
 type TaskInfo struct {
-	ID      string `json:"id"`
-	Of      string `json:"of"` // the template's name
-	Status  string `json:"status"`
-	Chat    string `json:"chat,omitempty"`
-	Pending bool   `json:"pending,omitempty"` // its merge waits (US-40)
-	Host    string `json:"host,omitempty"`    // the worker it runs on (US-33, v9)
+	ID      string            `json:"id"`
+	Of      string            `json:"of"` // the template's name
+	Status  string            `json:"status"`
+	Chat    string            `json:"chat,omitempty"`
+	Pending bool              `json:"pending,omitempty"` // its merge waits (US-40)
+	Host    string            `json:"host,omitempty"`    // the worker it runs on (US-33, v9)
+	Facts   mission.TaskFacts `json:"facts"`             // v13
 	MoonInfo
 }
 
 // TaskMsg is a change to a task (TypeTask).
 type TaskMsg struct {
-	ID      string          `json:"id"`
-	Moon    string          `json:"moon"`
-	Status  string          `json:"status"`
-	Chat    string          `json:"chat,omitempty"`
-	Info    *TaskInfo       `json:"info,omitempty"` // set when the task is new to the client
-	Note    string          `json:"note,omitempty"` // what --auto-approve did
-	Report  *tui.TaskReport `json:"report,omitempty"`
-	Removed bool            `json:"removed,omitempty"`
-	Pending bool            `json:"pending,omitempty"`
+	ID      string            `json:"id"`
+	Moon    string            `json:"moon"`
+	Status  string            `json:"status"`
+	Chat    string            `json:"chat,omitempty"`
+	Info    *TaskInfo         `json:"info,omitempty"` // set when the task is new to the client
+	Note    string            `json:"note,omitempty"` // what --auto-approve did
+	Report  *tui.TaskReport   `json:"report,omitempty"`
+	Removed bool              `json:"removed,omitempty"`
+	Pending bool              `json:"pending,omitempty"`
+	Facts   mission.TaskFacts `json:"facts"` // as of this change (v13)
 }
 
 // DelegateReq starts a task (ReqDelegate); the result is a Delegated.
@@ -237,6 +246,9 @@ type Delegated struct {
 type TaskReq struct {
 	Task string `json:"task"`
 	Text string `json:"text,omitempty"`
+	// Commit is what the person approving saw reported; an approval that
+	// doesn't name the commit the task offers is refused (v13).
+	Commit string `json:"commit,omitempty"`
 }
 
 // DistributeReq starts the plan's ready streams as tasks (ReqDistribute,
@@ -329,5 +341,6 @@ func taskInfo(t tui.Moon) TaskInfo {
 	if h, ok := t.(interface{ TaskHost() string }); ok {
 		ti.Host = h.TaskHost()
 	}
+	ti.Facts = tui.FactsOf(t)
 	return ti
 }

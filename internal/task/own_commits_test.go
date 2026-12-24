@@ -54,7 +54,7 @@ func TestOwnCommitsAreReported(t *testing.T) {
 	if u.Report.Commit != head || !slices.Equal(u.Report.Files, []string{"one.md", "three.md", "two.md"}) || len(u.Task.Commits) != 3 || u.Task.Tip != head {
 		t.Fatalf("report %+v task %+v", u.Report, u.Task)
 	}
-	if m, err := f.sup.Approve(context.Background(), r.Name(), ""); err != nil || m.Commit == "" {
+	if m, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil || m.Commit == "" {
 		t.Fatalf("approve %+v %v", m, err)
 	}
 }
@@ -125,12 +125,29 @@ func TestApproveChecksOwnCommits(t *testing.T) {
 		r.mu.Lock()
 		r.t.Tip = tip
 		r.mu.Unlock()
-		_, err := f.sup.Approve(context.Background(), r.Name(), "")
+		_, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 		if codeOf(err) != CodeInvalidTransition || strings.Contains(err.Error(), awsKey) {
 			t.Fatalf("tip %q: %v", tip, err)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(f.root, "config.go")); err == nil || !r.TaskPending() {
 		t.Error("merged, or the approval is gone")
+	}
+}
+
+// The facts name the commit an approval would merge, in the same update as
+// the report.
+func TestTaskFacts(t *testing.T) {
+	f := setup(t, func(req provider.Request) string {
+		write(t, req.Dir, "a.md", "a\n")
+		return "Done."
+	})
+	r, u := f.report(t, "write")
+	got := r.FactsAt(u.Task)
+	if got.Commit == "" || got.Commit != u.Report.Commit || got.ParentKind != "user" || got.Approval == "" || got.Created.IsZero() || got != r.TaskFacts() {
+		t.Errorf("facts %+v, report %+v", got, u.Report)
+	}
+	if (Task{Host: "box", Base: "b", Tip: "t"}).Offered() != "b" || (Task{Host: "box", Base: "b", Pushed: "p"}).Offered() != "p" {
+		t.Error("a remote task offers what its worker pushed, or its base")
 	}
 }

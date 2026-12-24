@@ -241,12 +241,17 @@ Ask each moon about the task, for example "The settings page feels cramped on mo
 `moons --ui mission` opens a view of the whole team: what waits for you, the open tasks and who is at work. `moons attach --ui mission` does the same on a server, and `/ui` switches at any time without losing a draft or anything that waits. The classic view stays the default.
 
 - Tab moves between the sidebar and the main pane, ↑ and ↓ move, Enter opens the selected row, and Esc closes what is on top.
-- Enter on a decision opens the chat that answers it. Nothing is approved from the Mission view.
+- Enter on a decision opens the chat that answers it. On a workflow gate it shows the question and the `/workflow` command first; Enter again opens the chat. Nothing is approved from Mission or Fleet.
 - `c` opens Communications, the classic chats with every command; Shift+Tab goes back.
+- `f` opens Fleet, and `m` goes back to Mission. Fleet lists each orchestrator with its open goals, their sub-goals and open tasks, then the tasks you delegated yourself, the other moons, the watchers, and the moons an orchestrator proposed but nobody created yet. The provider and model are the ones each moon's file sets; moons doesn't check here whether they answer.
+- In Fleet, `s` opens a filter. Type any part of a row (a name, an ID, a status, a provider): only the rows with every word stay, with what they belong to. Enter opens the selected row and Esc closes the filter.
 - `l` shows the event log, `b` hides the sidebar and `?` lists every key.
-- What moons can't tell yet, such as a goal's progress, shows as unknown.
+- A goal shows how many of its steps are approved and which one is at work. The last three goals that ended show too: "all registered steps approved" means just that, not that the wider work is finished.
+- Below come the open workflow runs, the project's budget and the three newest alerts. Enter on any of them, or on a goal, shows its details; Enter again opens its chat.
+- The details of a task (Enter on it) say who delegated it, its commit, and what its worker is doing or how long it has been quiet.
+- moons reads this every 2 seconds. What it can't read shows as unknown, and what it hasn't read for 10 seconds as possibly out of date.
 
-See [ADR 0009](adr/0009-mission-control-shell.md).
+See [ADR 0009](adr/0009-mission-control-shell.md) and [ADR 0010](adr/0010-mission-overview-protocol.md).
 
 ### Delegate a task
 
@@ -276,7 +281,7 @@ Follow your tasks:
 Approve or reject a finished task:
 
 - When a task reports, it waits for you. `/approve` merges its branch into the branch checked out in your project (`git merge --no-ff`), then removes its worktree and branch. A task that changed nothing just closes.
-- `/approve` merges the commit the task reported and nothing newer. If the branch got a commit after the report, from outside the task's turns, the merge is refused with `branch_moved` and waits; `/reject` sends the task back so it reports what it has. Merges into your project run one at a time.
+- `/approve` merges the commit your terminal showed and nothing newer. If the task has reported another one since, for example because someone rejected it from another terminal, nothing is merged (`reported_again`): read the new report, then `/approve` again. `moons tasks approve` takes the commit the task offers when you run it. If the branch got a commit after the report, from outside the task's turns, the merge is refused with `branch_moved` and waits; `/reject` sends the task back so it reports what it has. Merges into your project run one at a time.
 - If moons stops between merging a task and recording it, the next start finds the merge in Git: the task waits, paused with a note naming the merge commit, and `/approve` records it without merging again. `--auto-approve` leaves that to you. A worktree that is gone without a merge still fails the task.
 - `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn.
 - Name a task to answer that one: `/approve t_…` or `/reject t_… <what to change>`. A task that isn't waiting is refused. Without a name, in a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.

@@ -1,24 +1,24 @@
  MOONS - Mission                                          [! 3 waiting for you] 
 +- Team -------------------++- Mission ----------------------------------------+
-|> Mission                 ||? Goal progress: unknown                          |
-|  Communications          ||                                                  |
-|    +- [Keys] -----------------------------------------------------------+    |
-|  v | Tab            move between the sidebar and the main pane          |    |
+|> Mission                 ||Next decision                                     |
+|  Fl+- [Keys] -----------------------------------------------------------+    |
+|  Co| Tab            move between the sidebar and the main pane          |    |
 |    | ^ v PgUp PgDn  move, or scroll what is open                        |    |
 |  v | Enter          open the selected row                               |    |
 |    | Esc            close what is on top                                |    |
-|    | m              Mission                                             |    |
-|  > | c              Communications: the chats and every command         |    |
-|  > | /              Communications, with a command started              |    |
+|  v | m              Mission                                             |    |
+|    | f              Fleet: every moon and its work                      |    |
+|    | s              in Fleet, filter by any text of a row               |    |
+|  > | c              Communications: the chats and every command         |r   |
+|  > | /              Communications, with a command started              |neer|
 |  > | b              show or hide the sidebar                            |    |
-|  > | l              event log                                           |r   |
-|    | ?              this help                                           |neer|
+|  > | l              event log                                           |    |
+|    | ?              this help                                           |    |
 |    | Ctrl+C         quit                                                |    |
-|    | Shift+Tab      from Communications, back to Mission                |    |
+|    | Shift+Tab      from Communications, back to Mission or Fleet       |    |
 |    |                                                                    |    |
 |    | No key here approves or sends anything.                            |    |
 |    +--------------------------------------------------------------------+    |
-|                          ||                                                  |
 |                          ||                                                  |
 +--------------------------++--------------------------------------------------+
  ^/v scroll - Esc close                                                         

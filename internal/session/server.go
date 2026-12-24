@@ -9,10 +9,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -29,6 +31,12 @@ type Server struct {
 	tasks   map[string]tui.Moon // delegated tasks by id (US-39)
 	pending map[string]*pending // approvals not answered yet, by id
 	seq     int
+	last    map[string]moon.Last // the newest event of each moon and task
+
+	omu           sync.Mutex    // guards overview and resend
+	overview      []byte        // the last reading, without its time
+	resend        bool          // the next reading goes out whole
+	overviewEvery time.Duration // 0: OverviewEvery
 }
 
 type pending struct {
@@ -42,7 +50,11 @@ func (s *Server) Start(ctx context.Context) {
 	s.clients = map[*conn]bool{}
 	s.pending = map[string]*pending{}
 	s.tasks = map[string]tui.Moon{}
+	s.last = map[string]moon.Last{}
 	s.mu.Unlock()
+	if s.Sess.Overview != nil {
+		go s.pumpOverview(ctx)
+	}
 	for _, m := range s.Sess.MoonList {
 		go s.pumpMoon(ctx, m)
 	}
@@ -119,6 +131,7 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 			if !ok {
 				return
 			}
+			s.follow(m.Name(), e)
 			permID := ""
 			if e.Perm != nil {
 				s.mu.Lock()
@@ -160,15 +173,16 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 			if !ok {
 				return
 			}
-			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
+			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed, Pending: u.Pending, Note: u.Note, Facts: u.Facts}
 			if u.Task != nil {
 				s.addTask(ctx, u.Task)
-				info := taskInfo(u.Task)
+				info := s.taskInfo(u.Task)
 				msg.Info = &info
 			}
 			if u.Removed {
 				s.mu.Lock()
 				delete(s.tasks, u.ID)
+				delete(s.last, u.ID)
 				s.mu.Unlock()
 			}
 			s.broadcast(TypeTask, msg)
@@ -282,9 +296,9 @@ func (s *Server) Clients() int {
 }
 
 func (s *Server) snapshot() Snapshot {
-	snap := Snapshot{Limits: s.Sess.GroupLimits, Moons: []MoonInfo{}, Channels: []ChannelInfo{}, Groups: []group.Info{}, Approvals: []Approval{}}
+	snap := Snapshot{Limits: s.Sess.GroupLimits, Moons: []MoonInfo{}, Channels: []ChannelInfo{}, Groups: []group.Info{}, Approvals: []Approval{}, Overview: s.welcomeOverview()}
 	for _, m := range s.Sess.MoonList {
-		snap.Moons = append(snap.Moons, MoonInfo{Spec: m.Spec(), State: m.State(), Usage: m.Usage()})
+		snap.Moons = append(snap.Moons, s.moonInfo(m))
 	}
 	snap.Channels = s.channels()
 	if g := s.Sess.GroupManager; g != nil {
@@ -297,7 +311,7 @@ func (s *Server) snapshot() Snapshot {
 	snap.Tasks = []TaskInfo{}
 	if d := s.Sess.Tasks; d != nil {
 		for _, t := range d.Tasks() {
-			snap.Tasks = append(snap.Tasks, taskInfo(t))
+			snap.Tasks = append(snap.Tasks, s.taskInfo(t))
 		}
 	}
 	s.mu.Lock()
@@ -305,6 +319,7 @@ func (s *Server) snapshot() Snapshot {
 		snap.Approvals = append(snap.Approvals, p.approval)
 	}
 	s.mu.Unlock()
+	snap.Now = time.Now()
 	return snap
 }
 
@@ -455,7 +470,7 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, err
 		}
 		s.addTask(ctx, t)
-		return Delegated{Task: taskInfo(t), Note: note}, nil
+		return Delegated{Task: s.taskInfo(t), Note: note}, nil
 	case ReqTaskResolve:
 		r, err := decode[TaskResolveReq](e)
 		if err != nil {
@@ -470,7 +485,7 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, err
 		}
 		s.addTask(ctx, t)
-		return Delegated{Task: taskInfo(t), Note: note}, nil
+		return Delegated{Task: s.taskInfo(t), Note: note}, nil
 	case ReqOrchestrator:
 		r, err := decode[OrchestratorReq](e)
 		if err != nil {
@@ -527,7 +542,7 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		case ReqTaskDiscard:
 			return nil, d.Discard(ctx, r.Task)
 		case ReqTaskApprove:
-			return d.Approve(ctx, r.Task, r.Text)
+			return d.Approve(ctx, r.Task, r.Commit, r.Text)
 		case ReqTaskReject:
 			return nil, d.Reject(ctx, r.Task, r.Text)
 		}

@@ -19,8 +19,9 @@ import (
 // (US-33) remote workers; v10 (US-35) /remote; v11 (US-52) more than one
 // orchestrator: ReqOrchestrator takes to and open and may answer choose,
 // and goal_budget names its orchestrator; v12 (deterministic-first US-4)
-// workflows and budgets.
-const Version = 12
+// workflows and budgets; v13 (mission-control US-2, ADR 0010) the mission
+// overview, a task's facts, and when events happened.
+const Version = 13
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
 type Envelope struct {
@@ -47,6 +48,7 @@ const (
 	TypeRefused  = "refused"
 	TypeTask     = "task"
 	TypeGoalAsk  = "plan"
+	TypeOverview = "overview" // mission-control US-2, v13
 
 	// requests (client → server, answered with a result)
 	ReqSend            = "send"

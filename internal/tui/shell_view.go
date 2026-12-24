@@ -19,8 +19,13 @@ const (
 	keyAgent    = "agent:"
 	keyProvider = "provider:"
 	keyDecision = "decision:"
+	keyGoal     = "goal:"
+	keyRun      = "run:"
+	keyAlert    = "alert:"
+	keyBudget   = "budget:"
 
 	viewMission = "mission"
+	viewFleet   = "fleet"
 	viewChat    = "chat"
 )
 
@@ -127,6 +132,12 @@ func decisionText(d mission.Decision) string {
 		return i18n.Sprintf("Answer the group of %s · %s", who, about)
 	case mission.DecidePermission:
 		return i18n.Sprintf("Allow %s? · %s", about, who)
+	case mission.DecideGate:
+		text := i18n.Sprintf("Answer the gate %s · %s", about, who)
+		if d.Known == mission.Stale {
+			text = i18n.Sprintf("%s (may be out of date)", text)
+		}
+		return text
 	}
 	return i18n.Sprintf("Allow a script, server or endpoint? · %s", who)
 }
@@ -142,7 +153,7 @@ func (m *Model) expanded(group string) bool {
 
 // sideRows is the sidebar: the views, then the team by group.
 func (m *Model) sideRows(st mission.State) []shellRow {
-	rows := []shellRow{{key: keyView + viewMission, text: i18n.T("Mission")}, {key: keyView + viewChat, text: i18n.T("Communications")}, {}}
+	rows := []shellRow{{key: keyView + viewMission, text: i18n.T("Mission")}, {key: keyView + viewFleet, text: i18n.T("Fleet")}, {key: keyView + viewChat, text: i18n.T("Communications")}, {}}
 	group := func(id, title string, n int) bool {
 		if n == 0 {
 			return false
@@ -180,36 +191,6 @@ func (m *Model) sideRows(st mission.State) []shellRow {
 	return rows
 }
 
-// mainRows is the Mission view: progress, what waits, and the tasks.
-func (m *Model) mainRows(st mission.State) []shellRow {
-	head := func(s string) shellRow { return shellRow{text: styleHeading.Render(s)} }
-	var rows []shellRow
-	if st.GoalProgress.Known == mission.Unknown {
-		rows = append(rows, shellRow{text: toned(toneUnknown, toneUnknown.mark()+" "+i18n.T("Goal progress: unknown"))}, shellRow{})
-	}
-	rows = append(rows, head(i18n.T("Next decision")))
-	if len(st.Decisions) == 0 {
-		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No decision is listed."))})
-	}
-	for i, d := range st.Decisions {
-		if i == 1 {
-			rows = append(rows, shellRow{}, head(i18n.T("Also waiting")))
-		}
-		rows = append(rows, shellRow{key: keyDecision + d.ID, chat: d.Chat, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
-	}
-	// The app isn't told about waiting gates (protocol v12), so an empty list
-	// doesn't mean that nothing waits.
-	rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("Workflow gates don't show here: /workflow"))})
-	rows = append(rows, shellRow{}, head(i18n.T("Tasks")))
-	if len(st.Active) == 0 {
-		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No task is open."))})
-	}
-	for _, a := range st.Active {
-		rows = append(rows, shellRow{key: keyAgent + a.ID, text: statusLine(a.Status) + " · " + nameText(a.ID) + " · " + nameText(a.Template)})
-	}
-	return rows
-}
-
 // layerLines is a layer's text.
 func (m *Model) layerLines(l layer) []string {
 	switch l.kind {
@@ -235,13 +216,15 @@ var shellHelp = []struct{ keys, does string }{
 	{"Enter", "open the selected row"},
 	{"Esc", "close what is on top"},
 	{"m", "Mission"},
+	{"f", "Fleet: every moon and its work"},
+	{"s", "in Fleet, filter by any text of a row"},
 	{"c", "Communications: the chats and every command"},
 	{"/", "Communications, with a command started"},
 	{"b", "show or hide the sidebar"},
 	{"l", "event log"},
 	{"?", "this help"},
 	{"Ctrl+C", "quit"},
-	{"Shift+Tab", "from Communications, back to Mission"},
+	{"Shift+Tab", "from Communications, back to Mission or Fleet"},
 }
 
 func helpLines() []string {
@@ -276,6 +259,12 @@ func (m *Model) inspectorLines(key string) []string {
 			}
 		}
 	}
+	if d, ok := m.gate(key); ok {
+		return gateLines(d)
+	}
+	if lines := m.recordLines(st, kind+":", id); lines != nil {
+		return lines
+	}
 	a, ok := st.Agent(id)
 	if !ok {
 		return []string{toned(toneUnknown, i18n.T("It isn't there any more."))}
@@ -288,6 +277,13 @@ func (m *Model) inspectorLines(key string) []string {
 		out = append(out, field(i18n.T("Paused"), pausedText(a.Paused)))
 	}
 	out = append(out, field(i18n.T("Provider"), nameText(a.Provider)))
+	if a.Kind != mission.KindTask {
+		model := nameText(a.Model)
+		if model == "" {
+			model = i18n.T("not set")
+		}
+		out = append(out, field(i18n.T("Model"), model), field(i18n.T("Ready"), i18n.T("not checked here")))
+	}
 	if a.Role != "" {
 		out = append(out, field(i18n.T("Role"), nameText(a.Role)))
 	}
@@ -295,7 +291,14 @@ func (m *Model) inspectorLines(key string) []string {
 		out = append(out, field(i18n.T("Runs on"), nameText(a.Host)))
 	}
 	if a.Kind == mission.KindTask {
-		out = append(out, field(i18n.T("Goal and commit"), i18n.T("unknown")))
+		out = append(out, field(i18n.T("Delegated by"), parentText(a)))
+		switch a.Status { // before a report there is no commit to approve
+		case mission.StatusReportReady, mission.StatusReported, mission.StatusApproved:
+			out = append(out, field(i18n.T("Commit"), commitText(a.Facts.Commit)))
+		}
+	}
+	if s := activityText(a.Activity); s != "" {
+		out = append(out, field(i18n.T("Activity"), s))
 	}
 	for _, d := range st.Decisions {
 		if d.Chat == a.ID {
@@ -409,7 +412,13 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 		cols = append(cols, listPane(i18n.T("Team"), m.sideRows(st), s.sideKey, &s.sideTop, shellSidebarW, topH, free && !s.mainFocus))
 		mainW -= shellSidebarW
 	}
-	cols = append(cols, listPane(i18n.T("Mission"), m.mainRows(st), s.mainKey, &s.mainTop, mainW, topH, free && (s.mainFocus || !m.sidebarShown())))
+	focus := free && (s.mainFocus || !m.sidebarShown())
+	if s.fleet {
+		rows, found := m.fleetRows(st)
+		cols = append(cols, listPane(m.fleetTitle(len(found)), rows, s.fleetKey, &s.fleetTop, mainW, topH, focus))
+	} else {
+		cols = append(cols, listPane(i18n.T("Mission"), m.mainRows(st), s.mainKey, &s.mainTop, mainW, topH, focus))
+	}
 	if inspector != nil && side {
 		cols = append(cols, m.layerPane(*inspector, iw, topH, inspector == s.top()))
 	}
@@ -432,7 +441,10 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 // shellHeader names the app and the view, and counts what waits: once, in
 // every view.
 func (m *Model) shellHeader(st mission.State) string {
-	view := i18n.T("Mission")
+	view, back := i18n.T("Mission"), i18n.T("Shift+Tab Mission")
+	if m.shell.fleet {
+		view, back = i18n.T("Fleet"), i18n.T("Shift+Tab Fleet")
+	}
 	if m.shell.chat {
 		view = i18n.T("Communications")
 	}
@@ -448,7 +460,7 @@ func (m *Model) shellHeader(st mission.State) string {
 		right = i18n.Sprintf("[! %d waiting for you]", n) + " "
 	}
 	if m.shell.chat {
-		right = i18n.T("Shift+Tab Mission") + " · " + right
+		right = back + " · " + right
 	}
 	right = " " + right
 	left = sized(left, max(m.width-ansi.StringWidth(right), 0))
@@ -461,10 +473,16 @@ func (m *Model) shellHeader(st mission.State) string {
 }
 
 func (m *Model) shellFooter() string {
-	hint := i18n.T("Tab focus · Enter open · c chats · l log · ? help")
+	hint := i18n.T("Tab focus · Enter open · f fleet · c chats · l log · ? help")
+	switch {
+	case m.shell.fleet && m.shell.filtering:
+		hint = i18n.T("type to filter · ↑/↓ move · Enter open · Esc close")
+	case m.shell.fleet:
+		hint = i18n.T("Tab focus · Enter open · s filter · m mission · c chats · ? help")
+	}
 	if l := m.shell.top(); l != nil {
 		hint = i18n.T("↑/↓ scroll · Esc close")
-		if l.kind == layerInspector {
+		if l.kind == layerInspector && m.layerChat(l.key) != "" {
 			hint = i18n.T("Enter chat · ↑/↓ scroll · Esc close")
 		}
 	}

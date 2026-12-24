@@ -112,6 +112,7 @@ func (t *appTasks) pump() {
 		tu := tui.TaskUpdate{ID: u.Task.ID, Moon: u.Task.Moon, Status: string(u.Task.Status), Chat: u.Task.Parent.Chat, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
 		if u.Run != nil {
 			tu.Task = u.Run
+			tu.Facts = u.Run.FactsAt(u.Task)
 		}
 		if r := u.Report; r != nil {
 			tu.Report = &tui.TaskReport{Reply: r.Reply, Commit: r.Commit, Files: r.Files, Err: r.Err, Note: r.Note}
@@ -143,8 +144,8 @@ func (t *appTasks) Cancel(ctx context.Context, id string) error { return t.sup.C
 func (t *appTasks) Discard(ctx context.Context, id string) error { return t.sup.Discard(ctx, id) }
 
 // Approve implements tui.Delegator.
-func (t *appTasks) Approve(ctx context.Context, id, note string) (tui.TaskMerge, error) {
-	m, err := t.sup.Approve(ctx, id, note)
+func (t *appTasks) Approve(ctx context.Context, id, commit, note string) (tui.TaskMerge, error) {
+	m, err := t.sup.Approve(ctx, id, commit, note)
 	return tui.TaskMerge{Into: m.Into, Commit: m.Commit, Note: m.Note}, err
 }
 

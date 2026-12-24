@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -47,6 +48,11 @@ func Options(ctx context.Context, s Session) []tui.Option {
 	if g, ok := s.(interface{ GoalState() tui.Goals }); ok && g.GoalState() != nil {
 		opts = append(opts, tui.WithGoals(g.GoalState()))
 	}
+	if o, ok := s.(interface {
+		OverviewState() func() mission.Overview
+	}); ok && o.OverviewState() != nil {
+		opts = append(opts, tui.WithOverview(o.OverviewState()))
+	}
 	if a, ok := s.(interface{ AutoApproving() bool }); ok && a.AutoApproving() {
 		opts = append(opts, tui.WithAutoApprove())
 	}
@@ -65,6 +71,9 @@ type Local struct {
 	Tasks        tui.Delegator // nil: no /delegate (US-38)
 	Goals        tui.Goals     // nil: no /goal (US-42)
 	AutoApprove  bool          // --auto-approve: the status bar says so (US-41)
+	// Overview reads what the records say, for Mission Control; it reads
+	// files, so it is called away from the UI loop. nil: no overview.
+	Overview func() mission.Overview
 	// Stop runs on Close (cancel turns, close logs); may be nil.
 	Stop func()
 }

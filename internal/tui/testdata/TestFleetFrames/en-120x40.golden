@@ -1,0 +1,40 @@
+ MOONS · Fleet                                                                                    [! 5 waiting for you] 
+╭─ [Team] ─────────────────╮╭─ Fleet ──────────────────────────────────────────────────────────────────────────────────╮
+│  Mission                 ││Provider and model: as set, not checked.                                                  │
+│› Fleet                   ││                                                                                          │
+│  Communications          ││Orchestrators                                                                             │
+│                          ││› ○ idle · tech-lead · claude                                                             │
+│  ▾ Orchestrators [1]     ││    ● running · Add a login page · 1 of 4 steps approved, 1 skipped                       │
+│    ○ tech-lead !3        ││      ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                    │
+│  ▾ Active tasks [3]      ││                                                                                          │
+│    ! t_aaaaaaaaaaaa !1   ││Your tasks                                                                                │
+│    ! t_bbbbbbbbbbbb !1   ││  ● working · t_dddddddddddd · go-engineer                                                │
+│    ● t_dddddddddddd      ││                                                                                          │
+│  ▸ Moons [1]             ││Other tasks                                                                               │
+│  ▸ Watchers [1]          ││  ! report ready · t_aaaaaaaaaaaa · go-engineer · delegated by: unknown                   │
+│  ▸ Finished tasks [1]    ││                                                                                          │
+│  ▸ Providers [1]         ││Moons                                                                                     │
+│                          ││  ○ idle · go-engineer · claude · open tasks: 3                                           │
+│                          ││                                                                                          │
+│                          ││Watchers                                                                                  │
+│                          ││  ○ idle · sentry · claude                                                                │
+│                          ││                                                                                          │
+│                          ││Proposed, not created                                                                     │
+│                          ││  ! waits for your answer · db-expert · proposed by tech-lead                             │
+│                          ││                                                                                          │
+│                          ││Finished tasks not shown: 1                                                               │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+│                          ││                                                                                          │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────╯
+ Tab focus · Enter open · s filter · m mission · c chats · ? help                                                       

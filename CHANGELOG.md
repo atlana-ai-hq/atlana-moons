@@ -4,15 +4,20 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Check before you update
+
+- **Attached terminals need the same version.** The session protocol is now v13 (the mission overview): `moons attach` from an older moons is refused with a message saying which side to upgrade. Remote workers are not affected.
+
 ### Safety
 
 - Typing can't approve anything any more. A permission or script question used to take the next `y`, `a`, `n` or `d` you typed, even in the middle of a message, and a script question took it from any chat. Now the question shows over its moon's chat, your typing goes on in the prompt, and only Tab, then `y` or `n`, answers it. Each question needs its own Tab. Esc goes back to the prompt without answering.
 - `/approve <task>` and `/reject <task> <text>` answer the task you name. Before, they answered the oldest one waiting and kept the ID as a note. A task that isn't waiting is refused.
+- `/approve` merges only the commit your terminal showed. If the task has reported another one since, nothing is merged and moons asks you to read the new report. `moons tasks approve` takes the commit the task offers when you run it.
 - Commits an agent makes itself with `git commit` now go through the secret check too. A known key in one of them pauses the task, even when a later commit removed it, because the history would still be merged. `/approve` checks every commit again, for local and remote tasks, so tasks that reported before this version are covered.
 
 ### New
 
-- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you, the open tasks and the whole team, and opens the chat that answers each decision. It doesn't approve anything itself, stores nothing and needs no new session protocol. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md).
+- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you (workflow gates too), each goal with its approved and current steps, the open tasks and what their workers are doing or how long they have been quiet, open workflow runs, the project's budget, the newest alerts and the whole team. Press `f` for Fleet: every moon with the goals and tasks it answers for, the tasks you delegated yourself and the moons that are only proposed, with a filter on `s`. Enter shows the details of a row or opens the chat that answers it. It doesn't approve anything itself and stores nothing. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md).
 
 ### Fixed
 

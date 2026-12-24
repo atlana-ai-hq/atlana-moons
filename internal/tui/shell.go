@@ -49,14 +49,19 @@ type layer struct {
 // task or decision.
 type shell struct {
 	on, ascii bool
-	chat      bool // Communications is open, else Mission
+	chat      bool // Communications is open, else Mission or Fleet
+	fleet     bool // Fleet, else Mission
 	noSidebar bool
 	mainFocus bool // the main pane has the focus, else the sidebar
 	expanded  map[string]bool
 	sideKey   string
-	mainKey   string
+	mainKey   string // of Mission
+	fleetKey  string
 	sideTop   int
 	mainTop   int
+	fleetTop  int
+	filtering bool // the Fleet filter is open
+	filter    string
 	layers    []layer // the last one is on top and has the keys
 	rolesAt   time.Time
 	log       []logEntry
@@ -151,15 +156,16 @@ func (m *Model) chrome() int {
 	return 0
 }
 
-// inMission reports whether the Mission view is open: no text input there.
+// inMission reports whether Mission or Fleet is open: no chat there, and no
+// text input but the Fleet filter.
 func (m *Model) inMission() bool { return m.shell.on && !m.shell.chat }
 
 // missionState is what the views show now.
 func (m *Model) missionState() mission.State {
-	in := mission.Input{Now: m.now(), Host: m.attached, Pauses: mission.PauseReading{At: m.shell.rolesAt}}
+	in := mission.Input{Now: m.now(), Host: m.attached, Pauses: mission.PauseReading{At: m.shell.rolesAt}, Overview: m.overview, GateSeq: m.gateSeq}
 	for _, mo := range m.moons {
 		spec := mo.Spec()
-		a := mission.AgentInput{ID: mo.Name(), Kind: mission.KindTemplate, Provider: spec.Provider, Turn: string(mo.State()), Paused: m.roleInfo[mo.Name()].Paused}
+		a := mission.AgentInput{ID: mo.Name(), Kind: mission.KindTemplate, Provider: spec.Provider, Model: spec.Model, Turn: string(mo.State()), Paused: m.roleInfo[mo.Name()].Paused, Last: lastEvent(m.last[mo.Name()])}
 		if spec.RoleEnforced() {
 			a.Role = string(spec.RoleName())
 			switch spec.EffectiveRole() {
@@ -171,6 +177,7 @@ func (m *Model) missionState() mission.State {
 		}
 		if t, ok := mo.(taskRun); ok {
 			a.Kind, a.Template, a.Task = mission.KindTask, t.TaskOf(), t.TaskStatus()
+			a.Facts = FactsOf(mo)
 			if h, ok := mo.(interface{ TaskHost() string }); ok {
 				a.Host = h.TaskHost()
 			}
@@ -238,14 +245,17 @@ func (s *shell) toggle(k layerKind, key string) {
 // shellKey handles a key in the shell; false leaves it to the classic app,
 // which is what Communications is. No key here approves, rejects, sends or
 // cancels anything.
-func (m *Model) shellKey(k string) bool {
-	s := &m.shell
+func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
+	s, k := &m.shell, msg.String()
 	if s.chat {
 		// The wizard and the / list may use the key themselves.
 		if k != "shift+tab" || m.wiz != nil || m.pal.open || m.pal.asking != nil {
 			return false
 		}
 		s.chat, m.askFocus = false, nil
+		return true
+	}
+	if m.typing() && m.filterKey(k, msg) {
 		return true
 	}
 	switch k {
@@ -263,8 +273,8 @@ func (m *Model) shellKey(k string) bool {
 	case "c":
 		m.openChat(m.currentName())
 		return true
-	case "m":
-		s.layers = nil
+	case "m", "f":
+		s.show(k == "f")
 		return true
 	case "/":
 		m.openChat(m.currentName())
@@ -277,6 +287,10 @@ func (m *Model) shellKey(k string) bool {
 	}
 	if l := s.top(); l != nil {
 		m.layerKey(l, k)
+		return true
+	}
+	if k == "s" && s.fleet {
+		s.filtering, s.mainFocus = true, true
 		return true
 	}
 	st := m.missionState()
@@ -314,6 +328,19 @@ func (m *Model) shellKey(k string) bool {
 	return true
 }
 
+// show opens Fleet or Mission, with no filter. The sidebar follows when a view is selected
+// there.
+func (s *shell) show(fleet bool) {
+	s.fleet, s.layers = fleet, nil
+	s.filtering, s.filter = false, ""
+	if s.sideKey == "" || strings.HasPrefix(s.sideKey, keyView) {
+		s.sideKey = keyView + viewMission
+		if fleet {
+			s.sideKey = keyView + viewFleet
+		}
+	}
+}
+
 func (m *Model) layerKey(l *layer, k string) {
 	switch k {
 	case "esc":
@@ -327,8 +354,8 @@ func (m *Model) layerKey(l *layer, k string) {
 	case "pgdown":
 		l.top += 10
 	case "enter":
-		if id, ok := strings.CutPrefix(l.key, keyAgent); ok && l.kind == layerInspector && m.byName(id) != nil {
-			m.openChat(id)
+		if chat := m.layerChat(l.key); chat != "" && l.kind == layerInspector {
+			m.openChat(chat)
 		}
 	}
 	// The drawing knows how long the layer is; keep top inside it.
@@ -336,10 +363,28 @@ func (m *Model) layerKey(l *layer, k string) {
 	l.top = max(min(l.top, len(m.layerLines(*l))-(m.layerHeight(*l, h)-2)), 0)
 }
 
+// layerChat is the chat Enter opens from the details of key; "" for none.
+func (m *Model) layerChat(key string) string {
+	if id, ok := strings.CutPrefix(key, keyAgent); ok && m.byName(id) != nil {
+		return id
+	}
+	if d, ok := m.gate(key); ok {
+		if m.byName(d.Chat) == nil { // the one it was started in is gone: any chat answers
+			return m.currentName()
+		}
+		return d.Chat
+	}
+	return m.recordChat(key)
+}
+
 // focused is the pane with the focus: its rows, selection and scroll.
 func (m *Model) focused(st mission.State) ([]shellRow, *string, *int) {
 	s := &m.shell
 	if s.mainFocus || !m.sidebarShown() {
+		if s.fleet {
+			rows, _ := m.fleetRows(st)
+			return rows, &s.fleetKey, &s.fleetTop
+		}
 		return m.mainRows(st), &s.mainKey, &s.mainTop
 	}
 	return m.sideRows(st), &s.sideKey, &s.sideTop
@@ -352,6 +397,8 @@ func (m *Model) openRow(r shellRow) {
 	case keyView:
 		if id == viewChat {
 			m.openChat(m.currentName())
+		} else {
+			m.shell.show(id == viewFleet)
 		}
 	case keyGroup:
 		if m.shell.expanded == nil {
@@ -359,15 +406,25 @@ func (m *Model) openRow(r shellRow) {
 		}
 		m.shell.expanded[id] = !m.expanded(id)
 	case keyDecision:
+		if _, ok := m.gate(r.key); ok { // its chat doesn't show the question again
+			m.shell.toggle(layerInspector, r.key)
+			return
+		}
 		m.openChat(r.chat)
-	case keyAgent, keyProvider:
+	case keyAgent, keyProvider, keyGoal, keyRun, keyAlert, keyBudget:
 		m.shell.toggle(layerInspector, r.key)
 	}
 }
 
-// shellPaste reports whether pasted text has nowhere to go: the Mission view
-// has no text input, and the draft must not change out of sight.
+// shellPaste takes pasted text while Mission or Fleet is open: the draft must
+// not change out of sight, so only the open filter gets it.
 func (m *Model) shellPaste(msg tea.Msg) bool {
-	_, ok := msg.(tea.PasteMsg)
-	return ok && m.inMission()
+	p, ok := msg.(tea.PasteMsg)
+	if !ok || !m.inMission() {
+		return false
+	}
+	if m.typing() {
+		m.setFilter(m.shell.filter + p.Content)
+	}
+	return true
 }
