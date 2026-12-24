@@ -32,7 +32,6 @@ const (
 // shellRow is a line of a pane; one with no key can't be selected.
 type shellRow struct {
 	key, text string
-	chat      string // the chat Enter opens, for a decision
 }
 
 // nameText is a name or topic from the runtime, on one line.
@@ -214,6 +213,7 @@ var shellHelp = []struct{ keys, does string }{
 	{"Tab", "move between the sidebar and the main pane"},
 	{"↑ ↓ PgUp PgDn", "move, or scroll what is open"},
 	{"Enter", "open the selected row"},
+	{"Tab ← →", "in a decision, move between its buttons"},
 	{"Esc", "close what is on top"},
 	{"m", "Mission"},
 	{"f", "Fleet: every moon and its work"},
@@ -258,9 +258,6 @@ func (m *Model) inspectorLines(key string) []string {
 				return []string{" " + nameText(p.Name), "", field(i18n.T("Moons set to it"), strconv.Itoa(p.Moons)), field(i18n.T("Ready"), i18n.T("not checked here"))}
 			}
 		}
-	}
-	if d, ok := m.gate(key); ok {
-		return gateLines(d)
 	}
 	if lines := m.recordLines(st, kind+":", id); lines != nil {
 		return lines
@@ -429,6 +426,8 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 	for i, l := range s.layers {
 		top := i == len(s.layers)-1
 		switch {
+		case l.kind == layerPanel:
+			body = m.panelPane(l.panel, w, h, top)
 		case l.kind == layerInspector && !side, l.kind == layerDrawer && !under:
 			body = m.layerPane(l, w, h, top)
 		case l.kind == layerHelp:
@@ -484,6 +483,9 @@ func (m *Model) shellFooter() string {
 		hint = i18n.T("↑/↓ scroll · Esc close")
 		if l.kind == layerInspector && m.layerChat(l.key) != "" {
 			hint = i18n.T("Enter chat · ↑/↓ scroll · Esc close")
+		}
+		if l.kind == layerPanel {
+			hint = i18n.T("Tab buttons · Enter press · ↑/↓ scroll · Esc close")
 		}
 	}
 	return styleStatus.Render(sized(" "+hint, m.width))

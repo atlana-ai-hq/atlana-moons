@@ -12,11 +12,11 @@
 │  ▸ Moons [1]             ││› ! report ready · t_aaaaaaaaaaaa · go-engineer                                               ││ go-engineer                      │
 │  ▸ Watchers [1]          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                            ││                                  │
 │  ▸ Finished tasks [1]    ││                                                                                              ││ Enter opens its chat             │
-│  ▸ Providers [1]         ││? Goals, workflows, budget and alerts: unknown                                                ││                                  │
-│                          ││                ╭─ [Keys] ───────────────────────────────────────────────────────────╮        ││                                  │
+│  ▸ Providers [1]         ││? Goals, workflo╭─ [Keys] ───────────────────────────────────────────────────────────╮        ││                                  │
 │                          ││                │ Tab            move between the sidebar and the main pane          │        ││                                  │
 │                          ││                │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │        ││                                  │
 │                          ││                │ Enter          open the selected row                               │        ││                                  │
+│                          ││                │ Tab ← →        in a decision, move between its buttons             │        ││                                  │
 │                          ││                │ Esc            close what is on top                                │        ││                                  │
 │                          ││                │ m              Mission                                             │        ││                                  │
 │                          ││                │ f              Fleet: every moon and its work                      │        ││                                  │

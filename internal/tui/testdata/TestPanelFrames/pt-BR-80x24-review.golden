@@ -1,0 +1,24 @@
+ MOONS · Missão                                            [! 3 esperando você] 
+╭─ [Decisão] ──────────────────────────────────────────────────────────────────╮
+│ ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                               │
+│                                                                              │
+│ Se você aprovar: o commit c0ffee1 é mesclado em main (deadbee) e depois a    │
+│ pasta e o branch da tarefa são removidos. Commits: 2                         │
+│ Se você recusar: seu texto vai para a tarefa, que continua trabalhando       │
+│                                                                              │
+│ ✗ Bloqueado: main has uncommitted changes; commit or stash them, then approve│
+│ again                                                                        │
+│ ✓ Conflitos: nenhum num merge de teste                                       │
+│ Verificado às 10:00:00. Aprovar verifica tudo de novo e procura segredos.    │
+│                                                                              │
+│ O relatório dela                                                             │
+│ │ Added the login page.                                                      │
+│ │                                                                            │
+│ │ Tests pass.                                                                │
+│                                                                              │
+│ Arquivos mudados: 3 (+12 -3). Próximo arquivo mostra cada um.                │
+│ │ A web/login.go · +10 -0                                                    │
+│─ ↓ mais ─────────────────────────────────────────────────────────────────────│
+│[ Voltar ]  Abrir a conversa    Verificar de novo    Próximo arquivo          │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ Tab botões · Enter aperta · ↑/↓ rola · Esc fecha                               

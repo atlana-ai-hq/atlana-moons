@@ -140,7 +140,7 @@ func (m *Model) fleetTree(st mission.State) []treeRow {
 			title = true
 			head(i18n.T("Proposed, not created"))
 		}
-		out = append(out, treeRow{shellRow{key: keyDecision + d.ID, chat: d.Chat,
+		out = append(out, treeRow{shellRow{key: keyDecision + d.ID,
 			text: toned(toneDecision, toneDecision.mark()+" "+i18n.T("waits for your answer")) + " · " + nameText(d.About) + " · " + i18n.Sprintf("proposed by %s", nameText(d.Actor))}, 1})
 	}
 	return out

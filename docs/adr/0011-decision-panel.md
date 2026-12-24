@@ -1,6 +1,6 @@
 # ADR 0011: the decision panel
 
-- Status: proposed, for review with mission-control US-3
+- Status: accepted, with mission-control US-3
 - Date: 2026-12-24
 - Builds on: [ADR 0009](0009-mission-control-shell.md) and [ADR 0010](0010-mission-overview-protocol.md). Replaces item 5 of ADR 0009 and the second half of item 11 of ADR 0010.
 

@@ -303,6 +303,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case taskDoneMsg:
 		return m, m.onTaskDone(msg)
 
+	case reviewMsg:
+		m.onReview(msg)
+		return m, nil
+
 	case planUpdateMsg:
 		m.onPlan(msg.a)
 		m.refresh()

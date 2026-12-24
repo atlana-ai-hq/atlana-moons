@@ -8,11 +8,11 @@
 │    ○ tech-lead !1        ││  ! Responda ao plano de tech-lead                    ││ Delegada por: desconhecido       │
 │  ▾ Tarefas ativas [2]    ││? Podem faltar gates de workflow: /workflow           ││ Commit: desconhecido             │
 │    ! t_aaaaaaaaaaaa !1   ││                                                      ││                                  │
-│    ! t_bbbbbbbbbbbb !1   ││Tarefas                                               ││ ! Revise a tarefa t_aaaaaaaaaaaa │
-│  ▸ Moons [1]           ╭─ [Teclas] ─────────────────────────────────────────────────────────╮neer                    │
-│  ▸ Watchers [1]        │ Tab            mover entre a barra lateral e o painel              │                        │
-│  ▸ Encerradas [1]      │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │e o chat                │
-│  ▸ Provedores [1]      │ Enter          abrir a linha selecionada                           │                        │
+│    ! t_bbbbbbbbbbbb !1 ╭─ [Teclas] ─────────────────────────────────────────────────────────╮a tarefa t_aaaaaaaaaaaa │
+│  ▸ Moons [1]           │ Tab            mover entre a barra lateral e o painel              │neer                    │
+│  ▸ Watchers [1]        │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │                        │
+│  ▸ Encerradas [1]      │ Enter          abrir a linha selecionada                           │e o chat                │
+│  ▸ Provedores [1]      │ Tab ← →        numa decisão, ir de um botão a outro                │                        │
 │                        │ Esc            fechar o que está por cima                          │                        │
 │                        │ m              Missão                                              │                        │
 │                        │ f              Frota: cada moon e o trabalho dele                  │                        │
