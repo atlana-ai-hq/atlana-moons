@@ -9,6 +9,10 @@ What changed in each moons release. The release workflow publishes the section o
 - Typing can't approve anything any more. A permission or script question used to take the next `y`, `a`, `n` or `d` you typed, even in the middle of a message, and a script question took it from any chat. Now the question shows over its moon's chat, your typing goes on in the prompt, and only Tab, then `y` or `n`, answers it. Each question needs its own Tab. Esc goes back to the prompt without answering.
 - `/approve <task>` and `/reject <task> <text>` answer the task you name. Before, they answered the oldest one waiting and kept the ID as a note. A task that isn't waiting is refused.
 
+### New
+
+- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you, the open tasks and the whole team, and opens the chat that answers each decision. It doesn't approve anything itself, stores nothing and needs no new session protocol. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md).
+
 ### Fixed
 
 - A script question goes away when its turn is cancelled or another attached terminal answers it.

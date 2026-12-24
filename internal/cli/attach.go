@@ -26,13 +26,17 @@ func (a *App) attach(args []string) int {
 	root := fs.String("root", "", i18n.T("the project folder on the server (default: the current one)"))
 	stdio := fs.Bool("stdio", false, i18n.T("bridge stdin and stdout to the local server (what ssh runs)"))
 	auto := fs.Bool("auto-approve", false, "")
+	ui := a.uiFlag(fs)
 	host, rest := splitFirst(args)
 	if err := fs.Parse(rest); err != nil || fs.NArg() > 0 || (*stdio && host != "") {
-		a.errorf(i18n.T("usage: moons attach [user@host] [--root dir] | moons attach --stdio [--root dir]"))
+		a.errorf(i18n.T("usage: moons attach [user@host] [--root dir] [--ui classic|mission] | moons attach --stdio [--root dir]"))
 		return ExitInvalid
 	}
 	if *auto { // a run flag of the server (US-41)
 		a.errorf(i18n.T("attach can't turn on --auto-approve: start the server with moons serve --auto-approve"))
+		return ExitInvalid
+	}
+	if !a.setUI(*ui) {
 		return ExitInvalid
 	}
 	if *stdio {

@@ -76,7 +76,7 @@ const (
 	wideWidth    = 120 // the inspector fits beside the main pane
 	drawerWidth  = 100 // the drawer fits under the main pane
 	drawerHeight = 28  // rows of body: 30 with the header and the footer
-	inspectorW   = 44
+	inspectorW   = 36
 	drawerH      = 10
 )
 
@@ -185,8 +185,9 @@ func over(body, box []string, w int) []string {
 // window is the h rows of lines that start at top; top is moved so the
 // window stays inside them.
 func window(lines []string, top, h int) ([]string, int) {
+	h = max(h, 0)
 	top = max(min(top, len(lines)-h), 0)
-	return lines[top:min(top+max(h, 0), len(lines))], top
+	return lines[top:min(top+h, len(lines))], top
 }
 
 // reveal moves top so that row sel is among the h rows shown.

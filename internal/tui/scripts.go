@@ -71,6 +71,7 @@ func WithScriptApprovals(a *ScriptApprovals) Option { return func(m *Model) { m.
 type us6State struct {
 	approvals *ScriptApprovals
 	pending   *ScriptApprovalMsg
+	seq       int // pending's place among everything that waits
 }
 
 func (m *Model) listenApprovals() tea.Cmd {
@@ -85,7 +86,9 @@ func (m *Model) listenApprovals() tea.Cmd {
 func (m *Model) updateUS6(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case ScriptApprovalMsg:
-		m.us6.pending = &msg
+		m.askSeq++
+		m.us6.pending, m.us6.seq = &msg, m.askSeq
+		m.logEvent(logQuestion, msg.Request.Moon)
 		m.note(msg.Request.Moon, roleNote, approvalQuestion(msg.Request))
 		return msg.gone(), true
 	case scriptGoneMsg:

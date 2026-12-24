@@ -63,19 +63,19 @@ func init() {
 // US-16 stream 3: attach.
 func init() {
 	add(map[string]string{
-		"the project folder on the server (default: the current one)":                             "a pasta do projeto no servidor (padrão: a atual)",
-		"bridge stdin and stdout to the local server (what ssh runs)":                             "liga stdin e stdout ao servidor local (o que o ssh roda)",
-		"usage: moons attach [user@host] [--root dir] | moons attach --stdio [--root dir]":        "uso: moons attach [usuario@host] [--root pasta] | moons attach --stdio [--root pasta]",
-		"no server runs for this project; start one with `moons serve`":                           "nenhum servidor roda para este projeto; inicie um com `moons serve`",
-		"%q isn't a host (use user@host)":                                                         "%q não é um host (use usuario@host)",
-		"the connection to the server was lost: %v":                                               "a conexão com o servidor caiu: %v",
-		"detached; the server keeps running":                                                      "desconectado; o servidor continua rodando",
-		"ssh isn't installed":                                                                     "o ssh não está instalado",
-		"no server runs for %s on %s; start one there with `moons serve`":                         "nenhum servidor roda para %s em %s; inicie um lá com `moons serve`",
-		"protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on the other side": "protocolo incompatível: este lado fala v%d, o outro v%d; atualize o moons do outro lado",
-		"protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on this side":      "protocolo incompatível: este lado fala v%d, o outro v%d; atualize o moons deste lado",
-		"leave the server running and close this terminal":                                        "deixa o servidor rodando e fecha este terminal",
-		"this TUI isn't attached to a server; ctrl+c quits":                                       "esta TUI não está conectada a um servidor; ctrl+c sai",
+		"the project folder on the server (default: the current one)":                                             "a pasta do projeto no servidor (padrão: a atual)",
+		"bridge stdin and stdout to the local server (what ssh runs)":                                             "liga stdin e stdout ao servidor local (o que o ssh roda)",
+		"usage: moons attach [user@host] [--root dir] [--ui classic|mission] | moons attach --stdio [--root dir]": "uso: moons attach [usuario@host] [--root pasta] [--ui classic|mission] | moons attach --stdio [--root pasta]",
+		"no server runs for this project; start one with `moons serve`":                                           "nenhum servidor roda para este projeto; inicie um com `moons serve`",
+		"%q isn't a host (use user@host)":                                                                         "%q não é um host (use usuario@host)",
+		"the connection to the server was lost: %v":                                                               "a conexão com o servidor caiu: %v",
+		"detached; the server keeps running":                                                                      "desconectado; o servidor continua rodando",
+		"ssh isn't installed":                                                                                     "o ssh não está instalado",
+		"no server runs for %s on %s; start one there with `moons serve`":                                         "nenhum servidor roda para %s em %s; inicie um lá com `moons serve`",
+		"protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on the other side":                 "protocolo incompatível: este lado fala v%d, o outro v%d; atualize o moons do outro lado",
+		"protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on this side":                      "protocolo incompatível: este lado fala v%d, o outro v%d; atualize o moons deste lado",
+		"leave the server running and close this terminal":                                                        "deixa o servidor rodando e fecha este terminal",
+		"this TUI isn't attached to a server; ctrl+c quits":                                                       "esta TUI não está conectada a um servidor; ctrl+c sai",
 	})
 }
 

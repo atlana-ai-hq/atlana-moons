@@ -1,0 +1,472 @@
+package tui
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
+)
+
+// Row keys: what a row is, then its ID.
+const (
+	keyView     = "view:"
+	keyGroup    = "group:"
+	keyAgent    = "agent:"
+	keyProvider = "provider:"
+	keyDecision = "decision:"
+
+	viewMission = "mission"
+	viewChat    = "chat"
+)
+
+// shellRow is a line of a pane; one with no key can't be selected.
+type shellRow struct {
+	key, text string
+	chat      string // the chat Enter opens, for a decision
+}
+
+// nameText is a name or topic from the runtime, on one line.
+func nameText(s string) string { return strings.Join(strings.Fields(cleanText(s)), " ") }
+
+func questionID(seq int) string { return "question-" + strconv.Itoa(seq) }
+
+// rowIndex is the row with key, else the first that can be selected, else -1.
+func rowIndex(rows []shellRow, key string) int {
+	first := -1
+	for i, r := range rows {
+		if r.key == "" {
+			continue
+		}
+		if r.key == key {
+			return i
+		}
+		if first < 0 {
+			first = i
+		}
+	}
+	return first
+}
+
+// nextRow is the closest row after i, by step, that can be selected; i when
+// there is none.
+func nextRow(rows []shellRow, i, step int) int {
+	for j := i + step; j >= 0 && j < len(rows); j += step {
+		if rows[j].key != "" {
+			return j
+		}
+	}
+	return i
+}
+
+// statusTone is what a status means to the person.
+func statusTone(s mission.Status) tone {
+	switch s {
+	case mission.StatusWorking:
+		return toneActive
+	case mission.StatusNeedsAnswer, mission.StatusReportReady, mission.StatusPaused, mission.StatusOverBudget:
+		return toneDecision
+	case mission.StatusFailed:
+		return toneCritical
+	case mission.StatusApproved, mission.StatusReported:
+		return toneDone
+	case mission.StatusUnknown:
+		return toneUnknown
+	}
+	return toneIdle
+}
+
+func statusText(s mission.Status) string {
+	switch s {
+	case mission.StatusIdle:
+		return i18n.T("idle")
+	case mission.StatusWorking:
+		return i18n.T("working")
+	case mission.StatusNeedsAnswer:
+		return i18n.T("needs an answer")
+	case mission.StatusReportReady:
+		return i18n.T("report ready")
+	case mission.StatusReported:
+		return i18n.T("reported")
+	case mission.StatusPaused:
+		return i18n.T("paused")
+	case mission.StatusOverBudget:
+		return i18n.T("over budget")
+	case mission.StatusFailed:
+		return i18n.T("failed")
+	case mission.StatusApproved:
+		return i18n.T("approved")
+	case mission.StatusCancelled:
+		return i18n.T("cancelled")
+	}
+	return i18n.T("unknown")
+}
+
+func statusLine(s mission.Status) string {
+	t := statusTone(s)
+	return toned(t, t.mark()+" "+statusText(s))
+}
+
+// decisionText says what is asked and by whom.
+func decisionText(d mission.Decision) string {
+	who, about := nameText(d.Actor), nameText(d.About)
+	switch d.Kind {
+	case mission.DecideMerge:
+		return i18n.Sprintf("Review task %s · %s", about, who)
+	case mission.DecidePlan:
+		return i18n.Sprintf("Answer the plan of %s", who)
+	case mission.DecideDelegation:
+		return i18n.Sprintf("Answer the next step of %s", who)
+	case mission.DecideMoon:
+		return i18n.Sprintf("Answer the new moon %s · %s", about, who)
+	case mission.DecideGroup:
+		return i18n.Sprintf("Answer the group of %s · %s", who, about)
+	case mission.DecidePermission:
+		return i18n.Sprintf("Allow %s? · %s", about, who)
+	}
+	return i18n.Sprintf("Allow a script, server or endpoint? · %s", who)
+}
+
+// expanded reports whether a sidebar group shows its rows: at first only the
+// groups about live work do.
+func (m *Model) expanded(group string) bool {
+	if on, ok := m.shell.expanded[group]; ok {
+		return on
+	}
+	return group == "orchestrators" || group == "active"
+}
+
+// sideRows is the sidebar: the views, then the team by group.
+func (m *Model) sideRows(st mission.State) []shellRow {
+	rows := []shellRow{{key: keyView + viewMission, text: i18n.T("Mission")}, {key: keyView + viewChat, text: i18n.T("Communications")}, {}}
+	group := func(id, title string, n int) bool {
+		if n == 0 {
+			return false
+		}
+		mark := "▸"
+		if m.expanded(id) {
+			mark = "▾"
+		}
+		rows = append(rows, shellRow{key: keyGroup + id, text: fmt.Sprintf("%s %s [%d]", mark, title, n)})
+		return m.expanded(id)
+	}
+	agents := func(id, title string, list []mission.Agent) {
+		if !group(id, title, len(list)) {
+			return
+		}
+		for _, a := range list {
+			t := statusTone(a.Status)
+			text := "  " + toned(t, t.mark()) + " " + nameText(a.ID)
+			if a.Waiting > 0 {
+				text += toned(toneDecision, fmt.Sprintf(" !%d", a.Waiting))
+			}
+			rows = append(rows, shellRow{key: keyAgent + a.ID, text: text})
+		}
+	}
+	agents("orchestrators", i18n.T("Orchestrators"), st.Orchestrators)
+	agents("active", i18n.T("Active tasks"), st.Active)
+	agents("templates", i18n.T("Moons"), st.Templates)
+	agents("watchers", i18n.T("Watchers"), st.Watchers)
+	agents("finished", i18n.T("Finished tasks"), st.Finished)
+	if group("providers", i18n.T("Providers"), len(st.Providers)) {
+		for _, p := range st.Providers {
+			rows = append(rows, shellRow{key: keyProvider + p.Name, text: "    " + nameText(p.Name)})
+		}
+	}
+	return rows
+}
+
+// mainRows is the Mission view: progress, what waits, and the tasks.
+func (m *Model) mainRows(st mission.State) []shellRow {
+	head := func(s string) shellRow { return shellRow{text: styleHeading.Render(s)} }
+	var rows []shellRow
+	if st.GoalProgress.Known == mission.Unknown {
+		rows = append(rows, shellRow{text: toned(toneUnknown, toneUnknown.mark()+" "+i18n.T("Goal progress: unknown"))}, shellRow{})
+	}
+	rows = append(rows, head(i18n.T("Next decision")))
+	if len(st.Decisions) == 0 {
+		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No decision is listed."))})
+	}
+	for i, d := range st.Decisions {
+		if i == 1 {
+			rows = append(rows, shellRow{}, head(i18n.T("Also waiting")))
+		}
+		rows = append(rows, shellRow{key: keyDecision + d.ID, chat: d.Chat, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
+	}
+	// The app isn't told about waiting gates (protocol v12), so an empty list
+	// doesn't mean that nothing waits.
+	rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("Workflow gates don't show here: /workflow"))})
+	rows = append(rows, shellRow{}, head(i18n.T("Tasks")))
+	if len(st.Active) == 0 {
+		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No task is open."))})
+	}
+	for _, a := range st.Active {
+		rows = append(rows, shellRow{key: keyAgent + a.ID, text: statusLine(a.Status) + " · " + nameText(a.ID) + " · " + nameText(a.Template)})
+	}
+	return rows
+}
+
+// layerLines is a layer's text.
+func (m *Model) layerLines(l layer) []string {
+	switch l.kind {
+	case layerHelp:
+		return helpLines()
+	case layerDrawer:
+		return m.logLines()
+	}
+	w, _ := inspectorSize(m.width)
+	var out []string
+	for _, line := range m.inspectorLines(l.key) { // wrapped: details are never cut
+		for part := range strings.SplitSeq(ansi.Wrap(strings.TrimPrefix(line, " "), max(w-4, 1), ""), "\n") {
+			out = append(out, " "+part)
+		}
+	}
+	return out
+}
+
+// shellHelp is every key of the shell, as the help shows it.
+var shellHelp = []struct{ keys, does string }{
+	{"Tab", "move between the sidebar and the main pane"},
+	{"↑ ↓ PgUp PgDn", "move, or scroll what is open"},
+	{"Enter", "open the selected row"},
+	{"Esc", "close what is on top"},
+	{"m", "Mission"},
+	{"c", "Communications: the chats and every command"},
+	{"/", "Communications, with a command started"},
+	{"b", "show or hide the sidebar"},
+	{"l", "event log"},
+	{"?", "this help"},
+	{"Ctrl+C", "quit"},
+	{"Shift+Tab", "from Communications, back to Mission"},
+}
+
+func helpLines() []string {
+	out := make([]string, 0, len(shellHelp)+2)
+	for _, h := range shellHelp {
+		out = append(out, " "+sized(h.keys, 14)+" "+i18n.T(h.does))
+	}
+	return append(out, "", toned(toneIdle, " "+i18n.T("No key here approves or sends anything.")))
+}
+
+func (m *Model) logLines() []string {
+	if len(m.shell.log) == 0 {
+		return []string{toned(toneIdle, " "+i18n.T("No events yet."))}
+	}
+	var out []string
+	for i := len(m.shell.log) - 1; i >= 0; i-- { // newest first
+		e := m.shell.log[i]
+		out = append(out, " "+toned(toneIdle, e.at.Local().Format("15:04:05"))+" "+nameText(e.who)+" · "+logText(e.kind))
+	}
+	return out
+}
+
+// inspectorLines is what is known about the selected moon, task or provider.
+func (m *Model) inspectorLines(key string) []string {
+	st := m.missionState()
+	kind, id, _ := strings.Cut(key, ":")
+	field := func(name, value string) string { return " " + toned(toneIdle, name+": ") + value }
+	if kind+":" == keyProvider {
+		for _, p := range st.Providers {
+			if p.Name == id {
+				return []string{" " + nameText(p.Name), "", field(i18n.T("Moons set to it"), strconv.Itoa(p.Moons)), field(i18n.T("Ready"), i18n.T("not checked here"))}
+			}
+		}
+	}
+	a, ok := st.Agent(id)
+	if !ok {
+		return []string{toned(toneUnknown, i18n.T("It isn't there any more."))}
+	}
+	out := []string{" " + nameText(a.ID), " " + statusLine(a.Status), ""}
+	switch a.Kind {
+	case mission.KindTask:
+		out = append(out, field(i18n.T("Task of"), nameText(a.Template)))
+	case mission.KindOrchestrator, mission.KindWatcher, mission.KindTemplate:
+		out = append(out, field(i18n.T("Paused"), pausedText(a.Paused)))
+	}
+	out = append(out, field(i18n.T("Provider"), nameText(a.Provider)))
+	if a.Role != "" {
+		out = append(out, field(i18n.T("Role"), nameText(a.Role)))
+	}
+	if a.Host != "" {
+		out = append(out, field(i18n.T("Runs on"), nameText(a.Host)))
+	}
+	if a.Kind == mission.KindTask {
+		out = append(out, field(i18n.T("Goal and commit"), i18n.T("unknown")))
+	}
+	for _, d := range st.Decisions {
+		if d.Chat == a.ID {
+			out = append(out, "", " "+toned(toneDecision, toneDecision.mark())+" "+decisionText(d))
+		}
+	}
+	return append(out, "", toned(toneIdle, i18n.T("Enter opens its chat")))
+}
+
+func pausedText(f mission.Fact[bool]) string {
+	word := i18n.T("no")
+	if f.Value {
+		word = i18n.T("yes")
+	}
+	switch f.Known {
+	case mission.Unknown:
+		return i18n.T("unknown")
+	case mission.Stale:
+		return i18n.Sprintf("%s (may be out of date)", word)
+	}
+	return word
+}
+
+const shellSidebarW = 28
+
+func (m *Model) sidebarShown() bool { return !m.shell.noSidebar && m.width >= 60 }
+
+// bodySize is the screen without the header and the footer.
+func (m *Model) bodySize() (w, h int) { return m.width, max(m.height-2, 0) }
+
+// layerHeight is how many rows a layer takes in a body of h.
+func (m *Model) layerHeight(l layer, h int) int {
+	switch l.kind {
+	case layerDrawer:
+		dh, _ := drawerSize(m.width, h)
+		return dh
+	case layerHelp:
+		return min(len(helpLines())+2, h)
+	}
+	return h
+}
+
+func (m *Model) layerPane(l layer, w, h int, focused bool) []string {
+	title := i18n.T("Details")
+	switch l.kind {
+	case layerDrawer:
+		title = i18n.T("Event log")
+	case layerHelp:
+		title = i18n.T("Keys")
+	}
+	lines, _ := window(m.layerLines(l), l.top, h-2)
+	return pane(title, lines, w, h, focused)
+}
+
+// listPane draws rows with the selection in view.
+func listPane(title string, rows []shellRow, key string, top *int, w, h int, focused bool) []string {
+	sel := rowIndex(rows, key)
+	*top = reveal(*top, max(sel, 0), h-2)
+	lines := make([]string, len(rows))
+	for i, r := range rows {
+		if r.key == "" {
+			lines[i] = r.text
+		} else {
+			lines[i] = listRow(r.text, i == sel, focused, w-2)
+		}
+	}
+	lines, *top = window(lines, *top, h-2)
+	return pane(title, lines, w, h, focused)
+}
+
+// renderShell is the whole screen in Mission Control.
+func (m *Model) renderShell() string {
+	st := m.missionState()
+	var out string
+	if m.shell.chat {
+		out = m.shellHeader(st) + "\n" + m.renderClassic()
+	} else {
+		w, h := m.bodySize()
+		rows := append([]string{m.shellHeader(st)}, m.shellBody(st, w, h)...)
+		out = strings.Join(append(rows, m.shellFooter()), "\n")
+	}
+	if m.shell.ascii {
+		out = asciiLines.Replace(out)
+	}
+	return out
+}
+
+func (m *Model) shellBody(st mission.State, w, h int) []string {
+	s := &m.shell
+	var inspector, drawer *layer
+	for i := range s.layers {
+		switch s.layers[i].kind {
+		case layerInspector:
+			inspector = &s.layers[i]
+		case layerDrawer:
+			drawer = &s.layers[i]
+		}
+	}
+	iw, side := inspectorSize(w)
+	dh, under := drawerSize(w, h)
+	mainW, topH := w, h
+	if inspector != nil && side {
+		mainW -= iw
+	}
+	if drawer != nil && under {
+		topH -= dh
+	}
+	free := len(s.layers) == 0 // else the top layer has the focus
+	var cols [][]string
+	if m.sidebarShown() {
+		cols = append(cols, listPane(i18n.T("Team"), m.sideRows(st), s.sideKey, &s.sideTop, shellSidebarW, topH, free && !s.mainFocus))
+		mainW -= shellSidebarW
+	}
+	cols = append(cols, listPane(i18n.T("Mission"), m.mainRows(st), s.mainKey, &s.mainTop, mainW, topH, free && (s.mainFocus || !m.sidebarShown())))
+	if inspector != nil && side {
+		cols = append(cols, m.layerPane(*inspector, iw, topH, inspector == s.top()))
+	}
+	body := beside(cols...)
+	if drawer != nil && under {
+		body = append(body, m.layerPane(*drawer, w, dh, drawer == s.top())...)
+	}
+	for i, l := range s.layers {
+		top := i == len(s.layers)-1
+		switch {
+		case l.kind == layerInspector && !side, l.kind == layerDrawer && !under:
+			body = m.layerPane(l, w, h, top)
+		case l.kind == layerHelp:
+			body = over(body, m.layerPane(l, min(70, w), m.layerHeight(l, h), top), w)
+		}
+	}
+	return body
+}
+
+// shellHeader names the app and the view, and counts what waits: once, in
+// every view.
+func (m *Model) shellHeader(st mission.State) string {
+	view := i18n.T("Mission")
+	if m.shell.chat {
+		view = i18n.T("Communications")
+	}
+	left := " MOONS · " + view
+	if m.autoApprove {
+		left += " · " + i18n.T("auto-approve on")
+	}
+	if st.Host != "" {
+		left += " · " + i18n.Sprintf("attached to %s", nameText(st.Host))
+	}
+	right := i18n.T("no decision listed") + " "
+	if n := len(st.Decisions); n > 0 {
+		right = i18n.Sprintf("[! %d waiting for you]", n) + " "
+	}
+	if m.shell.chat {
+		right = i18n.T("Shift+Tab Mission") + " · " + right
+	}
+	right = " " + right
+	left = sized(left, max(m.width-ansi.StringWidth(right), 0))
+	st2 := lipgloss.NewStyle().Bold(true).Background(colorBar)
+	color := tokenIdle
+	if len(st.Decisions) > 0 {
+		color = tokenDecision
+	}
+	return st2.Foreground(tokenIdentity).Render(left) + st2.Foreground(color).Render(ansi.Truncate(right, m.width, "…"))
+}
+
+func (m *Model) shellFooter() string {
+	hint := i18n.T("Tab focus · Enter open · c chats · l log · ? help")
+	if l := m.shell.top(); l != nil {
+		hint = i18n.T("↑/↓ scroll · Esc close")
+		if l.kind == layerInspector {
+			hint = i18n.T("Enter chat · ↑/↓ scroll · Esc close")
+		}
+	}
+	return styleStatus.Render(sized(" "+hint, m.width))
+}

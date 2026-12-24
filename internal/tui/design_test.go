@@ -89,7 +89,7 @@ func TestWindowAndReveal(t *testing.T) {
 		top, h  int
 		want    string
 		wantTop int
-	}{{0, 2, "ab", 0}, {9, 2, "de", 3}, {-4, 3, "abc", 0}, {2, 9, "abcde", 0}, {1, 0, "", 1}} {
+	}{{0, 2, "ab", 0}, {9, 2, "de", 3}, {-4, 3, "abc", 0}, {2, 9, "abcde", 0}, {1, 0, "", 1}, {9, -2, "", 5}} {
 		got, top := window(lines, tc.top, tc.h)
 		if strings.Join(got, "") != tc.want || top != tc.wantTop {
 			t.Errorf("window(%d, %d) = %v, %d", tc.top, tc.h, got, top)

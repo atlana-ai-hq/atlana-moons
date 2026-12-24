@@ -1,0 +1,373 @@
+package tui
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+)
+
+// Mission Control (docs/adr/0009-mission-control-shell.md) is a second view
+// of this Model, opened with --ui mission or /ui. It holds view state only:
+// what it shows comes from mission.Project, and answering stays in the chats.
+
+// UI names for --ui and /ui.
+const (
+	UIClassic = "classic"
+	UIMission = "mission"
+)
+
+// WithUI picks the view the app opens with; anything but UIMission is the
+// classic one. ascii draws the shell's own lines in ASCII.
+func WithUI(name string, ascii bool) Option {
+	return func(m *Model) { m.shell.on, m.shell.ascii = name == UIMission, ascii }
+}
+
+// layerKind is something open over the Mission view.
+type layerKind int
+
+const (
+	layerInspector layerKind = iota
+	layerDrawer
+	layerHelp
+)
+
+type layer struct {
+	kind layerKind
+	key  string // the inspector's row
+	top  int    // its first line shown
+}
+
+// shell is the view state. Rows are remembered by key, never by place, so a
+// list that changes under the person doesn't move the selection to another
+// task or decision.
+type shell struct {
+	on, ascii bool
+	chat      bool // Communications is open, else Mission
+	noSidebar bool
+	mainFocus bool // the main pane has the focus, else the sidebar
+	expanded  map[string]bool
+	sideKey   string
+	mainKey   string
+	sideTop   int
+	mainTop   int
+	layers    []layer // the last one is on top and has the keys
+	rolesAt   time.Time
+	log       []logEntry
+}
+
+// maxLog bounds the event log.
+const maxLog = 200
+
+// logEntry is an event's kind and who it was about; never message text.
+type logEntry struct {
+	at   time.Time // when this terminal received it
+	kind string
+	who  string
+}
+
+func (m *Model) logEvent(kind, who string) {
+	l := &m.shell.log
+	*l = append(*l, logEntry{at: m.now(), kind: kind, who: who})
+	if len(*l) > maxLog {
+		*l = slices.Delete(*l, 0, len(*l)-maxLog)
+	}
+}
+
+// Event kinds of the log.
+const (
+	logStarted   = "started"
+	logDone      = "done"
+	logCancelled = "cancelled"
+	logFailed    = "failed"
+	logTool      = "tool"
+	logQuestion  = "question"
+	logTask      = "task"
+	logDecision  = "decision"
+)
+
+func logText(kind string) string {
+	switch kind {
+	case logStarted:
+		return i18n.T("turn started")
+	case logDone:
+		return i18n.T("turn done")
+	case logCancelled:
+		return i18n.T("turn cancelled")
+	case logFailed:
+		return i18n.T("turn failed")
+	case logTool:
+		return i18n.T("used a tool")
+	case logQuestion:
+		return i18n.T("asks a question")
+	case logTask:
+		return i18n.T("task changed")
+	case logDecision:
+		return i18n.T("waits for an answer")
+	}
+	return kind
+}
+
+// logMoon logs the moon events worth a line.
+func (m *Model) logMoon(e moon.Event) {
+	kind := map[moon.EventKind]string{
+		moon.EventTurnStart: logStarted, moon.EventTurnDone: logDone, moon.EventCancelled: logCancelled,
+		moon.EventError: logFailed, moon.EventToolCall: logTool, moon.EventPermission: logQuestion,
+	}[e.Kind]
+	if kind != "" {
+		m.logEvent(kind, e.Moon)
+	}
+}
+
+func init() {
+	commandInfos["ui"] = commandInfo{"switch between the classic view and Mission Control", []ArgSpec{{"view", ArgText, true}}}
+	registerCommand("ui", "/ui [classic|mission]", func(m *Model, args []string) error {
+		on := !m.shell.on
+		switch {
+		case len(args) == 1 && (args[0] == UIClassic || args[0] == UIMission):
+			on = args[0] == UIMission
+		case len(args) > 0:
+			return usageErr(commands["ui"])
+		}
+		m.shell.on, m.shell.chat = on, false
+		m.askFocus = nil
+		m.layout()
+		return nil
+	})
+}
+
+// chrome is how many rows the shell takes from the classic screen, which is
+// its Communications view.
+func (m *Model) chrome() int {
+	if m.shell.on {
+		return 1
+	}
+	return 0
+}
+
+// inMission reports whether the Mission view is open: no text input there.
+func (m *Model) inMission() bool { return m.shell.on && !m.shell.chat }
+
+// missionState is what the views show now.
+func (m *Model) missionState() mission.State {
+	in := mission.Input{Now: m.now(), Host: m.attached, Pauses: mission.PauseReading{At: m.shell.rolesAt}}
+	for _, mo := range m.moons {
+		spec := mo.Spec()
+		a := mission.AgentInput{ID: mo.Name(), Kind: mission.KindTemplate, Provider: spec.Provider, Turn: string(mo.State()), Paused: m.roleInfo[mo.Name()].Paused}
+		if spec.RoleEnforced() {
+			a.Role = string(spec.RoleName())
+			switch spec.EffectiveRole() {
+			case moonspec.RoleOrchestrator:
+				a.Kind = mission.KindOrchestrator
+			case moonspec.RoleWatcher:
+				a.Kind = mission.KindWatcher
+			}
+		}
+		if t, ok := mo.(taskRun); ok {
+			a.Kind, a.Template, a.Task = mission.KindTask, t.TaskOf(), t.TaskStatus()
+			if h, ok := mo.(interface{ TaskHost() string }); ok {
+				a.Host = h.TaskHost()
+			}
+		}
+		in.Agents = append(in.Agents, a)
+	}
+	add := func(d mission.Decision) { in.Decisions = append(in.Decisions, d) }
+	for _, q := range m.queue {
+		add(mission.Decision{ID: questionID(q.seq), Kind: mission.DecidePermission, Actor: q.moon, About: toolLabel(q.perm.Tool), Chat: q.moon, Seq: q.seq})
+	}
+	if p := m.us6.pending; p != nil {
+		add(mission.Decision{ID: questionID(m.us6.seq), Kind: mission.DecideScript, Actor: p.Request.Moon, Chat: p.Request.Moon, Seq: m.us6.seq})
+	}
+	for _, w := range m.merges {
+		add(mission.Decision{ID: w.id, Kind: mission.DecideMerge, Actor: m.taskOf(w.id), About: w.id, Chat: w.id, Seq: w.seq})
+	}
+	kinds := map[string]mission.DecisionKind{AskPlan: mission.DecidePlan, AskDelegate: mission.DecideDelegation, AskMoon: mission.DecideMoon}
+	for _, w := range m.plans {
+		d := mission.Decision{ID: w.ask.ID, Kind: kinds[w.ask.Kind], Actor: w.ask.Moon, About: w.ask.Goal, Chat: w.ask.Moon, Seq: w.seq}
+		if w.ask.Proposal != nil {
+			d.About = w.ask.Proposal.Name
+		}
+		add(d)
+	}
+	for _, p := range m.props.queue {
+		add(mission.Decision{ID: p.p.ID, Kind: mission.DecideGroup, Actor: p.p.From, About: p.p.Topic, Chat: p.ch, Seq: p.seq})
+	}
+	return mission.Project(in)
+}
+
+// openChat opens Communications on a moon, task, channel or group; on the
+// chat that was open when there is none by that name.
+func (m *Model) openChat(name string) {
+	m.shell.chat = true
+	selected := m.currentName()
+	for i := range len(m.moons) + len(m.channels) + len(m.groupIDs) {
+		m.sel = i
+		if m.currentName() == name {
+			m.selectMoon(i)
+			return
+		}
+	}
+	m.keepSelection(selected)
+	m.refresh()
+}
+
+// top is the layer with the keys; nil when nothing is open.
+func (s *shell) top() *layer {
+	if len(s.layers) == 0 {
+		return nil
+	}
+	return &s.layers[len(s.layers)-1]
+}
+
+// toggle opens a layer on top, or closes it when it is on top already.
+func (s *shell) toggle(k layerKind, key string) {
+	top := s.top()
+	same := top != nil && top.kind == k && top.key == key
+	s.layers = slices.DeleteFunc(s.layers, func(l layer) bool { return l.kind == k })
+	if !same {
+		s.layers = append(s.layers, layer{kind: k, key: key})
+	}
+}
+
+// shellKey handles a key in the shell; false leaves it to the classic app,
+// which is what Communications is. No key here approves, rejects, sends or
+// cancels anything.
+func (m *Model) shellKey(k string) bool {
+	s := &m.shell
+	if s.chat {
+		// The wizard and the / list may use the key themselves.
+		if k != "shift+tab" || m.wiz != nil || m.pal.open || m.pal.asking != nil {
+			return false
+		}
+		s.chat, m.askFocus = false, nil
+		return true
+	}
+	switch k {
+	case "ctrl+c":
+		return false
+	case "?":
+		s.toggle(layerHelp, "")
+		return true
+	case "l":
+		s.toggle(layerDrawer, "")
+		return true
+	case "b":
+		s.noSidebar = !s.noSidebar
+		return true
+	case "c":
+		m.openChat(m.currentName())
+		return true
+	case "m":
+		s.layers = nil
+		return true
+	case "/":
+		m.openChat(m.currentName())
+		if m.ta.Value() == "" {
+			m.ta.SetValue("/")
+			m.syncPalette()
+			m.refresh()
+		}
+		return true
+	}
+	if l := s.top(); l != nil {
+		m.layerKey(l, k)
+		return true
+	}
+	st := m.missionState()
+	rows, sel, top := m.focused(st)
+	i := rowIndex(rows, *sel)
+	switch k {
+	case "tab", "shift+tab":
+		s.mainFocus = !s.mainFocus
+	case "up":
+		i = nextRow(rows, i, -1)
+	case "down":
+		i = nextRow(rows, i, 1)
+	case "pgup":
+		for range 10 {
+			i = nextRow(rows, i, -1)
+		}
+	case "pgdown":
+		for range 10 {
+			i = nextRow(rows, i, 1)
+		}
+	case "enter":
+		if i >= 0 {
+			m.openRow(rows[i])
+		}
+		return true
+	default:
+		return true // nothing typed here goes anywhere
+	}
+	if i >= 0 {
+		*sel = rows[i].key
+		if i == nextRow(rows, -1, 1) {
+			*top = 0 // show what is above the first row too
+		}
+	}
+	return true
+}
+
+func (m *Model) layerKey(l *layer, k string) {
+	switch k {
+	case "esc":
+		m.shell.layers = m.shell.layers[:len(m.shell.layers)-1]
+	case "up":
+		l.top--
+	case "down":
+		l.top++
+	case "pgup":
+		l.top -= 10
+	case "pgdown":
+		l.top += 10
+	case "enter":
+		if id, ok := strings.CutPrefix(l.key, keyAgent); ok && l.kind == layerInspector && m.byName(id) != nil {
+			m.openChat(id)
+		}
+	}
+	// The drawing knows how long the layer is; keep top inside it.
+	_, h := m.bodySize()
+	l.top = max(min(l.top, len(m.layerLines(*l))-(m.layerHeight(*l, h)-2)), 0)
+}
+
+// focused is the pane with the focus: its rows, selection and scroll.
+func (m *Model) focused(st mission.State) ([]shellRow, *string, *int) {
+	s := &m.shell
+	if s.mainFocus || !m.sidebarShown() {
+		return m.mainRows(st), &s.mainKey, &s.mainTop
+	}
+	return m.sideRows(st), &s.sideKey, &s.sideTop
+}
+
+// openRow is Enter on a row.
+func (m *Model) openRow(r shellRow) {
+	kind, id, _ := strings.Cut(r.key, ":")
+	switch kind + ":" {
+	case keyView:
+		if id == viewChat {
+			m.openChat(m.currentName())
+		}
+	case keyGroup:
+		if m.shell.expanded == nil {
+			m.shell.expanded = map[string]bool{}
+		}
+		m.shell.expanded[id] = !m.expanded(id)
+	case keyDecision:
+		m.openChat(r.chat)
+	case keyAgent, keyProvider:
+		m.shell.toggle(layerInspector, r.key)
+	}
+}
+
+// shellPaste reports whether pasted text has nowhere to go: the Mission view
+// has no text input, and the draft must not change out of sight.
+func (m *Model) shellPaste(msg tea.Msg) bool {
+	_, ok := msg.(tea.PasteMsg)
+	return ok && m.inMission()
+}
