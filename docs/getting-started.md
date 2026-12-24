@@ -254,6 +254,7 @@ Ask each moon about the task, for example "The settings page feels cramped on mo
 - A goal shows how many of its steps are approved and which one is at work. The last three goals that ended show too: "all registered steps approved" means just that, not that the wider work is finished.
 - Below come the open workflow runs, the project's budget and the three newest alerts. Enter on any of them, or on a goal, shows its details; Enter again opens its chat.
 - The details of a task (Enter on it) say who delegated it, its commit, and what its worker is doing or how long it has been quiet.
+- **Full report**, in those details, shows the task's whole last reply instead of the one of 8 KiB, with known secrets cut out. A long one loads as you scroll; Home and End go to its start and end. When only the shortened one is left (the task ran on another machine, or its log is gone), the view says so.
 - moons reads this every 2 seconds. What it can't read shows as unknown, and what it hasn't read for 10 seconds as possibly out of date.
 
 See [ADR 0009](adr/0009-mission-control-shell.md) and [ADR 0010](adr/0010-mission-overview-protocol.md).

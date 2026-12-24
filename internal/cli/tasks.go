@@ -205,6 +205,11 @@ func (t *appTasks) ReviewTask(ctx context.Context, q mission.ReviewRequest) (mis
 	return v, nil
 }
 
+// TaskReport implements tui.Reporter.
+func (t *appTasks) TaskReport(_ context.Context, q mission.ReportRequest) (mission.ReportPage, error) {
+	return t.sup.Report(q)
+}
+
 // maxConflicts bounds the conflicting files a review names.
 const maxConflicts = 200
 

@@ -196,7 +196,7 @@ func (m *Model) layerLines(l layer) []string {
 	switch l.kind {
 	case layerHelp:
 		return helpLines()
-	case layerActivity, layerOutput, layerPanel, layerInspector: // the first three draw themselves
+	case layerActivity, layerOutput, layerReport, layerPanel, layerInspector: // all but the last draw themselves
 	}
 	w, _ := inspectorSize(m.width)
 	var out []string
@@ -427,6 +427,8 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 			body = m.activityPane(l.act, w, h, top)
 		case l.kind == layerOutput:
 			body = m.outputPane(l.out, w, h, top)
+		case l.kind == layerReport:
+			body = m.reportPane(l.rep, w, h, top)
 		case l.kind == layerInspector && !side:
 			body = m.layerPane(l, w, h, top)
 		case l.kind == layerHelp:

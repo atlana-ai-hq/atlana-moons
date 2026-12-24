@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
@@ -253,5 +254,28 @@ func TestTasksOverTheWire(t *testing.T) {
 	// Tasks show in an attached TUI's options.
 	if len(Options(context.Background(), c)) == 0 {
 		t.Error("no options")
+	}
+}
+
+func (d *reviewingTasks) TaskReport(_ context.Context, q mission.ReportRequest) (mission.ReportPage, error) {
+	return mission.ReportPage{Task: q.Task, Moon: "moon-a", Version: q.Version, Offset: q.Offset, Text: "whole", Next: 9, Bytes: 20, Partial: true, At: time.Now()}, nil
+}
+
+func TestReportOverTheWire(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	d := &reviewingTasks{fakeTasks: &fakeTasks{updates: make(chan tui.TaskUpdate, 1)}}
+	r.srv.Sess.Tasks = d
+	r.srv.Start(r.ctx)
+	c := r.attach(t).Delegator().(tui.Reporter)
+	p, err := c.TaskReport(ctx, mission.ReportRequest{Task: "t_aaaaaaaaaaaa", Offset: 5, Version: "v"})
+	if err != nil || p.Task != "t_aaaaaaaaaaaa" || p.Offset != 5 || p.Version != "v" || p.Text != "whole" || p.Next != 9 || !p.Partial || time.Since(p.At).Abs() > time.Minute {
+		t.Errorf("%+v %v", p, err)
+	}
+	r.srv.Sess.Tasks = d.fakeTasks
+	if _, err := c.TaskReport(ctx, mission.ReportRequest{Task: "t_aaaaaaaaaaaa"}); err == nil {
+		t.Error("a session without reports must say so")
+	}
+	if len(d.done) != 0 {
+		t.Errorf("reading did %v", d.done)
 	}
 }

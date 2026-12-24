@@ -403,7 +403,7 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 			}
 			return err
 		}
-		if e.Type == ReqTaskReview {
+		if e.Type == ReqTaskReview || e.Type == ReqTaskReport {
 			select {
 			case reviews <- e:
 			default:
@@ -600,6 +600,20 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, i18n.New("this session can't review tasks")
 		}
 		return v.ReviewTask(ctx, r)
+	case ReqTaskReport:
+		r, err := decode[mission.ReportRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.Reporter)
+		if !ok {
+			return nil, i18n.New("this session can't read task reports")
+		}
+		return v.TaskReport(ctx, r)
 	case ReqActivity:
 		r, err := decode[mission.ActivityRequest](e)
 		if err != nil {

@@ -35,6 +35,7 @@ const (
 	layerInspector layerKind = iota
 	layerActivity            // what everyone or one agent did
 	layerOutput              // one row of it
+	layerReport              // a task's last report
 	layerHelp
 	layerPanel // a decision
 )
@@ -47,6 +48,7 @@ type layer struct {
 	panel *panel // the decision, for layerPanel
 	act   *activityView
 	out   *outputView
+	rep   *reportView
 }
 
 // shell is the view state. Rows are remembered by key, never by place, so a
@@ -301,6 +303,10 @@ func (m *Model) layerKey(l *layer, k string) {
 		m.activityKey(l.act, k)
 		return
 	}
+	if l.rep != nil {
+		m.reportKey(l.rep, k)
+		return
+	}
 	buttons := m.layerButtons(*l)
 	switch k {
 	case "esc":
@@ -349,6 +355,11 @@ func (m *Model) layerButtons(l layer) []button {
 	if m.activity != nil {
 		out = append(out, button{id: buttonActivity, label: i18n.T("Activity")})
 	}
+	if _, ok := m.tasks.(Reporter); ok {
+		if _, ok := m.byName(id).(taskRun); ok {
+			out = append(out, button{id: buttonReport, label: i18n.T("Full report")})
+		}
+	}
 	return out
 }
 
@@ -364,6 +375,8 @@ func (m *Model) pressLayer(l layer, button string) {
 		m.openChat(id)
 	case buttonActivity:
 		m.openActivity(id)
+	case buttonReport:
+		m.openReport(id)
 	}
 }
 
