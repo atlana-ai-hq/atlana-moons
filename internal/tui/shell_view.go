@@ -127,6 +127,12 @@ func decisionText(d mission.Decision) string {
 		return i18n.Sprintf("Answer the group of %s · %s", who, about)
 	case mission.DecidePermission:
 		return i18n.Sprintf("Allow %s? · %s", about, who)
+	case mission.DecideGate:
+		text := i18n.Sprintf("Answer the gate %s · %s", about, who)
+		if d.Known == mission.Stale {
+			text = i18n.Sprintf("%s (may be out of date)", text)
+		}
+		return text
 	}
 	return i18n.Sprintf("Allow a script, server or endpoint? · %s", who)
 }
@@ -184,8 +190,11 @@ func (m *Model) sideRows(st mission.State) []shellRow {
 func (m *Model) mainRows(st mission.State) []shellRow {
 	head := func(s string) shellRow { return shellRow{text: styleHeading.Render(s)} }
 	var rows []shellRow
-	if st.GoalProgress.Known == mission.Unknown {
-		rows = append(rows, shellRow{text: toned(toneUnknown, toneUnknown.mark()+" "+i18n.T("Goal progress: unknown"))}, shellRow{})
+	for _, line := range goalLines(st.Goals) {
+		rows = append(rows, shellRow{text: line})
+	}
+	if len(rows) > 0 {
+		rows = append(rows, shellRow{})
 	}
 	rows = append(rows, head(i18n.T("Next decision")))
 	if len(st.Decisions) == 0 {
@@ -197,9 +206,9 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		}
 		rows = append(rows, shellRow{key: keyDecision + d.ID, chat: d.Chat, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
 	}
-	// The app isn't told about waiting gates (protocol v12), so an empty list
-	// doesn't mean that nothing waits.
-	rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("Workflow gates don't show here: /workflow"))})
+	if st.Runs.Known != mission.Current { // no gate listed doesn't mean that none waits
+		rows = append(rows, shellRow{text: toned(toneUnknown, toneUnknown.mark()+" "+i18n.T("Workflow gates may be missing: /workflow"))})
+	}
 	rows = append(rows, shellRow{}, head(i18n.T("Tasks")))
 	if len(st.Active) == 0 {
 		rows = append(rows, shellRow{text: toned(toneIdle, "  "+i18n.T("No task is open."))})
@@ -276,6 +285,9 @@ func (m *Model) inspectorLines(key string) []string {
 			}
 		}
 	}
+	if d, ok := m.gate(key); ok {
+		return gateLines(d)
+	}
 	a, ok := st.Agent(id)
 	if !ok {
 		return []string{toned(toneUnknown, i18n.T("It isn't there any more."))}
@@ -295,7 +307,14 @@ func (m *Model) inspectorLines(key string) []string {
 		out = append(out, field(i18n.T("Runs on"), nameText(a.Host)))
 	}
 	if a.Kind == mission.KindTask {
-		out = append(out, field(i18n.T("Goal and commit"), i18n.T("unknown")))
+		out = append(out, field(i18n.T("Delegated by"), parentText(a)))
+		switch a.Status { // before a report there is no commit to approve
+		case mission.StatusReportReady, mission.StatusReported, mission.StatusApproved:
+			out = append(out, field(i18n.T("Commit"), commitText(a.Facts.Commit)))
+		}
+	}
+	if s := activityText(a.Activity); s != "" {
+		out = append(out, field(i18n.T("Activity"), s))
 	}
 	for _, d := range st.Decisions {
 		if d.Chat == a.ID {

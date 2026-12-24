@@ -17,7 +17,7 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### New
 
-- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you, the open tasks and the whole team, and opens the chat that answers each decision. It doesn't approve anything itself, stores nothing and needs no new session protocol. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md).
+- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you, the open tasks and the whole team, and opens the chat that answers each decision. It also shows how many steps of a goal are approved, waiting workflow gates, and what a worker is doing or how long it has been quiet. It doesn't approve anything itself and stores nothing. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md).
 
 ### Fixed
 

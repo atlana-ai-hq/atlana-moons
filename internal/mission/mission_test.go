@@ -88,7 +88,7 @@ func TestProjectIsPure(t *testing.T) {
 
 // What the app doesn't know is said to be unknown or stale, never fine.
 func TestUnknownAndStale(t *testing.T) {
-	if st := Project(Input{}); st.GoalProgress.Known != Unknown || len(st.Decisions) != 0 {
+	if st := Project(Input{}); st.Goals.Known != Unknown || st.Runs.Known != Unknown || st.Budget.Known != Unknown || len(st.Decisions) != 0 {
 		t.Errorf("empty: %+v", st)
 	}
 	in := fixture()

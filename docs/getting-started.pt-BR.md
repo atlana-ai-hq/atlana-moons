@@ -240,12 +240,13 @@ Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações f
 `moons --ui mission` abre uma visão da equipe inteira: o que espera por você, as tarefas abertas e quem está trabalhando. `moons attach --ui mission` faz o mesmo em um servidor, e `/ui` alterna a qualquer momento sem perder um rascunho nem nada que espera. A tela clássica continua sendo a padrão.
 
 - Tab move entre a barra lateral e o painel, ↑ e ↓ movem, Enter abre a linha selecionada e Esc fecha o que está por cima.
-- Enter em uma decisão abre o chat que a responde. Nada é aprovado a partir da tela Missão.
+- Enter em uma decisão abre o chat que a responde. Em um gate de workflow, ele mostra antes a pergunta e o comando `/workflow`; Enter de novo abre o chat. Nada é aprovado a partir da tela Missão.
 - `c` abre Comunicações, os chats clássicos com todos os comandos; Shift+Tab volta.
 - `l` mostra o registro de eventos, `b` esconde a barra lateral e `?` lista todas as teclas.
-- O que o moons ainda não sabe, como o progresso de uma meta, aparece como desconhecido.
+- Uma meta mostra quantos dos seus passos foram aprovados. Os detalhes de uma tarefa (Enter nela) dizem quem a delegou, o commit dela e o que o worker está fazendo ou há quanto tempo está quieto.
+- O moons lê isso a cada 2 segundos. O que ele não consegue ler aparece como desconhecido, e o que não lê há 10 segundos, como possivelmente desatualizado.
 
-Veja o [ADR 0009](adr/0009-mission-control-shell.md).
+Veja o [ADR 0009](adr/0009-mission-control-shell.md) e o [ADR 0010](adr/0010-mission-overview-protocol.md).
 
 ### Delegue uma tarefa
 

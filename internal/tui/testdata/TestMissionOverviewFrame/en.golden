@@ -1,0 +1,30 @@
+ MOONS · Mission                                                              [! 4 waiting for you] 
+╭─ [Team] ─────────────────╮╭─ Mission ────────────────────────────────────────────────────────────╮
+│› Mission                 ││  1 of 3 steps approved, 1 skipped · Add a login page                 │
+│  Communications          ││                                                                      │
+│                          ││Next decision                                                         │
+│  ▾ Orchestrators [1]     ││› ! Allow Bash? · t_bbbbbbbbbbbb                                      │
+│    ○ tech-lead !2        ││                                                                      │
+│  ▾ Active tasks [2]      ││Also waiting                                                          │
+│    ! t_aaaaaaaaaaaa !1   ││  ! Review task t_aaaaaaaaaaaa · go-engineer                          │
+│    ! t_bbbbbbbbbbbb !1   ││  ! Answer the plan of tech-lead                                      │
+│  ▸ Moons [1]             ││  ! Answer the gate ok · ship                                         │
+│  ▸ Watchers [1]          ││                                                                      │
+│  ▸ Finished tasks [1]    ││Tasks                                                                 │
+│  ▸ Providers [1]         ││  ! report ready · t_aaaaaaaaaaaa · go-engineer                       │
+│                          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                    │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+│                          ││                                                                      │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────╯
+ Tab focus · Enter open · c chats · l log · ? help                                                  

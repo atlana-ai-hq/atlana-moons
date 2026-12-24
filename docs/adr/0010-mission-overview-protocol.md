@@ -1,6 +1,6 @@
 # ADR 0010: mission overview and session protocol v13
 
-- Status: proposed, for review with mission-control US-2
+- Status: accepted, with mission-control US-2
 - Date: 2026-12-23
 - Builds on: [ADR 0009](0009-mission-control-shell.md)
 
