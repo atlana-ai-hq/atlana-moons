@@ -260,7 +260,7 @@ Ou digite `/delegate @moon-dev` e dê o pedido quando ele perguntar. A tarefa ab
 - Cada tarefa tem o próprio contexto, o próprio branch `moons/task-<id>` e a própria worktree, feita a partir do commit em que você está. Delegue de novo ao mesmo moon e as duas tarefas rodam lado a lado, sem dividir nada. O projeto precisa ser um repositório git com um commit, e o git precisa ser 2.38 ou mais novo.
 - Uma tarefa guarda o arquivo do moon como estava quando ela começou: mudanças nele valem para a próxima tarefa.
 - Quando um turno termina com mudanças, elas vão para um commit no branch da tarefa como `task <id>: <primeira linha da resposta>`. Os hooks do git não rodam e o commit não é assinado. O seu checkout não muda.
-- Antes do commit, a checagem de segredos do vigia olha as linhas adicionadas. Uma chave conhecida pausa a tarefa e nada vai para o commit: tire a chave da pasta da tarefa e troque-a, depois rode `moons resume <id>`. Um possível segredo só gera um alerta.
+- Antes do commit, a checagem de segredos do vigia olha as linhas adicionadas. Uma chave conhecida pausa a tarefa e nada vai para o commit: tire a chave da pasta da tarefa e troque-a, depois rode `moons resume <id>`. Um possível segredo só gera um alerta. Os commits que o próprio agente faz passam pela mesma checagem no fim do turno e de novo no `/approve`. Tirar a chave deles em um novo commit não basta, porque o histórico a guarda: reescreva os commits na pasta da tarefa.
 - Um moon sem `access: ask` ou `write`, ou cujo papel não muda nada, ainda começa a tarefa: ele lê e conta o que achou, e o chat avisa.
 
 Acompanhe suas tarefas:

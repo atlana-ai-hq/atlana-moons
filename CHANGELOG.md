@@ -8,6 +8,7 @@ What changed in each moons release. The release workflow publishes the section o
 
 - Typing can't approve anything any more. A permission or script question used to take the next `y`, `a`, `n` or `d` you typed, even in the middle of a message, and a script question took it from any chat. Now the question shows over its moon's chat, your typing goes on in the prompt, and only Tab, then `y` or `n`, answers it. Each question needs its own Tab. Esc goes back to the prompt without answering.
 - `/approve <task>` and `/reject <task> <text>` answer the task you name. Before, they answered the oldest one waiting and kept the ID as a note. A task that isn't waiting is refused.
+- Commits an agent makes itself with `git commit` now go through the secret check too. A known key in one of them pauses the task, even when a later commit removed it, because the history would still be merged. `/approve` checks every commit again, for local and remote tasks, so tasks that reported before this version are covered.
 
 ### New
 
@@ -15,6 +16,8 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### Fixed
 
+- A task whose agent commits its own work no longer reports "no files changed": the report names the last commit and the files.
+- On a remote worker, commits the agent makes itself are pushed. Before, they stayed on the worker, and approving the task merged nothing. Cancelling a remote task no longer pushes commits that weren't checked.
 - A script question goes away when its turn is cancelled or another attached terminal answers it.
 
 ## [0.11.0] - 2026-12-22

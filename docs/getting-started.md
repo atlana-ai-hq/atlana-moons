@@ -261,7 +261,7 @@ Or type `/delegate @moon-dev` and give the prompt when asked. The task opens in 
 - Each task has its own context, its own branch `moons/task-<id>` and its own worktree, made from the commit you are on. Delegate to the same moon again and the two tasks run side by side, sharing nothing. The project needs to be a git repository with a commit, and git 2.38 or newer.
 - A task keeps the moon file as it was when the task started: edits to it count for the next task.
 - When a turn ends with changes, they are committed on the task's branch as `task <id>: <first line of the reply>`. Git hooks don't run and the commit isn't signed. Your checkout doesn't change.
-- Before committing, the watcher's secret check looks at the added lines. A known key pauses the task and commits nothing: remove the key from the task's folder and replace it, then `moons resume <id>`. A possible secret only raises an alert.
+- Before committing, the watcher's secret check looks at the added lines. A known key pauses the task and commits nothing: remove the key from the task's folder and replace it, then `moons resume <id>`. A possible secret only raises an alert. Commits the agent makes itself are checked the same way when the turn ends, and again at `/approve`. Removing a key from those in a new commit isn't enough, because the history keeps it: rewrite the commits in the task's folder.
 - A moon without `access: ask` or `write`, or whose role changes nothing, still starts the task: it reads and reports, and the chat says so.
 
 Follow your tasks:

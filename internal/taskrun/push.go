@@ -3,6 +3,7 @@ package taskrun
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
@@ -85,9 +86,10 @@ func (p *pusher) tip() string {
 func (p *pusher) cancel(sup *task.Supervisor, r *task.Run, why error) error {
 	ctx, stop := context.WithTimeout(context.Background(), pushTimeout)
 	defer stop()
-	before := p.tip()
 	_ = sup.Cancel(ctx, r.Name())
-	if tip := p.tip(); tip != "" && tip != before {
+	// Only a commit the task recorded went through the secret check: the
+	// agent may have made others.
+	if tip := p.tip(); tip != "" && tip != p.pushed && slices.Contains(r.Task().Commits, tip) {
 		_ = p.c.Send(remote.TypeCommitted, remote.Committed{SHA: tip})
 		if err := p.push(); err != nil {
 			return err
