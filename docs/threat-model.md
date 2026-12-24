@@ -119,7 +119,8 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - Remaining risk: a compromised worker host can still push a branch that passes those checks.
 - **Stale approval.**
   - A script or MCP approval covers exact bytes, so a change asks again.
-  - A merge approval covers the reported commit.
+  - A merge approval covers the commit your terminal showed. If the task has reported another one since, nothing is merged (`reported_again`), also from an attached terminal. Tests: `TestApproveNamesTheCommitSeen` and `TestApprovalSendsTheCommitShown`.
+  - `moons tasks approve` can't know which report you read: it approves the commit the task offers when it connects.
   - Remaining risk: tasks reported by an older moons have no recorded commit, and merge as before.
 - **Leaked credential.**
   - Defense: API keys stay in the keychain and are never passed to scripts or arguments. A secret the watcher recognizes pauses the moon and isn't committed. Moons never reads a CLI's login.

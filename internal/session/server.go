@@ -542,7 +542,7 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		case ReqTaskDiscard:
 			return nil, d.Discard(ctx, r.Task)
 		case ReqTaskApprove:
-			return d.Approve(ctx, r.Task, r.Text)
+			return d.Approve(ctx, r.Task, r.Commit, r.Text)
 		case ReqTaskReject:
 			return nil, d.Reject(ctx, r.Task, r.Text)
 		}

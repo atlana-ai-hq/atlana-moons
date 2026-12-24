@@ -72,8 +72,8 @@ Some providers report a tool only once it ended, or not at all. So quiet is show
 ### An approval names its commit
 
 12. A task's report and its commit travel in the same message, so a terminal always knows which commit it shows. `/approve` sends that commit.
-13. moons refuses the approval when the task has reported another commit since, merges nothing, and shows the new report. An attached approval without a commit is refused too.
-14. `--auto-approve` doesn't change: it answers each report as it arrives.
+13. moons refuses the approval when the task has reported another commit since, merges nothing, and asks the person to read the new report. The terminal gets the task's state again, in case it missed the update. An attached approval without a commit is refused too.
+14. `moons tasks approve` connects for one command, so it can only name the commit the task offers at that moment. `--auto-approve` doesn't change: it answers each report as it arrives.
 15. The check is its own PR, right after v13 and before any release that has v13. The commit field comes with it, so no build accepts the field and ignores it.
 
 ### The Fleet view

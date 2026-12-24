@@ -561,9 +561,9 @@ func (d remoteTasks) Resume(_ context.Context, id string) error {
 	return d.r.call(ReqTaskResume, TaskReq{Task: id}, nil)
 }
 
-func (d remoteTasks) Approve(_ context.Context, id, note string) (tui.TaskMerge, error) {
+func (d remoteTasks) Approve(_ context.Context, id, commit, note string) (tui.TaskMerge, error) {
 	var m tui.TaskMerge
-	err := d.r.call(ReqTaskApprove, TaskReq{Task: id, Text: note}, &m)
+	err := d.r.call(ReqTaskApprove, TaskReq{Task: id, Text: note, Commit: commit}, &m)
 	return m, err
 }
 

@@ -54,7 +54,7 @@ func TestOwnCommitsAreReported(t *testing.T) {
 	if u.Report.Commit != head || !slices.Equal(u.Report.Files, []string{"one.md", "three.md", "two.md"}) || len(u.Task.Commits) != 3 || u.Task.Tip != head {
 		t.Fatalf("report %+v task %+v", u.Report, u.Task)
 	}
-	if m, err := f.sup.Approve(context.Background(), r.Name(), ""); err != nil || m.Commit == "" {
+	if m, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil || m.Commit == "" {
 		t.Fatalf("approve %+v %v", m, err)
 	}
 }
@@ -125,7 +125,7 @@ func TestApproveChecksOwnCommits(t *testing.T) {
 		r.mu.Lock()
 		r.t.Tip = tip
 		r.mu.Unlock()
-		_, err := f.sup.Approve(context.Background(), r.Name(), "")
+		_, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 		if codeOf(err) != CodeInvalidTransition || strings.Contains(err.Error(), awsKey) {
 			t.Fatalf("tip %q: %v", tip, err)
 		}

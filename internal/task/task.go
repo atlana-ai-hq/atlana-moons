@@ -46,8 +46,11 @@ const (
 // Error codes.
 const (
 	CodeInvalidTransition = "invalid_transition"
-	CodeInvalidTask       = "invalid_task"
-	CodeUnknownTask       = "unknown_task"
+	// CodeReportedAgain: the task offers another commit than the one the
+	// person approving saw.
+	CodeReportedAgain = "reported_again"
+	CodeInvalidTask   = "invalid_task"
+	CodeUnknownTask   = "unknown_task"
 )
 
 // Error is a failure with a stable code.

@@ -426,11 +426,14 @@ func (s *Supervisor) Discard(ctx context.Context, id string) error {
 // (detached HEAD, uncommitted changes) changes nothing and the approval
 // still waits; a conflict is aborted and sent to the task as its next turn.
 // A task paused by a restart needs no /resume first. note goes to the log.
-func (s *Supervisor) Approve(ctx context.Context, id, note string) (worktree.Merged, error) {
-	return s.approve(ctx, id, note, approve.ByUser)
+// commit is the one the person saw reported (TaskFacts), "" when they saw
+// none: if the task offers another one by now, nothing is merged.
+func (s *Supervisor) Approve(ctx context.Context, id, commit, note string) (worktree.Merged, error) {
+	return s.approve(ctx, id, note, approve.ByUser, &commit)
 }
 
-func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By) (worktree.Merged, error) {
+// approve merges task id; seen, when set, is the commit the answer is about.
+func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By, seen *string) (worktree.Merged, error) {
 	r, ap, err := s.waiting(id)
 	if err != nil {
 		return worktree.Merged{}, err
@@ -439,6 +442,12 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, by approve.By
 	if err := r.readyLocked(); err != nil {
 		r.mu.Unlock()
 		return worktree.Merged{}, err
+	}
+	if now := r.t.Offered(); seen != nil && *seen != now {
+		// Whoever asked may have missed the update that says so: tell again.
+		s.tell(Update{Task: r.copyLocked(), Run: r, Pending: true})
+		r.mu.Unlock()
+		return worktree.Merged{}, &Error{CodeReportedAgain, i18n.Sprintf("task %s now offers commit %s, not the one you saw (%s); nothing was merged. Read its latest report, then /approve again", id, shownSHA(now), shownSHA(*seen))}
 	}
 	if r.t.Host != "" { // US-33: fetch what the worker pushed and check it
 		if err := r.checkFetchedLocked(ctx); err != nil {
@@ -510,6 +519,14 @@ func (s *Supervisor) AutoApprove() {
 	}
 }
 
+// shownSHA is a commit for a person, who may have seen none.
+func shownSHA(sha string) string {
+	if sha == "" {
+		return i18n.T("none")
+	}
+	return shortSHA(sha)
+}
+
 // autoMerge approves task id's merge in the background, once AutoApprove
 // is on, and tells the chat that delegated it what happened.
 func (s *Supervisor) autoMerge(id string) {
@@ -550,7 +567,7 @@ func (s *Supervisor) autoMerge(id string) {
 		if !r.settle(ctx) { // a conflict can start the next turn
 			return
 		}
-		m, err := s.approve(ctx, id, "", approve.ByAuto)
+		m, err := s.approve(ctx, id, "", approve.ByAuto, nil)
 		text := i18n.Sprintf("auto-approved: %s %s", ap.Kind, ap.Summary)
 		var conflict *worktree.ConflictError
 		switch {

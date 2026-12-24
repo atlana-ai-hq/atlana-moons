@@ -164,7 +164,7 @@ func TestLiveGoal(t *testing.T) {
 				t.Logf("task %s: %s %s", u.ID, u.Status, strings.TrimSpace(u.Report.Reply))
 			}
 			if u.Pending {
-				if _, err := d.Approve(context.Background(), u.ID, ""); err != nil {
+				if _, err := d.Approve(context.Background(), u.ID, u.Facts.Commit, ""); err != nil {
 					t.Fatal(err)
 				}
 				merged = true

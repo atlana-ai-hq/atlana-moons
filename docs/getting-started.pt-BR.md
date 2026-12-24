@@ -275,6 +275,7 @@ Acompanhe suas tarefas:
 Aprove ou recuse uma tarefa pronta:
 
 - Quando uma tarefa manda o relatório, ela espera por você. `/approve` faz o merge do branch dela no branch em uso no seu projeto (`git merge --no-ff`) e depois remove a worktree e o branch. Uma tarefa que não mudou nada só fecha.
+- O `/approve` mescla o commit que o seu terminal mostrou e nada mais novo. Se a tarefa enviou o relatório de outro commit desde então, por exemplo porque alguém a rejeitou em outro terminal, nada é mesclado (`reported_again`): leia o novo relatório e use `/approve` de novo. O `moons tasks approve` usa o commit que a tarefa oferece na hora em que você roda o comando.
 - `/reject <o que mudar>` a devolve: a mesma instância continua, com suas palavras como próximo turno.
 - Diga a tarefa para responder a ela: `/approve t_…` ou `/reject t_… <o que mudar>`. Uma tarefa que não está esperando é recusada. Sem dizer qual, no chat de uma tarefa esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
 - O merge é recusado, sem mexer em nada, quando arquivos rastreados têm mudanças sem commit, quando um arquivo não rastreado está onde a tarefa cria um, ou quando o HEAD está destacado. Seus hooks do git e sua assinatura valem para o commit de merge.
