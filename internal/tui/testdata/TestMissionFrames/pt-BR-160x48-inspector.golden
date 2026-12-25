@@ -11,7 +11,7 @@
 │    ! t_bbbbbbbbbbbb !1   ││Tarefas                                                                                       ││ ! Revise a tarefa t_aaaaaaaaaaaa │
 │  ▸ Moons [1]             ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ · go-engineer                    │
 │  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                        ││                                  │
-│  ▸ Encerradas [1]        ││                                                                                              ││ Enter abre o chat                │
+│  ▸ Encerradas [1]        ││                                                                                              ││                                  │
 │  ▸ Provedores [1]        ││? Metas, workflows, orçamento e alertas: desconhecido                                         ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
@@ -43,6 +43,6 @@
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
-│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││[ Abrir a conversa ]              │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────╯
- Enter chat · ↑/↓ rolar · Esc fechar                                                                                                                            
+ Tab botões · Enter aperta · ↑/↓ rola · Esc fecha                                                                                                               

@@ -87,6 +87,9 @@ func TestReviewTaskThroughTheApp(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, ".moons", "state", "runs")); err == nil {
 		t.Error("the review was saved as a run")
 	}
+	if p, err := d.(tui.Reporter).TaskReport(ctx, mission.ReportRequest{Task: id}); err != nil || p.Text != v.Report || p.Partial || p.At.IsZero() {
+		t.Errorf("report %+v %v", p, err)
+	}
 	for name, q := range map[string]mission.ReviewRequest{
 		"another commit": {Task: id, Path: "a.txt", Commit: v.Into.Commit},
 		"no commit":      {Task: id, Path: "a.txt"},

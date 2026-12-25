@@ -205,20 +205,31 @@ func (t *appTasks) ReviewTask(ctx context.Context, q mission.ReviewRequest) (mis
 	return v, nil
 }
 
+// TaskReport implements tui.Reporter.
+func (t *appTasks) TaskReport(_ context.Context, q mission.ReportRequest) (mission.ReportPage, error) {
+	return t.sup.Report(q)
+}
+
 // maxConflicts bounds the conflicting files a review names.
 const maxConflicts = 200
 
-func addDiff(v *mission.TaskReview, d ops.DiffOutput) {
-	file := func(c gitinspect.Change) mission.ReviewFile {
-		return mission.ReviewFile{Path: c.Path, Status: c.Status, Added: c.Added, Deleted: c.Deleted, Binary: c.Binary, Kind: c.Kind}
+func reviewFile(c gitinspect.Change) mission.ReviewFile {
+	return mission.ReviewFile{Path: c.Path, Status: c.Status, Added: c.Added, Deleted: c.Deleted, Binary: c.Binary, Kind: c.Kind}
+}
+
+func reviewPatch(p *ops.Patch) *mission.ReviewPatch {
+	if p == nil {
+		return nil
 	}
+	return &mission.ReviewPatch{ReviewFile: reviewFile(p.Change), Text: p.Text, Bytes: p.Bytes, Complete: p.Complete, Redacted: p.Redacted}
+}
+
+func addDiff(v *mission.TaskReview, d ops.DiffOutput) {
 	for _, c := range d.Files {
-		v.Files = append(v.Files, file(c))
+		v.Files = append(v.Files, reviewFile(c))
 	}
 	v.TotalFiles, v.Added, v.Deleted, v.Next, v.FiltersOff = d.TotalFiles, d.Added, d.Deleted, d.NextOffset, d.FiltersOff
-	if p := d.Patch; p != nil {
-		v.Patch = &mission.ReviewPatch{ReviewFile: file(p.Change), Text: p.Text, Bytes: p.Bytes, Complete: p.Complete, Redacted: p.Redacted}
-	}
+	v.Patch = reviewPatch(d.Patch)
 }
 
 // Reject implements tui.Delegator.

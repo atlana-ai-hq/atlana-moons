@@ -1,24 +1,24 @@
  MOONS · Mission                                          [! 3 waiting for you] 
-╭─ Event log ──────────────────────────────────────────────────────────────────╮
-│ 10:╭─ [Keys] ───────────────────────────────────────────────────────────╮    │
-│ 10:│ Tab            move between the sidebar and the main pane          │    │
-│    │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │    │
+╭─ De╭─ [Keys] ───────────────────────────────────────────────────────────╮────╮
+│ t_a│ Tab            move between the sidebar and the main pane          │    │
+│ ! r│ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │    │
 │    │ Enter          open the selected row                               │    │
-│    │ Tab ← →        in a decision, move between its buttons             │    │
-│    │ Esc            close what is on top                                │    │
-│    │ m              Mission                                             │    │
-│    │ f              Fleet: every moon and its work                      │    │
+│ Tas│ Tab ← →        in a decision or details, move between the buttons  │    │
+│ Pro│ Esc            close what is on top                                │    │
+│ Del│ m              Mission                                             │    │
+│ Com│ f              Fleet: every moon and its work                      │    │
 │    │ s              in Fleet, filter by any text of a row               │    │
-│    │ c              Communications: the chats and every command         │    │
+│ ! R│ c              Communications: the chats and every command         │    │
 │    │ /              Communications, with a command started              │    │
 │    │ b              show or hide the sidebar                            │    │
-│    │ l              event log                                           │    │
+│    │ l              Activity: turns and tool calls                      │    │
+│    │ g              Git: branch, changes and commits                    │    │
+│    │ e              Evidence: saved runs, alerts, access, tokens        │    │
 │    │ ?              this help                                           │    │
 │    │ Ctrl+C         quit                                                │    │
 │    │ Shift+Tab      from Communications, back to Mission or Fleet       │    │
 │    │                                                                    │    │
 │    │ Only a decision's own buttons answer it; no letter does.           │    │
-│    ╰────────────────────────────────────────────────────────────────────╯    │
-│                                                                              │
+│[ Op╰────────────────────────────────────────────────────────────────────╯    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
  ↑/↓ scroll · Esc close                                                         

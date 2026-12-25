@@ -1,7 +1,14 @@
- MOONS · Mission                                          [! 3 waiting for you] 
-╭─ [Event log] ────────────────────────────────────────────────────────────────╮
-│ 10:00:00 t_bbbbbbbbbbbb · asks a question                                    │
-│ 10:00:00 tech-lead · waits for an answer                                     │
+ MOONS · Missão                                            [! 3 esperando você] 
+╭─ [Detalhes] ─────────────────────────────────────────────────────────────────╮
+│ t_aaaaaaaaaaaa                                                               │
+│ ! relatório pronto                                                           │
+│                                                                              │
+│ Tarefa de: go-engineer                                                       │
+│ Provedor: claude                                                             │
+│ Delegada por: desconhecido                                                   │
+│ Commit: desconhecido                                                         │
+│                                                                              │
+│ ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                               │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -12,13 +19,6 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│  Abrir a conversa  [ Relatório completo ]                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
- ↑/↓ scroll · Esc close                                                         
+ Tab botões · Enter aperta · ↑/↓ rola · Esc fecha                               

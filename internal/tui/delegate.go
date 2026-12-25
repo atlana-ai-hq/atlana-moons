@@ -60,6 +60,21 @@ type Reviewer interface {
 	ApproveInto(ctx context.Context, id, commit string, into mission.Target, note string) (TaskMerge, error)
 }
 
+// Reporter reads a task's last report, whole when moons still has it.
+type Reporter interface {
+	TaskReport(ctx context.Context, q mission.ReportRequest) (mission.ReportPage, error)
+}
+
+// GitReader reads the Git state of the project and its tasks, and never writes.
+type GitReader interface {
+	Git(ctx context.Context, q mission.GitRequest) (mission.GitPage, error)
+}
+
+// EvidenceReader reads the saved runs and the alerts, and never writes.
+type EvidenceReader interface {
+	Evidence(ctx context.Context, q mission.EvidenceRequest) (mission.EvidencePage, error)
+}
+
 // RemoteDelegator runs a task on a worker machine (US-33): /delegate --on.
 type RemoteDelegator interface {
 	DelegateOn(ctx context.Context, name, prompt, chat, host string) (task Moon, note string, err error)
@@ -397,7 +412,9 @@ func (m *Model) onDelegated(msg delegatedMsg) tea.Cmd {
 // to the chat that delegated the task, a discarded one leaves.
 func (m *Model) onTaskUpdate(u TaskUpdate) tea.Cmd {
 	cmds := []tea.Cmd{m.listenTasks()}
-	m.logEvent(logTask, u.ID)
+	if f, ok := m.activity.(activityFollower); ok && u.Removed {
+		f.Drop(u.ID)
+	}
 	switch {
 	case u.Removed:
 		m.removeTask(u.ID)

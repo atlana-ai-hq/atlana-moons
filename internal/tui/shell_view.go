@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -65,6 +66,28 @@ func nextRow(rows []shellRow, i, step int) int {
 		}
 	}
 	return i
+}
+
+// listKey moves the selection of a list, or returns the row Enter opens.
+func listKey(rows []shellRow, sel *string, top *int, k string) string {
+	i := rowIndex(rows, *sel)
+	step := map[string]int{"up": -1, "down": 1, "pgup": -10, "pgdown": 10, "home": -len(rows), "end": len(rows)}[k]
+	switch {
+	case i < 0:
+		return ""
+	case k == "enter":
+		return rows[i].key
+	case step == 0:
+		return ""
+	}
+	for range max(step, -step) {
+		i = nextRow(rows, i, max(min(step, 1), -1))
+	}
+	*sel = rows[i].key
+	if i == nextRow(rows, -1, 1) {
+		*top = 0 // show what is above it too
+	}
+	return ""
 }
 
 // statusTone is what a status means to the person.
@@ -195,8 +218,7 @@ func (m *Model) layerLines(l layer) []string {
 	switch l.kind {
 	case layerHelp:
 		return helpLines()
-	case layerDrawer:
-		return m.logLines()
+	case layerActivity, layerOutput, layerReport, layerGit, layerPatch, layerEvidence, layerEvidenceText, layerPanel, layerInspector: // all but the last draw themselves
 	}
 	w, _ := inspectorSize(m.width)
 	var out []string
@@ -213,7 +235,7 @@ var shellHelp = []struct{ keys, does string }{
 	{"Tab", "move between the sidebar and the main pane"},
 	{"↑ ↓ PgUp PgDn", "move, or scroll what is open"},
 	{"Enter", "open the selected row"},
-	{"Tab ← →", "in a decision, move between its buttons"},
+	{"Tab ← →", "in a decision or details, move between the buttons"},
 	{"Esc", "close what is on top"},
 	{"m", "Mission"},
 	{"f", "Fleet: every moon and its work"},
@@ -221,7 +243,9 @@ var shellHelp = []struct{ keys, does string }{
 	{"c", "Communications: the chats and every command"},
 	{"/", "Communications, with a command started"},
 	{"b", "show or hide the sidebar"},
-	{"l", "event log"},
+	{"l", "Activity: turns and tool calls"},
+	{"g", "Git: branch, changes and commits"},
+	{"e", "Evidence: saved runs, alerts, access, tokens"},
 	{"?", "this help"},
 	{"Ctrl+C", "quit"},
 	{"Shift+Tab", "from Communications, back to Mission or Fleet"},
@@ -233,18 +257,6 @@ func helpLines() []string {
 		out = append(out, " "+sized(h.keys, 14)+" "+i18n.T(h.does))
 	}
 	return append(out, "", toned(toneIdle, " "+i18n.T("Only a decision's own buttons answer it; no letter does.")))
-}
-
-func (m *Model) logLines() []string {
-	if len(m.shell.log) == 0 {
-		return []string{toned(toneIdle, " "+i18n.T("No events yet."))}
-	}
-	var out []string
-	for i := len(m.shell.log) - 1; i >= 0; i-- { // newest first
-		e := m.shell.log[i]
-		out = append(out, " "+toned(toneIdle, e.at.Local().Format("15:04:05"))+" "+nameText(e.who)+" · "+logText(e.kind))
-	}
-	return out
 }
 
 // inspectorLines is what is known about the selected moon, task or provider.
@@ -302,7 +314,7 @@ func (m *Model) inspectorLines(key string) []string {
 			out = append(out, "", " "+toned(toneDecision, toneDecision.mark())+" "+decisionText(d))
 		}
 	}
-	return append(out, "", toned(toneIdle, i18n.T("Enter opens its chat")))
+	return out
 }
 
 func pausedText(f mission.Fact[bool]) string {
@@ -329,9 +341,6 @@ func (m *Model) bodySize() (w, h int) { return m.width, max(m.height-2, 0) }
 // layerHeight is how many rows a layer takes in a body of h.
 func (m *Model) layerHeight(l layer, h int) int {
 	switch l.kind {
-	case layerDrawer:
-		dh, _ := drawerSize(m.width, h)
-		return dh
 	case layerHelp:
 		return min(len(helpLines())+2, h)
 	}
@@ -340,14 +349,34 @@ func (m *Model) layerHeight(l layer, h int) int {
 
 func (m *Model) layerPane(l layer, w, h int, focused bool) []string {
 	title := i18n.T("Details")
-	switch l.kind {
-	case layerDrawer:
-		title = i18n.T("Event log")
-	case layerHelp:
+	if l.kind == layerHelp {
 		title = i18n.T("Keys")
 	}
-	lines, _ := window(m.layerLines(l), l.top, h-2)
+	room := m.layerRoom(l, h)
+	lines, _ := window(m.layerLines(l), l.top, room)
+	if foot := m.layerFoot(l); len(foot) > 0 {
+		lines = slices.Clone(lines)
+		for len(lines) < room {
+			lines = append(lines, "")
+		}
+		lines = append(lines, foot...)
+	}
 	return pane(title, lines, w, h, focused)
+}
+
+// layerFoot is a layer's buttons, as they are drawn.
+func (m *Model) layerFoot(l layer) []string {
+	list := m.layerButtons(l)
+	if len(list) == 0 {
+		return nil
+	}
+	w, _ := inspectorSize(m.width)
+	return buttonRows(list, buttonIndex(list, l.focus), max(w-2, 1))
+}
+
+// layerRoom is how many lines of a layer's text show in a body of h.
+func (m *Model) layerRoom(l layer, h int) int {
+	return max(m.layerHeight(l, h)-2-len(m.layerFoot(l)), 0)
 }
 
 // listPane draws rows with the selection in view.
@@ -385,23 +414,16 @@ func (m *Model) renderShell() string {
 
 func (m *Model) shellBody(st mission.State, w, h int) []string {
 	s := &m.shell
-	var inspector, drawer *layer
+	var inspector *layer
 	for i := range s.layers {
-		switch s.layers[i].kind {
-		case layerInspector:
+		if s.layers[i].kind == layerInspector {
 			inspector = &s.layers[i]
-		case layerDrawer:
-			drawer = &s.layers[i]
 		}
 	}
 	iw, side := inspectorSize(w)
-	dh, under := drawerSize(w, h)
 	mainW, topH := w, h
 	if inspector != nil && side {
 		mainW -= iw
-	}
-	if drawer != nil && under {
-		topH -= dh
 	}
 	free := len(s.layers) == 0 // else the top layer has the focus
 	var cols [][]string
@@ -420,15 +442,26 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 		cols = append(cols, m.layerPane(*inspector, iw, topH, inspector == s.top()))
 	}
 	body := beside(cols...)
-	if drawer != nil && under {
-		body = append(body, m.layerPane(*drawer, w, dh, drawer == s.top())...)
-	}
 	for i, l := range s.layers {
 		top := i == len(s.layers)-1
 		switch {
 		case l.kind == layerPanel:
 			body = m.panelPane(l.panel, w, h, top)
-		case l.kind == layerInspector && !side, l.kind == layerDrawer && !under:
+		case l.kind == layerActivity:
+			body = m.activityPane(l.act, w, h, top)
+		case l.kind == layerOutput:
+			body = m.outputPane(l.out, w, h, top)
+		case l.kind == layerReport:
+			body = m.reportPane(l.rep, w, h, top)
+		case l.kind == layerGit:
+			body = m.gitPane(l.git, w, h, top)
+		case l.kind == layerPatch:
+			body = m.patchPane(l.patch, w, h, top)
+		case l.kind == layerEvidence:
+			body = m.evidencePane(l.ev, w, h, top)
+		case l.kind == layerEvidenceText:
+			body = m.evidenceTextPane(l.evt, w, h, top)
+		case l.kind == layerInspector && !side:
 			body = m.layerPane(l, w, h, top)
 		case l.kind == layerHelp:
 			body = over(body, m.layerPane(l, min(70, w), m.layerHeight(l, h), top), w)
@@ -472,7 +505,7 @@ func (m *Model) shellHeader(st mission.State) string {
 }
 
 func (m *Model) shellFooter() string {
-	hint := i18n.T("Tab focus · Enter open · f fleet · c chats · l log · ? help")
+	hint := i18n.T("Enter open · f fleet · c chats · l activity · g git · e evidence · ? help")
 	switch {
 	case m.shell.fleet && m.shell.filtering:
 		hint = i18n.T("type to filter · ↑/↓ move · Enter open · Esc close")
@@ -483,6 +516,21 @@ func (m *Model) shellFooter() string {
 		hint = i18n.T("↑/↓ scroll · Esc close")
 		if l.kind == layerInspector && m.layerChat(l.key) != "" {
 			hint = i18n.T("Enter chat · ↑/↓ scroll · Esc close")
+		}
+		if len(m.layerButtons(*l)) > 0 {
+			hint = i18n.T("Tab buttons · Enter press · ↑/↓ scroll · Esc close")
+		}
+		if l.kind == layerActivity {
+			hint = i18n.T("↑/↓ move · Enter details · End newest · Esc close")
+		}
+		if l.kind == layerGit {
+			hint = i18n.T("↑/↓ move · Enter open · r refresh · Esc close")
+		}
+		if l.kind == layerEvidence {
+			hint = i18n.T("↑/↓ move · Tab next part · Enter open · r refresh · Esc close")
+		}
+		if l.evt != nil && l.evt.run.Log {
+			hint = i18n.T("Tab result or raw output · ↑/↓ scroll · Esc close")
 		}
 		if l.kind == layerPanel {
 			hint = i18n.T("Tab buttons · Enter press · ↑/↓ scroll · Esc close")

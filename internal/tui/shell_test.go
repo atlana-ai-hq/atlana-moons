@@ -50,7 +50,6 @@ func team(t *testing.T, w, h int, opts ...Option) (*Model, *answers, *fakeDelega
 	m := New([]Moon{lead, newFake("go-engineer"), roledMoon{newFake("sentry"), moonspec.RoleWatcher}},
 		append([]Option{PlainText(), WithDelegate(d), WithUI(UIMission, false)}, opts...)...)
 	m.now = func() time.Time { return time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC) }
-	m.shell.log = nil // times from before now was set
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	m.onPlan(GoalAsk{ID: "p_1", Kind: AskPlan, Goal: "g_1", Moon: "tech-lead"})
 	ans := &answers{}
@@ -79,8 +78,6 @@ func TestMissionFrames(t *testing.T) {
 			t.Run(name+"-mission", func(t *testing.T) { checkScreen(t, m, s[0], s[1]); golden.RequireEqual(t, frame(m)) })
 			keys(m, "tab", "down", "down", "down", "enter")
 			t.Run(name+"-inspector", func(t *testing.T) { checkScreen(t, m, s[0], s[1]); golden.RequireEqual(t, frame(m)) })
-			keys(m, "l")
-			t.Run(name+"-drawer", func(t *testing.T) { checkScreen(t, m, s[0], s[1]); golden.RequireEqual(t, frame(m)) })
 			keys(m, "?")
 			t.Run(name+"-help", func(t *testing.T) { checkScreen(t, m, s[0], s[1]); golden.RequireEqual(t, frame(m)) })
 			keys(m, "c")
@@ -287,20 +284,13 @@ func TestClicksInCommunications(t *testing.T) {
 	}
 }
 
-func TestHelpIsTranslatedAndLogIsBounded(t *testing.T) {
+func TestHelpIsTranslated(t *testing.T) {
 	i18n.Set(i18n.Portuguese)
 	t.Cleanup(func() { i18n.Set(i18n.English) })
 	for _, h := range shellHelp {
 		if i18n.T(h.does) == h.does {
 			t.Errorf("%q has no pt-BR entry", h.does)
 		}
-	}
-	m, _, _ := team(t, 80, 24)
-	for range maxLog + 50 {
-		m.Update(ev("tech-lead", moon.EventTurnStart, "the secret plan"))
-	}
-	if len(m.shell.log) != maxLog || strings.Contains(strings.Join(m.logLines(), "\n"), "secret plan") {
-		t.Errorf("%d entries", len(m.shell.log))
 	}
 }
 

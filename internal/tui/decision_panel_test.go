@@ -178,7 +178,7 @@ func TestPanelAnswersNothing(t *testing.T) {
 		open(m, d.ID)
 		letters := func() {
 			for c := ' '; c <= '~'; c++ {
-				if strings.ContainsRune("bcfml?/", c) { // they open other views
+				if strings.ContainsRune("bcefglm?/", c) { // they open other views
 					continue
 				}
 				m.Update(tea.KeyPressMsg{Code: c, Text: string(c)})

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
@@ -253,5 +254,81 @@ func TestTasksOverTheWire(t *testing.T) {
 	// Tasks show in an attached TUI's options.
 	if len(Options(context.Background(), c)) == 0 {
 		t.Error("no options")
+	}
+}
+
+func (d *reviewingTasks) TaskReport(_ context.Context, q mission.ReportRequest) (mission.ReportPage, error) {
+	return mission.ReportPage{Task: q.Task, Moon: "moon-a", Version: q.Version, Offset: q.Offset, Text: "whole", Next: 9, Bytes: 20, Partial: true, At: time.Now()}, nil
+}
+
+func TestReportOverTheWire(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	d := &reviewingTasks{fakeTasks: &fakeTasks{updates: make(chan tui.TaskUpdate, 1)}}
+	r.srv.Sess.Tasks = d
+	r.srv.Start(r.ctx)
+	c := r.attach(t).Delegator().(tui.Reporter)
+	p, err := c.TaskReport(ctx, mission.ReportRequest{Task: "t_aaaaaaaaaaaa", Offset: 5, Version: "v"})
+	if err != nil || p.Task != "t_aaaaaaaaaaaa" || p.Offset != 5 || p.Version != "v" || p.Text != "whole" || p.Next != 9 || !p.Partial || time.Since(p.At).Abs() > time.Minute {
+		t.Errorf("%+v %v", p, err)
+	}
+	r.srv.Sess.Tasks = d.fakeTasks
+	if _, err := c.TaskReport(ctx, mission.ReportRequest{Task: "t_aaaaaaaaaaaa"}); err == nil {
+		t.Error("a session without reports must say so")
+	}
+	if len(d.done) != 0 {
+		t.Errorf("reading did %v", d.done)
+	}
+}
+
+func (d *reviewingTasks) Git(_ context.Context, q mission.GitRequest) (mission.GitPage, error) {
+	return mission.GitPage{Head: q.Head, Version: q.Version, Offset: q.Offset, Patch: &mission.ReviewPatch{ReviewFile: mission.ReviewFile{Path: q.Path}, Text: q.Task}, Moved: q.Uncommitted}, nil
+}
+
+func TestGitOverTheWire(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	d := &reviewingTasks{fakeTasks: &fakeTasks{updates: make(chan tui.TaskUpdate, 1)}}
+	r.srv.Sess.Tasks = d
+	r.srv.Start(r.ctx)
+	c := r.attach(t).Delegator().(tui.GitReader)
+	p, err := c.Git(ctx, mission.GitRequest{Task: "t_aaaaaaaaaaaa", Uncommitted: true, Path: "a\nb", Offset: 5, Head: "h", Version: "v"})
+	if err != nil || p.Head != "h" || p.Version != "v" || p.Offset != 5 || !p.Moved || p.Patch == nil || p.Patch.Path != "a\nb" || p.Patch.Text != "t_aaaaaaaaaaaa" {
+		t.Errorf("%+v %v", p, err)
+	}
+	r.srv.Sess.Tasks = d.fakeTasks
+	if _, err := c.Git(ctx, mission.GitRequest{}); err == nil {
+		t.Error("a session without Git must say so")
+	}
+	if len(d.done) != 0 {
+		t.Errorf("reading did %v", d.done)
+	}
+}
+
+func (d *reviewingTasks) Evidence(_ context.Context, q mission.EvidenceRequest) (mission.EvidencePage, error) {
+	if q.Run != "" {
+		return mission.EvidencePage{Text: &mission.RunText{Text: q.Run, Offset: q.Offset, Complete: q.Log}}, nil
+	}
+	return mission.EvidencePage{TotalRuns: 9, Runs: []mission.SavedRun{{ID: "op_1", At: time.Now()}}, Watcher: true, Alerts: []mission.Alert{{ID: "a_1", At: time.Now()}}}, nil
+}
+
+func TestEvidenceOverTheWire(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	d := &reviewingTasks{fakeTasks: &fakeTasks{updates: make(chan tui.TaskUpdate, 1)}}
+	r.srv.Sess.Tasks = d
+	r.srv.Start(r.ctx)
+	c := r.attach(t).Delegator().(tui.EvidenceReader)
+	p, err := c.Evidence(ctx, mission.EvidenceRequest{})
+	if err != nil || p.TotalRuns != 9 || len(p.Runs) != 1 || len(p.Alerts) != 1 || !p.Watcher || time.Since(p.Runs[0].At).Abs() > time.Minute || time.Since(p.Alerts[0].At).Abs() > time.Minute {
+		t.Errorf("%+v %v", p, err)
+	}
+	p, err = c.Evidence(ctx, mission.EvidenceRequest{Run: "op_1", Log: true, Offset: 4})
+	if err != nil || p.Text == nil || p.Text.Text != "op_1" || p.Text.Offset != 4 || !p.Text.Complete {
+		t.Errorf("%+v %v", p, err)
+	}
+	r.srv.Sess.Tasks = d.fakeTasks
+	if _, err := c.Evidence(ctx, mission.EvidenceRequest{}); err == nil {
+		t.Error("a session without evidence must say so")
+	}
+	if len(d.done) != 0 {
+		t.Errorf("reading did %v", d.done)
 	}
 }

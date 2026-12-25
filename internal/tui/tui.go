@@ -132,6 +132,7 @@ type Model struct {
 	// Mission Control's data (ADR 0010): what reads the overview, the last
 	// one, the order its gates were first seen in, and each moon's last event.
 	readOverview func() mission.Overview
+	activity     Activity // nil: none is kept
 	overview     mission.Overview
 	gateSeq      map[string]int
 	gateDone     map[string]bool // gates answered here that the last reading still has
@@ -306,6 +307,22 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case answeredMsg:
 		m.onAnswered(msg)
+		return m, nil
+
+	case reportMsg:
+		m.onReport(msg)
+		return m, nil
+
+	case gitMsg:
+		m.onGit(msg)
+		return m, nil
+
+	case evidenceMsg:
+		m.onEvidence(msg)
+		return m, nil
+
+	case activityMsg:
+		m.onActivity(msg)
 		return m, nil
 
 	case reviewMsg:
@@ -526,12 +543,14 @@ func (m *Model) note(name string, r role, text string) {
 }
 
 func (m *Model) onEvent(e moon.Event) tea.Cmd {
+	if f, ok := m.activity.(activityFollower); ok {
+		f.Follow(e)
+	}
 	c := m.chats[e.Moon]
 	if c == nil {
 		return nil
 	}
 	visible := e.Moon == m.currentName()
-	m.logMoon(e)
 	m.follow(e)
 	switch e.Kind {
 	case moon.EventTurnDone, moon.EventCancelled, moon.EventError:

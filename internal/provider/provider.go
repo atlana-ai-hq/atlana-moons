@@ -121,6 +121,12 @@ func AccessLevels(provider string, mode Mode) []string {
 	return accessLevels[provider]
 }
 
+// ReportsTools reports whether provider reached through mode says which tools
+// a turn used. For the others only the turn is known.
+func ReportsTools(provider string, mode Mode) bool {
+	return mode == ModeSubscription && (provider == "claude" || provider == "opencode")
+}
+
 // AccessProviders lists the providers whose subscription can do level.
 func AccessProviders(level string) []string {
 	var out []string

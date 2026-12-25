@@ -1,0 +1,24 @@
+ MOONS · Missão                                            [! 3 esperando você] 
+╭─ [Detalhes] ─────────────────────────────────────────────────────────────────╮
+│ ✗ falhou · t_bbbbbbbbbbbb                                                    │
+│ Ferramenta: Bash                                                             │
+│ Hora: 2026-12-23 09:59:33                                                    │
+│ Duração: 1 s                                                                 │
+│                                                                              │
+│ Entrada                                                                      │
+│ │ {"command":"go test ./one && make lint"}                                   │
+│                                                                              │
+│ Saída                                                                        │
+│ │ --- FAIL: TestOne                                                          │
+│ │ FAIL                                                                       │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ rolar · Esc fechar                                                         

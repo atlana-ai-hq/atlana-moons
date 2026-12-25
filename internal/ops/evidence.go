@@ -23,6 +23,7 @@ type RunStore interface {
 	Put(id string, m evidence.Meta, body []byte) error
 	Get(id string) (body []byte, at time.Time, err error)
 	List() ([]evidence.Entry, error)
+	Newest(n int) (list []evidence.Entry, total int, err error)
 	Find(key string, maxAge time.Duration) (string, error)
 }
 

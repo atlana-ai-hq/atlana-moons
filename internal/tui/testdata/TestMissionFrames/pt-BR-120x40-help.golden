@@ -7,34 +7,34 @@
 │  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││ Provedor: claude                 │
 │    ○ tech-lead !1        ││  ! Responda ao plano de tech-lead                    ││ Delegada por: desconhecido       │
 │  ▾ Tarefas ativas [2]    ││? Podem faltar gates de workflow: /workflow           ││ Commit: desconhecido             │
-│    ! t_aaaaaaaaaaaa !1   ││                                                      ││                                  │
-│    ! t_bbbbbbbbbbbb !1 ╭─ [Teclas] ─────────────────────────────────────────────────────────╮a tarefa t_aaaaaaaaaaaa │
-│  ▸ Moons [1]           │ Tab            mover entre a barra lateral e o painel              │neer                    │
-│  ▸ Watchers [1]        │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │                        │
-│  ▸ Encerradas [1]      │ Enter          abrir a linha selecionada                           │e o chat                │
-│  ▸ Provedores [1]      │ Tab ← →        numa decisão, ir de um botão a outro                │                        │
-│                        │ Esc            fechar o que está por cima                          │                        │
+│    ! t_aaaaaaaaaaaa !1 ╭─ [Teclas] ─────────────────────────────────────────────────────────╮                        │
+│    ! t_bbbbbbbbbbbb !1 │ Tab            mover entre a barra lateral e o painel              │a tarefa t_aaaaaaaaaaaa │
+│  ▸ Moons [1]           │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │neer                    │
+│  ▸ Watchers [1]        │ Enter          abrir a linha selecionada                           │                        │
+│  ▸ Encerradas [1]      │ Tab ← →        numa decisão ou nos detalhes, mover entre os botões │                        │
+│  ▸ Provedores [1]      │ Esc            fechar o que está por cima                          │                        │
 │                        │ m              Missão                                              │                        │
 │                        │ f              Frota: cada moon e o trabalho dele                  │                        │
 │                        │ s              na Frota, filtrar por qualquer texto da linha       │                        │
 │                        │ c              Comunicações: os chats e os comandos                │                        │
 │                        │ /              Comunicações, com um comando iniciado               │                        │
 │                        │ b              mostrar ou esconder a barra lateral                 │                        │
-│                        │ l              registro de eventos                                 │                        │
+│                        │ l              Atividade: turnos e uso de ferramentas              │                        │
+│                        │ g              Git: branch, mudanças e commits                     │                        │
+│                        │ e              Evidências: execuções, alertas, acesso, tokens      │                        │
 │                        │ ?              esta ajuda                                          │                        │
 │                        │ Ctrl+C         sair                                                │                        │
 │                        │ Shift+Tab      de Comunicações, voltar à Missão ou à Frota         │                        │
 │                        │                                                                    │                        │
 │                        │ Só os botões de uma decisão respondem a ela; nenhuma letra respond…│                        │
-╰────────────────────────╰────────────────────────────────────────────────────────────────────╯────────────────────────╯
-╭─ Registro de eventos ────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ 10:00:00 t_bbbbbbbbbbbb · faz uma pergunta                                                                           │
-│ 10:00:00 tech-lead · espera uma resposta                                                                             │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│                        ╰────────────────────────────────────────────────────────────────────╯                        │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││[ Abrir a conversa ]              │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────╯╰──────────────────────────────────╯
  ↑/↓ rolar · Esc fechar                                                                                                 

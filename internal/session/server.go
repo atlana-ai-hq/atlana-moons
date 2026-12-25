@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,6 +54,7 @@ func (s *Server) Start(ctx context.Context) {
 	s.tasks = map[string]tui.Moon{}
 	s.last = map[string]moon.Last{}
 	s.mu.Unlock()
+	s.Sess.activity() // kept from now on
 	if s.Sess.Overview != nil {
 		go s.pumpOverview(ctx)
 	}
@@ -133,6 +135,7 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 				return
 			}
 			s.follow(m.Name(), e)
+			s.Sess.activity().Follow(e)
 			permID := ""
 			if e.Perm != nil {
 				s.mu.Lock()
@@ -185,6 +188,7 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 				delete(s.tasks, u.ID)
 				delete(s.last, u.ID)
 				s.mu.Unlock()
+				s.Sess.activity().Drop(u.ID)
 			}
 			s.broadcast(TypeTask, msg)
 		case <-ctx.Done():
@@ -400,7 +404,7 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 			}
 			return err
 		}
-		if e.Type == ReqTaskReview {
+		if slices.Contains(slowReads, e.Type) {
 			select {
 			case reviews <- e:
 			default:
@@ -415,6 +419,9 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 		}
 	}
 }
+
+// slowReads are the requests that only read, and can take a while.
+var slowReads = []string{ReqTaskReview, ReqTaskReport, ReqGit, ReqEvidence}
 
 func decode[T any](e Envelope) (T, error) {
 	var v T
@@ -597,6 +604,54 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, i18n.New("this session can't review tasks")
 		}
 		return v.ReviewTask(ctx, r)
+	case ReqTaskReport:
+		r, err := decode[mission.ReportRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.Reporter)
+		if !ok {
+			return nil, i18n.New("this session can't read task reports")
+		}
+		return v.TaskReport(ctx, r)
+	case ReqGit:
+		r, err := decode[mission.GitRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.GitReader)
+		if !ok {
+			return nil, i18n.New("this session can't read Git")
+		}
+		return v.Git(ctx, r)
+	case ReqEvidence:
+		r, err := decode[mission.EvidenceRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.EvidenceReader)
+		if !ok {
+			return nil, i18n.New("this session can't read saved runs and alerts")
+		}
+		return v.Evidence(ctx, r)
+	case ReqActivity:
+		r, err := decode[mission.ActivityRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		return s.Sess.activity().Activity(ctx, r)
 	case ReqRemote:
 		r, err := decode[RemoteReq](e)
 		if err != nil {

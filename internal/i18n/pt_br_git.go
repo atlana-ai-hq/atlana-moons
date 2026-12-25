@@ -1,0 +1,41 @@
+package i18n
+
+// The Git view (mission-control US-4).
+func init() {
+	add(map[string]string{
+		"Commits ahead: %d, behind: %d":    "Commits à frente: %d, atrás: %d",
+		"%s: %d (+%d -%d)":                 "%s: %d (+%d -%d)",
+		"Branch":                           "Branch",
+		"Committed changes":                "Mudanças com commit",
+		"Files, names only: %d":            "Arquivos, só os nomes: %d",
+		"Git":                              "Git",
+		"Git: branch, changes and commits": "Git: branch, mudanças e commits",
+		"New files git doesn't track, names only: %d": "Arquivos novos fora do git, só os nomes: %d",
+		"Newest commits":               "Commits mais novos",
+		"Patch":                        "Patch",
+		"Tasks with a branch here: %d": "Tarefas com um branch aqui: %d",
+		"The branch or the files changed while this was open. This is how they are now.": "O branch ou os arquivos mudaram enquanto isto estava aberto. É assim que estão agora.",
+		"The file changed while you read it. This is its new patch, from the start.":     "O arquivo mudou enquanto você lia. Este é o novo patch dele, desde o começo.",
+		"The last commit moons recorded is %s: the branch has moved since.":              "O último commit que o moons registrou é %s: o branch andou desde então.",
+		"The repository has no commit yet, so only the names of its files show.":         "O repositório ainda não tem commits, então só aparecem os nomes dos arquivos.",
+		"The task has no commit of its own.":                                             "A tarefa não tem commits próprios.",
+		"The task's commits, newest first":                                               "Os commits da tarefa, do mais novo ao mais antigo",
+		"moons can't read the task's folder here, so only its commits show.":             "O moons não consegue ler a pasta da tarefa aqui, então só aparecem os commits dela.",
+		"There is no upstream branch to compare it with.":                                "Não há um branch upstream para comparar.",
+		"This patch is too large to show to its end.":                                    "Este patch é grande demais para mostrar até o fim.",
+		"Uncommitted changes":                              "Mudanças sem commit",
+		"Upstream, as of the last fetch":                   "Upstream, segundo o último fetch",
+		"Would merge into":                                 "Entraria em",
+		"a list of commits needs full commit ids":          "uma lista de commits precisa de IDs de commit completos",
+		"a page of changes names its commit":               "uma página de mudanças diz de qual commit é",
+		"committed":                                        "com commit",
+		"git rev-list printed something unexpected":        "o git rev-list mostrou algo inesperado",
+		"the project has only uncommitted changes to show": "o projeto só tem mudanças sem commit para mostrar",
+		"this session can't read Git":                      "esta sessão não consegue ler o Git",
+		"uncommitted":                                      "sem commit",
+		"… more files: %d. Enter shows the next ones":      "… mais arquivos: %d. Enter mostra os próximos",
+		"not listed: %d":                                   "não listados: %d",
+		"older ones aren't listed":                         "os mais antigos não são listados",
+		"↑/↓ move · Enter open · r refresh · Esc close":    "↑/↓ mover · Enter abrir · r atualizar · Esc fechar",
+	})
+}

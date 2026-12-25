@@ -1,17 +1,17 @@
  MOONS · Missão                                                                                                                            [! 3 esperando você] 
-╭─ Equipe ─────────────────╮╭─ Missão ─────────────────────────────────────────────────────────────────────────────────────╮╭─ Detalhes ───────────────────────╮
-│› Missão                  ││Próxima decisão                                                                               ││ t_aaaaaaaaaaaa                   │
-│  Frota                   ││  ! Permitir Bash? · t_bbbbbbbbbbbb                                                           ││ ! relatório pronto               │
+╭─ Equipe ─────────────────╮╭─ Missão ─────────────────────────────────────────────────────────────────────────────────────╮╭─ [Detalhes] ─────────────────────╮
+│  Missão                  ││Próxima decisão                                                                               ││ t_aaaaaaaaaaaa                   │
+│  Frota                   ││› ! Permitir Bash? · t_bbbbbbbbbbbb                                                           ││ ! relatório pronto               │
 │  Comunicações            ││                                                                                              ││                                  │
 │                          ││Também esperando                                                                              ││ Tarefa de: go-engineer           │
 │  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                              ││ Provedor: claude                 │
 │    ○ tech-lead !1        ││  ! Responda ao plano de tech-lead                                                            ││ Delegada por: desconhecido       │
 │  ▾ Tarefas ativas [2]    ││? Podem faltar gates de workflow: /workflow                                                   ││ Commit: desconhecido             │
-│    ! t_aaaaaaaaaaaa !1   ││                                                                                              ││                                  │
+│›   ! t_aaaaaaaaaaaa !1   ││                                                                                              ││                                  │
 │    ! t_bbbbbbbbbbbb !1   ││Tarefas                                                                                       ││ ! Revise a tarefa t_aaaaaaaaaaaa │
-│  ▸ Moons [1]             ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ · go-engineer                    │
+│  ▸ Moons [1]             ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ · go-engineer                    │
 │  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                        ││                                  │
-│  ▸ Encerradas [1]        ││                                                                                              ││ Enter abre o chat                │
+│  ▸ Encerradas [1]        ││                                                                                              ││                                  │
 │  ▸ Provedores [1]        ││? Metas, workflows, orçamento e alertas: desconhecido                                         ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
@@ -34,15 +34,15 @@
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││                                  │
+│                          ││                                                                                              ││  Abrir a conversa                │
+│                          ││                                                                                              ││[ Relatório completo ]            │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────╯
-╭─ [Registro de eventos] ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ 10:00:00 t_bbbbbbbbbbbb · faz uma pergunta                                                                                                                   │
-│ 10:00:00 tech-lead · espera uma resposta                                                                                                                     │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-│                                                                                                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- ↑/↓ rolar · Esc fechar                                                                                                                                         
+ Tab botões · Enter aperta · ↑/↓ rola · Esc fecha                                                                                                               

@@ -11,7 +11,7 @@
 │    ! t_bbbbbbbbbbbb !1   ││Tasks                                                 ││ ! Review task t_aaaaaaaaaaaa ·   │
 │  ▸ Moons [1]             ││› ! report ready · t_aaaaaaaaaaaa · go-engineer       ││ go-engineer                      │
 │  ▸ Watchers [1]          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer    ││                                  │
-│  ▸ Finished tasks [1]    ││                                                      ││ Enter opens its chat             │
+│  ▸ Finished tasks [1]    ││                                                      ││                                  │
 │  ▸ Providers [1]         ││? Goals, workflows, budget and alerts: unknown        ││                                  │
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │
@@ -35,6 +35,6 @@
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │
-│                          ││                                                      ││                                  │
+│                          ││                                                      ││[ Open the chat ]                 │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────────╯╰──────────────────────────────────╯
- Enter chat · ↑/↓ scroll · Esc close                                                                                    
+ Tab buttons · Enter press · ↑/↓ scroll · Esc close                                                                     
