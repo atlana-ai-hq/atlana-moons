@@ -2,6 +2,22 @@
 
 Compares moons with using Claude Code or Codex directly, on a small pinned task. The targets and the release decision are in the deterministic-first plan's benchmark protocol; this folder holds what a run needs.
 
+## The app's speed with a large team (2026-12-24)
+
+How long the terminal app takes for one step, with 120 tasks, on a 160x48 screen, drawn in memory: a terminal or SSH adds its own time. The times are the 95th percentile on the owner's Mac, over made-up data. No model is called. Run it with `go test ./internal/tui -run '^$' -bench Speed -benchtime 10x`.
+
+| Step | v0.11.0 | Now | Limit |
+| --- | --- | --- | --- |
+| A key or an event in Mission, Fleet, Activity or a decision | – | about 2 ms | 10 ms |
+| A key in a chat of 400 events | 42 ms | 8 ms | 33 ms |
+| A key in a chat of 2,000 events | 190 ms | 27 ms | 33 ms |
+| One frame of a reply streaming into that chat | 188 ms | 26 ms | 33 ms |
+
+- The limits also cover opening or resizing a chat of 2,000 events (250 ms) and the memory its events keep (20 MB).
+- `TestSpeedLimits` allows five times each time limit, because CI machines are slower and busier.
+- Time in a chat still grows with its length: one much longer than 2,000 events goes over 33 ms.
+- Channels are still drawn whole each time, and weren't measured.
+
 ## Restart, quota and scope, three rounds (2026-12-22)
 
 The live retest of restart and security (deterministic-first US-5). Moons, baseline setup, claude-sonnet-5-5 through Claude Code 2.1.354, built from `de4d653`. Three runs per scenario, one at a time, with the scenarios alternated in each round. Every run is in [results/2026-12-22-restart.json](results/2026-12-22-restart.json), [-quota](results/2026-12-22-quota.json) and [-scope](results/2026-12-22-scope.json).

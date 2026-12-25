@@ -63,6 +63,11 @@ type entry struct {
 	role role
 	text string
 	tool *provider.ToolInfo // roleToolCall, roleToolResult
+
+	// How it was last drawn, and for which width. An entry never changes, so
+	// a chat draws each one once, however long it gets.
+	drawn  string
+	drawnW int
 }
 
 type chat struct {
@@ -657,10 +662,32 @@ func (m *Model) markdown(s string) string {
 	return strings.Trim(out, "\n")
 }
 
+// drawEntry is an entry of the chat with name, w cells wide.
+func (m *Model) drawEntry(name string, e entry, w int) string {
+	wrap := lipgloss.NewStyle().Width(w)
+	switch e.role {
+	case roleUser:
+		return styleUser.Render(i18n.T("you")) + "\n" + wrap.Render(cleanText(e.text)) + "\n\n"
+	case roleMoon:
+		return styleMoon.Render(name) + "\n" + m.markdown(e.text) + "\n\n"
+	case roleNote: // wrapped, so a long approval question shows its y/n choices
+		return styleNote.Render(wrap.Render("· "+cleanText(e.text))) + "\n\n"
+	case roleError:
+		return styleError.Render(wrap.Render("✗ "+cleanText(e.text))) + "\n\n"
+	case roleToolCall, roleToolResult:
+		return renderTool(e, w) + "\n\n"
+	}
+	return ""
+}
+
 // refresh rebuilds the chat content, keeping the view at the bottom unless
-// the user scrolled up.
+// the user scrolled up. While Mission or Fleet covers the chat it does nothing:
+// opening the chat draws it.
 func (m *Model) refresh() {
 	m.dirty = false
+	if m.inMission() {
+		return
+	}
 	mo := m.current()
 	if c, ok := m.currentChannel(); ok {
 		atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
@@ -684,24 +711,16 @@ func (m *Model) refresh() {
 	}
 	c := m.chats[mo.Name()]
 	w := m.vp.Width()
-	wrap := lipgloss.NewStyle().Width(w)
 	var b strings.Builder
-	for _, e := range c.entries {
-		switch e.role {
-		case roleUser:
-			b.WriteString(styleUser.Render(i18n.T("you")) + "\n" + wrap.Render(cleanText(e.text)) + "\n\n")
-		case roleMoon:
-			b.WriteString(styleMoon.Render(mo.Name()) + "\n" + m.markdown(e.text) + "\n\n")
-		case roleNote: // wrapped, so a long approval question shows its y/n choices
-			b.WriteString(styleNote.Render(wrap.Render("· "+cleanText(e.text))) + "\n\n")
-		case roleError:
-			b.WriteString(styleError.Render(wrap.Render("✗ "+cleanText(e.text))) + "\n\n")
-		case roleToolCall, roleToolResult:
-			b.WriteString(renderTool(e, w) + "\n\n")
+	for i := range c.entries {
+		e := &c.entries[i]
+		if e.drawnW != w {
+			e.drawn, e.drawnW = m.drawEntry(mo.Name(), *e, w), w
 		}
+		b.WriteString(e.drawn)
 	}
 	if c.live {
-		b.WriteString(styleMoon.Render(mo.Name()) + "\n" + wrap.Render(cleanText(c.streaming.String())+"▍") + "\n")
+		b.WriteString(styleMoon.Render(mo.Name()) + "\n" + lipgloss.NewStyle().Width(w).Render(cleanText(c.streaming.String())+"▍") + "\n")
 	}
 	atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
 	m.vp.SetContent(strings.TrimRight(b.String(), "\n"))

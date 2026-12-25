@@ -90,7 +90,7 @@ var speedViews = []struct {
 	open func(m *Model)
 	keys [2]tea.KeyPressMsg
 }{
-	{"classic", func(m *Model) { m.shell.on = false }, [2]tea.KeyPressMsg{{Code: 'a', Text: "a"}, {Code: tea.KeyBackspace}}},
+	{"classic", func(m *Model) { _ = m.runCommand("/ui classic") }, [2]tea.KeyPressMsg{{Code: 'a', Text: "a"}, {Code: tea.KeyBackspace}}},
 	{"chat", func(m *Model) { keys(m, "c") }, [2]tea.KeyPressMsg{{Code: 'a', Text: "a"}, {Code: tea.KeyBackspace}}},
 	{"mission", func(m *Model) { keys(m, "tab") }, [2]tea.KeyPressMsg{{Code: tea.KeyDown}, {Code: tea.KeyUp}}},
 	{"fleet", func(m *Model) { keys(m, "f", "tab") }, [2]tea.KeyPressMsg{{Code: tea.KeyDown}, {Code: tea.KeyUp}}},
@@ -159,10 +159,121 @@ func BenchmarkSpeedMemory(b *testing.B) {
 		m := speedModel(0)
 		start := heap()
 		full := speedModel(250)
+		keys(full, "c") // an open chat keeps what it drew
 		end := heap()
 		b.ReportMetric(float64(start-empty)/(1<<20), "start-MB")
 		b.ReportMetric(float64(end-start)/(1<<20), "2000-events-MB")
 		runtime.KeepAlive(m)
 		runtime.KeepAlive(full)
 	}
+}
+
+// The limits agreed for US-5, on the owner's Mac. Other machines are slower
+// and busier, so the test allows speedSlack times as much: it catches work that
+// grows with the chat or the team again, not a slow day. The race detector
+// makes times meaningless, so scripts/ci.sh runs this test without it too.
+const (
+	limitView  = 10 * time.Millisecond  // a key or an event in a Mission Control view
+	limitChat  = 33 * time.Millisecond  // a key or a streamed frame in a chat of 2,000 events
+	limitOpen  = 250 * time.Millisecond // opening or resizing that chat
+	limitHeap  = 20 << 20               // what its 2,000 events keep in memory
+	speedSlack = 5
+)
+
+func TestSpeedLimits(t *testing.T) {
+	if raceDetector {
+		t.Skip("times mean nothing under the race detector")
+	}
+	m := speedModel(250)
+	stream := func() {
+		m.Update(MoonEventMsg{Event: moon.Event{Moon: "lead-0", Kind: moon.EventDelta, Text: "word "}})
+		m.Update(frameMsg{})
+		_ = m.Render()
+	}
+	check := func(what string, limit time.Duration, step func()) {
+		t.Helper()
+		var took []time.Duration
+		for range 5 {
+			at := time.Now()
+			step()
+			took = append(took, time.Since(at))
+		}
+		slices.Sort(took)
+		if took[2] > limit*speedSlack {
+			t.Errorf("%s took %s; the limit is %s, %s here", what, took[2], limit, limit*speedSlack)
+		}
+	}
+	m.Update(MoonEventMsg{Event: moon.Event{Moon: "lead-0", Kind: moon.EventTurnStart, Text: "go"}})
+	for _, v := range speedViews {
+		limit := limitView
+		if v.name == "classic" || v.name == "chat" {
+			limit = limitChat
+		}
+		_ = m.runCommand("/ui mission")
+		m.shell.mainFocus = false
+		m.shell.show(false)
+		v.open(m)
+		i := 0
+		check("a key in "+v.name, limit, func() { m.Update(v.keys[i%2]); _ = m.Render(); i++ })
+		check("a streamed frame in "+v.name, limit, stream)
+	}
+	_ = m.runCommand("/ui classic")
+	w := 160
+	check("resizing", limitOpen, func() { w--; m.Update(tea.WindowSizeMsg{Width: w, Height: 48}); _ = m.Render() })
+}
+
+// What the limits rest on: a chat draws each entry once for a width, and a
+// chat that Mission covers isn't drawn at all.
+func TestChatDrawsAnEntryOnce(t *testing.T) {
+	m := model(newFake("moon-a"), newFake("moon-b"))
+	speedTurn(m, "moon-a", 1)
+	c := m.chats["moon-a"]
+	c.entries[0].drawn = "KEPT\n"
+	typeText(m, "a")
+	speedTurn(m, "moon-a", 2)
+	if out := strings.Join(contentLines(m), "\n"); !strings.Contains(out, "KEPT") || strings.Count(out, "The tests pass") != 2 {
+		t.Errorf("drawn again, or not at all:\n%s", out)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	if out := strings.Join(contentLines(m), "\n"); strings.Contains(out, "KEPT") || !strings.Contains(out, "Go on with the next step") {
+		t.Errorf("another width draws it again:\n%s", out)
+	}
+
+	if err := m.runCommand("/ui mission"); err != nil {
+		t.Fatal(err)
+	}
+	before := len(contentLines(m))
+	speedTurn(m, "moon-a", 3)
+	if n := len(contentLines(m)); n != before || c.entries[len(c.entries)-1].drawn != "" {
+		t.Error("drew a chat nobody sees")
+	}
+	keys(m, "c")
+	if out := strings.Join(contentLines(m), "\n"); strings.Count(out, "The tests pass") != 3 || !m.vp.AtBottom() {
+		t.Errorf("opening it shows what came meanwhile:\n%s", out)
+	}
+}
+
+// contentLines is the whole open chat, shown or scrolled away.
+func contentLines(m *Model) []string { return strings.Split(m.vp.GetContent(), "\n") }
+
+func TestChatMemory(t *testing.T) {
+	if raceDetector {
+		t.Skip("the race detector keeps memory of its own")
+	}
+	heap := func() uint64 {
+		var s runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&s)
+		return s.HeapAlloc
+	}
+	start := heap()
+	empty := speedModel(0)
+	base := heap()
+	full := speedModel(250)
+	keys(full, "c") // an open chat keeps what it drew
+	if kept := int64(heap()) - 2*int64(base) + int64(start); kept > limitHeap {
+		t.Errorf("2,000 events keep %d MB; the limit is %d", kept>>20, limitHeap>>20)
+	}
+	runtime.KeepAlive(empty)
+	runtime.KeepAlive(full)
 }
