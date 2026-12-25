@@ -70,6 +70,11 @@ type GitReader interface {
 	Git(ctx context.Context, q mission.GitRequest) (mission.GitPage, error)
 }
 
+// EvidenceReader reads the saved runs and the alerts, and never writes.
+type EvidenceReader interface {
+	Evidence(ctx context.Context, q mission.EvidenceRequest) (mission.EvidencePage, error)
+}
+
 // RemoteDelegator runs a task on a worker machine (US-33): /delegate --on.
 type RemoteDelegator interface {
 	DelegateOn(ctx context.Context, name, prompt, chat, host string) (task Moon, note string, err error)

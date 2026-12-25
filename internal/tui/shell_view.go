@@ -68,6 +68,28 @@ func nextRow(rows []shellRow, i, step int) int {
 	return i
 }
 
+// listKey moves the selection of a list, or returns the row Enter opens.
+func listKey(rows []shellRow, sel *string, top *int, k string) string {
+	i := rowIndex(rows, *sel)
+	step := map[string]int{"up": -1, "down": 1, "pgup": -10, "pgdown": 10, "home": -len(rows), "end": len(rows)}[k]
+	switch {
+	case i < 0:
+		return ""
+	case k == "enter":
+		return rows[i].key
+	case step == 0:
+		return ""
+	}
+	for range max(step, -step) {
+		i = nextRow(rows, i, max(min(step, 1), -1))
+	}
+	*sel = rows[i].key
+	if i == nextRow(rows, -1, 1) {
+		*top = 0 // show what is above it too
+	}
+	return ""
+}
+
 // statusTone is what a status means to the person.
 func statusTone(s mission.Status) tone {
 	switch s {
@@ -196,7 +218,7 @@ func (m *Model) layerLines(l layer) []string {
 	switch l.kind {
 	case layerHelp:
 		return helpLines()
-	case layerActivity, layerOutput, layerReport, layerGit, layerPatch, layerPanel, layerInspector: // all but the last draw themselves
+	case layerActivity, layerOutput, layerReport, layerGit, layerPatch, layerEvidence, layerEvidenceText, layerPanel, layerInspector: // all but the last draw themselves
 	}
 	w, _ := inspectorSize(m.width)
 	var out []string
@@ -223,6 +245,7 @@ var shellHelp = []struct{ keys, does string }{
 	{"b", "show or hide the sidebar"},
 	{"l", "Activity: turns and tool calls"},
 	{"g", "Git: branch, changes and commits"},
+	{"e", "Evidence: saved runs, alerts, access, tokens"},
 	{"?", "this help"},
 	{"Ctrl+C", "quit"},
 	{"Shift+Tab", "from Communications, back to Mission or Fleet"},
@@ -434,6 +457,10 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 			body = m.gitPane(l.git, w, h, top)
 		case l.kind == layerPatch:
 			body = m.patchPane(l.patch, w, h, top)
+		case l.kind == layerEvidence:
+			body = m.evidencePane(l.ev, w, h, top)
+		case l.kind == layerEvidenceText:
+			body = m.evidenceTextPane(l.evt, w, h, top)
 		case l.kind == layerInspector && !side:
 			body = m.layerPane(l, w, h, top)
 		case l.kind == layerHelp:
@@ -478,7 +505,7 @@ func (m *Model) shellHeader(st mission.State) string {
 }
 
 func (m *Model) shellFooter() string {
-	hint := i18n.T("Tab focus · Enter open · f fleet · c chats · l activity · g git · ? help")
+	hint := i18n.T("Enter open · f fleet · c chats · l activity · g git · e evidence · ? help")
 	switch {
 	case m.shell.fleet && m.shell.filtering:
 		hint = i18n.T("type to filter · ↑/↓ move · Enter open · Esc close")
@@ -498,6 +525,12 @@ func (m *Model) shellFooter() string {
 		}
 		if l.kind == layerGit {
 			hint = i18n.T("↑/↓ move · Enter open · r refresh · Esc close")
+		}
+		if l.kind == layerEvidence {
+			hint = i18n.T("↑/↓ move · Tab next part · Enter open · r refresh · Esc close")
+		}
+		if l.evt != nil && l.evt.run.Log {
+			hint = i18n.T("Tab result or raw output · ↑/↓ scroll · Esc close")
 		}
 		if l.kind == layerPanel {
 			hint = i18n.T("Tab buttons · Enter press · ↑/↓ scroll · Esc close")

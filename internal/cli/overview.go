@@ -192,9 +192,11 @@ func (r *overviewReader) alerts() mission.Section[mission.Alert] {
 }
 
 // short is s in at most overviewText runes.
-func short(s string) string {
-	if r := []rune(s); len(r) > overviewText {
-		return string(r[:overviewText-1]) + "…"
+func short(s string) string { return clipRunes(s, overviewText) }
+
+func clipRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
 	}
 	return s
 }

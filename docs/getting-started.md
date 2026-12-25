@@ -257,6 +257,11 @@ Ask each moon about the task, for example "The settings page feels cramped on mo
 - **Full report**, in those details, shows the task's whole last reply instead of the one of 8 KiB, with known secrets cut out. A long one loads as you scroll; Home and End go to its start and end. When only the shortened one is left (the task ran on another machine, or its log is gone), the view says so.
 - `g` opens Git for the project: its branch and how far it is from its upstream as of the last fetch, the uncommitted changes, the names of new files git doesn't track, the tasks with a branch here and the newest 50 commits. Enter on a file shows its patch, and Enter on a task opens its Git view, as **Git** in the task's details does. For a task, committed and uncommitted changes are separate.
 - The Git view only reads: it never fetches, and it isn't a review for a merge, which `/approve` and the decision panel check again. It is read when you open it; `r` reads it again. If the branch or a file changed while you were reading, the view says so and shows the new state. Known secrets are cut out of patches.
+- `e` opens Evidence and safety, and Tab goes from one part to the next:
+  - **Saved runs:** the newest 50 results of `moons op` and workflow operations. Enter shows a run's result, and Tab there its raw output if it kept any. A saved run says what was true then. One that was edited or copied from another project shows as unreadable.
+  - **Alerts:** the watcher's newest 100, with what moons did. They can't be marked as read.
+  - **What each moon may do:** the `access` its file sets, and how its provider enforces it. It doesn't cover tools your provider's own settings add, because moons doesn't know them.
+  - **Tokens:** the same report as `/usage`, by moon. A cost the provider didn't report shows as unknown, not zero.
 - moons reads this every 2 seconds. What it can't read shows as unknown, and what it hasn't read for 10 seconds as possibly out of date.
 
 See [ADR 0009](adr/0009-mission-control-shell.md) and [ADR 0010](adr/0010-mission-overview-protocol.md).

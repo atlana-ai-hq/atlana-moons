@@ -32,12 +32,14 @@ func WithUI(name string, ascii bool) Option {
 type layerKind int
 
 const (
-	layerInspector layerKind = iota
-	layerActivity            // what everyone or one agent did
-	layerOutput              // one row of it
-	layerReport              // a task's last report
-	layerGit                 // the Git state of the project or a task
-	layerPatch               // one changed file of it
+	layerInspector    layerKind = iota
+	layerActivity               // what everyone or one agent did
+	layerOutput                 // one row of it
+	layerReport                 // a task's last report
+	layerGit                    // the Git state of the project or a task
+	layerPatch                  // one changed file of it
+	layerEvidence               // saved runs, alerts, access and tokens
+	layerEvidenceText           // one row of it
 	layerHelp
 	layerPanel // a decision
 )
@@ -53,6 +55,8 @@ type layer struct {
 	rep   *reportView
 	git   *gitView
 	patch *patchView
+	ev    *evidenceView
+	evt   *evidenceText
 }
 
 // shell is the view state. Rows are remembered by key, never by place, so a
@@ -225,6 +229,9 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 	case "g":
 		m.toggleGit()
 		return true
+	case "e":
+		m.toggleEvidence()
+		return true
 	case "b":
 		s.noSidebar = !s.noSidebar
 		return true
@@ -316,6 +323,14 @@ func (m *Model) layerKey(l *layer, k string) {
 	}
 	if l.patch != nil {
 		m.patchKey(l.patch, k)
+		return
+	}
+	if l.evt != nil {
+		m.evidenceTextKey(l.evt, k)
+		return
+	}
+	if l.ev != nil {
+		m.evidenceKey(l.ev, k)
 		return
 	}
 	if l.git != nil {

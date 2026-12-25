@@ -74,6 +74,7 @@ const (
 	ReqActivity        = "activity"    // mission-control US-4, v13
 	ReqTaskReport      = "task_report" // mission-control US-4, v13
 	ReqGit             = "git"         // mission-control US-4, v13
+	ReqEvidence        = "evidence"    // mission-control US-4, v13
 	ReqOrchestrator    = "orchestrator"
 	ReqGoalAnswer      = "plan_answer"
 	ReqGoalResume      = "goal_resume"  // US-43

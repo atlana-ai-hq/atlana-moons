@@ -77,7 +77,7 @@ func runNow(m *Model, cmd tea.Cmd) {
 			for _, c := range msg {
 				runNow(m, c)
 			}
-		case activityMsg, reportMsg, gitMsg:
+		case activityMsg, reportMsg, gitMsg, evidenceMsg:
 			_, next := m.Update(msg)
 			runNow(m, next)
 		}

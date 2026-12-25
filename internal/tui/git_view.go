@@ -161,26 +161,8 @@ func (m *Model) gitKey(v *gitView, k string) {
 		}
 		return
 	}
-	rows := m.gitRows(v)
-	i := rowIndex(rows, v.sel)
-	if i < 0 {
-		return
-	}
-	first := nextRow(rows, -1, 1)
-	step := map[string]int{"up": -1, "down": 1, "pgup": -10, "pgdown": 10, "home": -len(rows), "end": len(rows)}[k]
-	switch {
-	case k == "enter":
-		m.openGitRow(v, rows[i].key)
-		return
-	case step == 0:
-		return
-	}
-	for range max(step, -step) {
-		i = nextRow(rows, i, max(min(step, 1), -1))
-	}
-	v.sel = rows[i].key
-	if i == first {
-		v.top = 0 // show what is above it too
+	if key := listKey(m.gitRows(v), &v.sel, &v.top, k); key != "" {
+		m.openGitRow(v, key)
 	}
 }
 

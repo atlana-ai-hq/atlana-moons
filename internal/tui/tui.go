@@ -317,6 +317,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onGit(msg)
 		return m, nil
 
+	case evidenceMsg:
+		m.onEvidence(msg)
+		return m, nil
+
 	case activityMsg:
 		m.onActivity(msg)
 		return m, nil

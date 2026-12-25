@@ -1,0 +1,24 @@
+ MOONS · Missão                                            [! 3 esperando você] 
+╭─ [Detalhes] ─────────────────────────────────────────────────────────────────╮
+│ tech-lead                                                                    │
+│                                                                              │
+│ Acesso: não definido                                                         │
+│ Provedor: claude                                                             │
+│                                                                              │
+│ O arquivo dele não define acesso, então o moons não dá nenhum aos seus       │
+│ arquivos.                                                                    │
+│ As ferramentas embutidas de arquivos e de shell da CLI do provedor estão     │
+│ desligadas.                                                                  │
+│                                                                              │
+│ Isto cobre as ferramentas embutidas do provedor. Os scripts e servidores MCP │
+│ do moon têm as próprias aprovações, e o moons não conhece as ferramentas que │
+│ as configurações do seu provedor adicionam.                                  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ rolar · Esc fechar                                                         
