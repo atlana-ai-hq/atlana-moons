@@ -7,13 +7,12 @@
 │  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer          ││ Provider: claude                 │
 │    ○ tech-lead !1        ││  ! Answer the plan of tech-lead                      ││ Delegated by: unknown            │
 │  ▾ Active tasks [2]      ││? Workflow gates may be missing: /workflow            ││ Commit: unknown                  │
-│    ! t_aaaaaaaaaaaa !1   ││                                                      ││                                  │
-│    ! t_bbbbbbbbbbbb !1 ╭─ [Keys] ───────────────────────────────────────────────────────────╮task t_aaaaaaaaaaaa ·   │
-│  ▸ Moons [1]           │ Tab            move between the sidebar and the main pane          │er                      │
-│  ▸ Watchers [1]        │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │                        │
-│  ▸ Finished tasks [1]  │ Enter          open the selected row                               │                        │
-│  ▸ Providers [1]       │ Tab ← →        in a decision or details, move between the buttons  │                        │
-│                        │ Esc            close what is on top                                │                        │
+│    ! t_aaaaaaaaaaaa !1 ╭─ [Keys] ───────────────────────────────────────────────────────────╮                        │
+│    ! t_bbbbbbbbbbbb !1 │ Tab            move between the sidebar and the main pane          │task t_aaaaaaaaaaaa ·   │
+│  ▸ Moons [1]           │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │er                      │
+│  ▸ Watchers [1]        │ Enter          open the selected row                               │                        │
+│  ▸ Finished tasks [1]  │ Tab ← →        in a decision or details, move between the buttons  │                        │
+│  ▸ Providers [1]       │ Esc            close what is on top                                │                        │
 │                        │ m              Mission                                             │                        │
 │                        │ f              Fleet: every moon and its work                      │                        │
 │                        │ s              in Fleet, filter by any text of a row               │                        │
@@ -22,6 +21,7 @@
 │                        │ b              show or hide the sidebar                            │                        │
 │                        │ l              Activity: turns and tool calls                      │                        │
 │                        │ g              Git: branch, changes and commits                    │                        │
+│                        │ e              Evidence: saved runs, alerts, access, tokens        │                        │
 │                        │ ?              this help                                           │                        │
 │                        │ Ctrl+C         quit                                                │                        │
 │                        │ Shift+Tab      from Communications, back to Mission or Fleet       │                        │

@@ -628,6 +628,19 @@ func (d remoteTasks) Git(_ context.Context, q mission.GitRequest) (mission.GitPa
 	return p, err
 }
 
+// Evidence implements tui.EvidenceReader, with times on this machine's clock.
+func (d remoteTasks) Evidence(_ context.Context, q mission.EvidenceRequest) (mission.EvidencePage, error) {
+	var p mission.EvidencePage
+	err := d.r.call(ReqEvidence, q, &p)
+	for i := range p.Runs {
+		p.Runs[i].At = d.r.here(p.Runs[i].At)
+	}
+	for i := range p.Alerts {
+		p.Alerts[i].At = d.r.here(p.Alerts[i].At)
+	}
+	return p, err
+}
+
 // ApproveInto implements tui.Reviewer.
 func (d remoteTasks) ApproveInto(_ context.Context, id, commit string, into mission.Target, note string) (tui.TaskMerge, error) {
 	var m tui.TaskMerge

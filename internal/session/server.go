@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -403,7 +404,7 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 			}
 			return err
 		}
-		if e.Type == ReqTaskReview || e.Type == ReqTaskReport || e.Type == ReqGit {
+		if slices.Contains(slowReads, e.Type) {
 			select {
 			case reviews <- e:
 			default:
@@ -418,6 +419,9 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 		}
 	}
 }
+
+// slowReads are the requests that only read, and can take a while.
+var slowReads = []string{ReqTaskReview, ReqTaskReport, ReqGit, ReqEvidence}
 
 func decode[T any](e Envelope) (T, error) {
 	var v T
@@ -628,6 +632,20 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, i18n.New("this session can't read Git")
 		}
 		return v.Git(ctx, r)
+	case ReqEvidence:
+		r, err := decode[mission.EvidenceRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.EvidenceReader)
+		if !ok {
+			return nil, i18n.New("this session can't read saved runs and alerts")
+		}
+		return v.Evidence(ctx, r)
 	case ReqActivity:
 		r, err := decode[mission.ActivityRequest](e)
 		if err != nil {

@@ -11,9 +11,8 @@
 │    ! t_bbbbbbbbbbbb !1   ││Tasks                                                                                         ││ ! Review task t_aaaaaaaaaaaa ·   │
 │  ▸ Moons [1]             ││› ! report ready · t_aaaaaaaaaaaa · go-engineer                                               ││ go-engineer                      │
 │  ▸ Watchers [1]          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                            ││                                  │
-│  ▸ Finished tasks [1]    ││                                                                                              ││                                  │
-│  ▸ Providers [1]         ││? Goals, workflo╭─ [Keys] ───────────────────────────────────────────────────────────╮        ││                                  │
-│                          ││                │ Tab            move between the sidebar and the main pane          │        ││                                  │
+│  ▸ Finished tasks [1]    ││                ╭─ [Keys] ───────────────────────────────────────────────────────────╮        ││                                  │
+│  ▸ Providers [1]         ││? Goals, workflo│ Tab            move between the sidebar and the main pane          │        ││                                  │
 │                          ││                │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │        ││                                  │
 │                          ││                │ Enter          open the selected row                               │        ││                                  │
 │                          ││                │ Tab ← →        in a decision or details, move between the buttons  │        ││                                  │
@@ -26,6 +25,7 @@
 │                          ││                │ b              show or hide the sidebar                            │        ││                                  │
 │                          ││                │ l              Activity: turns and tool calls                      │        ││                                  │
 │                          ││                │ g              Git: branch, changes and commits                    │        ││                                  │
+│                          ││                │ e              Evidence: saved runs, alerts, access, tokens        │        ││                                  │
 │                          ││                │ ?              this help                                           │        ││                                  │
 │                          ││                │ Ctrl+C         quit                                                │        ││                                  │
 │                          ││                │ Shift+Tab      from Communications, back to Mission or Fleet       │        ││                                  │

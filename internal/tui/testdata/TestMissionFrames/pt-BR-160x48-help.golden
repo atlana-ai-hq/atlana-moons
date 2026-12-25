@@ -11,9 +11,8 @@
 │    ! t_bbbbbbbbbbbb !1   ││Tarefas                                                                                       ││ ! Revise a tarefa t_aaaaaaaaaaaa │
 │  ▸ Moons [1]             ││› ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ · go-engineer                    │
 │  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                        ││                                  │
-│  ▸ Encerradas [1]        ││                                                                                              ││                                  │
-│  ▸ Provedores [1]        ││? Metas, workflo╭─ [Teclas] ─────────────────────────────────────────────────────────╮        ││                                  │
-│                          ││                │ Tab            mover entre a barra lateral e o painel              │        ││                                  │
+│  ▸ Encerradas [1]        ││                ╭─ [Teclas] ─────────────────────────────────────────────────────────╮        ││                                  │
+│  ▸ Provedores [1]        ││? Metas, workflo│ Tab            mover entre a barra lateral e o painel              │        ││                                  │
 │                          ││                │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │        ││                                  │
 │                          ││                │ Enter          abrir a linha selecionada                           │        ││                                  │
 │                          ││                │ Tab ← →        numa decisão ou nos detalhes, mover entre os botões │        ││                                  │
@@ -26,6 +25,7 @@
 │                          ││                │ b              mostrar ou esconder a barra lateral                 │        ││                                  │
 │                          ││                │ l              Atividade: turnos e uso de ferramentas              │        ││                                  │
 │                          ││                │ g              Git: branch, mudanças e commits                     │        ││                                  │
+│                          ││                │ e              Evidências: execuções, alertas, acesso, tokens      │        ││                                  │
 │                          ││                │ ?              esta ajuda                                          │        ││                                  │
 │                          ││                │ Ctrl+C         sair                                                │        ││                                  │
 │                          ││                │ Shift+Tab      de Comunicações, voltar à Missão ou à Frota         │        ││                                  │

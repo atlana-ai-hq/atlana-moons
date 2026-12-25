@@ -1,0 +1,40 @@
+ MOONS · Missão                                                                                    [! 3 esperando você] 
+╭─ [Evidências e segurança] ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ Execuções salvas: o que valia na hora · mais antigas não listadas: 57                                                │
+│› 2026-12-23 10:00 ✗ falhou · go.test · aaaaaaa e mudanças sem commit · t_aaaaaaaaaaaa                                │
+│  2026-12-23 09:00 ✓ sucesso · git.summary · bbbbbbb                                                                  │
+│  2026-12-23 08:00 ? ilegível · op_000000000003                                                                       │
+│                                                                                                                      │
+│ Alertas · os mais antigos não são listados                                                                           │
+│  2026-12-23 10:00 ✗ alta · secret_leak · go-engineer · paused go-engineer                                            │
+│                                                                                                                      │
+│ O que cada moon pode fazer com arquivos e comandos                                                                   │
+│  tech-lead · acesso não definido · claude: ferramentas embutidas desligadas                                          │
+│  go-engineer · acesso não definido · claude: ferramentas embutidas desligadas                                        │
+│  sentry · acesso não definido · claude: ferramentas embutidas desligadas                                             │
+│                                                                                                                      │
+│ Tokens por moon, com grupos e canais                                                                                 │
+│ A linha de um moon inclui suas tarefas, seus turnos em grupos e as atualizações de resumo dos canais. Tarefas em um  │
+│ worker remoto e tarefas cujas pastas foram removidas não são contadas.                                               │
+│  go-engineer: 1500 tokens (1200 entrada / 300 saída) · $0.0125                                                       │
+│  tech-lead: 100 tokens (90 entrada / 10 saída) · custo desconhecido                                                  │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ mover · Tab próxima parte · Enter abrir · r atualizar · Esc fechar                                                 

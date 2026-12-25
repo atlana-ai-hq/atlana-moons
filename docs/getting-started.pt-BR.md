@@ -256,6 +256,11 @@ Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações f
 - **Relatório completo**, nesses detalhes, mostra a última resposta inteira da tarefa em vez da de 8 KiB, com os segredos conhecidos retirados. Uma resposta longa carrega conforme você rola; Home e End vão ao começo e ao fim. Quando só resta a encurtada (a tarefa rodou em outra máquina, ou o registro dela sumiu), a tela avisa.
 - `g` abre o Git do projeto: o branch e a distância até o upstream segundo o último fetch, as mudanças sem commit, os nomes dos arquivos novos fora do git, as tarefas com um branch aqui e os 50 commits mais novos. Enter em um arquivo mostra o patch dele, e Enter em uma tarefa abre o Git dela, como faz **Git** nos detalhes da tarefa. Para uma tarefa, as mudanças com e sem commit ficam separadas.
 - A tela do Git só lê: nunca faz fetch, e não é uma revisão de merge, que o `/approve` e o painel de decisão verificam de novo. Ela lê quando você abre; `r` lê outra vez. Se o branch ou um arquivo mudou enquanto você lia, a tela avisa e mostra o novo estado. Segredos conhecidos são retirados dos patches.
+- `e` abre Evidências e segurança, e Tab vai de uma parte à próxima:
+  - **Execuções salvas:** os 50 resultados mais novos de `moons op` e das operações de workflows. Enter mostra o resultado de uma execução, e Tab ali a saída bruta, se ela guardou alguma. Uma execução salva diz o que valia na hora. Uma que foi editada ou copiada de outro projeto aparece como ilegível.
+  - **Alertas:** os 100 mais novos do watcher, com o que o moons fez. Não dá para marcar como lido.
+  - **O que cada moon pode fazer:** o `access` que o arquivo dele define e como o provedor dele impõe isso. Não cobre ferramentas que as configurações do seu provedor adicionam, porque o moons não as conhece.
+  - **Tokens:** o mesmo relatório do `/usage`, por moon. Um custo que o provedor não informou aparece como desconhecido, não como zero.
 - O moons lê isso a cada 2 segundos. O que ele não consegue ler aparece como desconhecido, e o que não lê há 10 segundos, como possivelmente desatualizado.
 
 Veja o [ADR 0009](adr/0009-mission-control-shell.md) e o [ADR 0010](adr/0010-mission-overview-protocol.md).

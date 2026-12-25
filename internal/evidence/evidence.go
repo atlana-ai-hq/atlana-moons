@@ -242,6 +242,42 @@ func (s *Store) List() ([]Entry, error) {
 	return out, nil
 }
 
+// Newest names the newest n record files and counts them all. It reads none:
+// Get says whether one can be used. At is the file's time.
+func (s *Store) Newest(n int) (list []Entry, total int, err error) {
+	if _, err := os.Lstat(s.Dir); errors.Is(err, fs.ErrNotExist) {
+		return nil, 0, nil // reading creates nothing
+	}
+	r, err := store.OpenRoot(s.Dir)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer r.Close()
+	d, err := r.Open(folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, 0, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	defer d.Close()
+	names, err := d.ReadDir(-1)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, e := range names {
+		id, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok || !ValidID(id) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil {
+			list = append(list, Entry{ID: id, At: fi.ModTime()})
+		}
+	}
+	slices.SortFunc(list, func(a, b Entry) int { return cmp.Or(b.At.Compare(a.At), cmp.Compare(b.ID, a.ID)) })
+	return list[:min(n, len(list))], len(list), nil
+}
+
 // Find is the newest record with key that is at most maxAge old, or "".
 func (s *Store) Find(key string, maxAge time.Duration) (string, error) {
 	if key == "" {

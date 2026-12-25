@@ -1,19 +1,19 @@
  MOONS · Missão                                            [! 3 esperando você] 
-╭─ Detalhes ───────────────────────────────────────────────────────────────────╮
-│ t_a╭─ [Teclas] ─────────────────────────────────────────────────────────╮    │
-│ ! r│ Tab            mover entre a barra lateral e o painel              │    │
-│    │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │    │
-│ Tar│ Enter          abrir a linha selecionada                           │    │
-│ Pro│ Tab ← →        numa decisão ou nos detalhes, mover entre os botões │    │
-│ Del│ Esc            fechar o que está por cima                          │    │
-│ Com│ m              Missão                                              │    │
-│    │ f              Frota: cada moon e o trabalho dele                  │    │
-│ ! R│ s              na Frota, filtrar por qualquer texto da linha       │    │
-│    │ c              Comunicações: os chats e os comandos                │    │
+╭─ De╭─ [Teclas] ─────────────────────────────────────────────────────────╮────╮
+│ t_a│ Tab            mover entre a barra lateral e o painel              │    │
+│ ! r│ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │    │
+│    │ Enter          abrir a linha selecionada                           │    │
+│ Tar│ Tab ← →        numa decisão ou nos detalhes, mover entre os botões │    │
+│ Pro│ Esc            fechar o que está por cima                          │    │
+│ Del│ m              Missão                                              │    │
+│ Com│ f              Frota: cada moon e o trabalho dele                  │    │
+│    │ s              na Frota, filtrar por qualquer texto da linha       │    │
+│ ! R│ c              Comunicações: os chats e os comandos                │    │
 │    │ /              Comunicações, com um comando iniciado               │    │
 │    │ b              mostrar ou esconder a barra lateral                 │    │
 │    │ l              Atividade: turnos e uso de ferramentas              │    │
 │    │ g              Git: branch, mudanças e commits                     │    │
+│    │ e              Evidências: execuções, alertas, acesso, tokens      │    │
 │    │ ?              esta ajuda                                          │    │
 │    │ Ctrl+C         sair                                                │    │
 │    │ Shift+Tab      de Comunicações, voltar à Missão ou à Frota         │    │
