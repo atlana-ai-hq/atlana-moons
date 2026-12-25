@@ -27,6 +27,7 @@ const (
 	buttonBack     = "back"
 	buttonActivity = "activity"
 	buttonReport   = "report"
+	buttonGit      = "git"
 	buttonYes      = "yes"
 	buttonRest     = "rest"
 	buttonNo       = "no"

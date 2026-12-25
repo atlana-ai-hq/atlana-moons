@@ -254,6 +254,8 @@ Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações f
 - Abaixo vêm as execuções de workflow abertas, o orçamento do projeto e os três alertas mais recentes. Enter em qualquer um deles, ou em uma meta, mostra os detalhes; Enter de novo abre o chat.
 - Os detalhes de uma tarefa (Enter nela) dizem quem a delegou, o commit dela e o que o worker está fazendo ou há quanto tempo está quieto.
 - **Relatório completo**, nesses detalhes, mostra a última resposta inteira da tarefa em vez da de 8 KiB, com os segredos conhecidos retirados. Uma resposta longa carrega conforme você rola; Home e End vão ao começo e ao fim. Quando só resta a encurtada (a tarefa rodou em outra máquina, ou o registro dela sumiu), a tela avisa.
+- `g` abre o Git do projeto: o branch e a distância até o upstream segundo o último fetch, as mudanças sem commit, os nomes dos arquivos novos fora do git, as tarefas com um branch aqui e os 50 commits mais novos. Enter em um arquivo mostra o patch dele, e Enter em uma tarefa abre o Git dela, como faz **Git** nos detalhes da tarefa. Para uma tarefa, as mudanças com e sem commit ficam separadas.
+- A tela do Git só lê: nunca faz fetch, e não é uma revisão de merge, que o `/approve` e o painel de decisão verificam de novo. Ela lê quando você abre; `r` lê outra vez. Se o branch ou um arquivo mudou enquanto você lia, a tela avisa e mostra o novo estado. Segredos conhecidos são retirados dos patches.
 - O moons lê isso a cada 2 segundos. O que ele não consegue ler aparece como desconhecido, e o que não lê há 10 segundos, como possivelmente desatualizado.
 
 Veja o [ADR 0009](adr/0009-mission-control-shell.md) e o [ADR 0010](adr/0010-mission-overview-protocol.md).

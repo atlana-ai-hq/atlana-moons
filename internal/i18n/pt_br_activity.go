@@ -16,7 +16,7 @@ func init() {
 		"Nothing happened yet.":     "Nada aconteceu ainda.",
 		"Older rows not shown: %d.": "Linhas mais antigas não mostradas: %d.",
 		"Output":                    "Saída",
-		"Tab focus · Enter open · f fleet · c chats · l activity · ? help": "Tab foco · Enter abrir · f frota · c chats · l atividade · ? ajuda",
+		"Tab focus · Enter open · f fleet · c chats · l activity · g git · ? help": "Tab foco · Enter abrir · f frota · c chats · l atividade · g git · ? ajuda",
 		"Text":                              "Texto",
 		"Time":                              "Hora",
 		"Took":                              "Duração",

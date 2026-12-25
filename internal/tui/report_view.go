@@ -14,18 +14,10 @@ import (
 // chats and the decision panel show the one of 8 KiB that moons keeps.
 
 type reportView struct {
+	pager
 	task    string
-	gen     int
-	loading bool
-	have    bool
-	toEnd   bool // End was pressed: read on until the last page
 	changed bool // the task reported again while this was open
 	page    mission.ReportPage
-	text    string // the pages read so far, as one
-	err     string
-	top     int
-	lines   []string // drawn for lineW
-	lineW   int
 }
 
 type reportMsg struct {
@@ -46,10 +38,8 @@ func (m *Model) askReport(v *reportView) {
 	if !ok {
 		return
 	}
-	m.shell.gen++
-	v.gen, v.loading, v.err, v.lines = m.shell.gen, true, "", nil
-	ctx, gen, q := m.ctx, v.gen, mission.ReportRequest{Task: v.task, Offset: v.page.Next, Version: v.page.Version}
-	m.after = append(m.after, func() tea.Msg {
+	ctx, q := m.ctx, mission.ReportRequest{Task: v.task, Offset: v.next, Version: v.page.Version}
+	m.ask(&v.pager, func(gen int) tea.Msg {
 		p, err := r.TaskReport(ctx, q)
 		return reportMsg{gen: gen, page: p, err: err}
 	})
@@ -66,58 +56,18 @@ func (m *Model) onReport(msg reportMsg) {
 	if v == nil || !v.loading {
 		return
 	}
-	v.loading, v.lines = false, nil
-	if msg.err != nil {
-		v.err, v.toEnd = msg.err.Error(), false
+	if !v.answered(msg.err) {
 		return
 	}
-	if v.have && msg.page.Version != v.page.Version {
-		v.text, v.top, v.toEnd, v.changed = "", 0, false, true
-	}
-	v.have, v.page = true, msg.page
-	v.text += msg.page.Text
-	if v.toEnd && v.page.Next > 0 {
-		m.askReport(v)
-		return
-	}
-	if v.toEnd {
-		v.toEnd, v.top = false, m.reportEnd(v)
-	}
-}
-
-// reportEnd is the last scroll position.
-func (m *Model) reportEnd(v *reportView) int {
-	w, h := m.bodySize()
-	return max(len(m.reportLines(v, w-2))-(h-2), 0)
+	other := v.have && msg.page.Version != v.page.Version
+	v.changed = v.changed || other
+	v.page = msg.page
+	v.add(msg.page.Text, msg.page.Next, other)
+	m.settle(&v.pager, func(w int) []string { return m.reportLines(v, w) }, func() { m.askReport(v) })
 }
 
 func (m *Model) reportKey(v *reportView, k string) {
-	_, h := m.bodySize()
-	step := map[string]int{"up": -1, "down": 1, "pgup": -max(h-3, 1), "pgdown": max(h-3, 1)}[k]
-	end := m.reportEnd(v)
-	more := v.have && v.page.Next > 0 || v.err != ""
-	switch k {
-	case "esc":
-		m.closeTop()
-		return
-	case "home":
-		v.top, v.toEnd = 0, false
-		return
-	case "end":
-		v.top = end
-		if more || v.loading {
-			v.toEnd = true
-		}
-	case "up", "pgup":
-		v.toEnd = false
-	case "down", "pgdown":
-	default:
-		return
-	}
-	if more && !v.loading && (k == "end" || step > 0 && v.top+step > end) {
-		m.askReport(v)
-	}
-	v.top = max(min(v.top+step, end), 0)
+	m.pagerKey(&v.pager, k, func(w int) []string { return m.reportLines(v, w) }, func() { m.askReport(v) })
 }
 
 func (m *Model) reportPane(v *reportView, w, h int, focused bool) []string {
@@ -162,15 +112,13 @@ func (m *Model) reportLines(v *reportView, w int) []string {
 		}
 		out = append(out, "")
 	}
-	if v.text != "" {
-		out = append(out, quoted(v.text, w)...)
-	}
+	out = append(out, v.body(w)...)
 	switch {
 	case v.err != "":
 		out = append(out, note(toneCritical, nameText(v.err))...)
 	case v.loading:
 		out = append(out, note(toneIdle, i18n.T("Loading…"))...)
-	case p.Next > 0:
+	case v.next > 0:
 		out = append(out, note(toneIdle, i18n.T("↓ more"))...)
 	}
 	v.lines, v.lineW = out, w

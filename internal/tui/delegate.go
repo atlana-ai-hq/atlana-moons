@@ -65,6 +65,11 @@ type Reporter interface {
 	TaskReport(ctx context.Context, q mission.ReportRequest) (mission.ReportPage, error)
 }
 
+// GitReader reads the Git state of the project and its tasks, and never writes.
+type GitReader interface {
+	Git(ctx context.Context, q mission.GitRequest) (mission.GitPage, error)
+}
+
 // RemoteDelegator runs a task on a worker machine (US-33): /delegate --on.
 type RemoteDelegator interface {
 	DelegateOn(ctx context.Context, name, prompt, chat, host string) (task Moon, note string, err error)

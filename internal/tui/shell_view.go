@@ -196,7 +196,7 @@ func (m *Model) layerLines(l layer) []string {
 	switch l.kind {
 	case layerHelp:
 		return helpLines()
-	case layerActivity, layerOutput, layerReport, layerPanel, layerInspector: // all but the last draw themselves
+	case layerActivity, layerOutput, layerReport, layerGit, layerPatch, layerPanel, layerInspector: // all but the last draw themselves
 	}
 	w, _ := inspectorSize(m.width)
 	var out []string
@@ -222,6 +222,7 @@ var shellHelp = []struct{ keys, does string }{
 	{"/", "Communications, with a command started"},
 	{"b", "show or hide the sidebar"},
 	{"l", "Activity: turns and tool calls"},
+	{"g", "Git: branch, changes and commits"},
 	{"?", "this help"},
 	{"Ctrl+C", "quit"},
 	{"Shift+Tab", "from Communications, back to Mission or Fleet"},
@@ -429,6 +430,10 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 			body = m.outputPane(l.out, w, h, top)
 		case l.kind == layerReport:
 			body = m.reportPane(l.rep, w, h, top)
+		case l.kind == layerGit:
+			body = m.gitPane(l.git, w, h, top)
+		case l.kind == layerPatch:
+			body = m.patchPane(l.patch, w, h, top)
 		case l.kind == layerInspector && !side:
 			body = m.layerPane(l, w, h, top)
 		case l.kind == layerHelp:
@@ -473,7 +478,7 @@ func (m *Model) shellHeader(st mission.State) string {
 }
 
 func (m *Model) shellFooter() string {
-	hint := i18n.T("Tab focus · Enter open · f fleet · c chats · l activity · ? help")
+	hint := i18n.T("Tab focus · Enter open · f fleet · c chats · l activity · g git · ? help")
 	switch {
 	case m.shell.fleet && m.shell.filtering:
 		hint = i18n.T("type to filter · ↑/↓ move · Enter open · Esc close")
@@ -490,6 +495,9 @@ func (m *Model) shellFooter() string {
 		}
 		if l.kind == layerActivity {
 			hint = i18n.T("↑/↓ move · Enter details · End newest · Esc close")
+		}
+		if l.kind == layerGit {
+			hint = i18n.T("↑/↓ move · Enter open · r refresh · Esc close")
 		}
 		if l.kind == layerPanel {
 			hint = i18n.T("Tab buttons · Enter press · ↑/↓ scroll · Esc close")

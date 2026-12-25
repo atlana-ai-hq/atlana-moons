@@ -25,13 +25,13 @@
 │                          ││                │ /              Comunicações, com um comando iniciado               │        ││                                  │
 │                          ││                │ b              mostrar ou esconder a barra lateral                 │        ││                                  │
 │                          ││                │ l              Atividade: turnos e uso de ferramentas              │        ││                                  │
+│                          ││                │ g              Git: branch, mudanças e commits                     │        ││                                  │
 │                          ││                │ ?              esta ajuda                                          │        ││                                  │
 │                          ││                │ Ctrl+C         sair                                                │        ││                                  │
 │                          ││                │ Shift+Tab      de Comunicações, voltar à Missão ou à Frota         │        ││                                  │
 │                          ││                │                                                                    │        ││                                  │
 │                          ││                │ Só os botões de uma decisão respondem a ela; nenhuma letra respond…│        ││                                  │
 │                          ││                ╰────────────────────────────────────────────────────────────────────╯        ││                                  │
-│                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
