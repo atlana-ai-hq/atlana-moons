@@ -237,33 +237,11 @@ Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações f
 
 ### Mission Control (prévia)
 
-`moons --ui mission` abre uma visão da equipe inteira: o que espera por você, as tarefas abertas e quem está trabalhando. `moons attach --ui mission` faz o mesmo em um servidor, e `/ui` alterna a qualquer momento sem perder um rascunho nem nada que espera. A tela clássica continua sendo a padrão.
+`moons --ui mission` abre uma visão da equipe inteira: o que espera por você, as metas e tarefas abertas e quem está trabalhando. `moons attach --ui mission` faz o mesmo em um servidor, e `/ui` alterna a qualquer momento sem perder um rascunho nem nada que espera. A tela clássica continua sendo a padrão.
 
-- Tab move entre a barra lateral e o painel, ↑ e ↓ movem, Enter abre a linha selecionada e Esc fecha o que está por cima.
-- Enter em uma decisão abre o painel dela: quem pede, o quê, e o que aprovar ou recusar faria. Tab, ← e → vão de um botão a outro, Enter aperta, ↑ e ↓ rolam e Esc fecha. Ele abre em **Voltar**, então apertar Enter de novo só o fecha.
-- Para uma tarefa, o painel mostra o relatório, onde o merge entraria, tudo o que o impediria, os conflitos prováveis e os arquivos mudados; **Próximo arquivo** mostra cada patch. **Verificar de novo** lê tudo outra vez. Revisar não muda nada no seu repositório.
-- **Aprovar** e **Recusar** respondem àquele pedido e a nenhum outro; nenhuma letra responde. Recusar pede o motivo: Enter ali vai para o botão Enviar, e Enter de novo envia. Aprovar fica desligado enquanto algo impede o merge. Se a tarefa enviou outro relatório ou o seu branch mudou desde a revisão, nada é mesclado e o painel mostra o novo estado.
-- Para editar um plano ou um grupo, use **Abrir a conversa** e `/edit`. Um moon novo abre o assistente ali. Tarefas em outra máquina são aprovadas com `/approve`.
-- `c` abre Comunicações, os chats clássicos com todos os comandos; Shift+Tab volta.
-- `f` abre a Frota, e `m` volta à Missão. A Frota lista cada orquestrador com as metas abertas dele, as submetas e as tarefas abertas delas, depois as tarefas que você mesmo delegou, os outros moons, os watchers e os moons que um orquestrador propôs mas que ninguém criou ainda. O provedor e o modelo são os que o arquivo de cada moon define; o moons não verifica aqui se eles respondem.
-- Na Frota, `s` abre um filtro. Digite qualquer parte de uma linha (um nome, um ID, um status, um provedor): só ficam as linhas que têm todas as palavras, com aquilo a que pertencem. Enter abre a linha selecionada e Esc fecha o filtro.
-- `l` abre a Atividade: cada turno, chamada de ferramenta, pergunta e aviso da equipe toda, com a duração, o mais novo embaixo. Para um só moon ou tarefa, abra os detalhes e aperte **Atividade**. Enter numa linha mostra a entrada e a saída. A lista acompanha a linha mais nova até você subir; End volta a acompanhar.
-- A atividade fica só na memória, desde que o moons começou, e some quando ele para. Ela guarda as últimas 500 linhas de cada moon ou tarefa, os primeiros 4 KiB de uma entrada e as duas pontas de uma saída com mais de 64 KiB; segredos conhecidos são retirados. **falhou** quer dizer que o provedor disse que a chamada falhou, não que a tarefa falhou. Só as CLIs do Claude e do OpenCode informam chamadas de ferramentas, e o OpenCode só quando terminam; nos outros provedores você vê os turnos.
-- `b` esconde a barra lateral e `?` lista todas as teclas.
-- Uma meta mostra quantos dos seus passos foram aprovados e qual está em andamento. As três últimas metas que terminaram também aparecem: "todos os passos registrados aprovados" quer dizer só isso, não que o trabalho maior acabou.
-- Abaixo vêm as execuções de workflow abertas, o orçamento do projeto e os três alertas mais recentes. Enter em qualquer um deles, ou em uma meta, mostra os detalhes; Enter de novo abre o chat.
-- Os detalhes de uma tarefa (Enter nela) dizem quem a delegou, o commit dela e o que o worker está fazendo ou há quanto tempo está quieto.
-- **Relatório completo**, nesses detalhes, mostra a última resposta inteira da tarefa em vez da de 8 KiB, com os segredos conhecidos retirados. Uma resposta longa carrega conforme você rola; Home e End vão ao começo e ao fim. Quando só resta a encurtada (a tarefa rodou em outra máquina, ou o registro dela sumiu), a tela avisa.
-- `g` abre o Git do projeto: o branch e a distância até o upstream segundo o último fetch, as mudanças sem commit, os nomes dos arquivos novos fora do git, as tarefas com um branch aqui e os 50 commits mais novos. Enter em um arquivo mostra o patch dele, e Enter em uma tarefa abre o Git dela, como faz **Git** nos detalhes da tarefa. Para uma tarefa, as mudanças com e sem commit ficam separadas.
-- A tela do Git só lê: nunca faz fetch, e não é uma revisão de merge, que o `/approve` e o painel de decisão verificam de novo. Ela lê quando você abre; `r` lê outra vez. Se o branch ou um arquivo mudou enquanto você lia, a tela avisa e mostra o novo estado. Segredos conhecidos são retirados dos patches.
-- `e` abre Evidências e segurança, e Tab vai de uma parte à próxima:
-  - **Execuções salvas:** os 50 resultados mais novos de `moons op` e das operações de workflows. Enter mostra o resultado de uma execução, e Tab ali a saída bruta, se ela guardou alguma. Uma execução salva diz o que valia na hora. Uma que foi editada ou copiada de outro projeto aparece como ilegível.
-  - **Alertas:** os 100 mais novos do watcher, com o que o moons fez. Não dá para marcar como lido.
-  - **O que cada moon pode fazer:** o `access` que o arquivo dele define e como o provedor dele impõe isso. Não cobre ferramentas que as configurações do seu provedor adicionam, porque o moons não as conhece.
-  - **Tokens:** o mesmo relatório do `/usage`, por moon. Um custo que o provedor não informou aparece como desconhecido, não como zero.
-- O moons lê isso a cada 2 segundos. O que ele não consegue ler aparece como desconhecido, e o que não lê há 10 segundos, como possivelmente desatualizado.
+Tab, ↑, ↓ e Enter navegam, Esc fecha o que está por cima e `?` lista todas as teclas. Enter em uma decisão abre o painel dela: quem pede, o que cada resposta faria e, para o merge de uma tarefa, o relatório, o que o impede e o patch de cada arquivo. Só os botões do painel respondem.
 
-Veja o [ADR 0009](adr/0009-mission-control-shell.md) e o [ADR 0010](adr/0010-mission-overview-protocol.md).
+Veja o [guia do Mission Control](mission-control.pt-BR.md) para todas as telas, como funcionam as aprovações, como voltar atrás e perguntas comuns.
 
 ### Delegue uma tarefa
 

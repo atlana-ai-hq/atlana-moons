@@ -4,9 +4,12 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+See the whole team on one screen, and approve only what you have read.
+
 ### Check before you update
 
 - **Attached terminals need the same version.** The session protocol is now v13 (the mission overview): `moons attach` from an older moons is refused with a message saying which side to upgrade. Remote workers are not affected.
+- **Nothing to change in your files.** There is no new setting, and the classic view is still the default. To go back to v0.11.0, install it again on both ends: see [the guide](docs/mission-control.md#go-back).
 
 ### Safety
 
@@ -19,7 +22,16 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### New
 
-- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you (workflow gates too), each goal with its approved and current steps, the open tasks and what their workers are doing or how long they have been quiet, open workflow runs, the project's budget, the newest alerts and the whole team. Press `f` for Fleet: every moon with the goals and tasks it answers for, the tasks you delegated yourself and the moons that are only proposed, with a filter on `s`. Enter shows the details of a row. On a decision it opens a panel with who asks, what for and what each answer would do; for a task's merge, also its report, what would stop the merge, likely conflicts and every changed file's patch. You approve or reject right there with its buttons; no letter answers, and it opens on Back. An approval names the commit you reviewed and the branch it goes into: if either changed, nothing is merged and you look again. `/approve` and `/reject` work as before. Press `l` for Activity: what the team did since moons started, each tool call with its input, output and how long it took, also in an attached terminal that connected later. It stays in memory only, with limits, and known secrets are cut out. **Full report**, in the details of a task, shows its whole last reply, not only the 8 KiB the chats get. Press `g` for Git: the project's branch, what changed, each file's patch, the newest commits and the tasks with a branch here; **Git** in a task's details shows the same for that task, its uncommitted work included. It only reads, and known secrets are cut out of patches. Press `e` for Evidence and safety: the newest saved runs with their results and raw output, the watcher's alerts, what each moon may do with files and commands and how its provider enforces it, and tokens per moon. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md) and [ADR 0012](docs/adr/0012-engineering-views.md).
+- **Mission Control, a preview.** Open it with `moons --ui mission` or `moons attach --ui mission`, or switch with `/ui`. See [the guide](docs/mission-control.md), also [in Portuguese](docs/mission-control.pt-BR.md).
+  - **Mission:** what waits for you, each goal's approved and current steps, the open tasks with what their workers do or how long they have been quiet, workflow runs, the budget and the newest alerts.
+  - **Decisions:** a panel says who asks and what each answer would do. For a task's merge it also shows the report, what blocks it, likely conflicts and each file's patch. Only its buttons answer, and it opens on Back. If the task or the branch changed since you looked, nothing is merged.
+  - **Fleet:** every moon with the goals and tasks it answers for, with a filter.
+  - **Activity:** each tool call with its input, output and how long it took, since moons started. In memory only.
+  - **Full report:** a task's whole last reply, not only the 8 KiB the chats get.
+  - **Git:** the project's or a task's branch, changes, patches and commits. It only reads.
+  - **Evidence and safety:** saved runs, alerts, what each moon may do and tokens per moon.
+  - Known secrets are cut out of all of these. It calls no model.
+  - How it works: [ADR 0009](docs/adr/0009-mission-control-shell.md), [0010](docs/adr/0010-mission-overview-protocol.md), [0011](docs/adr/0011-decision-panel.md) and [0012](docs/adr/0012-engineering-views.md).
 
 ### Fixed
 
