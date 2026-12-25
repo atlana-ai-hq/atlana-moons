@@ -259,7 +259,7 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 		return true
 	}
 	st := m.missionState()
-	rows, sel, top := m.focused(st)
+	rows, sel := m.focused(st)
 	i := rowIndex(rows, *sel)
 	switch k {
 	case "tab", "shift+tab":
@@ -286,9 +286,6 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 	}
 	if i >= 0 {
 		*sel = rows[i].key
-		if i == nextRow(rows, -1, 1) {
-			*top = 0 // show what is above the first row too
-		}
 	}
 	return true
 }
@@ -302,6 +299,20 @@ func (s *shell) show(fleet bool) {
 		s.sideKey = keyView + viewMission
 		if fleet {
 			s.sideKey = keyView + viewFleet
+		}
+	}
+}
+
+// unscroll puts the lists back at their start, for a screen of another size;
+// drawing them brings the selected row into view.
+func (s *shell) unscroll() {
+	s.sideTop, s.mainTop, s.fleetTop = 0, 0, 0
+	for _, l := range s.layers {
+		if l.git != nil {
+			l.git.top = 0
+		}
+		if l.ev != nil {
+			l.ev.top = 0
 		}
 	}
 }
@@ -424,16 +435,16 @@ func (m *Model) layerChat(key string) string {
 }
 
 // focused is the pane with the focus: its rows, selection and scroll.
-func (m *Model) focused(st mission.State) ([]shellRow, *string, *int) {
+func (m *Model) focused(st mission.State) ([]shellRow, *string) {
 	s := &m.shell
 	if s.mainFocus || !m.sidebarShown() {
 		if s.fleet {
 			rows, _ := m.fleetRows(st)
-			return rows, &s.fleetKey, &s.fleetTop
+			return rows, &s.fleetKey
 		}
-		return m.mainRows(st), &s.mainKey, &s.mainTop
+		return m.mainRows(st), &s.mainKey
 	}
-	return m.sideRows(st), &s.sideKey, &s.sideTop
+	return m.sideRows(st), &s.sideKey
 }
 
 // openRow is Enter on a row.

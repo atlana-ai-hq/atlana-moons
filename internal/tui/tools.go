@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -130,7 +131,7 @@ func (m *Model) onToolEvent(c *chat, e moon.Event) {
 		}
 		c.entries = append(c.entries, entry{role: r, tool: e.Tool})
 	case moon.EventPermission:
-		if e.Perm != nil {
+		if e.Perm != nil && !ended(e.Perm) {
 			m.askSeq++
 			m.queue = append(m.queue, approval{moon: e.Moon, perm: e.Perm, seq: m.askSeq})
 		}
@@ -191,6 +192,23 @@ func (m *Model) dropApprovals(name string) {
 		}
 	}
 	m.queue = q
+}
+
+// ended reports whether nobody waits for the answer any more: the call is
+// over, or another attached terminal answered.
+func ended(p *provider.Permission) bool {
+	select {
+	case <-p.Done: // nil never ends
+		return true
+	default:
+		return false
+	}
+}
+
+// dropEnded forgets the requests that ended, so none of them can be answered
+// with no effect.
+func (m *Model) dropEnded() {
+	m.queue = slices.DeleteFunc(m.queue, func(a approval) bool { return ended(a.perm) })
 }
 
 // denyAll answers every open request with deny (on quit).

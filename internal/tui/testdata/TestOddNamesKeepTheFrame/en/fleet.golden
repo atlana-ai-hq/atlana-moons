@@ -1,0 +1,24 @@
+ MOONS · Fleet                                            [! 8 waiting for you] 
+╭─ [Team] ─────────────────╮╭─ Fleet ──────────────────────────────────────────╮
+│  Mission                 ││Provider and model: as set, not checked.          │
+│› Fleet                   ││                                                  │
+│  Communications          ││Orchestrators                                     │
+│                          ││› ○ idle · tech-lead · claude                     │
+│  ▾ Orchestrators [1]     ││    ● running · ação café 日本語 👩🚀 · 1 of 4 st…│
+│    ○ tech-lead !5        ││      ! needs an answer · t_bbbbbbbbbbbb · go-eng…│
+│  ▾ Active tasks [2]      ││                                                  │
+│    ! t_aaaaaaaaaaaa !1   ││Other tasks                                       │
+│    ! t_bbbbbbbbbbbb !1   ││  ! report ready · t_aaaaaaaaaaaa · go-engineer ·…│
+│  ▸ Moons [1]             ││                                                  │
+│  ▸ Watchers [1]          ││Moons                                             │
+│  ▸ Finished tasks [1]    ││  ○ idle · go-engineer · claude · open tasks: 2   │
+│  ▸ Providers [1]         ││                                                  │
+│                          ││Watchers                                          │
+│                          ││  ○ idle · sentry · claude                        │
+│                          ││                                                  │
+│                          ││Proposed, not created                             │
+│                          ││  ! waits for your answer · db · proposed by tech…│
+│                          ││                                                  │
+│                          ││Finished tasks not shown: 1                       │
+╰──────────────────────────╯╰──────────────────────────────────────────────────╯
+ Tab focus · Enter open · s filter · m mission · c chats · ? help               

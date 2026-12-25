@@ -1,0 +1,24 @@
+ MOONS · Mission                                          [! 8 waiting for you] 
+╭─ [Decision] ─────────────────────────────────────────────────────────────────╮
+│ ! Allow a script, server or endpoint? · tech-lead                            │
+│                                                                              │
+│ If you approve: the script runs, now and in later turns, until it changes.   │
+│ This covers the moon folder only, not files outside it                       │
+│ If you reject: it doesn't run                                                │
+│                                                                              │
+│ Script: lint                                                                 │
+│                                                                              │
+│ Command                                                                      │
+│ │ echo ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação│
+│ ↳  café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日 │
+│ ↳ 本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀│
+│ ↳  ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação caf│
+│ ↳ é 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 │
+│ ↳ 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação│
+│ ↳  café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日 │
+│ ↳ 本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀│
+│ ↳  ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀         │
+│─ ↓ more ─────────────────────────────────────────────────────────────────────│
+│[ Back ]  Allow until it changes    Deny    Open the chat                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ Tab buttons · Enter press · ↑/↓ scroll · Esc close                             

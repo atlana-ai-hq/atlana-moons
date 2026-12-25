@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -40,9 +41,6 @@ var clock10 = time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 // busyTeam is team with some activity: one second between events.
 func busyTeam(t *testing.T, w, h int) (*Model, *asked) {
 	t.Helper()
-	local := time.Local
-	time.Local = time.UTC
-	t.Cleanup(func() { time.Local = local })
 	a := &asked{Store: activity.New(func() time.Time { return clock10.Add(-time.Minute) })}
 	m, _, _ := team(t, w, h, WithActivity(a))
 	a.reqs = nil
@@ -63,7 +61,15 @@ func busyTeam(t *testing.T, w, h int) (*Model, *asked) {
 	return m, a
 }
 
-// runNow runs what Update asked for, but never waits for a timer.
+// TestMain sets what is the same for every test before any starts: some leave
+// timers behind, so changing it later would be a race.
+func TestMain(m *testing.M) {
+	time.Local = time.UTC
+	pollTick = func(time.Duration, func(time.Time) tea.Msg) tea.Cmd { return nil }
+	os.Exit(m.Run())
+}
+
+// runNow runs what Update asked for, but doesn't wait for what never answers.
 func runNow(m *Model, cmd tea.Cmd) {
 	if cmd == nil {
 		return
@@ -77,11 +83,11 @@ func runNow(m *Model, cmd tea.Cmd) {
 			for _, c := range msg {
 				runNow(m, c)
 			}
-		case activityMsg, reportMsg, gitMsg, evidenceMsg:
+		case activityMsg, reportMsg, gitMsg, evidenceMsg, reviewMsg, answeredMsg, taskDoneMsg:
 			_, next := m.Update(msg)
 			runNow(m, next)
 		}
-	case <-time.After(20 * time.Millisecond):
+	case <-time.After(2 * time.Second):
 	}
 }
 

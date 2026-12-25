@@ -32,6 +32,7 @@ What changed in each moons release. The release workflow publishes the section o
 - `/approve` closes a task that committed nothing even when your checkout has uncommitted changes or a detached HEAD. Before, it was refused although there was nothing to merge. With an older commit checked out, it merged the commits the task had started from; now it merges nothing.
 - A workflow gate that you rejected and whose run you resumed asks as a new question, and says so in the chat. Before, it kept its old request ID and wasn't announced again.
 - A script question goes away when its turn is cancelled or another attached terminal answers it.
+- A permission question goes away when another attached terminal answers it, or when the call that asked is over. Before, it stayed until the turn ended, and answering it did nothing while the chat said "allowed" or "denied". The note about the other terminal's answer now shows in the chat of the moon that asked.
 
 ## [0.11.0] - 2026-12-22
 

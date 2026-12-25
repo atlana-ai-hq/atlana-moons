@@ -85,6 +85,9 @@ func (m *Model) openActivity(agent string) {
 	m.askActivity(v, 0)
 }
 
+// pollTick waits for the next reading; tests put in one that never comes.
+var pollTick = tea.Tick
+
 // askActivity asks for what changed since the last answer.
 func (m *Model) askActivity(v *activityView, wait time.Duration) {
 	if m.activity == nil {
@@ -102,7 +105,7 @@ func (m *Model) readActivity(q mission.ActivityRequest, wait time.Duration) int 
 		return activityMsg{gen: gen, page: p, err: err}
 	}
 	if wait > 0 {
-		m.after = append(m.after, tea.Tick(wait, func(time.Time) tea.Msg { return read() }))
+		m.after = append(m.after, pollTick(wait, func(time.Time) tea.Msg { return read() }))
 	} else {
 		m.after = append(m.after, read)
 	}

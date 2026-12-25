@@ -69,7 +69,7 @@ func nextRow(rows []shellRow, i, step int) int {
 }
 
 // listKey moves the selection of a list, or returns the row Enter opens.
-func listKey(rows []shellRow, sel *string, top *int, k string) string {
+func listKey(rows []shellRow, sel *string, k string) string {
 	i := rowIndex(rows, *sel)
 	step := map[string]int{"up": -1, "down": 1, "pgup": -10, "pgdown": 10, "home": -len(rows), "end": len(rows)}[k]
 	switch {
@@ -84,9 +84,6 @@ func listKey(rows []shellRow, sel *string, top *int, k string) string {
 		i = nextRow(rows, i, max(min(step, 1), -1))
 	}
 	*sel = rows[i].key
-	if i == nextRow(rows, -1, 1) {
-		*top = 0 // show what is above it too
-	}
 	return ""
 }
 
@@ -382,6 +379,9 @@ func (m *Model) layerRoom(l layer, h int) int {
 // listPane draws rows with the selection in view.
 func listPane(title string, rows []shellRow, key string, top *int, w, h int, focused bool) []string {
 	sel := rowIndex(rows, key)
+	if sel == nextRow(rows, -1, 1) {
+		*top = 0 // show what is above the first row too
+	}
 	*top = reveal(*top, max(sel, 0), h-2)
 	lines := make([]string, len(rows))
 	for i, r := range rows {
