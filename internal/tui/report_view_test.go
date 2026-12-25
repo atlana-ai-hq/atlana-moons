@@ -40,9 +40,6 @@ func reportPageOf(text string) mission.ReportPage {
 // readReport opens the report of the task that waits, from its details.
 func readReport(t *testing.T, w, h int, pages ...mission.ReportPage) (*Model, *reporter) {
 	t.Helper()
-	local := time.Local
-	time.Local = time.UTC
-	t.Cleanup(func() { time.Local = local })
 	m, _, d := team(t, w, h)
 	r := &reporter{fakeDelegator: d, pages: pages}
 	m.tasks = r

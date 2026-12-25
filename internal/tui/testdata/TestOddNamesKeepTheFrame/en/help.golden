@@ -1,0 +1,24 @@
+ MOONS · Mission                                          [! 8 waiting for you] 
+╭─ Te╭─ [Keys] ───────────────────────────────────────────────────────────╮────╮
+│› Mi│ Tab            move between the sidebar and the main pane          │    │
+│  Fl│ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │    │
+│  Co│ Enter          open the selected row                               │    │
+│    │ Tab ← →        in a decision or details, move between the buttons  │    │
+│  ▾ │ Esc            close what is on top                                │-le…│
+│    │ m              Mission                                             │    │
+│  ▾ │ f              Fleet: every moon and its work                      │    │
+│    │ s              in Fleet, filter by any text of a row               │    │
+│    │ c              Communications: the chats and every command         │    │
+│  ▸ │ /              Communications, with a command started              │日… │
+│  ▸ │ b              show or hide the sidebar                            │    │
+│  ▸ │ l              Activity: turns and tool calls                      │    │
+│  ▸ │ g              Git: branch, changes and commits                    │    │
+│    │ e              Evidence: saved runs, alerts, access, tokens        │    │
+│    │ ?              this help                                           │    │
+│    │ Ctrl+C         quit                                                │    │
+│    │ Shift+Tab      from Communications, back to Mission or Fleet       │ppr…│
+│    │                                                                    │eps…│
+│    │ Only a decision's own buttons answer it; no letter does.           │    │
+│    ╰────────────────────────────────────────────────────────────────────╯    │
+╰──────────────────────────╯╰──────────────────────────────────────────────────╯
+ ↑/↓ scroll · Esc close                                                         

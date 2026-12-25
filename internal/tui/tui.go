@@ -258,6 +258,7 @@ func (m *Model) tick() tea.Cmd {
 
 // Update implements tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m.dropEnded()
 	next, cmd := m.update(msg)
 	if len(m.after) > 0 { // work a command started (US-38 /delegate)
 		cmd = tea.Batch(append([]tea.Cmd{cmd}, m.after...)...)
@@ -272,6 +273,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		m.shell.unscroll()
 		m.width, m.height = msg.Width, msg.Height
 		m.layout()
 		return m, nil

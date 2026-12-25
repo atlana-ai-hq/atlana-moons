@@ -1,0 +1,24 @@
+ MOONS · Mission                                          [! 8 waiting for you] 
+╭─ [Team] ─────────────────╮╭─ Mission ────────────────────────────────────────╮
+│› Mission                 ││Next decision                                     │
+│  Fleet                   ││› ! Allow Bash? · t_bbbbbbbbbbbb                  │
+│  Communications          ││                                                  │
+│                          ││Also waiting                                      │
+│  ▾ Orchestrators [1]     ││  ! Allow a script, server or endpoint? · tech-le…│
+│    ○ tech-lead !5        ││  ! Review task t_aaaaaaaaaaaa · go-engineer      │
+│  ▾ Active tasks [2]      ││  ! Answer the plan of tech-lead                  │
+│    ! t_aaaaaaaaaaaa !1   ││  ! Answer the next step of tech-lead             │
+│    ! t_bbbbbbbbbbbb !1   ││  ! Answer the new moon db · tech-lead            │
+│  ▸ Moons [1]             ││  ! Answer the group of tech-lead · ação café 日… │
+│  ▸ Watchers [1]          ││  ! Answer the gate ok · ship                     │
+│  ▸ Finished tasks [1]    ││                                                  │
+│  ▸ Providers [1]         ││Goals                                             │
+│                          ││  ● running · ação café 日本語 👩🚀               │
+│                          ││    1 of 4 steps approved, 1 skipped              │
+│                          ││    now: step 3 Handler · t_bbbbbbbbbbbb          │
+│                          ││  ✗ stopped · Port to Windows · 0 of 1 steps appr…│
+│                          ││  ✓ done · Rename the tool · all registered steps…│
+│                          ││  4 older not shown                               │
+│                          ││                                                  │
+╰──────────────────────────╯╰──────────────────────────────────────────────────╯
+ Enter open · f fleet · c chats · l activity · g git · e evidence · ? help      

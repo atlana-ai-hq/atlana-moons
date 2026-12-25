@@ -45,6 +45,7 @@ type Remote struct {
 	limits   group.Limits
 	scripts  map[string]context.CancelFunc
 	answered map[string]bool
+	perms    map[string]openPerm // permissions this client was asked for, by request; only the reader uses it
 
 	auto     bool                   // the server runs with --auto-approve (US-41)
 	tmu      sync.Mutex             // guards tasks and torder
@@ -72,7 +73,7 @@ type Remote struct {
 func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 	r := &Remote{host: host, c: newConn(rw, maxServerLine), calls: map[string]chan Envelope{},
 		subs: map[string]map[int]chan bus.ChannelMsg{}, groups: map[string]group.Info{},
-		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{},
+		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{}, perms: map[string]openPerm{},
 		approvals: tui.NewScriptApprovals(), gevents: make(chan group.Event, 256), done: make(chan struct{}),
 		tasks: map[string]*remoteTask{}, tupdates: make(chan tui.TaskUpdate, 1024), pupdates: make(chan tui.GoalAsk, 256)}
 	if err := r.c.send("", TypeHello, Hello{Client: client}, ""); err != nil {
@@ -206,7 +207,7 @@ func (r *Remote) dispatch(e Envelope) {
 			m.mu.Lock()
 			m.state, m.usage = u.State, u.Total
 			m.mu.Unlock()
-			m.events <- u.Event.Event(r.replier(u.Event.PermID))
+			m.events <- r.event(u.Event, u.Event.PermID)
 		}
 	case TypeTask:
 		var t TaskMsg
@@ -274,26 +275,53 @@ func (r *Remote) dispatch(e Envelope) {
 		cancel, ok := r.scripts[d.RequestID]
 		delete(r.scripts, d.RequestID)
 		mine := r.answered[d.RequestID]
+		perm, asked := r.perms[d.RequestID]
+		delete(r.perms, d.RequestID)
 		r.mu.Unlock()
+		if asked {
+			close(perm.done) // the view drops the question
+		}
 		if ok {
 			cancel()
 		}
 		if !mine && !d.Expired {
-			r.noteDecided(d)
+			r.noteDecided(d, perm.moon)
 		}
 	}
 }
 
-// noteDecided tells this TUI that another client answered first.
-func (r *Remote) noteDecided(d Decided) {
-	if len(r.moons) == 0 {
-		return
+// openPerm is a permission that waits: whose, and what tells that it's over.
+type openPerm struct {
+	moon *remoteMoon
+	done chan struct{}
+}
+
+// event is a moon's event for this TUI; a permission in it ends when the
+// server says it is decided.
+func (r *Remote) event(w MoonEvent, id string) moon.Event {
+	e := w.Event(r.replier(id))
+	if e.Perm != nil {
+		done := make(chan struct{})
+		e.Perm.Done = done
+		r.perms[id] = openPerm{moon: r.anyMoon(w.Moon), done: done}
+	}
+	return e
+}
+
+// noteDecided tells this TUI that another client answered first: in the chat
+// of the moon that asked, when it is known.
+func (r *Remote) noteDecided(d Decided, m *remoteMoon) {
+	if m == nil {
+		if len(r.moons) == 0 {
+			return
+		}
+		m = r.moons[0]
 	}
 	text := i18n.T("another attached terminal denied an approval request")
 	if d.Allow {
 		text = i18n.T("another attached terminal allowed an approval request")
 	}
-	r.moons[0].events <- moon.Event{Moon: r.moons[0].name, Kind: moon.EventWarning, Text: text, At: time.Now()}
+	m.events <- moon.Event{Moon: m.name, Kind: moon.EventWarning, Text: text, At: time.Now()}
 }
 
 // onApproval asks this TUI; called with r.mu held.
@@ -320,7 +348,7 @@ func (r *Remote) onApproval(a Approval) {
 			return
 		}
 		if m := r.anyMoon(a.Perm.Moon); m != nil {
-			ev := a.Perm.Event(r.replier(a.ID))
+			ev := r.event(*a.Perm, a.ID)
 			ev.At = r.here(ev.At)
 			m.events <- ev
 		}

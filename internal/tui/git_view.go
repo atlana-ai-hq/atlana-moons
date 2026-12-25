@@ -161,7 +161,7 @@ func (m *Model) gitKey(v *gitView, k string) {
 		}
 		return
 	}
-	if key := listKey(m.gitRows(v), &v.sel, &v.top, k); key != "" {
+	if key := listKey(m.gitRows(v), &v.sel, k); key != "" {
 		m.openGitRow(v, key)
 	}
 }

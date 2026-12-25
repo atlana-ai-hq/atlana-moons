@@ -142,12 +142,9 @@ func (m *Model) evidenceKey(v *evidenceView, k string) {
 	rows := m.evidenceRows(v)
 	if k == "tab" || k == "shift+tab" {
 		v.sel = nextPart(rows, v.sel, k == "shift+tab")
-		if rowIndex(rows, v.sel) == nextRow(rows, -1, 1) {
-			v.top = 0
-		}
 		return
 	}
-	if key := listKey(rows, &v.sel, &v.top, k); key != "" {
+	if key := listKey(rows, &v.sel, k); key != "" {
 		v.sel = key
 		m.openEvidenceRow(v, key)
 	}

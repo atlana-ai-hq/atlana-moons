@@ -1,0 +1,24 @@
+ MOONS · Mission                                          [! 8 waiting for you] 
+╭─ [Decision] ─────────────────────────────────────────────────────────────────╮
+│ ! Answer the gate ok · ship                                                  │
+│                                                                              │
+│ If you approve: the run goes on to its next steps                            │
+│ If you reject: the step fails, with your text as the reason                  │
+│                                                                              │
+│ Workflow: ship                                                               │
+│ Run: w_1                                                                     │
+│                                                                              │
+│ Question                                                                     │
+│ │ ação café 日本語 👩🚀                                                      │
+│                                                                              │
+│ To answer in the chat instead:                                               │
+│ /workflow approve w_1 ok                                                     │
+│ /workflow reject w_1 ok <why>                                                │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│──────────────────────────────────────────────────────────────────────────────│
+│[ Back ]  Approve    Reject    Open the chat                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ Tab buttons · Enter press · ↑/↓ scroll · Esc close                             
