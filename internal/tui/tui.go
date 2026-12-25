@@ -122,6 +122,11 @@ type Model struct {
 	// with the group proposals.
 	merges []waiting
 	askSeq int
+	// seenSeq is the last one the person was told about, toast how, and cardH
+	// the room the chat leaves for its card (attention.go).
+	seenSeq int
+	toast   toast
+	cardH   int
 	// goals reaches the orchestrator (US-42); plans are the plans waiting
 	// for an answer, planEdit the one /edit put in the prompt.
 	goals    Goals
@@ -265,6 +270,9 @@ func (m *Model) tick() tea.Cmd {
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.dropEnded()
 	next, cmd := m.update(msg)
+	if c := m.attend(); c != nil {
+		cmd = tea.Batch(cmd, c)
+	}
 	if len(m.after) > 0 { // work a command started (US-38 /delegate)
 		cmd = tea.Batch(append([]tea.Cmd{cmd}, m.after...)...)
 		m.after = nil
@@ -346,6 +354,12 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case goalMsg:
 		return m, m.onGoal(msg)
+
+	case toastDoneMsg:
+		if m.toast.seq == msg.seq {
+			m.toast = toast{}
+		}
+		return m, nil
 
 	case frameMsg:
 		m.ticking = false
@@ -691,7 +705,7 @@ func (m *Model) refresh() {
 	mo := m.current()
 	if c, ok := m.currentChannel(); ok {
 		atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
-		m.vp.SetContent(strings.TrimRight(m.channelContent(c), "\n"))
+		m.setChat(m.channelContent(c))
 		if atBottom {
 			m.vp.GotoBottom()
 		}
@@ -699,7 +713,7 @@ func (m *Model) refresh() {
 	}
 	if id, ok := m.currentGroup(); ok {
 		atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
-		m.vp.SetContent(strings.TrimRight(m.groupContent(id), "\n"))
+		m.setChat(m.groupContent(id))
 		if atBottom {
 			m.vp.GotoBottom()
 		}
@@ -723,7 +737,7 @@ func (m *Model) refresh() {
 		b.WriteString(styleMoon.Render(mo.Name()) + "\n" + lipgloss.NewStyle().Width(w).Render(cleanText(c.streaming.String())+"▍") + "\n")
 	}
 	atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
-	m.vp.SetContent(strings.TrimRight(b.String(), "\n"))
+	m.setChat(b.String())
 	if atBottom {
 		m.vp.GotoBottom()
 	}
@@ -827,13 +841,18 @@ func (m *Model) Render() string {
 func (m *Model) renderClassic() string {
 	mainH := m.height - m.chrome() - 1
 	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(overlay(m.vp.View(), m.overlayLines(m.vp.Width())))
-	prompt := styleFocus.Width(m.vp.Width() + 2).Render(m.promptView())
+	style := styleFocus
+	if m.asked() != nil {
+		style = style.BorderForeground(tokenDecision)
+	}
+	prompt := style.Width(m.vp.Width() + 2).Render(m.promptView())
 	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)
 	side := m.sidebar(lipgloss.Height(right))
 	body := lipgloss.JoinHorizontal(lipgloss.Top, side, right)
 	if lipgloss.Height(body) > mainH {
 		body = strings.Join(strings.Split(body, "\n")[:mainH], "\n")
 	}
+	body = strings.Join(m.withToast(strings.Split(body, "\n"), m.width), "\n")
 	return body + "\n" + m.status()
 }
 

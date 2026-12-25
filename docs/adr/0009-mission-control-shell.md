@@ -27,6 +27,7 @@ What the code allows today:
 6. **Layers.** A help modal, an event drawer and an inspector stack over a view. The top one has the keys, Esc closes it, and focus returns to where it was. Below 120 columns the inspector takes the whole body; below 100 columns or 30 rows the drawer does too.
 7. **Colours.** The brand palette stays, under names that say what a colour means: identity, active, decision, critical, idle, border and text. A state always has a word and a mark too, and a selected row starts with `›`, so nothing depends on colour. Terminals with fewer colours get the nearest from Lip Gloss. When the locale isn't UTF-8, the shell draws its own lines and marks in ASCII.
 8. **No protocol, schema or storage change.** Goal progress, task commits and exit codes come in one reviewed v13 at the start of US-2, not here.
+9. **What waits is seen, and takes no key** (added in US-5, after the first trial). The open chat shows a card for its own decision, in both views, and a toast says for 8 seconds that one came in elsewhere. Neither opens a panel or moves the focus: the person may be typing, and an Enter meant for a message must not land on an answer. Shift+Tab from a chat that waits opens Mission on that decision.
 
 ### Keys
 

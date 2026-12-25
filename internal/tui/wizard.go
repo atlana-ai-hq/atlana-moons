@@ -619,9 +619,12 @@ func (m *Model) overlayLines(w int) []string {
 		if m.us6.pending != q.id && m.asked() != nil {
 			return nil // the prompt box shows all of it
 		}
-		return q.lines
+		return m.cardLines(w)
 	}
-	return m.paletteLines(w)
+	if lines := m.paletteLines(w); lines != nil {
+		return lines
+	}
+	return m.cardLines(w)
 }
 
 // Prefill puts a's answers in the wizard (US-44) and shows the review, or

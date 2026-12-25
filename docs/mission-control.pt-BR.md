@@ -47,6 +47,8 @@ Para o merge de uma tarefa, o painel também mostra:
 - **os conflitos prováveis**, que não impedem: um merge com conflito é desfeito e volta para a tarefa;
 - **os arquivos mudados**: **Próximo arquivo** mostra cada patch.
 
+Em um chat, um cartão amarelo acima do campo de mensagem diz quando aquele chat espera por você, enquanto esperar. Quando algo chega em outro lugar, um aviso pequeno aparece por 8 segundos e o contador fica. Nenhum dos dois usa teclas, então você pode continuar digitando. De um chat que espera, Shift+Tab vai para a Missão com aquela decisão selecionada, e Enter a abre. `/approve` no chat também funciona, sem a revisão.
+
 Revisar não muda nada no seu repositório. Aprovar mescla o commit que você revisou no branch que você viu. Se a tarefa enviou outro relatório ou o branch mudou desde então, nada é mesclado e o painel mostra o novo estado.
 
 Uma tarefa que só relatou não tem nada para mesclar. Você pode aprová-la mesmo com mudanças sem commit na sua pasta.
