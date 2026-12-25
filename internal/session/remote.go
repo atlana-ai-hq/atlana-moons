@@ -621,6 +621,13 @@ func (d remoteTasks) TaskReport(_ context.Context, q mission.ReportRequest) (mis
 	return p, err
 }
 
+// Git implements tui.GitReader. Its times are the commits' own.
+func (d remoteTasks) Git(_ context.Context, q mission.GitRequest) (mission.GitPage, error) {
+	var p mission.GitPage
+	err := d.r.call(ReqGit, q, &p)
+	return p, err
+}
+
 // ApproveInto implements tui.Reviewer.
 func (d remoteTasks) ApproveInto(_ context.Context, id, commit string, into mission.Target, note string) (tui.TaskMerge, error) {
 	var m tui.TaskMerge

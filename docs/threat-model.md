@@ -119,6 +119,9 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
 - **Remote worker.**
   - Defense: SSH authenticates the host, and moons checks the pushed tip and scans it for secrets before merging.
   - Remaining risk: a compromised worker host can still push a branch that passes those checks.
+- **Attached terminal.** Attaching needs this user's account on the machine, over a private socket or SSH.
+  - Defense: Mission Control's Git view only reads. A file must be one of the changed files and another folder can be named only by a task's ID; the contents of untracked files are never sent, and known secrets are cut out of patches and commit subjects. Test: `TestGitThroughTheApp`.
+  - Remaining risk: an attached terminal can read the project's and the tasks' uncommitted changes to tracked files, with any secret in a shape the patterns don't know.
 - **Stale approval.**
   - A script or MCP approval covers exact bytes, so a change asks again.
   - A merge approval covers the commit your terminal showed. If the task has reported another one since, nothing is merged (`reported_again`), also from an attached terminal. Tests: `TestApproveNamesTheCommitSeen` and `TestApprovalSendsTheCommitShown`.

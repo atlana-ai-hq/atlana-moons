@@ -36,6 +36,8 @@ const (
 	layerActivity            // what everyone or one agent did
 	layerOutput              // one row of it
 	layerReport              // a task's last report
+	layerGit                 // the Git state of the project or a task
+	layerPatch               // one changed file of it
 	layerHelp
 	layerPanel // a decision
 )
@@ -49,6 +51,8 @@ type layer struct {
 	act   *activityView
 	out   *outputView
 	rep   *reportView
+	git   *gitView
+	patch *patchView
 }
 
 // shell is the view state. Rows are remembered by key, never by place, so a
@@ -218,6 +222,9 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 	case "l":
 		m.toggleActivity()
 		return true
+	case "g":
+		m.toggleGit()
+		return true
 	case "b":
 		s.noSidebar = !s.noSidebar
 		return true
@@ -307,6 +314,14 @@ func (m *Model) layerKey(l *layer, k string) {
 		m.reportKey(l.rep, k)
 		return
 	}
+	if l.patch != nil {
+		m.patchKey(l.patch, k)
+		return
+	}
+	if l.git != nil {
+		m.gitKey(l.git, k)
+		return
+	}
 	buttons := m.layerButtons(*l)
 	switch k {
 	case "esc":
@@ -355,9 +370,12 @@ func (m *Model) layerButtons(l layer) []button {
 	if m.activity != nil {
 		out = append(out, button{id: buttonActivity, label: i18n.T("Activity")})
 	}
-	if _, ok := m.tasks.(Reporter); ok {
-		if _, ok := m.byName(id).(taskRun); ok {
+	if _, ok := m.byName(id).(taskRun); ok {
+		if _, ok := m.tasks.(Reporter); ok {
 			out = append(out, button{id: buttonReport, label: i18n.T("Full report")})
+		}
+		if _, ok := m.tasks.(GitReader); ok {
+			out = append(out, button{id: buttonGit, label: i18n.T("Git")})
 		}
 	}
 	return out
@@ -377,6 +395,8 @@ func (m *Model) pressLayer(l layer, button string) {
 		m.openActivity(id)
 	case buttonReport:
 		m.openReport(id)
+	case buttonGit:
+		m.openGit(id)
 	}
 }
 

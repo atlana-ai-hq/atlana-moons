@@ -279,3 +279,26 @@ func TestReportOverTheWire(t *testing.T) {
 		t.Errorf("reading did %v", d.done)
 	}
 }
+
+func (d *reviewingTasks) Git(_ context.Context, q mission.GitRequest) (mission.GitPage, error) {
+	return mission.GitPage{Head: q.Head, Version: q.Version, Offset: q.Offset, Patch: &mission.ReviewPatch{ReviewFile: mission.ReviewFile{Path: q.Path}, Text: q.Task}, Moved: q.Uncommitted}, nil
+}
+
+func TestGitOverTheWire(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	d := &reviewingTasks{fakeTasks: &fakeTasks{updates: make(chan tui.TaskUpdate, 1)}}
+	r.srv.Sess.Tasks = d
+	r.srv.Start(r.ctx)
+	c := r.attach(t).Delegator().(tui.GitReader)
+	p, err := c.Git(ctx, mission.GitRequest{Task: "t_aaaaaaaaaaaa", Uncommitted: true, Path: "a\nb", Offset: 5, Head: "h", Version: "v"})
+	if err != nil || p.Head != "h" || p.Version != "v" || p.Offset != 5 || !p.Moved || p.Patch == nil || p.Patch.Path != "a\nb" || p.Patch.Text != "t_aaaaaaaaaaaa" {
+		t.Errorf("%+v %v", p, err)
+	}
+	r.srv.Sess.Tasks = d.fakeTasks
+	if _, err := c.Git(ctx, mission.GitRequest{}); err == nil {
+		t.Error("a session without Git must say so")
+	}
+	if len(d.done) != 0 {
+		t.Errorf("reading did %v", d.done)
+	}
+}
