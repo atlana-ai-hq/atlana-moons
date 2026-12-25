@@ -60,6 +60,11 @@ type Reviewer interface {
 	ApproveInto(ctx context.Context, id, commit string, into mission.Target, note string) (TaskMerge, error)
 }
 
+// Reporter reads a task's last report, whole when moons still has it.
+type Reporter interface {
+	TaskReport(ctx context.Context, q mission.ReportRequest) (mission.ReportPage, error)
+}
+
 // RemoteDelegator runs a task on a worker machine (US-33): /delegate --on.
 type RemoteDelegator interface {
 	DelegateOn(ctx context.Context, name, prompt, chat, host string) (task Moon, note string, err error)

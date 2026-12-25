@@ -309,6 +309,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onAnswered(msg)
 		return m, nil
 
+	case reportMsg:
+		m.onReport(msg)
+		return m, nil
+
 	case activityMsg:
 		m.onActivity(msg)
 		return m, nil

@@ -613,6 +613,14 @@ func (d remoteTasks) ReviewTask(_ context.Context, q mission.ReviewRequest) (mis
 	return v, err
 }
 
+// TaskReport implements tui.Reporter, with times on this machine's clock.
+func (d remoteTasks) TaskReport(_ context.Context, q mission.ReportRequest) (mission.ReportPage, error) {
+	var p mission.ReportPage
+	err := d.r.call(ReqTaskReport, q, &p)
+	p.At = d.r.here(p.At)
+	return p, err
+}
+
 // ApproveInto implements tui.Reviewer.
 func (d remoteTasks) ApproveInto(_ context.Context, id, commit string, into mission.Target, note string) (tui.TaskMerge, error) {
 	var m tui.TaskMerge

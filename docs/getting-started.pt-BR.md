@@ -253,6 +253,7 @@ Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações f
 - Uma meta mostra quantos dos seus passos foram aprovados e qual está em andamento. As três últimas metas que terminaram também aparecem: "todos os passos registrados aprovados" quer dizer só isso, não que o trabalho maior acabou.
 - Abaixo vêm as execuções de workflow abertas, o orçamento do projeto e os três alertas mais recentes. Enter em qualquer um deles, ou em uma meta, mostra os detalhes; Enter de novo abre o chat.
 - Os detalhes de uma tarefa (Enter nela) dizem quem a delegou, o commit dela e o que o worker está fazendo ou há quanto tempo está quieto.
+- **Relatório completo**, nesses detalhes, mostra a última resposta inteira da tarefa em vez da de 8 KiB, com os segredos conhecidos retirados. Uma resposta longa carrega conforme você rola; Home e End vão ao começo e ao fim. Quando só resta a encurtada (a tarefa rodou em outra máquina, ou o registro dela sumiu), a tela avisa.
 - O moons lê isso a cada 2 segundos. O que ele não consegue ler aparece como desconhecido, e o que não lê há 10 segundos, como possivelmente desatualizado.
 
 Veja o [ADR 0009](adr/0009-mission-control-shell.md) e o [ADR 0010](adr/0010-mission-overview-protocol.md).

@@ -26,6 +26,7 @@ import (
 const (
 	buttonBack     = "back"
 	buttonActivity = "activity"
+	buttonReport   = "report"
 	buttonYes      = "yes"
 	buttonRest     = "rest"
 	buttonNo       = "no"
