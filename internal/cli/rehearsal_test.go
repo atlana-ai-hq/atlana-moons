@@ -174,6 +174,14 @@ func (s *stage) mission() {
 	s.Shows("MOONS · Mission")
 }
 
+// answer presses an answer in the panel and waits until it went through: the
+// decision leaves the list at once, but its panel closes only after that.
+func (s *stage) answer(label string) {
+	s.Helper()
+	s.Press(label)
+	s.Shows("Next decision")
+}
+
 func (s *stage) status(id string) task.Status {
 	s.Helper()
 	t, err := s.app.tasksDir().Load(id)
@@ -208,7 +216,7 @@ func TestRehearsalReportOnlyWithLocalChanges(t *testing.T) {
 		s.Shows("Review task " + id)
 		s.Open("Review task " + id)
 		s.Shows("nothing is merged")
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("no decision listed")
 		if s.status(id) != task.Approved || s.git("rev-parse", "HEAD") != head || s.git("status", "--porcelain", "a.txt") != "M a.txt" {
 			s.Errorf("%s, %s, %q", s.status(id), s.git("rev-parse", "HEAD"), s.git("status", "--porcelain"))
@@ -234,7 +242,7 @@ func TestRehearsalDirtyCheckoutBlocksARealMerge(t *testing.T) {
 		s.Hides("Approve (blocked)")
 		s.Press("Next file")
 		s.Shows("guide.md", "+# Guide")
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("no decision listed")
 		if s.git("show", "HEAD:guide.md") != "# Guide" || s.git("show", "HEAD:a.txt") != "my local change" || s.status(id) != task.Approved {
 			s.Errorf("%s %s", s.status(id), s.git("log", "--oneline"))
@@ -259,7 +267,7 @@ func TestRehearsalTargetMoves(t *testing.T) {
 		if s.git("rev-parse", "HEAD") != head || s.status(id) != task.Reported {
 			s.Fatal("merged into a branch nobody reviewed")
 		}
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("no decision listed")
 		if s.git("rev-parse", "HEAD^1") != head {
 			s.Error("not merged on top of the new commit")
@@ -315,14 +323,14 @@ func TestRehearsalManyDecisions(t *testing.T) {
 
 		s.Open("Review task " + second)
 		s.Shows("own.md")
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("[! 2 waiting for you]")
 		if s.status(first) != task.Reported || s.status(second) != task.Approved || s.git("show", "HEAD:own.md") != "mine" {
 			s.Fatalf("first %s, second %s", s.status(first), s.status(second))
 		}
 		s.Open("Allow Bash?")
 		s.Shows("make deploy")
-		s.Press("Deny")
+		s.answer("Deny")
 		s.Shows("Review task " + third) // its turn went on and reported
 		s.Open("report ready · " + third)
 		s.Press("Full report")
@@ -349,7 +357,7 @@ func TestRehearsalRestartKeepsTheDecision(t *testing.T) {
 		}
 		s.Open("Review task " + id)
 		s.Shows("guide.md")
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("no decision listed")
 		if log, _ := approve.Log(s.app.tasksDir().Dir); len(log) != 1 || log[0].By != approve.ByUser {
 			s.Errorf("%+v", log)
@@ -421,21 +429,21 @@ func TestRehearsalGoal(t *testing.T) {
 		s.Shows("Answer the plan of lead")
 		s.Open("Answer the plan of lead")
 		s.Shows("1. Write the page", "2. Test it")
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("Answer the next step of lead", "0 of 2 steps approved")
 		s.Open("Answer the next step of lead")
 		s.Shows("build login.html")
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("Review task ")
 		s.Open("Review task ")
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("Answer the next step of lead", "1 of 2 steps approved")
 		s.Open("Answer the next step of lead")
 		s.Shows("test what the last step did")
-		s.Press("Approve this and the rest")
+		s.answer("Approve this and the rest")
 		s.Shows("Review task ")
 		s.Open("Review task ")
-		s.Press("Approve")
+		s.answer("Approve")
 		s.Shows("no decision listed", "✓ done · add a login page", "all registered")
 	})
 }
