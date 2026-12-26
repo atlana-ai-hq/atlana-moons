@@ -47,6 +47,8 @@ For a task's merge the panel also shows:
 - **likely conflicts**, which don't block: a merge that conflicts is undone and goes back to the task;
 - **the changed files**: **Next file** shows each patch.
 
+In a chat, a yellow card above the prompt says when that chat waits for you, for as long as it does. When something comes in elsewhere, a small notice shows for 8 seconds and the counter stays. Neither takes a key, so you can go on typing. From a chat that waits, Shift+Tab goes to Mission with that decision selected, and Enter opens it. `/approve` in the chat works too, without the review.
+
 Reviewing changes nothing in your repository. Approving merges the commit you reviewed into the branch you saw. If the task reported again or the branch moved since, nothing is merged and the panel shows the new state.
 
 A task that only reported has nothing to merge. You can approve it even with uncommitted changes in your folder.

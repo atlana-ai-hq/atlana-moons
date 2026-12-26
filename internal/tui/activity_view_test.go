@@ -66,6 +66,7 @@ func busyTeam(t *testing.T, w, h int) (*Model, *asked) {
 func TestMain(m *testing.M) {
 	time.Local = time.UTC
 	pollTick = func(time.Duration, func(time.Time) tea.Msg) tea.Cmd { return nil }
+	toastTick = pollTick
 	os.Exit(m.Run())
 }
 
@@ -238,6 +239,7 @@ func TestActivityAsksOnlyWhileOpen(t *testing.T) {
 		t.Errorf("asked for everything again: %+v", q)
 	}
 	hit(m, "c")
+	m.SelectMoon("sentry") // nothing waits there; else Mission opens on it
 	poll(m)
 	if v.gen != 0 {
 		t.Error("asks from behind the chats")

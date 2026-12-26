@@ -403,7 +403,7 @@ func (m *Model) renderShell() string {
 		out = m.shellHeader(st) + "\n" + m.renderClassic()
 	} else {
 		w, h := m.bodySize()
-		rows := append([]string{m.shellHeader(st)}, m.shellBody(st, w, h)...)
+		rows := append([]string{m.shellHeader(st)}, m.withToast(m.shellBody(st, w, h), w)...)
 		out = strings.Join(append(rows, m.shellFooter()), "\n")
 	}
 	if m.shell.ascii {
@@ -473,9 +473,9 @@ func (m *Model) shellBody(st mission.State, w, h int) []string {
 // shellHeader names the app and the view, and counts what waits: once, in
 // every view.
 func (m *Model) shellHeader(st mission.State) string {
-	view, back := i18n.T("Mission"), i18n.T("Shift+Tab Mission")
+	view := i18n.T("Mission")
 	if m.shell.fleet {
-		view, back = i18n.T("Fleet"), i18n.T("Shift+Tab Fleet")
+		view = i18n.T("Fleet")
 	}
 	if m.shell.chat {
 		view = i18n.T("Communications")
@@ -492,7 +492,7 @@ func (m *Model) shellHeader(st mission.State) string {
 		right = i18n.Sprintf("[! %d waiting for you]", n) + " "
 	}
 	if m.shell.chat {
-		right = back + " · " + right
+		right = m.backText() + " · " + right
 	}
 	right = " " + right
 	left = sized(left, max(m.width-ansi.StringWidth(right), 0))

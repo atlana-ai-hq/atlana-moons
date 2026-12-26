@@ -32,6 +32,7 @@ See the whole team on one screen, and approve only what you have read.
   - **Evidence and safety:** saved runs, alerts, what each moon may do and tokens per moon.
   - Known secrets are cut out of all of these. It calls no model.
   - How it works: [ADR 0009](docs/adr/0009-mission-control-shell.md), [0010](docs/adr/0010-mission-overview-protocol.md), [0011](docs/adr/0011-decision-panel.md) and [0012](docs/adr/0012-engineering-views.md).
+- When a chat waits for your answer, a highlighted card above the prompt says so, also in the classic view. Before, a finished task's chat showed only a ✓ and "reported", and a permission question was three plain lines. Something that comes in while you are elsewhere shows as a small notice for 8 seconds. Neither takes a key.
 
 ### Fixed
 

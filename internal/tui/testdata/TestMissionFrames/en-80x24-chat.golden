@@ -11,10 +11,10 @@
 │    task · working      ││                                                    │
 │  · t_cccccccccccc      ││                                                    │
 │    task · approved     ││                                                    │
-│○ sentry                ││                                                    │
-│  claude · watcher      ││                                                    │
-│                        ││                                                    │
-│←/→ switch              ││                                                    │
+│○ sentry                ││╭─ ! Your answer is needed ────────────────────────╮│
+│  claude · watcher      │││ Answer the plan of tech-lead                     ││
+│                        │││ Shift+Tab, then Enter, to look · or /approve     ││
+│←/→ switch              ││╰──────────────────────────────────────────────────╯│
 │ctrl+c quit             │╰────────────────────────────────────────────────────╯
 │                        │╭────────────────────────────────────────────────────╮
 │                        ││Message the moon · Enter sends · Alt+Enter new line │

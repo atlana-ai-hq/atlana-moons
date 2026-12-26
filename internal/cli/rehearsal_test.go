@@ -311,6 +311,23 @@ func TestRehearsalLongReport(t *testing.T) {
 	})
 }
 
+// A person who stays in the task's chat sees that it waits, for a permission
+// and for the review, and is one key from the answer.
+func TestRehearsalStaysInTheChat(t *testing.T) {
+	rehearse(t, func(s *stage) {
+		s.Key('/')
+		s.Type(`delegate @dev --prompt "deploy it"`)
+		s.Shows("Your answer is needed", "Allow Bash?", "make deploy")
+		s.Key(tea.KeyTab, 'n')
+		s.Shows("Deploy allowed: false.", "Ready for your review", "Nothing is merged yet")
+		s.mission()
+		s.Key(tea.KeyEnter)
+		s.Shows("Review task", "nothing is merged")
+		s.answer("Approve")
+		s.Shows("no decision listed")
+	})
+}
+
 // Several decisions at once: the one that is opened is the one answered.
 func TestRehearsalManyDecisions(t *testing.T) {
 	rehearse(t, func(s *stage) {

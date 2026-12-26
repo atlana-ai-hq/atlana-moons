@@ -138,27 +138,7 @@ func (m *Model) missionState() mission.State {
 		}
 		in.Agents = append(in.Agents, a)
 	}
-	add := func(d mission.Decision) { in.Decisions = append(in.Decisions, d) }
-	for _, q := range m.queue {
-		add(mission.Decision{ID: questionID(q.seq), Kind: mission.DecidePermission, Actor: q.moon, About: toolLabel(q.perm.Tool), Chat: q.moon, Seq: q.seq})
-	}
-	if p := m.us6.pending; p != nil {
-		add(mission.Decision{ID: questionID(m.us6.seq), Kind: mission.DecideScript, Actor: p.Request.Moon, Chat: p.Request.Moon, Seq: m.us6.seq})
-	}
-	for _, w := range m.merges {
-		add(mission.Decision{ID: w.id, Kind: mission.DecideMerge, Actor: m.taskOf(w.id), About: w.id, Chat: w.id, Seq: w.seq})
-	}
-	kinds := map[string]mission.DecisionKind{AskPlan: mission.DecidePlan, AskDelegate: mission.DecideDelegation, AskMoon: mission.DecideMoon}
-	for _, w := range m.plans {
-		d := mission.Decision{ID: w.ask.ID, Kind: kinds[w.ask.Kind], Actor: w.ask.Moon, About: w.ask.Goal, Chat: w.ask.Moon, Seq: w.seq}
-		if w.ask.Proposal != nil {
-			d.About = w.ask.Proposal.Name
-		}
-		add(d)
-	}
-	for _, p := range m.props.queue {
-		add(mission.Decision{ID: p.p.ID, Kind: mission.DecideGroup, Actor: p.p.From, About: p.p.Topic, Chat: p.ch, Seq: p.seq})
-	}
+	in.Decisions = m.decisions()
 	return mission.Project(in)
 }
 
@@ -207,7 +187,7 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 		if k != "shift+tab" || m.wiz != nil || m.pal.open || m.pal.asking != nil {
 			return false
 		}
-		s.chat, m.askFocus = false, nil
+		m.backToMission()
 		m.resumeActivity()
 		return true
 	}

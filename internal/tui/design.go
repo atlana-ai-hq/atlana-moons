@@ -114,11 +114,15 @@ func pane(title string, lines []string, w, h int, focused bool) []string {
 	if w < 4 || h < 2 {
 		return make([]string, max(h, 0))
 	}
-	st := lipgloss.NewStyle().Foreground(tokenBorder)
 	if focused {
-		st = lipgloss.NewStyle().Foreground(tokenFocus)
-		title = "[" + title + "]"
+		return box(tokenFocus, "["+title+"]", lines, w, h)
 	}
+	return box(tokenBorder, title, lines, w, h)
+}
+
+// box draws lines in a box of exactly w by h cells, its lines in color c.
+func box(c color.Color, title string, lines []string, w, h int) []string {
+	st := lipgloss.NewStyle().Foreground(c)
 	inner := w - 2
 	top := ansi.Truncate("─ "+title+" ", inner, "…")
 	top += strings.Repeat("─", max(inner-ansi.StringWidth(top), 0))
@@ -156,7 +160,12 @@ func over(body, box []string, w int) []string {
 		return body
 	}
 	bw := ansi.StringWidth(box[0])
-	x, y := max((w-bw)/2, 0), max((len(body)-len(box))/2, 0)
+	return place(body, box, max((w-bw)/2, 0), max((len(body)-len(box))/2, 0), w)
+}
+
+// place draws box over body, w cells wide, from column x and row y.
+func place(body, box []string, x, y, w int) []string {
+	bw := ansi.StringWidth(box[0])
 	out := append([]string(nil), body...)
 	for i, l := range box {
 		if y+i >= len(out) {

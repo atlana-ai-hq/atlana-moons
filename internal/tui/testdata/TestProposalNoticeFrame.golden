@@ -1,16 +1,16 @@
 ╭────────────────────────╮╭────────────────────────────────────────────────────╮
-│Moons                   ││#frontend                                           │
-│○ moon-a                ││members: moon-a, moon-b                             │
-│  claude                ││                                                    │
-│○ moon-b                ││moon-a · group_proposal                             │
-│  claude                ││group "logo rollout" with @moon-a @moon-b (pending) │
-│                        ││— not in #frontend, left out: moon-x                │
-│Channels                ││                                                    │
-│#frontend               ││· moon-a proposes a group on "logo rollout" with    │
+│Moons                   ││moon-a · group_proposal                             │
+│○ moon-a                ││group "logo rollout" with @moon-a @moon-b (pending) │
+│  claude                ││— not in #frontend, left out: moon-x                │
+│○ moon-b                ││                                                    │
+│  claude                ││· moon-a proposes a group on "logo rollout" with    │
 │                        ││@moon-a @moon-b. /approve opens it, /edit lets you  │
-│←/→ switch              ││change it, /reject turns it down. (not in #frontend,│
-│ctrl+c quit             ││left out: moon-x)                                   │
-│                        ││                                                    │
+│Channels                ││change it, /reject turns it down. (not in #frontend,│
+│#frontend               ││left out: moon-x)                                   │
+│                        ││╭─ ! Your answer is needed ────────────────────────╮│
+│←/→ switch              │││ Answer the group of moon-a · logo rollout        ││
+│ctrl+c quit             │││ /approve or /reject <what to change>             ││
+│                        ││╰──────────────────────────────────────────────────╯│
 │                        │╰────────────────────────────────────────────────────╯
 │                        │╭────────────────────────────────────────────────────╮
 │                        ││Message the moon · Enter sends · Alt+Enter new line │

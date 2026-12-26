@@ -1,0 +1,24 @@
+ MOONS · Communications               Shift+Tab Mission · [! 3 waiting for you] 
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││· a line of the report                              │
+│○ tech-lead             ││                                                    │
+│  claude · orchestrator ││· a line of the report                              │
+│○ go-engineer           ││                                                    │
+│  claude                ││· a line of the report                              │
+│  ✓ t_aaaaaaaaaaaa      ││                                                    │
+│    task · reported     ││· a line of the report                              │
+│  ? t_bbbbbbbbbbbb !1   ││                                                    │
+│    task · working      ││· a line of the report                              │
+│  · t_cccccccccccc      ││                                                    │
+│    task · approved     ││· a line of the report                              │
+│○ sentry                ││╭─ ! Ready for your review ────────────────────────╮│
+│  claude · watcher      │││ The task stopped here. Nothing is merged yet.    ││
+│                        │││ Shift+Tab, then Enter, to look · or /approve     ││
+│←/→ switch              ││╰──────────────────────────────────────────────────╯│
+│ctrl+c quit             │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ t_aaaaaaaaaaaa · claude · idle · tokens 120 in / 34 out                        

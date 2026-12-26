@@ -11,10 +11,10 @@
 │  ? t_bbbbbbbbbbbb !1   ││                                                    │
 │    tarefa · trabalhando││                                                    │
 │  · t_cccccccccccc      ││                                                    │
-│    tarefa · aprovada   ││                                                    │
-│○ sentry                ││                                                    │
-│  claude · watcher      ││                                                    │
-│                        ││                                                    │
+│    tarefa · aprovada   ││╭─ ! Sua resposta é necessária ────────────────────╮│
+│○ sentry                │││ Responda ao plano de tech-lead                   ││
+│  claude · watcher      │││ Shift+Tab e depois Enter para ver · ou /approve  ││
+│                        ││╰──────────────────────────────────────────────────╯│
 │←/→ troca               │╰────────────────────────────────────────────────────╯
 │ctrl+c sai              │╭────────────────────────────────────────────────────╮
 │                        ││Mensagem ao moon · Enter envia · Alt+Enter nova     │
