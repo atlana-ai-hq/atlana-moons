@@ -12,13 +12,13 @@
 │  ▸ Moons [1]             ││  ● running · Add a login page                    │
 │  ▸ Watchers [1]          ││    1 of 4 steps approved, 1 skipped              │
 │  ▸ Finished tasks [1]    ││    now: step 3 Handler · t_bbbbbbbbbbbb          │
-│  ▸ Providers [1]         ││  ✗ stopped · Port to Windows · 0 of 1 steps appr…│
-│                          ││  ✓ done · Rename the tool · all registered steps…│
+│  ▸ Providers [1]         ││  ✗ stopped · Port to Windows                     │
+│                          ││    0 of 1 steps approved                         │
+│                          ││  ✓ done · Rename the tool                        │
+│                          ││    all registered steps approved                 │
 │                          ││  4 older not shown                               │
 │                          ││                                                  │
 │                          ││Tasks                                             │
 │                          ││  ! report ready · t_aaaaaaaaaaaa · go-engineer   │
-│                          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer│
-│                          ││                                                  │
 ╰──────────────────────────╯╰──────────────────────────────────────────────────╯
  Enter open · f fleet · c chats · l activity · g git · e evidence · ? help      
