@@ -294,6 +294,15 @@ type TaskEvent struct {
 	Err        string // why it failed
 	Rejected   bool   // the user sent it back with /reject
 	Tokens     int    // the task's tokens so far, in and out (US-49)
+	NoMerge    bool   // approved, with nothing to merge: a report, for example
+}
+
+// approved says how the step's task ended, for the orchestrator.
+func (e TaskEvent) approved() string {
+	if e.NoMerge {
+		return "was approved; it had nothing to merge, so the checked-out branch didn't change"
+	}
+	return "was approved and merged into the checked-out branch"
 }
 
 // OnTask follows a step's task: an approved task makes
@@ -336,10 +345,10 @@ func (p *Planner) onTask(goalID string, e TaskEvent) (after []func()) {
 		s.Failures++
 	case e.Status == "approved":
 		s.Status = StepDone
-		msg = fmt.Sprintf("moons: step %d of goal %s (task %s, %s) was approved and merged into the checked-out branch.\n", s.N, g.ID, e.Task, s.Template)
+		msg = fmt.Sprintf("moons: step %d of goal %s (task %s, %s) %s.\n", s.N, g.ID, e.Task, s.Template, e.approved())
 		if p.allDone(g) {
 			g.Status = Done
-			msg = fmt.Sprintf("moons: step %d of goal %s (task %s) was approved and merged; every step of the goal is done. Tell the user the goal is done, with a short summary.\n", s.N, g.ID, e.Task)
+			msg = fmt.Sprintf("moons: step %d of goal %s (task %s) %s; every step of the goal is done. Tell the user the goal is done, with a short summary.\n", s.N, g.ID, e.Task, e.approved())
 		} else if g.Status == Stopped {
 			msg += "The goal is still stopped: ask the user before you delegate again.\n"
 		} else {

@@ -483,7 +483,7 @@ func (p *stepping) Stream(_ context.Context, req provider.Request) (<-chan provi
 		}
 		socket := s.Args[slices.Index(s.Args, "--socket")+1]
 		switch {
-		case strings.HasPrefix(input, "moons: step 1 ") && strings.Contains(input, "approved and merged"):
+		case strings.HasPrefix(input, "moons: step 1 ") && strings.Contains(input, " was approved"):
 			report := input[strings.Index(input, "<report>")+len("<report>\n"):]
 			report = report[:strings.Index(report, "\n</report>")]
 			reply = p.call(socket, orchmcp.ToolDelegate, map[string]any{"goal_id": p.goal, "step": 2, "prompt": "test what the last step did: " + report})
@@ -863,5 +863,22 @@ func TestWatcherAlertsThroughTheApp(t *testing.T) {
 	tk, _ := a.tasksDir().Load(gl[0].Steps[0].TaskID)
 	if tk.Status != "paused" || len(tk.Commits) != 0 {
 		t.Errorf("task %+v", tk)
+	}
+}
+
+// A step's update says when approving it merged nothing.
+func TestStepEventSaysWhatWasMerged(t *testing.T) {
+	for name, c := range map[string]struct {
+		t       task.Task
+		noMerge bool
+	}{
+		"merged":              {task.Task{Status: task.Approved, Merge: "abc"}, false},
+		"report only":         {task.Task{Status: task.Approved}, true},
+		"resolved by another": {task.Task{Status: task.Approved, ResolvedBy: "t_1"}, false},
+		"not approved yet":    {task.Task{Status: task.Reported}, false},
+	} {
+		if got := stepEvent(c.t, "", false, 0).NoMerge; got != c.noMerge {
+			t.Errorf("%s: NoMerge %v", name, got)
+		}
 	}
 }

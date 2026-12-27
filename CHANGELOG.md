@@ -40,6 +40,7 @@ See the whole team on one screen, and approve only what you have read.
 - `moons usage` and `/usage` count the tokens of a moon's tasks. Before, a worker that only did tasks wasn't listed. Tasks on a remote worker and tasks whose folders were removed still aren't counted.
 - In Mission Control, a workflow gate you answered leaves the list at once. Before, it could stay for about two seconds.
 - A task whose agent commits its own work no longer reports "no files changed": the report names the last commit and the files.
+- When you approve a goal's step that changed nothing, such as a report, the orchestrator is told that nothing was merged. Before, it was told the step was "approved and merged".
 - A task's report over 8 KiB keeps its start and its end, and says how much was left out between them. Before, the end was dropped without a word, so a question or decision there never reached the chat that delegated the task, or the orchestrator. The task's own chat still has the whole reply (for a task on another host, until you quit moons).
 - On a remote worker, commits the agent makes itself are pushed. Before, they stayed on the worker, and approving the task merged nothing. Cancelling a remote task no longer pushes commits that weren't checked.
 - `/approve` closes a task that committed nothing even when your checkout has uncommitted changes or a detached HEAD. Before, it was refused although there was nothing to merge. With an older commit checked out, it merged the commits the task had started from; now it merges nothing.

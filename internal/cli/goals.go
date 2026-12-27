@@ -332,8 +332,15 @@ func (g *appGoals) onTask(t task.Task, why string, rejected bool, tokens int) {
 		return
 	}
 	if o := g.goalOrch(t.Parent.ID); o != nil {
-		o.planner.OnTask(t.Parent.ID, goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected, Tokens: tokens})
+		o.planner.OnTask(t.Parent.ID, stepEvent(t, why, rejected, tokens))
 	}
+}
+
+// stepEvent is t's update for the goal it is a step of. A task resolved by
+// another has no merge of its own, but its work is in.
+func stepEvent(t task.Task, why string, rejected bool, tokens int) goal.TaskEvent {
+	return goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected, Tokens: tokens,
+		NoMerge: t.Status == task.Approved && t.Merge == "" && t.ResolvedBy == ""}
 }
 
 // Resume implements tui.Goals.
