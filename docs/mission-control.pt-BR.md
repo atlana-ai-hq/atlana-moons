@@ -60,7 +60,7 @@ Algumas respostas ainda são dadas no chat (**Abrir a conversa** leva até lá):
 ### Missão
 
 - **Metas** mostram quantos dos seus passos foram aprovados e qual está em andamento. "Todos os passos registrados aprovados" quer dizer só isso, não que o trabalho maior acabou.
-- **Tarefas** mostram o que o worker está fazendo. Depois de um minuto sem nada do provedor, a linha diz há quanto tempo. Isso não é uma falha: alguns modelos pensam por minutos, e alguns provedores não dizem nada até terminar.
+- **Tarefas** mostram o que o worker está fazendo. Depois de um minuto sem nada do provedor, a linha diz há quanto tempo. Isso não é uma falha: alguns modelos pensam por minutos, e alguns provedores não dizem nada até terminar. Em um caso o turno termina sozinho: veja [abaixo](#perguntas) a pergunta sobre um turno em silêncio.
 - **Workflows, o orçamento e os três alertas mais recentes** vêm abaixo.
 - **Detalhes:** Enter em uma linha os mostra. Os de uma tarefa têm **Atividade**, **Relatório completo** e **Git**.
 - **Relatório completo** mostra a última resposta inteira. Os chats recebem no máximo 8 KiB dela: o começo, o fim e uma nota do que ficou de fora. Quando só resta a versão curta (a tarefa rodou em outra máquina, ou o registro dela sumiu), a tela avisa.
@@ -112,6 +112,8 @@ O que você perde está no [changelog](../CHANGELOG.md) (em inglês), inclusive 
 **Aprovar diz "bloqueado". E agora?** O painel lista cada motivo. Quase sempre a sua pasta tem mudanças sem commit: faça o commit ou um stash e aperte **Verificar de novo**.
 
 **Uma tarefa não diz nada há dez minutos. Travou?** O moons não tem como saber: só sabe que o provedor não enviou nada. Abra a **Atividade** da tarefa para ver a última coisa que ela fez, e use `/cancel <tarefa>` se não quiser esperar. O branch dela fica.
+
+**O moons para algum turno em silêncio?** Em um caso. Quando a CLI do Codex, do Gemini, do Grok ou do OpenCode não imprime nada nos primeiros 5 minutos de um turno, o moons a encerra e mostra um erro. Se o moon tem um modelo reserva, o mesmo pedido vai para ele, e um passo de workflow com `retries` pode tentar de novo. Uma CLI que já imprimiu algo nunca é encerrada por ficar quieta, e o Claude e as chaves de API não têm esse limite. Os 5 minutos não podem ser mudados.
 
 **O relatório termina com uma pergunta. Onde eu respondo?** Abra o **Relatório completo** para ler tudo e responda com **Recusar** e o seu texto: a mesma tarefa continua com ele.
 

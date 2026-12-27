@@ -60,7 +60,7 @@ Some answers are still given in the chat (**Open the chat** takes you there): ed
 ### Mission
 
 - **Goals** show how many of their steps are approved and which one is at work. "All registered steps approved" means just that, not that the wider work is finished.
-- **Tasks** show what the worker is doing. After a minute without anything from the provider, the row says for how long. That isn't a failure: some models think for minutes, and some providers say nothing until they are done.
+- **Tasks** show what the worker is doing. After a minute without anything from the provider, the row says for how long. That isn't a failure: some models think for minutes, and some providers say nothing until they are done. One case does end by itself: see [the question below](#questions) about a silent task.
 - **Workflows, the budget and the three newest alerts** come below.
 - **Details:** Enter on a row shows them. A task's have **Activity**, **Full report** and **Git**.
 - **Full report** shows the whole last reply. The chats get at most 8 KiB of it: its start, its end and a note of what was left out. When only that shorter one is left (the task ran on another machine, or its log is gone), the view says so.
@@ -112,6 +112,8 @@ What you lose is in the [changelog](../CHANGELOG.md), its safety fixes included.
 **Approve says "blocked". What now?** The panel lists each reason. Most often your folder has uncommitted changes: commit or stash them, then press **Check again**.
 
 **A task has said nothing for ten minutes. Is it stuck?** moons can't tell: it only knows that the provider sent nothing. Open the task's **Activity** to see the last thing it did, and `/cancel <task>` if you don't want to wait. Its branch stays.
+
+**Does moons ever stop a silent turn?** In one case. When the Codex, Gemini, Grok or OpenCode CLI prints nothing at all in the first 5 minutes of a turn, moons stops it and shows an error. If the moon has a backup model, the same request goes to it, and a workflow step with `retries` may try again. A CLI that printed something is never stopped for going quiet, and Claude and API keys don't have this limit. The 5 minutes can't be changed.
 
 **The task's report ends in a question. Where do I answer?** Open **Full report** to read it all, then answer with **Reject** and your text: the same task goes on with it.
 

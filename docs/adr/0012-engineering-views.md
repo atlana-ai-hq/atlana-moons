@@ -105,7 +105,7 @@ The parts to read them exist: moon events, the task's log, `git.summary`, `git.d
 ## Left out
 
 - GitHub, pushing, opening pull requests, and a Git MCP for agents. Each needs its own proposal.
-- Buttons to cancel or retry. `/cancel` and `/resume` stay in the chats, and moons never acts on silence.
+- Buttons to cancel or retry. `/cancel` and `/resume` stay in the chats, and Mission Control never acts on silence. The provider layer has one limit for a CLI that prints nothing at all: see [ADR 0010](0010-mission-overview-protocol.md).
 - Marking alerts as read, and exact exit codes.
 - Checking whether a provider or a model answers.
 
