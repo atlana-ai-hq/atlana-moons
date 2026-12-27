@@ -31,6 +31,7 @@ type Server struct {
 	mu      sync.Mutex
 	clients map[*conn]bool
 	tasks   map[string]tui.Moon // delegated tasks by id (US-39)
+	piped   map[string]bool     // the tasks whose events go out
 	pending map[string]*pending // approvals not answered yet, by id
 	seq     int
 	last    map[string]moon.Last // the newest event of each moon and task
@@ -52,6 +53,7 @@ func (s *Server) Start(ctx context.Context) {
 	s.clients = map[*conn]bool{}
 	s.pending = map[string]*pending{}
 	s.tasks = map[string]tui.Moon{}
+	s.piped = map[string]bool{}
 	s.last = map[string]moon.Last{}
 	s.mu.Unlock()
 	s.Sess.activity() // kept from now on
@@ -63,7 +65,8 @@ func (s *Server) Start(ctx context.Context) {
 	}
 	if d := s.Sess.Tasks; d != nil {
 		for _, t := range d.Tasks() {
-			s.addTask(ctx, t)
+			s.addTask(t)
+			s.pipeTask(ctx, t)
 		}
 		go s.pumpTasks(ctx, d)
 	}
@@ -155,18 +158,24 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 	}
 }
 
-// addTask follows task t's events; it reports false when it already does.
-func (s *Server) addTask(ctx context.Context, t tui.Moon) bool {
+// addTask lets clients name task t in their requests.
+func (s *Server) addTask(t tui.Moon) {
 	s.mu.Lock()
-	_, known := s.tasks[t.Name()]
-	if !known {
-		s.tasks[t.Name()] = t
-	}
+	defer s.mu.Unlock()
+	s.tasks[t.Name()] = t
+}
+
+// pipeTask sends task t's events to every client, from now on. The clients
+// must know t by then: they drop the events of a task they don't know, and a
+// permission it asked for would wait with nobody seeing it.
+func (s *Server) pipeTask(ctx context.Context, t tui.Moon) {
+	s.mu.Lock()
+	piped := s.piped[t.Name()]
+	s.piped[t.Name()] = true
 	s.mu.Unlock()
-	if !known {
+	if !piped {
 		go s.pumpMoon(ctx, t)
 	}
-	return !known
 }
 
 // pumpTasks sends every task change to every client.
@@ -179,18 +188,22 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 			}
 			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed, Pending: u.Pending, Note: u.Note, Facts: u.Facts}
 			if u.Task != nil {
-				s.addTask(ctx, u.Task)
+				s.addTask(u.Task)
 				info := s.taskInfo(u.Task)
 				msg.Info = &info
 			}
 			if u.Removed {
 				s.mu.Lock()
 				delete(s.tasks, u.ID)
+				delete(s.piped, u.ID)
 				delete(s.last, u.ID)
 				s.mu.Unlock()
 				s.Sess.activity().Drop(u.ID)
 			}
 			s.broadcast(TypeTask, msg)
+			if u.Task != nil && !u.Removed {
+				s.pipeTask(ctx, u.Task)
+			}
 		case <-ctx.Done():
 			return
 		}
@@ -505,7 +518,7 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.addTask(ctx, t)
+		s.addTask(t) // its events go out once pumpTasks announced it
 		return Delegated{Task: s.taskInfo(t), Note: note}, nil
 	case ReqTaskResolve:
 		r, err := decode[TaskResolveReq](e)
@@ -520,7 +533,7 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.addTask(ctx, t)
+		s.addTask(t) // its events go out once pumpTasks announced it
 		return Delegated{Task: s.taskInfo(t), Note: note}, nil
 	case ReqOrchestrator:
 		r, err := decode[OrchestratorReq](e)

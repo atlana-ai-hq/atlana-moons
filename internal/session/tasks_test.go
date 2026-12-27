@@ -10,6 +10,8 @@ import (
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
+	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -330,5 +332,65 @@ func TestEvidenceOverTheWire(t *testing.T) {
 	}
 	if len(d.done) != 0 {
 		t.Errorf("reading did %v", d.done)
+	}
+}
+
+// slowTask is a task that takes a while to describe, as on a busy machine.
+type slowTask struct{ *fakeTask }
+
+func (t slowTask) Spec() moonspec.Moon {
+	time.Sleep(50 * time.Millisecond)
+	return t.fakeTask.Spec()
+}
+
+// startsAsking delegates a task that asks for a permission at once.
+type startsAsking struct{ *fakeTasks }
+
+func (d startsAsking) start(name, chat string) tui.Moon {
+	id := "t_dddddddddddd"
+	t := slowTask{&fakeTask{fakeMoon: &fakeMoon{name: id, events: make(chan moon.Event, 16)}, of: name, chat: chat, status: "working"}}
+	t.events <- moon.Event{Moon: id, Kind: moon.EventTurnStart}
+	t.events <- moon.Event{Moon: id, Kind: moon.EventPermission, Perm: &provider.Permission{Tool: "Bash", Summary: "make deploy", Reply: func(bool) {}}}
+	d.mu.Lock()
+	d.tasks = append(d.tasks, t)
+	d.mu.Unlock()
+	d.updates <- tui.TaskUpdate{ID: id, Moon: name, Status: "working", Chat: chat, Task: t}
+	return t
+}
+
+func (d startsAsking) Delegate(_ context.Context, name, _, chat string) (tui.Moon, string, error) {
+	return d.start(name, chat), "", nil
+}
+
+// A client knows a new task before the task's first events: a permission it
+// asks for at once reaches every client, whoever started the task.
+func TestNewTaskIsKnownBeforeItsEvents(t *testing.T) {
+	asked := func(t *testing.T, c *Remote) {
+		t.Helper()
+		u := next(t, c.Delegator().Updates())
+		if u.Task == nil {
+			t.Fatalf("update %+v", u)
+		}
+		for _, want := range []moon.EventKind{moon.EventTurnStart, moon.EventPermission} {
+			if e := next(t, u.Task.Events()); e.Kind != want {
+				t.Fatalf("got %v, want %v", e.Kind, want)
+			}
+		}
+	}
+	for _, by := range []string{"client", "server"} {
+		t.Run(by, func(t *testing.T) {
+			r := newRig(t)
+			d := startsAsking{&fakeTasks{updates: make(chan tui.TaskUpdate, 16)}}
+			r.srv.Sess.Tasks = d
+			r.srv.Start(r.ctx)
+			a, b := r.attach(t), r.attach(t)
+			if by == "server" { // a goal's step
+				d.start("moon-a", "moon-a")
+			} else if _, _, err := a.Delegator().Delegate(context.Background(), "moon-a", "deploy", "moon-a"); err != nil {
+				t.Fatal(err)
+			}
+			asked(t, a)
+			asked(t, b)
+		})
 	}
 }
