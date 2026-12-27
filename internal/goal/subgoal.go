@@ -131,7 +131,7 @@ func (p *Planner) onSubGoal(child Goal) []func() {
 	switch child.Status {
 	case Done:
 		s.Status = StepDone
-		msg = fmt.Sprintf("moons: step %d of goal %s (sub-goal %s, %s) is done: every step of it was approved and merged.\n", s.N, g.ID, child.ID, child.Orchestrator)
+		msg = fmt.Sprintf("moons: step %d of goal %s (sub-goal %s, %s) is done: every step of it was approved.\n", s.N, g.ID, child.ID, child.Orchestrator)
 		if p.allDone(g) {
 			g.Status = Done
 			msg += fmt.Sprintf("Every step of goal %s is done. Tell the user the goal is done, with a short summary.\n", g.ID)
