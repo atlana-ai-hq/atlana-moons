@@ -12,8 +12,10 @@
 │  ▸ Moons [1]             ││  ● running · Add a login page                                                                                                    │
 │  ▸ Watchers [1]          ││    1 of 4 steps approved, 1 skipped                                                                                              │
 │  ▸ Finished tasks [1]    ││    now: step 3 Handler · t_bbbbbbbbbbbb                                                                                          │
-│  ▸ Providers [1]         ││  ✗ stopped · Port to Windows · 0 of 1 steps approved                                                                             │
-│                          ││  ✓ done · Rename the tool · all registered steps approved                                                                        │
+│  ▸ Providers [1]         ││  ✗ stopped · Port to Windows                                                                                                     │
+│                          ││    0 of 1 steps approved                                                                                                         │
+│                          ││  ✓ done · Rename the tool                                                                                                        │
+│                          ││    all registered steps approved                                                                                                 │
 │                          ││  4 older not shown                                                                                                               │
 │                          ││                                                                                                                                  │
 │                          ││Tasks                                                                                                                             │
@@ -31,8 +33,6 @@
 │                          ││  ! medium · sentry · 2 h ago · third                                                                                             │
 │                          ││  ○ low · sentry · 3 h ago · second                                                                                               │
 │                          ││  1 older: /alerts                                                                                                                │
-│                          ││                                                                                                                                  │
-│                          ││                                                                                                                                  │
 │                          ││                                                                                                                                  │
 │                          ││                                                                                                                                  │
 │                          ││                                                                                                                                  │

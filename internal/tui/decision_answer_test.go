@@ -117,6 +117,12 @@ func TestPanelRefusedMerge(t *testing.T) {
 	if p := m.shell.top().panel; !strings.Contains(out, "didn't go through: target_moved") || !strings.Contains(out, "main (fresh00)") || p.focus != "" {
 		t.Errorf("focus %q:\n%s", p.focus, out)
 	}
+	to(t, m, buttonCheck) // asked for again by hand: the refusal is old news
+	_, cmd = m.Update(press("enter"))
+	deliverReviews(m, cmd)
+	if strings.Contains(text(m), "didn't go through") {
+		t.Errorf("still says it was refused:\n%s", text(m))
+	}
 }
 
 func TestPanelRejects(t *testing.T) {

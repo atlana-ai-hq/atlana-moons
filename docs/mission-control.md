@@ -22,7 +22,7 @@ It works from 80 columns by 24 lines. Under 60 columns the sidebar is hidden. Wi
 | --- | --- |
 | Tab | Move between the sidebar and the main pane, or between the buttons of what is open |
 | ↑ ↓ | Move, or scroll |
-| Enter | Open the selected row, or press the button |
+| Enter | Open the selected row, or press the button. On the sidebar's row of the view that is open, go to that view: in Mission, to the next decision |
 | Esc | Close what is on top |
 | `m` `f` `c` | Mission, Fleet, Communications |
 | `l` `g` `e` | Activity, Git, Evidence and safety |

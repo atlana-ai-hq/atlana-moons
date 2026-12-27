@@ -22,7 +22,7 @@ Funciona a partir de 80 colunas por 24 linhas. Com menos de 60 colunas, a barra 
 | --- | --- |
 | Tab | Vai da barra lateral ao painel, ou de um botão a outro no que está aberto |
 | ↑ ↓ | Move ou rola |
-| Enter | Abre a linha selecionada ou aperta o botão |
+| Enter | Abre a linha selecionada ou aperta o botão. Na linha do menu lateral da tela que já está aberta, vai para essa tela: na Missão, para a próxima decisão |
 | Esc | Fecha o que está por cima |
 | `m` `f` `c` | Missão, Frota, Comunicações |
 | `l` `g` `e` | Atividade, Git, Evidências e segurança |

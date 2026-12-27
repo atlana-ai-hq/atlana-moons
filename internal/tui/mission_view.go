@@ -63,10 +63,6 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		unread(st.Goals.Known, st.Goals.Err)
 		for _, g := range goals {
 			text := stateLine(g.Status) + " · " + nameText(g.Request) // the name first: a narrow pane cuts the end
-			if !g.Open() {
-				rows = append(rows, shellRow{key: keyGoal + g.ID, text: text + " · " + stepsText(g)})
-				continue
-			}
 			rows = append(rows, shellRow{key: keyGoal + g.ID, text: text})
 			faint("  " + stepsText(g))
 			if g.Status == string(goal.Running) {

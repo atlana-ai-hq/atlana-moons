@@ -36,6 +36,7 @@ See the whole team on one screen, and approve only what you have read.
 
 ### Fixed
 
+- An attached terminal says that a moon works again as soon as you answer its permission question. Before, it said "needs an answer" until the moon's turn ended.
 - A permission question shows a command as it was written. Before, `&&` and `2>&1` showed as `\u0026\u0026` and `2\u003e\u00261` for moons on the Claude CLI.
 - `moons usage` and `/usage` count the tokens of a moon's tasks. Before, a worker that only did tasks wasn't listed. Tasks on a remote worker and tasks whose folders were removed still aren't counted.
 - In Mission Control, a workflow gate you answered leaves the list at once. Before, it could stay for about two seconds.

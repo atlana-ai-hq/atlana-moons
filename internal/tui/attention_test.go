@@ -111,3 +111,22 @@ func TestBackToMissionOnWhatWaits(t *testing.T) {
 		t.Errorf("selected %q, not %q", m.shell.mainKey, first)
 	}
 }
+
+// Mission starts with the focus in the sidebar, on its own row. Enter goes from
+// there to the decision marked as next, and a second one opens it.
+func TestEnterGoesToTheNextDecision(t *testing.T) {
+	m, _, d := team(t, 120, 40)
+	first := m.missionState().Decisions[0].ID
+	keys(m, "enter")
+	if !m.shell.mainFocus || m.shell.mainKey != keyDecision+first || m.shell.top() != nil {
+		t.Fatalf("selected %q:\n%s", m.shell.mainKey, frame(m))
+	}
+	keys(m, "enter")
+	if l := m.shell.top(); l == nil || l.panel == nil || l.panel.d.ID != first {
+		t.Fatalf("Enter:\n%s", frame(m))
+	}
+	keys(m, "enter") // Back
+	if len(d.done) != 0 {
+		t.Errorf("answered %v", d.done)
+	}
+}

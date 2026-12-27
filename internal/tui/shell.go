@@ -257,7 +257,7 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 			i = nextRow(rows, i, 1)
 		}
 	case "enter":
-		if i >= 0 {
+		if i >= 0 && !m.enterView(rows[i].key) {
 			m.openRow(rows[i])
 		}
 		return true
@@ -266,6 +266,25 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 	}
 	if i >= 0 {
 		*sel = rows[i].key
+	}
+	return true
+}
+
+// enterView moves the focus from the sidebar's row of the view that is open to
+// the view itself, in Mission on its first decision: the row has nothing else
+// to open.
+func (m *Model) enterView(key string) bool {
+	s := &m.shell
+	open := keyView + viewMission
+	if s.fleet {
+		open = keyView + viewFleet
+	}
+	if s.mainFocus || !m.sidebarShown() || key != open {
+		return false
+	}
+	s.mainFocus = true
+	if list := m.missionState().Decisions; !s.fleet && len(list) > 0 {
+		s.mainKey = keyDecision + list[0].ID
 	}
 	return true
 }

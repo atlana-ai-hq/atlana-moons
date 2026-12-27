@@ -131,8 +131,15 @@ func (s *Server) nextID(prefix string) string {
 }
 
 func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
+	// An answer changes the moon's state with no event of its own. It's sent
+	// from here, in line with the events, so an old state never comes last.
+	answered := make(chan struct{}, 1)
 	for {
 		select {
+		case <-answered:
+			e := moon.Event{Moon: m.Name(), Kind: moon.EventState, State: m.State(), At: time.Now()}
+			s.follow(m.Name(), e)
+			s.broadcast(TypeMoon, MoonUpdate{Event: FromMoonEvent(e, ""), State: e.State, Total: m.Usage()})
 		case e, ok := <-m.Events():
 			if !ok {
 				return
@@ -146,7 +153,13 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 				s.mu.Unlock()
 				w := FromMoonEvent(e, permID)
 				reply := e.Perm.Reply
-				s.register(Approval{ID: permID, Kind: ApprovalPermission, Perm: &w}, reply)
+				s.register(Approval{ID: permID, Kind: ApprovalPermission, Perm: &w}, func(allow bool) {
+					reply(allow)
+					select {
+					case answered <- struct{}{}:
+					default: // one is on its way, and reads the state when it goes
+					}
+				})
 				if done := e.Perm.Done; done != nil {
 					go s.expireOn(ctx, permID, done)
 				}
