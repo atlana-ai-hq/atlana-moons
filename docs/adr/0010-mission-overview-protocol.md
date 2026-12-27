@@ -60,7 +60,9 @@ Worked out from the events, never from what a worker writes about itself. The ne
 | The turn ended | the task's or moon's status |
 | None known | unknown |
 
-Some providers report a tool only once it ended, or not at all. So quiet is shown as quiet: the view never says that a worker is stuck, thinking or finished without an event or record that says so. Nothing is cancelled or restarted because of silence.
+Some providers report a tool only once it ended, or not at all. So quiet is shown as quiet: the view never says that a worker is stuck, thinking or finished without an event or record that says so. The view cancels or restarts nothing because of silence.
+
+*Amended 2026-12-27:* the provider layer has one limit of its own, older than Mission Control. A Codex, Gemini, Grok or OpenCode CLI that prints nothing at all in the first 5 minutes of a turn is stopped, and the turn ends with an error (`FirstOutputLimit` in `internal/provider/cliproc`). The error is `unavailable`, so a backup model gets the same request, and a workflow step with `retries` may try again. The owner keeps this limit, fixed, because it ends a CLI that hangs. Once a CLI printed anything, silence never stops it.
 
 ### Goals and gates
 
