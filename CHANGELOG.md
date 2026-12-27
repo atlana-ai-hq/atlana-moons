@@ -41,6 +41,7 @@ See the whole team on one screen, and approve only what you have read.
 - In Mission Control, a workflow gate you answered leaves the list at once. Before, it could stay for about two seconds.
 - A task whose agent commits its own work no longer reports "no files changed": the report names the last commit and the files.
 - A goal no longer finishes while a new step waits for your answer. Before, approving its last step closed it, and approving the new step then failed with `goal_done`. Now the new step starts, or the goal closes if you reject it.
+- An attached terminal no longer misses a permission question that a new task asks at once. Before, the question could reach the terminal before the task did and was dropped, so the task waited and nothing said why.
 - When you approve a goal's step that changed nothing, such as a report, the orchestrator is told that nothing was merged. Before, it was told the step was "approved and merged".
 - A task's report over 8 KiB keeps its start and its end, and says how much was left out between them. Before, the end was dropped without a word, so a question or decision there never reached the chat that delegated the task, or the orchestrator. The task's own chat still has the whole reply (for a task on another host, until you quit moons).
 - On a remote worker, commits the agent makes itself are pushed. Before, they stayed on the worker, and approving the task merged nothing. Cancelling a remote task no longer pushes commits that weren't checked.
