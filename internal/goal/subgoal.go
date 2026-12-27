@@ -132,15 +132,17 @@ func (p *Planner) onSubGoal(child Goal) []func() {
 	case Done:
 		s.Status = StepDone
 		msg = fmt.Sprintf("moons: step %d of goal %s (sub-goal %s, %s) is done: every step of it was approved.\n", s.N, g.ID, child.ID, child.Orchestrator)
-		if p.allDone(g) {
+		if p.allDone(g) && p.waits(g, msg, p.childText(child), "") {
+			msg = ""
+			break
+		}
+		if p.closes(g) {
 			g.Status = Done
 			msg += fmt.Sprintf("Every step of goal %s is done. Tell the user the goal is done, with a short summary.\n", g.ID)
-		} else if g.Status == Stopped {
-			msg += "The goal is still stopped: ask the user before you delegate again.\n"
 		} else {
-			msg += "Write the next step's prompt from what it did and call delegate, or change the plan.\n"
+			msg += p.next(g, "Write the next step's prompt from what it did and call delegate, or change the plan.\n")
 		}
-		msg += p.childReports(child)
+		msg += untrusted(p.childText(child))
 	case Stopped:
 		s.Failures++
 		s.Status = Planned
@@ -164,16 +166,18 @@ func (p *Planner) onSubGoal(child Goal) []func() {
 	case child.Status == Done:
 		p.note(g.ID, i18n.Sprintf("sub-goal %s (%s) is done: step %d of goal %s", child.ID, child.Orchestrator, s.N, g.ID))
 	}
-	p.notify(msg)
+	if msg != "" {
+		p.notify(msg)
+	}
 	if stopped || g.Status == Done {
 		return p.over(g)
 	}
 	return nil
 }
 
-// childReports is a done sub-goal's steps and their tasks' reports, for
-// the parent orchestrator: untrusted, like a task's report.
-func (p *Planner) childReports(child Goal) string {
+// childText is a done sub-goal's steps and their tasks' reports, for the
+// parent orchestrator: untrusted, like a task's report.
+func (p *Planner) childText(child Goal) string {
 	var b strings.Builder
 	for _, s := range child.Steps {
 		fmt.Fprintf(&b, "Step %d: %s (%s)\n", s.N, s.Title, s.Template)
@@ -183,7 +187,7 @@ func (p *Planner) childReports(child Goal) string {
 			}
 		}
 	}
-	return untrusted(b.String())
+	return b.String()
 }
 
 // SpendFrom records a task's tokens in goal id, an ancestor of the

@@ -464,3 +464,51 @@ func TestRehearsalGoal(t *testing.T) {
 		s.Shows("no decision listed", "✓ done · add a login page", "all registered")
 	})
 }
+
+// The delivery audit's case: the last step is approved while a new one waits.
+// The goal stays open, and the new step still starts or, once rejected, the
+// goal closes.
+func TestRehearsalGoalWaitsForANewStep(t *testing.T) {
+	was := notifyPoll
+	notifyPoll = 5 * time.Millisecond
+	t.Cleanup(func() { notifyPoll = was })
+	for _, yes := range []bool{true, false} {
+		t.Run(map[bool]string{true: "approved", false: "rejected"}[yes], func(t *testing.T) {
+			rehearse(t, func(s *stage) {
+				s.close()
+				put(t, filepath.Join(s.ta.env.Cwd, ".moons"), map[string]string{"moons/lead/moon.yaml": moonFile("lead", "sonnet") + "role: orchestrator\n"})
+				s.git("add", ".")
+				s.git("commit", "-qm", "lead")
+				s.driver = &extending{}
+				s.open()
+				s.Key('/')
+				s.Type("goal --to lead add a login page")
+				s.mission()
+				s.Shows("Answer the plan of lead")
+				s.Open("Answer the plan of lead")
+				s.answer("Approve")
+				s.Shows("Answer the next step of lead")
+				s.Open("Answer the next step of lead")
+				s.Shows("build login.html")
+				s.answer("Approve")
+				s.Shows("Review task ", "Answer the next step of lead")
+				s.Open("Review task ")
+				s.answer("Approve")
+				s.Shows("1 of 1 steps approved", "Answer the next step of lead")
+				s.Open("Answer the next step of lead")
+				s.Shows("add a test")
+				if yes {
+					s.answer("Approve")
+					s.Shows("Review task ")
+					s.Open("Review task ")
+					s.answer("Approve")
+				} else {
+					s.Press("Reject")
+					s.Type("not needed") // its Enter goes to Send
+					s.Key(tea.KeyEnter)
+				}
+				s.Shows("no decision listed", "✓ done · add a login page", "all registered")
+			})
+		})
+	}
+}

@@ -882,3 +882,47 @@ func TestStepEventSaysWhatWasMerged(t *testing.T) {
 		}
 	}
 }
+
+// extending asks for a second step in the same turn as the first, so the
+// first can be approved while the second waits.
+type extending struct{ stepping }
+
+func (p *extending) Stream(ctx context.Context, req provider.Request) (<-chan provider.Event, error) {
+	input := req.Messages[len(req.Messages)-1].Text
+	i := slices.IndexFunc(req.MCP, func(s provider.MCPServer) bool { return s.Name == orchmcp.Server })
+	reply := "ok"
+	if i >= 0 && !strings.HasPrefix(input, "moons: ") {
+		args := req.MCP[i].Args
+		socket := args[slices.Index(args, "--socket")+1]
+		var plan goal.Plan
+		_ = json.Unmarshal([]byte(p.call(socket, orchmcp.ToolProposePlan, map[string]any{"steps": []goal.Step{{Title: "Write the page", Template: "dev", Prompt: "build login.html"}}})), &plan)
+		p.call(socket, orchmcp.ToolDelegate, map[string]any{"goal_id": plan.Goal, "step": 1})
+		reply = p.call(socket, orchmcp.ToolDelegate, map[string]any{"goal_id": plan.Goal, "step": 2, "template": "dev", "title": "Test it", "prompt": "add a test"})
+	}
+	ch := make(chan provider.Event, 2)
+	ch <- provider.Event{Kind: provider.EventTextDelta, Text: reply}
+	ch <- provider.Event{Kind: provider.EventDone}
+	close(ch)
+	return ch, nil
+}
+
+// A goal the last run left open, with every step approved, closes when the
+// app starts.
+func TestStartClosesGoalsLeftWaiting(t *testing.T) {
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+	put(t, env.Cwd+"/.moons", map[string]string{"moons/lead/moon.yaml": moonFile("lead", "sonnet") + "role: orchestrator\n"})
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+	g := goal.Goal{ID: "g_00000000000a", Orchestrator: "lead", Status: goal.Running, Steps: []goal.Step{{N: 1, Status: goal.StepDone, TaskID: "t_00000000000a"}}}
+	if err := a.goalsDir().Save(g); err != nil {
+		t.Fatal(err)
+	}
+	s, ok := a.localSession(slog.New(slog.DiscardHandler))
+	if !ok {
+		t.Fatal(out.String())
+	}
+	defer s.Close()
+	if g, _ = a.goalsDir().Get(g.ID); g.Status != goal.Done {
+		t.Errorf("goal %+v", g)
+	}
+}
