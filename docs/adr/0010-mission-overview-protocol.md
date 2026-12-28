@@ -73,6 +73,7 @@ Some providers report a tool only once it ended, or not at all. So quiet is show
 8. **Steps are counted, not turned into a percentage:** "3 of 6 steps approved". Only a step's `done` counts. Skipped steps are named apart.
 9. A finished goal says "all registered steps approved". That isn't a claim that the wider work is complete. Changing or continuing a goal after its last step isn't part of US-2.
    - *Amended 2026-12-27:* a step asked for before the last approval does count. The goal stays open until a person answers it, and closes once the orchestrator's turn is over with nothing left. A done goal still never reopens. The wait is kept in memory: after a restart the request is gone and the goal closes, without a turn for the orchestrator. That also closes a goal whose approved step hadn't started yet.
+   - *Amended 2026-12-28:* only when no other moons runs on the project, because the goal may wait there. Each moons that runs the project's orchestrators holds a shared lock on `.moons/state/goals.lock`, an empty file; the system lets go of it when moons quits or dies. If moons can't tell, it closes nothing.
 10. A stopped goal shows why it stopped. Links between goals, steps, tasks and sub-goals come only from recorded IDs. Where there is none, the view shows none.
 11. **A waiting gate is a decision like the others.** Enter shows its question and the `/workflow approve` command; Enter again opens the chat where the run started, or the current chat if that one is gone. Only a person answers a gate, as before.
 

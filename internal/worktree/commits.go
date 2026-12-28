@@ -36,15 +36,16 @@ func (m *Manager) NewCommits(ctx context.Context, tip, since string) (New, error
 	return n, err
 }
 
-// NewFiles are the files those same commits changed.
+// NewFiles are the files those same commits changed. With -z, Git gives each
+// name as it is; without it, one with an accent comes quoted, in octal codes.
 func (m *Manager) NewFiles(ctx context.Context, tip, since string) ([]string, error) {
-	out, err := m.git(ctx, m.Root, m.newArgs(tip, since, "log", "--format=", "--no-show-signature", "--first-parent", "-c", "--name-only", "--no-renames")...)
+	out, err := m.git(ctx, m.Root, m.newArgs(tip, since, "log", "--format=", "--no-show-signature", "--first-parent", "-c", "--name-only", "--no-renames", "-z")...)
 	if err != nil {
 		return nil, wrap(CodeMergeFailed, err)
 	}
 	var files []string
 	seen := map[string]bool{}
-	for _, f := range strings.Split(out, "\n") {
+	for _, f := range strings.Split(out, "\x00") {
 		if f != "" && !seen[f] {
 			seen[f] = true
 			files = append(files, f)

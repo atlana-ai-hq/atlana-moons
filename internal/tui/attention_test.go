@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
 
@@ -228,5 +229,50 @@ func TestAnswerRestartsTheQuietTime(t *testing.T) {
 		if out := frame(m); !strings.Contains(out, r.want) || strings.Contains(out, "no events for") {
 			t.Errorf("%s:\n%s", r.button, out)
 		}
+	}
+}
+
+// The card stays when the window gets shorter, in the chat or while Mission
+// covers it, and still hides while the person reads further up.
+func TestCardStaysInAShorterWindow(t *testing.T) {
+	const card = "Ready for your review"
+	for _, classic := range []bool{true, false} {
+		m, _, _ := team(t, 100, 40)
+		keys(m, "c")
+		m.SelectMoon("t_aaaaaaaaaaaa")
+		for range 60 {
+			m.note("t_aaaaaaaaaaaa", roleNote, "a line of the report")
+		}
+		m.refresh()
+		if classic {
+			if err := m.runCommand("/ui classic"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		size := func(h int) { m.Update(tea.WindowSizeMsg{Width: 100, Height: h}) }
+		for _, h := range []int{28, 24, 40, 28} {
+			size(h)
+			if !strings.Contains(frame(m), card) {
+				t.Errorf("classic %v: no card at height %d", classic, h)
+			}
+		}
+		keys(m, "pgup")
+		size(24)
+		if strings.Contains(frame(m), card) {
+			t.Errorf("classic %v: resizing moved a chat that was scrolled up", classic)
+		}
+	}
+	m, _, _ := team(t, 100, 40)
+	keys(m, "c")
+	m.SelectMoon("t_aaaaaaaaaaaa")
+	for range 60 {
+		m.note("t_aaaaaaaaaaaa", roleNote, "a line of the report")
+	}
+	m.refresh()
+	keys(m, "shift+tab")
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
+	keys(m, "c")
+	if !strings.Contains(frame(m), card) {
+		t.Errorf("no card after Mission:\n%s", frame(m))
 	}
 }

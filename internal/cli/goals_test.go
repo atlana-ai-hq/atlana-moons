@@ -20,6 +20,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchmcp"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
+	"github.com/atlana-ai-hq/atlana-moons/internal/session"
 	"github.com/atlana-ai-hq/atlana-moons/internal/task"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
@@ -925,4 +926,41 @@ func TestStartClosesGoalsLeftWaiting(t *testing.T) {
 	if g, _ = a.goalsDir().Get(g.ID); g.Status != goal.Done {
 		t.Errorf("goal %+v", g)
 	}
+}
+
+// A goal that another moons on the project may hold open stays open, until
+// that one is gone.
+func TestSecondMoonsLeavesGoalsOpen(t *testing.T) {
+	env := Env{ConfigDir: t.TempDir(), Cwd: t.TempDir(), DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "", nil }, Getenv: os.Getenv}
+	put(t, env.Cwd+"/.moons", map[string]string{"moons/lead/moon.yaml": moonFile("lead", "sonnet") + "role: orchestrator\n"})
+	var out bytes.Buffer
+	a := &App{Stdout: &out, Stderr: &out, Env: env, Drivers: []provider.Driver{quiet{}}}
+	open := func() session.Session {
+		t.Helper()
+		s, ok := a.localSession(slog.New(slog.DiscardHandler))
+		if !ok {
+			t.Fatal(out.String())
+		}
+		return s
+	}
+	first := open()
+	g := goal.Goal{ID: "g_00000000000a", Orchestrator: "lead", Status: goal.Running, Steps: []goal.Step{{N: 1, Status: goal.StepDone, TaskID: "t_00000000000a"}}}
+	if err := a.goalsDir().Save(g); err != nil {
+		t.Fatal(err)
+	}
+	second := open()
+	status := func(want goal.Status, when string) {
+		t.Helper()
+		if g, err := a.goalsDir().Get(g.ID); err != nil || g.Status != want {
+			t.Errorf("%s: goal is %s, want %s (%v)", when, g.Status, want, err)
+		}
+	}
+	status(goal.Running, "beside the first")
+	first.Close()
+	third := open()
+	status(goal.Running, "beside the second")
+	second.Close()
+	third.Close()
+	open().Close()
+	status(goal.Done, "alone")
 }

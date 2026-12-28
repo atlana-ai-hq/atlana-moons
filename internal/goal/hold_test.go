@@ -308,3 +308,28 @@ func TestSubGoalWaitsToo(t *testing.T) {
 		t.Errorf("root %+v, turn %q", f.get(root.ID), text)
 	}
 }
+
+// The same step asked for twice, and both approved: the second finds it taken
+// and doesn't keep the goal open.
+func TestStepApprovedTwice(t *testing.T) {
+	h := newHoldRig(t)
+	first, out := h.ask, h.out
+	h.more(t)
+	if err := h.answer(t, first, approve.Yes, ""); err != nil {
+		t.Fatal(err)
+	}
+	t2 := taskID(t, wait(t, out))
+	if err := h.answer(t, h.ask, approve.Yes, ""); err == nil || !strings.Contains(err.Error(), CodeStepBusy) {
+		t.Fatalf("second answer: %v", err)
+	}
+	wait(t, h.out)
+	h.queued(t)
+	h.free(t)
+	h.approved(h.t1)
+	h.approved(t2)
+	h.free(t)
+	h.status(t, Done, 2)
+	if len(h.f.started) != 2 {
+		t.Errorf("started %v", h.f.started)
+	}
+}
