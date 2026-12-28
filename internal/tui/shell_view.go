@@ -161,6 +161,28 @@ func decisionText(d mission.Decision) string {
 	return i18n.Sprintf("Allow a script, server or endpoint? · %s", who)
 }
 
+// workText tells one task to review from another: the files it changed and
+// what it was asked. It is "" for other decisions, and when nothing is known.
+func (m *Model) workText(d mission.Decision) string {
+	mo := m.byName(d.About)
+	if d.Kind != mission.DecideMerge || mo == nil {
+		return ""
+	}
+	f, parts := FactsOf(mo), []string(nil)
+	switch {
+	case f.Files > 1:
+		parts = append(parts, i18n.Sprintf("%s and %d more", nameText(f.File), f.Files-1))
+	case f.Files == 1:
+		parts = append(parts, nameText(f.File))
+	case f.Unchanged:
+		parts = append(parts, i18n.T("no files changed"))
+	}
+	if s := nameText(f.Request); s != "" {
+		parts = append(parts, s)
+	}
+	return strings.Join(parts, " · ")
+}
+
 // expanded reports whether a sidebar group shows its rows: at first only the
 // groups about live work do.
 func (m *Model) expanded(group string) bool {

@@ -110,7 +110,11 @@ type Task struct {
 	// it changed nothing.
 	// Tip is the commit the branch was at when the task last reported: an
 	// approval merges that and nothing newer. "" in tasks from before.
-	Tip       string    `json:"tip,omitempty"`
+	Tip string `json:"tip,omitempty"`
+	// Files is how many files the commits up to Tip changed, and File one of
+	// them. Unset for remote tasks, whose commits aren't here yet.
+	File      string    `json:"file,omitempty"`
+	Files     int       `json:"files,omitempty"`
 	Merge     string    `json:"merge,omitempty"`
 	Into      string    `json:"into,omitempty"`
 	Host      string    `json:"host,omitempty"`

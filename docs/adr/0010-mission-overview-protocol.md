@@ -17,7 +17,7 @@ Mission Control can't show a goal's progress, a task's goal or commit, or a wait
 
 ### The overview
 
-1. **One read-only overview.** `mission.Overview` is a plain struct: what the records say about goals, workflow runs, the project's budget, pauses and alerts. The app fills it from the existing stores. Nothing new is saved, no record changes, and no model is called.
+1. **One read-only overview.** `mission.Overview` is a plain struct: what the records say about goals, workflow runs, the project's budget, pauses and alerts. The app fills it from the existing stores. Nothing new is saved, no record changes, and no model is called. (Amended before the release: `task.json` also keeps one changed file and their number, `file` and `files`, so that a list can tell two reviews apart.)
 2. **Read on a timer, not from events.** The app reads it every 2 seconds, away from the UI loop, as it reads pauses today. The task and goal channels keep their single reader.
 3. **Always whole.** Each overview replaces the one before. A lost, repeated or late message can't leave a half-updated view, and a reconnect needs no replay.
 4. **Attached terminals get the same struct:** in the welcome, then as an `overview` message when it changed. When nothing changed, the message carries only the time of the reading, so a terminal can tell "nothing new" from "no longer read".
@@ -30,7 +30,7 @@ Mission Control can't show a goal's progress, a task's goal or commit, or a wait
 | Overview: workflows | run ID, name, status, the chat it started in; for each step its status, task, code and note; for a waiting gate its request ID and question |
 | Overview: project | tokens and calls used, how many are estimates, the caps, and the rate-limit stop with its reason |
 | Overview: safety | each moon's pause (who, why) and the newest 20 alerts |
-| Tasks | parent (who delegated it), reported commit, merge approval ID, created and updated times |
+| Tasks | parent (who delegated it), reported commit, merge approval ID, created and updated times, first 200 characters of the request, one changed file and how many there are, whether nothing changed |
 | Moon events | the time each one happened |
 | Welcome | the server's time, and each moon's and task's last event: kind, tool name, time |
 | `task_approve` | the commit the person saw |

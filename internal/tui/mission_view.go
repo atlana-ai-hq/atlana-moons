@@ -53,6 +53,9 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 			head(i18n.T("Also waiting"))
 		}
 		rows = append(rows, shellRow{key: keyDecision + d.ID, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
+		if s := m.workText(d); s != "" {
+			faint("  " + s)
+		}
 	}
 	if st.Runs.Known != mission.Current { // no gate listed doesn't mean that none waits
 		line(toneUnknown, i18n.T("Workflow gates may be missing: /workflow"))

@@ -791,13 +791,21 @@ func (r *Run) TaskPending() bool {
 	return ok
 }
 
+// maxRequest is how many characters of a task's request its facts carry.
+const maxRequest = 200
+
 // TaskFacts is what the task's record says about it, for Mission Control.
 func (r *Run) TaskFacts() mission.TaskFacts { return r.FactsAt(r.Task()) }
 
 // FactsAt is TaskFacts as the record was at t, one of the task's updates.
 func (r *Run) FactsAt(t Task) mission.TaskFacts {
 	a, _ := r.s.cfg.Approvals.ForTask(approve.KindMerge, t.ID)
-	return mission.TaskFacts{ParentKind: t.Parent.Kind, Parent: t.Parent.ID, Commit: t.Offered(), Approval: a.ID, Created: t.CreatedAt, Updated: t.UpdatedAt}
+	request := strings.Join(strings.Fields(t.Prompt), " ")
+	if c := []rune(request); len(c) > maxRequest {
+		request = string(c[:maxRequest-1]) + "…"
+	}
+	return mission.TaskFacts{ParentKind: t.Parent.Kind, Parent: t.Parent.ID, Commit: t.Offered(), Approval: a.ID, Created: t.CreatedAt, Updated: t.UpdatedAt,
+		Request: request, File: t.File, Files: t.Files, Unchanged: t.Base != "" && t.Offered() == t.Base}
 }
 
 // TaskStatus is the task's status.
@@ -961,6 +969,7 @@ func (r *Run) afterTurn(reply string) error {
 	rep := &Report{Reply: r.t.Report}
 	sha, files, err := r.commitLocked(commitMessage(r.t.ID, reply, r.t.Prompt))
 	rep.Commit, rep.Files = sha, files
+	r.countFilesLocked()
 	if err != nil {
 		rep.Note = err.Error()
 	}
@@ -977,6 +986,21 @@ func (r *Run) afterTurn(reply string) error {
 	}
 	r.changedLocked(rep)
 	return err
+}
+
+// countFilesLocked records what approving the task would bring, over all its
+// turns. It only tells tasks apart in a list: when git can't say, nothing is
+// recorded and the review still shows every file.
+func (r *Run) countFilesLocked() {
+	r.t.File, r.t.Files = "", 0
+	if r.t.Tip == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+	defer cancel()
+	if files, err := r.s.cfg.Trees.NewFiles(ctx, r.t.Tip, r.t.Base); err == nil && len(files) > 0 {
+		r.t.File, r.t.Files = files[0], len(files)
+	}
 }
 
 // cancel stops the task, keeping its changes in a wip commit.

@@ -35,7 +35,7 @@ Communications is the classic chats, with every command. Shift+Tab goes back fro
 
 ## Answer a decision
 
-1. The top right corner says how many decisions wait. **Next decision** in Mission lists them: merges, plans, delegations, proposed moons and groups, workflow gates, permissions and scripts.
+1. The top right corner says how many decisions wait. **Next decision** in Mission lists them: merges, plans, delegations, proposed moons and groups, workflow gates, permissions and scripts. Under a task's merge it says which files the task changed and what it was asked.
 2. Press Enter on one. Its panel says who asks, what for, and what each answer would do. It opens on **Back**, so a second Enter only closes it.
 3. Move to **Approve** or **Reject** with Tab and press Enter. No letter answers a decision. The buttons answer that request and no other.
 4. **Reject** asks for your reason. Enter goes to the Send button, and Enter again sends it.
@@ -47,7 +47,7 @@ For a task's merge the panel also shows:
 - **likely conflicts**, which don't block: a merge that conflicts is undone and goes back to the task;
 - **the changed files**: **Next file** shows each patch.
 
-In a chat, a yellow card above the prompt says when that chat waits for you, for as long as it does. When something comes in elsewhere, a small notice shows for 8 seconds and the counter stays. Neither takes a key, so you can go on typing. From a chat that waits, Shift+Tab goes to Mission with that decision selected, and Enter opens it. `/approve` in the chat works too, without the review.
+In a chat, a yellow card above the prompt says when that chat waits for you, for as long as it does. When something comes in elsewhere, a small notice shows for 8 seconds and the counter stays. The notice comes back for what still waits: when you answer something else, and once a minute. Neither takes a key, so you can go on typing. From a chat that waits, Shift+Tab goes to Mission with that decision selected, and Enter opens it. `/approve` in the chat works too, without the review.
 
 Reviewing changes nothing in your repository. Approving merges the commit you reviewed into the branch you saw. If the task reported again or the branch moved since, nothing is merged and the panel shows the new state.
 
