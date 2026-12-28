@@ -52,7 +52,7 @@ func TestTaskChatSaysItWaits(t *testing.T) {
 func TestToastForANewDecision(t *testing.T) {
 	ans := &answers{}
 	m, _, _ := team(t, 80, 24)
-	m.Update(toastDoneMsg{m.toast.seq})
+	m.Update(toastDoneMsg{m.toastN})
 	keys(m, "c")
 	m.SelectMoon("sentry")
 	typeText(m, "hello")
@@ -64,8 +64,8 @@ func TestToastForANewDecision(t *testing.T) {
 	if len(ans.list()) != 0 || m.ta.Value() != "helloy" {
 		t.Errorf("the toast took a key: %v, %q", ans.list(), m.ta.Value())
 	}
-	seq := m.toast.seq
-	m.Update(toastDoneMsg{seq - 1})
+	n := m.toastN
+	m.Update(toastDoneMsg{n - 1})
 	if !strings.Contains(lit(m), "Your answer is needed") {
 		t.Error("an older toast's end closed it")
 	}
@@ -79,12 +79,13 @@ func TestToastForANewDecision(t *testing.T) {
 		t.Error("it covers a decision")
 	}
 	keys(m, "esc")
+	gone := m.toast.seq
 	m.Update(ev("go-engineer", moon.EventCancelled, ""))
-	if m.toast.seq != 0 {
+	if m.toast.seq == gone {
 		t.Error("the question is gone, and its toast isn't")
 	}
 	m.Update(permEv("go-engineer", ans.perm("Bash", "ls")))
-	m.Update(toastDoneMsg{m.toast.seq})
+	m.Update(toastDoneMsg{m.toastN})
 	if strings.Contains(lit(m), "Your answer is needed") {
 		t.Error("its time is over")
 	}
@@ -94,6 +95,78 @@ func TestToastForANewDecision(t *testing.T) {
 	m.Update(permEv("sentry", ans.perm("Bash", "ls")))
 	if m.toast.seq != 0 || strings.Count(lit(m), "Your answer is needed") != 1 {
 		t.Errorf("open chat:\n%s", lit(m))
+	}
+}
+
+// What still waits is told again: when another decision was answered, and once
+// a minute after that, until nothing waits.
+func TestToastComesBackForWhatStillWaits(t *testing.T) {
+	m, _, _ := team(t, 120, 40)
+	m.Update(toastDoneMsg{m.toastN})
+	if strings.Contains(lit(m), "Your answer is needed") {
+		t.Fatal("its time is over")
+	}
+	m.Update(toastAgainMsg{m.toastN - 1})
+	if m.toast.seq != 0 {
+		t.Error("an older reminder showed")
+	}
+	m.Update(toastAgainMsg{m.toastN})
+	first := m.missionState().Decisions[0]
+	if m.toast.d.ID != first.ID || !strings.Contains(lit(m), "Your answer is needed") {
+		t.Fatalf("a minute later, not %q:\n%s", first.ID, lit(m))
+	}
+	m.Update(toastDoneMsg{m.toastN})
+	m.Update(ev("t_bbbbbbbbbbbb", moon.EventCancelled, "")) // its question is over
+	next := m.missionState().Decisions[0]
+	if next.ID == first.ID || m.toast.d.ID != next.ID {
+		t.Fatalf("another one was answered: %q, not %q", m.toast.d.ID, next.ID)
+	}
+	// Only what waits elsewhere: the open chat has its card.
+	keys(m, "c")
+	m.SelectMoon("t_aaaaaaaaaaaa")
+	m.plans = nil
+	m.Update(frameMsg{})
+	if len(m.missionState().Decisions) != 1 || m.toast.seq != 0 {
+		t.Errorf("a toast over its own card: %+v", m.toast)
+	}
+	m.SelectMoon("sentry")
+	m.Update(toastAgainMsg{m.toastN})
+	if m.toast.d.ID != "t_aaaaaaaaaaaa" {
+		t.Error("it left the chat, and no reminder came")
+	}
+	m.dropMerge("t_aaaaaaaaaaaa")
+	n := m.toastN
+	m.Update(frameMsg{})
+	m.Update(toastDoneMsg{n})
+	if m.toast.seq != 0 || m.toastN != n {
+		t.Error("nothing waits, and it goes on")
+	}
+}
+
+type factsTask struct {
+	fakeTask
+	f mission.TaskFacts
+}
+
+func (f factsTask) TaskFacts() mission.TaskFacts { return f.f }
+
+// Two reviews from one moon say what each task did.
+func TestReviewsSayWhatTheTaskDid(t *testing.T) {
+	for _, r := range []struct {
+		f    mission.TaskFacts
+		want string
+	}{
+		{mission.TaskFacts{File: "docs/a.md", Files: 1, Request: "Add a line\x1b[2J"}, "docs/a.md · Add a line"},
+		{mission.TaskFacts{File: "docs/a.md", Files: 3}, "docs/a.md and 2 more"},
+		{mission.TaskFacts{Unchanged: true, Request: "Run it"}, "no files changed · Run it"},
+		{mission.TaskFacts{Request: "Run it"}, "Run it"},
+	} {
+		task := newTask("t_dddddddddddd", "go-engineer", "reported")
+		m, _, _ := team(t, 160, 48)
+		m.Update(taskUpdateMsg{TaskUpdate{ID: "t_dddddddddddd", Moon: "go-engineer", Status: "reported", Pending: true, Task: factsTask{task, r.f}, Facts: r.f}})
+		if out := lit(m); strings.Count(out, r.want) != 2 || strings.Contains(out, "[2J") { // the list and the toast
+			t.Errorf("no %q twice:\n%s", r.want, out)
+		}
 	}
 }
 

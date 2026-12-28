@@ -122,8 +122,11 @@ type Model struct {
 	// with the group proposals.
 	merges []waiting
 	askSeq int
-	// seenSeq is the last one the person was told about, toast how, and cardH
-	// the room the chat leaves for its card (attention.go).
+	// seenSeq is the last one the person was told about, toast how, toastN
+	// counts the toasts, waited is what waited after the last message, and
+	// cardH the room the chat leaves for its card (attention.go).
+	toastN  int
+	waited  map[int]bool
 	seenSeq int
 	toast   toast
 	cardH   int
@@ -356,10 +359,13 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onGoal(msg)
 
 	case toastDoneMsg:
-		if m.toast.seq == msg.seq {
-			m.toast = toast{}
+		return m, m.toastDone(msg)
+
+	case toastAgainMsg:
+		if msg.n != m.toastN {
+			return m, nil
 		}
-		return m, nil
+		return m, m.remind()
 
 	case frameMsg:
 		m.ticking = false

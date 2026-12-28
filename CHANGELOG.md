@@ -37,6 +37,8 @@ See the whole team on one screen, and approve only what you have read.
 ### Fixed
 
 - An attached terminal says that a moon works again as soon as you answer its permission question. Before, it said "needs an answer" until the moon's turn ended.
+- The notice that your answer is needed comes back for what still waits, when you answer something else and once a minute. Before, it showed only the newest decision, once, and nothing pointed at the older one.
+- A task's review in Mission, and its notice, say which files the task changed and what it was asked. Before, two reviews from the same moon differed only by the task's ID. For a task on a remote worker, only the request shows.
 - After you answer a permission question, Mission says which tool runs and counts the quiet time from your answer. Before, it said "working, no output yet", and a late answer showed at once as minutes without events.
 - A permission question shows a command as it was written. Before, `&&` and `2>&1` showed as `\u0026\u0026` and `2\u003e\u00261` for moons on the Claude CLI.
 - `moons usage` and `/usage` count the tokens of a moon's tasks. Before, a worker that only did tasks wasn't listed. Tasks on a remote worker and tasks whose folders were removed still aren't counted.

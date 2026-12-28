@@ -112,4 +112,8 @@ type TaskFacts struct {
 	Approval   string    `json:"approval,omitempty"`    // the merge approval that waits, if one does
 	Created    time.Time `json:"created,omitzero"`
 	Updated    time.Time `json:"updated,omitzero"`
+	Request    string    `json:"request,omitempty"`   // the start of what it was asked
+	File       string    `json:"file,omitempty"`      // one of the files its commits changed
+	Files      int       `json:"files,omitempty"`     // how many they are; 0 when unknown or none
+	Unchanged  bool      `json:"unchanged,omitempty"` // it has no commit of its own
 }

@@ -15,24 +15,32 @@ import (
 
 // What waits for the person must be seen without looking for it. A card over
 // the end of a chat says what that chat waits for, for as long as it waits; a
-// toast says for a moment that something came in elsewhere. Neither takes a
+// toast says for a moment that something waits elsewhere: when it comes in,
+// when another one was answered, and then once a minute. Neither takes a
 // key: the person may be typing, and an Enter meant for a message must not
 // land on an answer.
 
 // toastFor is how long a toast shows.
 const toastFor = 8 * time.Second
 
+// toastEvery is how long what still waits stays quiet between toasts.
+const toastEvery = time.Minute
+
 // toastTick waits for a toast's end; tests put in one that never comes.
 var toastTick = tea.Tick
 
-// toast is the newest thing that came in where the person wasn't looking.
+// toast is a decision that waits where the person isn't looking.
 type toast struct {
 	seq  int // of its decision; 0 for none
 	d    mission.Decision
 	more int // others that wait
 }
 
-type toastDoneMsg struct{ seq int }
+// Each toast has its number, so that an older one's timer doesn't touch it.
+type (
+	toastDoneMsg  struct{ n int }
+	toastAgainMsg struct{ n int }
+)
 
 // decisions are what waits, but the workflow gates: those come with the
 // overview.
@@ -117,7 +125,8 @@ func (m *Model) setChat(text string) {
 }
 
 // attend runs after each message: it makes room for a card that came or went,
-// and shows a toast for a decision that came in out of sight.
+// and shows a toast for a decision that came in out of sight, or for one that
+// still waits when another was answered.
 func (m *Model) attend() tea.Cmd {
 	if !m.inMission() && m.cardH != len(m.card(m.vp.Width())) {
 		m.refresh()
@@ -126,9 +135,25 @@ func (m *Model) attend() tea.Cmd {
 		!slices.ContainsFunc(m.decisions(), func(d mission.Decision) bool { return d.Seq == t.seq }) {
 		m.toast = toast{} // answered
 	}
-	if m.askSeq == m.seenSeq {
-		return nil
+	was, left := m.waited, false
+	m.waited = map[int]bool{}
+	for _, d := range m.decisions() {
+		m.waited[d.Seq] = true
 	}
+	for seq := range was {
+		left = left || !m.waited[seq]
+	}
+	if m.askSeq != m.seenSeq {
+		return m.announce()
+	}
+	if left {
+		return m.remind()
+	}
+	return nil
+}
+
+// announce shows the newest decision that came in, unless its card shows.
+func (m *Model) announce() tea.Cmd {
 	was := m.seenSeq
 	m.seenSeq = m.askSeq
 	list := m.missionState().Decisions
@@ -139,11 +164,49 @@ func (m *Model) attend() tea.Cmd {
 		}
 	}
 	if d.Seq == 0 || !m.inMission() && d.Chat == m.currentName() { // gone already, or its card shows
+		if m.toast.seq > 0 {
+			return nil
+		}
+		return m.toastLater()
+	}
+	return m.showToast(d, len(list)-1)
+}
+
+// remind shows the next decision that still waits out of sight.
+func (m *Model) remind() tea.Cmd {
+	list := m.missionState().Decisions
+	for _, d := range list {
+		if m.inMission() || d.Chat != m.currentName() {
+			return m.showToast(d, len(list)-1)
+		}
+	}
+	m.toast = toast{}
+	return m.toastLater()
+}
+
+func (m *Model) showToast(d mission.Decision, more int) tea.Cmd {
+	m.toastN++
+	n := m.toastN
+	m.toast = toast{seq: d.Seq, d: d, more: more}
+	return toastTick(toastFor, func(time.Time) tea.Msg { return toastDoneMsg{n} })
+}
+
+// toastLater asks for a reminder, if anything waits.
+func (m *Model) toastLater() tea.Cmd {
+	if len(m.missionState().Decisions) == 0 {
 		return nil
 	}
-	m.toast = toast{seq: d.Seq, d: d, more: len(list) - 1}
-	seq := d.Seq
-	return toastTick(toastFor, func(time.Time) tea.Msg { return toastDoneMsg{seq} })
+	m.toastN++
+	n := m.toastN
+	return toastTick(toastEvery, func(time.Time) tea.Msg { return toastAgainMsg{n} })
+}
+
+func (m *Model) toastDone(msg toastDoneMsg) tea.Cmd {
+	if msg.n != m.toastN {
+		return nil
+	}
+	m.toast = toast{}
+	return m.toastLater()
 }
 
 // withToast draws the toast on the right of rows. Over a decision
@@ -154,6 +217,9 @@ func (m *Model) withToast(rows []string, w int) []string {
 		return rows
 	}
 	lines := []string{decisionText(t.d)}
+	if s := m.workText(t.d); s != "" {
+		lines = append(lines, s)
+	}
 	how := ""
 	switch {
 	case m.shell.on && m.shell.chat:

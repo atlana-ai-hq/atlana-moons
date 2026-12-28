@@ -35,7 +35,7 @@ Comunicações são os chats clássicos, com todos os comandos. Shift+Tab volta 
 
 ## Responder a uma decisão
 
-1. O canto de cima à direita diz quantas decisões esperam. **Próxima decisão**, na Missão, lista todas: merges, planos, delegações, moons e grupos propostos, etapas de workflow, permissões e scripts.
+1. O canto de cima à direita diz quantas decisões esperam. **Próxima decisão**, na Missão, lista todas: merges, planos, delegações, moons e grupos propostos, etapas de workflow, permissões e scripts. Embaixo do merge de uma tarefa, diz quais arquivos ela mudou e o que foi pedido a ela.
 2. Aperte Enter em uma. O painel dela diz quem pede, o quê, e o que cada resposta faria. Ele abre em **Voltar**, então um segundo Enter só o fecha.
 3. Vá até **Aprovar** ou **Recusar** com Tab e aperte Enter. Nenhuma letra responde a uma decisão. Os botões respondem àquele pedido e a nenhum outro.
 4. **Recusar** pede o motivo. Enter vai para o botão Enviar, e Enter de novo envia.
@@ -47,7 +47,7 @@ Para o merge de uma tarefa, o painel também mostra:
 - **os conflitos prováveis**, que não impedem: um merge com conflito é desfeito e volta para a tarefa;
 - **os arquivos mudados**: **Próximo arquivo** mostra cada patch.
 
-Em um chat, um cartão amarelo acima do campo de mensagem diz quando aquele chat espera por você, enquanto esperar. Quando algo chega em outro lugar, um aviso pequeno aparece por 8 segundos e o contador fica. Nenhum dos dois usa teclas, então você pode continuar digitando. De um chat que espera, Shift+Tab vai para a Missão com aquela decisão selecionada, e Enter a abre. `/approve` no chat também funciona, sem a revisão.
+Em um chat, um cartão amarelo acima do campo de mensagem diz quando aquele chat espera por você, enquanto esperar. Quando algo chega em outro lugar, um aviso pequeno aparece por 8 segundos e o contador fica. O aviso volta para o que ainda espera: quando você responde a outra coisa e uma vez por minuto. Nenhum dos dois usa teclas, então você pode continuar digitando. De um chat que espera, Shift+Tab vai para a Missão com aquela decisão selecionada, e Enter a abre. `/approve` no chat também funciona, sem a revisão.
 
 Revisar não muda nada no seu repositório. Aprovar mescla o commit que você revisou no branch que você viu. Se a tarefa enviou outro relatório ou o branch mudou desde então, nada é mesclado e o painel mostra o novo estado.
 
