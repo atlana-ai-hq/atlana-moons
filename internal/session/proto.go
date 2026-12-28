@@ -147,10 +147,11 @@ func (c *conn) read() (Envelope, error) {
 	return e, nil
 }
 
-// versionError is what each side says when the other speaks another version.
-func versionError(theirs int) error {
-	if theirs < Version {
-		return i18n.Errorf("protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on the other side", Version, theirs)
+// versionError says which side to upgrade, for a reader on the side that
+// speaks ours.
+func versionError(ours, theirs int) error {
+	if theirs < ours {
+		return i18n.Errorf("protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on the other side", ours, theirs)
 	}
-	return i18n.Errorf("protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on this side", Version, theirs)
+	return i18n.Errorf("protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on this side", ours, theirs)
 }

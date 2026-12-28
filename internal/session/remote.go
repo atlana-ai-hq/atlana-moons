@@ -95,11 +95,14 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 	}
 	if w.Type == TypeRefused {
 		rw.Close()
+		if w.V != Version { // an older server words it from its own side
+			return nil, versionError(Version, w.V)
+		}
 		return nil, errors.New(w.Err)
 	}
 	if w.V != Version {
 		rw.Close()
-		return nil, versionError(w.V)
+		return nil, versionError(Version, w.V)
 	}
 	if w.Type != TypeWelcome {
 		rw.Close()
@@ -149,6 +152,10 @@ func (r *Remote) setGroup(g group.Info) {
 // Done is closed when the connection ends; Err says why.
 func (r *Remote) Done() <-chan struct{} { return r.done }
 
+// ErrClosed is Err when the connection just ended: the server stopped, or
+// ssh or the network went away. Close, a detach, isn't an error.
+var ErrClosed = errors.New("the connection closed")
+
 // Err is why the connection ended (nil for a clean detach).
 func (r *Remote) Err() error {
 	r.mu.Lock()
@@ -178,7 +185,7 @@ func (r *Remote) readLoop() {
 		e, err := r.c.read()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				err = nil
+				err = ErrClosed
 			}
 			r.finish(err)
 			return

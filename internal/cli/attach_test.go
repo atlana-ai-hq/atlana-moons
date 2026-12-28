@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -32,6 +33,9 @@ func TestHelperSSH(t *testing.T) {
 	case "old":
 		bufio.NewReader(os.Stdin).ReadString('\n')
 		fmt.Printf("{\"v\":%d,\"type\":\"welcome\",\"body\":{}}\n", session.Version+1) // a newer server
+	case "refused": // an older server, which words its refusal from its own side
+		bufio.NewReader(os.Stdin).ReadString('\n')
+		fmt.Printf("{\"v\":%d,\"type\":\"refused\",\"err\":\"upgrade moons on this side\"}\n", session.Version-1)
 	case "down":
 		fmt.Fprintln(os.Stderr, "ssh: connect to host vps port 22: Connection refused")
 		os.Exit(255)
@@ -98,11 +102,39 @@ func TestAttachLocalAndOverSSH(t *testing.T) {
 	}
 }
 
+// When ssh dies, attach says so and fails: it isn't a detach.
+func TestAttachSaysTheConnectionWasLost(t *testing.T) {
+	env := serveEnv(t)
+	s := startServe(t, env)
+	defer s.shutdown(t)
+	fakeSSH(&env, "ok")
+	start := env.Command
+	var ssh *exec.Cmd
+	env.Command = func(name string, args ...string) *exec.Cmd {
+		ssh = start(name, args...)
+		return ssh
+	}
+	var o, e syncBuf
+	a := &App{Stdout: &o, Stderr: &e, Env: env, RunProgram: func(tea.Model) error {
+		_ = ssh.Process.Kill()
+		time.Sleep(time.Second) // Bubble Tea quits when the client notices
+		return nil
+	}}
+	code := a.Run([]string{"attach", "me@vps", "--root", env.Cwd})
+	if code != ExitError || !strings.Contains(e.String(), "the connection to the server was lost") || strings.Contains(o.String(), "detached") {
+		t.Errorf("%d %q %q", code, o.String(), e.String())
+	}
+}
+
 func TestAttachErrors(t *testing.T) {
 	env := serveEnv(t)
 	fakeSSH(&env, "old")
 	if code, _, errOut, _ := attachApp(env, "me@vps"); code != ExitError || !strings.Contains(errOut, "upgrade moons on this side") {
 		t.Errorf("version: %d %q", code, errOut)
+	}
+	fakeSSH(&env, "refused")
+	if code, _, errOut, _ := attachApp(env, "me@vps"); code != ExitError || !strings.Contains(errOut, "upgrade moons on the other side") {
+		t.Errorf("older server: %d %q", code, errOut)
 	}
 	fakeSSH(&env, "ok") // no server on the "remote"
 	if code, _, errOut, _ := attachApp(env, "me@vps"); code != ExitError || !strings.Contains(errOut, "no server runs for") {

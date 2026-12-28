@@ -86,6 +86,14 @@ func (a *App) attach(args []string) int {
 	defer rem.Close()
 	code := a.runOn(rem, log)
 	if err := rem.Err(); err != nil {
+		if errors.Is(err, session.ErrClosed) {
+			msg := i18n.T("the connection to the server was lost; if the server still runs, its work goes on: attach again to see it")
+			if stderr != nil && strings.TrimSpace(stderr.String()) != "" {
+				msg += "\n" + termtext.Clean(strings.TrimSpace(stderr.String()))
+			}
+			a.errorf(msg)
+			return ExitError
+		}
 		a.errorf(i18n.Sprintf("the connection to the server was lost: %v", termtext.Clean(err.Error())))
 		return ExitError
 	}
