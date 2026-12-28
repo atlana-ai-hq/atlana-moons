@@ -52,7 +52,7 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		if i == 1 {
 			head(i18n.T("Also waiting"))
 		}
-		rows = append(rows, shellRow{key: keyDecision + d.ID, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
+		rows = append(rows, shellRow{key: keyDecision + d.ID, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d), fill: m.waitFill()})
 		if s := m.workText(d); s != "" {
 			faint("  " + s)
 		}
@@ -84,7 +84,11 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		faint(i18n.T("No task is open."))
 	}
 	for _, a := range st.Active {
-		rows = append(rows, shellRow{key: keyAgent + a.ID, text: taskText(a)})
+		row := shellRow{key: keyAgent + a.ID, text: taskText(a)}
+		if a.Waiting > 0 {
+			row.fill = m.waitFill()
+		}
+		rows = append(rows, row)
 	}
 
 	var runs []mission.Run

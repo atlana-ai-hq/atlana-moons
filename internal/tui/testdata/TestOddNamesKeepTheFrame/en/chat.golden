@@ -2,13 +2,13 @@
 ╭────────────────────────╮╭────────────────────────────────────────────────────╮
 │Moons                   ││Script lint changed since you approved it. Run it   │
 │○ tech-lead !1          ││(`echo ação café 日本語 👩🚀 ação café 日本語 👩🚀  │
-│  claude · orchestrator ││ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação    │
+│  waiting for you       ││ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação    │
 │○ go-engineer           ││café 日本語 👩🚀 ação café 日本語 👩🚀 ação café    │
 │  claude                ││日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語  │
 │  ✓ t_aaaaaaaaaaaa      ││👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀    │
-│    task · reported     ││ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação    │
+│    waiting for you     ││ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação    │
 │  ? t_bbbbbbbbbbbb !1   ││café 日本語 👩🚀 ação café 日本語 👩🚀 ação café    │
-│    task · working      ││日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語  │
+│    waiting for you     ││日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語  │
 │  · t_cccccccccccc      ││👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀    │
 │    task · approved     ││ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação    │
 │○ sentry                ││café 日本語 👩🚀 ação café 日本語 👩🚀 ação café    │

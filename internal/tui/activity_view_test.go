@@ -66,7 +66,7 @@ func busyTeam(t *testing.T, w, h int) (*Model, *asked) {
 func TestMain(m *testing.M) {
 	time.Local = time.UTC
 	pollTick = func(time.Duration, func(time.Time) tea.Msg) tea.Cmd { return nil }
-	toastTick = pollTick
+	toastTick, pulseTick = pollTick, pollTick
 	os.Exit(m.Run())
 }
 

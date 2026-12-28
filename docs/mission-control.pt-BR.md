@@ -55,6 +55,22 @@ Uma tarefa que só relatou não tem nada para mesclar. Você pode aprová-la mes
 
 Algumas respostas ainda são dadas no chat (**Abrir a conversa** leva até lá): editar um plano ou um grupo com `/edit`, o assistente de um moon novo e o `/approve` de uma tarefa que rodou em outra máquina.
 
+### Escolha a força do destaque
+
+O que espera por você fica destacado no contador, na barra lateral e nas listas, com o texto "esperando você". Quando chega, e quando o aviso volta, o destaque pulsa por até 5 segundos e depois fica parado.
+
+Para mudar isso, crie `~/.config/atlana-moons/screen.yaml` com uma linha:
+
+```yaml
+attention: highlight
+```
+
+- `pulse`: o destaque, com o pulso curto. É o padrão.
+- `highlight`: o destaque, sem nenhum movimento.
+- `neutral`: sem destaque, e os estados do Mission Control em cores neutras. O texto e os sinais ficam.
+
+O arquivo é seu, não do projeto: o `moons.yaml` não tem isso, então cada pessoa da equipe escolhe o seu. O moons lê o arquivo ao iniciar e nunca escreve nele. Com `moons attach`, vale o arquivo da máquina em que você digita. Se ele tiver um erro, o moons avisa e usa o padrão. Com `NO_COLOR` definido, nada pulsa.
+
 ## Ver o que está acontecendo
 
 ### Missão
@@ -103,7 +119,7 @@ O moons lê tudo isso a cada 2 segundos. O que ele não consegue ler aparece com
 
 1. Pare todo `moons` e `moons serve` do projeto, em cada máquina de onde você se conecta.
 2. Instale a v0.11.0 em todas: `go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@v0.11.0`. As duas pontas do `moons attach` precisam da mesma versão.
-3. Inicie. Seus arquivos de moons, o `moons.yaml` e o `.moons/state/` são os mesmos: a v0.12.0 não adiciona configuração nem move arquivos. As tarefas em andamento voltam pausadas, como depois de qualquer reinício.
+3. Inicie. Seus arquivos de moons, o `moons.yaml` e o `.moons/state/` são os mesmos: a v0.12.0 não adiciona nada a eles nem move arquivos. A v0.11.0 ignora o seu `screen.yaml`. As tarefas em andamento voltam pausadas, como depois de qualquer reinício.
 
 O que você perde está no [changelog](../CHANGELOG.md) (em inglês), inclusive as correções de segurança. Na v0.11.0, um `y` digitado no meio de uma mensagem pode responder a uma pergunta de permissão, e o `/approve` pode apagar trabalho que uma tarefa não colocou em um commit.
 

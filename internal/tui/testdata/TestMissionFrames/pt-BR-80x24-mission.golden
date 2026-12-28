@@ -6,16 +6,16 @@
 │                          ││Também esperando                                  │
 │  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer  │
 │    ○ tech-lead !1        ││  ! Responda ao plano de tech-lead                │
-│  ▾ Tarefas ativas [2]    ││? Podem faltar gates de workflow: /workflow       │
-│    ! t_aaaaaaaaaaaa !1   ││                                                  │
-│    ! t_bbbbbbbbbbbb !1   ││Tarefas                                           │
-│  ▸ Moons [1]             ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engine…│
-│  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-eng…│
+│      esperando você      ││? Podem faltar gates de workflow: /workflow       │
+│  ▾ Tarefas ativas [2]    ││                                                  │
+│    ! t_aaaaaaaaaaaa !1   ││Tarefas                                           │
+│      esperando você      ││  ! relatório pronto · t_aaaaaaaaaaaa · esperando…│
+│    ! t_bbbbbbbbbbbb !1   ││  ! precisa de resposta · t_bbbbbbbbbbbb · espera…│
+│      esperando você      ││                                                  │
+│  ▸ Moons [1]             ││? Metas, workflows, orçamento e alertas: desconhe…│
+│  ▸ Watchers [1]          ││                                                  │
 │  ▸ Encerradas [1]        ││                                                  │
-│  ▸ Provedores [1]        ││? Metas, workflows, orçamento e alertas: desconhe…│
-│                          ││                                                  │
-│                          ││                                                  │
-│                          ││                                                  │
+│  ▸ Provedores [1]        ││                                                  │
 │                          ││                                                  │
 │                          ││                                                  │
 │                          ││                                                  │

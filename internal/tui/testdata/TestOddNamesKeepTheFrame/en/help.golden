@@ -6,16 +6,16 @@
 │    │ Tab ← →        in a decision or details, move between the buttons  │    │
 │  ▾ │ Esc            close what is on top                                │-le…│
 │    │ m              Mission                                             │    │
-│  ▾ │ f              Fleet: every moon and its work                      │    │
-│    │ s              in Fleet, filter by any text of a row               │    │
+│    │ f              Fleet: every moon and its work                      │    │
+│  ▾ │ s              in Fleet, filter by any text of a row               │    │
 │    │ c              Communications: the chats and every command         │    │
-│  ▸ │ /              Communications, with a command started              │日… │
-│  ▸ │ b              show or hide the sidebar                            │    │
-│  ▸ │ l              Activity: turns and tool calls                      │    │
+│    │ /              Communications, with a command started              │日… │
+│    │ b              show or hide the sidebar                            │    │
+│    │ l              Activity: turns and tool calls                      │    │
 │  ▸ │ g              Git: branch, changes and commits                    │    │
-│    │ e              Evidence: saved runs, alerts, access, tokens        │    │
-│    │ ?              this help                                           │    │
-│    │ Ctrl+C         quit                                                │    │
+│  ▸ │ e              Evidence: saved runs, alerts, access, tokens        │    │
+│  ▸ │ ?              this help                                           │    │
+│  ▸ │ Ctrl+C         quit                                                │    │
 │    │ Shift+Tab      from Communications, back to Mission or Fleet       │    │
 │    │                                                                    │    │
 │    │ Only a decision's own buttons answer it; no letter does.           │    │

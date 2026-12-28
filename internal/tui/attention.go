@@ -105,7 +105,7 @@ func (m *Model) card(w int) []string {
 	for i, l := range lines {
 		in[i] = " " + ansi.Truncate(l, max(w-4, 1), "…")
 	}
-	return box(tokenDecision, toneDecision.mark()+" "+title, in, w, len(in)+2)
+	return box(m.waitBorder(), toneDecision.mark()+" "+title, in, w, len(in)+2)
 }
 
 // cardLines is the card as drawn now. While the person reads further up, a
@@ -165,9 +165,9 @@ func (m *Model) announce() tea.Cmd {
 	}
 	if d.Seq == 0 || !m.inMission() && d.Chat == m.currentName() { // gone already, or its card shows
 		if m.toast.seq > 0 {
-			return nil
+			return m.pulse()
 		}
-		return m.toastLater()
+		return tea.Batch(m.toastLater(), m.pulse())
 	}
 	return m.showToast(d, len(list)-1)
 }
@@ -188,7 +188,7 @@ func (m *Model) showToast(d mission.Decision, more int) tea.Cmd {
 	m.toastN++
 	n := m.toastN
 	m.toast = toast{seq: d.Seq, d: d, more: more}
-	return toastTick(toastFor, func(time.Time) tea.Msg { return toastDoneMsg{n} })
+	return tea.Batch(toastTick(toastFor, func(time.Time) tea.Msg { return toastDoneMsg{n} }), m.pulse())
 }
 
 // toastLater asks for a reminder, if anything waits.
@@ -252,7 +252,7 @@ func (m *Model) withToast(rows []string, w int) []string {
 	if m.inMission() { // the decisions are at the top
 		y = max(len(rows)-len(lines)-3, 0)
 	}
-	return place(rows, box(tokenDecision, title, lines, bw, len(lines)+2), w-bw-1, y, w)
+	return place(rows, box(m.waitBorder(), title, lines, bw, len(lines)+2), w-bw-1, y, w)
 }
 
 // target is the decision Mission opens on from the open chat: the one that

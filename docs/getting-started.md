@@ -482,6 +482,7 @@ Closed groups stay in the sidebar as read-only history, also after you restart. 
 | What | Where |
 | --- | --- |
 | Moon files | `.moons/` (project) or `~/.config/atlana-moons/` (global) |
+| How what waits is shown | `~/.config/atlana-moons/screen.yaml`: [Mission Control](mission-control.md#choose-how-strongly-it-shows) |
 | Chats, channels, groups | `.moons/state/` (project) or `~/.local/share/atlana-moons/` |
 | Delegated tasks | `.moons/state/tasks/<id>/`; their worktrees in `.moons/state/worktrees/` |
 | Log | `~/.local/state/atlana-moons/moons.log` |

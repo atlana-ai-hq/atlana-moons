@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"image/color"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,6 +34,7 @@ const (
 // shellRow is a line of a pane; one with no key can't be selected.
 type shellRow struct {
 	key, text string
+	fill      color.Color // the background of a row that waits for the person; nil for none
 }
 
 // nameText is a name or topic from the runtime, on one line.
@@ -195,7 +197,8 @@ func (m *Model) expanded(group string) bool {
 // sideRows is the sidebar: the views, then the team by group.
 func (m *Model) sideRows(st mission.State) []shellRow {
 	rows := []shellRow{{key: keyView + viewMission, text: i18n.T("Mission")}, {key: keyView + viewFleet, text: i18n.T("Fleet")}, {key: keyView + viewChat, text: i18n.T("Communications")}, {}}
-	group := func(id, title string, n int) bool {
+	fill := m.waitFill()
+	group := func(id, title string, n, waiting int) bool {
 		if n == 0 {
 			return false
 		}
@@ -203,20 +206,32 @@ func (m *Model) sideRows(st mission.State) []shellRow {
 		if m.expanded(id) {
 			mark = "▾"
 		}
-		rows = append(rows, shellRow{key: keyGroup + id, text: fmt.Sprintf("%s %s [%d]", mark, title, n)})
+		row := shellRow{key: keyGroup + id, text: fmt.Sprintf("%s %s [%d]", mark, title, n)}
+		if waiting > 0 && !m.expanded(id) { // what waits is never folded away
+			row.text += toned(toneDecision, fmt.Sprintf(" !%d", waiting))
+			row.fill = fill
+		}
+		rows = append(rows, row)
 		return m.expanded(id)
 	}
 	agents := func(id, title string, list []mission.Agent) {
-		if !group(id, title, len(list)) {
+		waiting := 0
+		for _, a := range list {
+			waiting += a.Waiting
+		}
+		if !group(id, title, len(list), waiting) {
 			return
 		}
 		for _, a := range list {
 			t := statusTone(a.Status)
-			text := "  " + toned(t, t.mark()) + " " + nameText(a.ID)
-			if a.Waiting > 0 {
-				text += toned(toneDecision, fmt.Sprintf(" !%d", a.Waiting))
+			row := shellRow{key: keyAgent + a.ID, text: "  " + toned(t, t.mark()) + " " + nameText(a.ID)}
+			if a.Waiting == 0 {
+				rows = append(rows, row)
+				continue
 			}
-			rows = append(rows, shellRow{key: keyAgent + a.ID, text: text})
+			row.text += toned(toneDecision, fmt.Sprintf(" !%d", a.Waiting))
+			row.fill = fill
+			rows = append(rows, row, shellRow{text: toned(toneDecision, "      "+waitText(a)), fill: fill})
 		}
 	}
 	agents("orchestrators", i18n.T("Orchestrators"), st.Orchestrators)
@@ -224,7 +239,7 @@ func (m *Model) sideRows(st mission.State) []shellRow {
 	agents("templates", i18n.T("Moons"), st.Templates)
 	agents("watchers", i18n.T("Watchers"), st.Watchers)
 	agents("finished", i18n.T("Finished tasks"), st.Finished)
-	if group("providers", i18n.T("Providers"), len(st.Providers)) {
+	if group("providers", i18n.T("Providers"), len(st.Providers), 0) {
 		for _, p := range st.Providers {
 			rows = append(rows, shellRow{key: keyProvider + p.Name, text: "    " + nameText(p.Name)})
 		}
@@ -407,9 +422,16 @@ func listPane(title string, rows []shellRow, key string, top *int, w, h int, foc
 	*top = reveal(*top, max(sel, 0), h-2)
 	lines := make([]string, len(rows))
 	for i, r := range rows {
-		if r.key == "" {
+		switch {
+		case r.fill != nil && !(i == sel && focused): // under the focus, the selection's own colour
+			text := sized(r.text, w-2)
+			if r.key != "" {
+				text = listRow(r.text, i == sel, false, w-2)
+			}
+			lines[i] = filled(text, r.fill)
+		case r.key == "":
 			lines[i] = r.text
-		} else {
+		default:
 			lines[i] = listRow(r.text, i == sel, focused, w-2)
 		}
 	}
@@ -509,21 +531,27 @@ func (m *Model) shellHeader(st mission.State) string {
 	if st.Host != "" {
 		left += " · " + i18n.Sprintf("attached to %s", nameText(st.Host))
 	}
-	right := i18n.T("no decision listed") + " "
-	if n := len(st.Decisions); n > 0 {
-		right = i18n.Sprintf("[! %d waiting for you]", n) + " "
-	}
-	if m.shell.chat {
-		right = m.backText() + " · " + right
-	}
-	right = " " + right
-	left = sized(left, max(m.width-ansi.StringWidth(right), 0))
 	st2 := lipgloss.NewStyle().Bold(true).Background(colorBar)
-	color := tokenIdle
-	if len(st.Decisions) > 0 {
-		color = tokenDecision
+	count, color := i18n.T("no decision listed"), tokenIdle
+	fill := m.waitFill()
+	if n := len(st.Decisions); n > 0 {
+		count, color = i18n.Sprintf("[! %d waiting for you]", n), tokenDecision
+	} else {
+		fill = nil
 	}
-	return st2.Foreground(tokenIdentity).Render(left) + st2.Foreground(color).Render(ansi.Truncate(right, m.width, "…"))
+	in := st2.Foreground(color)
+	if fill != nil {
+		count = filled(count, fill)
+	} else {
+		count = in.Render(count)
+	}
+	before := " "
+	if m.shell.chat {
+		before = " " + m.backText() + " · "
+	}
+	right := ansi.Truncate(in.Render(before)+count+in.Render(" "), m.width, "…")
+	left = sized(left, max(m.width-ansi.StringWidth(right), 0))
+	return st2.Foreground(tokenIdentity).Render(left) + right
 }
 
 func (m *Model) shellFooter() string {

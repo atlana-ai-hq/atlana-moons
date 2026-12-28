@@ -3,7 +3,7 @@
 │○ moon-dev              ││1. Write the page · @moon-dev                       │
 │  claude                ││   Build login.html with a form. Keep it small.     │
 │○ moon-lead             ││2. Test it · @moon-dev                              │
-│  claude                ││   Add a test for the form                          │
+│  waiting for you       ││   Add a test for the form                          │
 │                        ││/approve stores it as a goal; /edit lets you change │
 │←/→ switch              ││the steps; /reject <text> sends it back with what to│
 │ctrl+c quit             ││change.                                             │

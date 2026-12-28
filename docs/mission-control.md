@@ -55,6 +55,22 @@ A task that only reported has nothing to merge. You can approve it even with unc
 
 Some answers are still given in the chat (**Open the chat** takes you there): editing a plan or a group with `/edit`, the wizard for a new moon, and `/approve` for a task that ran on another machine.
 
+### Choose how strongly it shows
+
+What waits for you is highlighted in the counter, the sidebar and the lists, with the words "waiting for you". When it comes in, and when the notice comes back, the highlight pulses for up to 5 seconds and then stays still.
+
+To change that, create `~/.config/atlana-moons/screen.yaml` with one line:
+
+```yaml
+attention: highlight
+```
+
+- `pulse`: the highlight, with the short pulse. This is the default.
+- `highlight`: the highlight, and nothing moves.
+- `neutral`: no highlight, and Mission Control's states in neutral colors. The words and the marks stay.
+
+The file is yours, not the project's: `moons.yaml` doesn't have this, so your team can choose differently. moons reads it when it starts and never writes it. With `moons attach`, the file that counts is the one on the machine you type on. If it has a mistake, moons says so and uses the default. With `NO_COLOR` set nothing pulses.
+
 ## See what is going on
 
 ### Mission
@@ -103,7 +119,7 @@ moons reads all this every 2 seconds. What it can't read shows as unknown, and w
 
 1. Stop every `moons` and `moons serve` of the project, on every machine you attach from.
 2. Install v0.11.0 on all of them: `go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@v0.11.0`. Both ends of `moons attach` need the same version.
-3. Start it. Your moon files, `moons.yaml` and `.moons/state/` are the same: v0.12.0 adds no setting and moves no file. Tasks at work come back paused, as after any restart.
+3. Start it. Your moon files, `moons.yaml` and `.moons/state/` are the same: v0.12.0 adds nothing to them and moves no file. v0.11.0 ignores your `screen.yaml`. Tasks at work come back paused, as after any restart.
 
 What you lose is in the [changelog](../CHANGELOG.md), its safety fixes included. In v0.11.0 a `y` typed in the middle of a message can answer a permission question, and `/approve` can delete work a task didn't commit.
 

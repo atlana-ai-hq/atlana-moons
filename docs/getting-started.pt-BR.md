@@ -480,6 +480,7 @@ Grupos encerrados ficam na barra lateral como histórico somente leitura, també
 | O quê | Onde |
 | --- | --- |
 | Arquivos dos moons | `.moons/` (projeto) ou `~/.config/atlana-moons/` (global) |
+| Como aparece o que espera por você | `~/.config/atlana-moons/screen.yaml`: [Mission Control](mission-control.pt-BR.md#escolha-a-força-do-destaque) |
 | Conversas, canais, grupos | `.moons/state/` (projeto) ou `~/.local/share/atlana-moons/` |
 | Tarefas delegadas | `.moons/state/tasks/<id>/`; as worktrees delas em `.moons/state/worktrees/` |
 | Log | `~/.local/state/atlana-moons/moons.log` |
