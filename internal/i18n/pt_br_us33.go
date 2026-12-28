@@ -51,5 +51,7 @@ func init() {
 		"commit %s isn't on %s yet, so the worker can't start from it; push your branch first (git push %s)": "o commit %s ainda não está em %s, então o worker não pode começar dele; envie seu branch antes (git push %s)",
 		"can't fetch %s from %s: %v": "não foi possível buscar %s de %s: %v",
 		"%s on %s is at %s, but the worker last pushed %s; nothing was merged": "%s em %s está em %s, mas o worker enviou por último %s; nada foi mesclado",
+
+		"the connection to the server was lost; if the server still runs, its work goes on: attach again to see it": "a conexão com o servidor caiu; se o servidor ainda estiver rodando, o trabalho dele continua: conecte de novo para ver",
 	})
 }

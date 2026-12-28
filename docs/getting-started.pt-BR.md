@@ -305,7 +305,7 @@ Depois, `/delegate @moon-dev --on build-box --prompt "…"`. O moons roda `ssh -
 - O moon vem do `.moons` commitado no projeto ou dos moons globais do worker. Moons com chave de API não rodam remotamente, e nada pede aprovação lá: um script, servidor MCP ou permissão de ferramenta que pediria é recusado. Isso inclui todo comando de shell: uma tarefa remota edita arquivos com suas ferramentas de arquivo.
 - O seu commit precisa estar enviado antes: a tarefa começa dele, e é recusada com `base_not_pushed` se não estiver.
 - `/approve` busca o branch, confere que é o commit que o worker enviou por último (`fetch_mismatch` se não for), roda de novo a checagem de segredos em tudo o que foi buscado e então mescla como sempre. O branch no `repo` fica para você apagar.
-- Uma conexão perdida faz a tarefa falhar e guarda o que foi enviado; `/resume` (ou `moons tasks resume <id>`) a inicia de novo dali. Sair do moons faz o mesmo com as tarefas remotas.
+- Uma conexão perdida faz a tarefa falhar e guarda o que foi enviado; `/resume` (ou `moons tasks resume <id>`) a inicia de novo dali. O worker para a tarefa, apaga o clone e não envia mais nada. Sair do moons faz o mesmo com as tarefas remotas.
 - Um host desconhecido em `--on` é recusado com `unknown_worker`.
 
 #### Abra um PR para o trabalho aprovado

@@ -23,12 +23,17 @@ type pusher struct {
 	git    func(ctx context.Context, args ...string) (string, error)
 	branch string
 	pushed string // the last commit on the remote branch, or the start
+	lost   bool   // the other side is gone
 }
 
 // update handles one task update; done ends task-run.
 func (p *pusher) update(u task.Update) (done bool, err error) {
 	if rep := u.Report; rep != nil && rep.Commit != "" {
-		_ = p.c.Send(remote.TypeCommitted, remote.Committed{SHA: rep.Commit, Files: rep.Files})
+		// Nothing is pushed that the other side didn't hear of: it resumes the
+		// task from the last commit it knows, and that push would be refused.
+		if err := p.c.Send(remote.TypeCommitted, remote.Committed{SHA: rep.Commit, Files: rep.Files}); err != nil {
+			return true, err
+		}
 		if err := p.push(); err != nil {
 			return true, err
 		}
@@ -82,14 +87,15 @@ func (p *pusher) tip() string {
 }
 
 // cancel ends the task: what it changed is committed as wip (unless a
-// secret is in it) and pushed, then task-run ends with why.
+// secret is in it) and pushed, then task-run ends with why. When the other
+// side is gone the task only stops: see update.
 func (p *pusher) cancel(sup *task.Supervisor, r *task.Run, why error) error {
 	ctx, stop := context.WithTimeout(context.Background(), pushTimeout)
 	defer stop()
 	_ = sup.Cancel(ctx, r.Name())
 	// Only a commit the task recorded went through the secret check: the
 	// agent may have made others.
-	if tip := p.tip(); tip != "" && tip != p.pushed && slices.Contains(r.Task().Commits, tip) {
+	if tip := p.tip(); !p.lost && tip != "" && tip != p.pushed && slices.Contains(r.Task().Commits, tip) {
 		_ = p.c.Send(remote.TypeCommitted, remote.Committed{SHA: tip})
 		if err := p.push(); err != nil {
 			return err

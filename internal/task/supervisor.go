@@ -507,8 +507,7 @@ func (s *Supervisor) approve(ctx context.Context, id, note string, a answer) (wo
 	r.changedLocked(nil)
 	resolves := r.t.Resolves
 	r.mu.Unlock()
-	r.mo.Cancel()
-	r.once.Do(func() { close(r.stop) })
+	r.finish()
 	if resolves != "" { // US-50: the resolver brought the other task in
 		merged.Note = joinNotes(merged.Note, s.resolved(ctx, resolves, id))
 	}
@@ -729,6 +728,27 @@ func (s *Supervisor) Stop() {
 		}
 		r.once.Do(func() { close(r.stop) })
 	}
+}
+
+// workerEnd bounds the wait for a worker to end a finished task.
+const workerEnd = 10 * time.Second
+
+// finish ends the run of a task that is done. A worker is told, in the
+// background, so its task-run ends and removes its clone.
+func (r *Run) finish() {
+	r.mo.Cancel()
+	stop := func() { r.once.Do(func() { close(r.stop) }) }
+	rm := r.remote()
+	if rm == nil {
+		stop()
+		return
+	}
+	r.s.bg.Go(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), workerEnd)
+		defer cancel()
+		rm.end(ctx)
+		stop()
+	})
 }
 
 // Run is one running task. It is what the TUI shows as the task's chat: its

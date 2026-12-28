@@ -378,9 +378,9 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 		return i18n.New("expected hello")
 	}
 	if hello.V != Version {
-		err := versionError(hello.V)
-		_ = c.send("", TypeRefused, nil, err.Error())
-		return err
+		// An older client shows this text as it is, so it is worded for that side.
+		_ = c.send("", TypeRefused, nil, versionError(hello.V, Version).Error())
+		return versionError(Version, hello.V)
 	}
 	// Register before taking the snapshot, so no event falls between them
 	// (a client may see an event twice, never miss one).
