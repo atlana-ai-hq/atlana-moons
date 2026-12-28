@@ -62,7 +62,7 @@ type Event struct {
 	Turns int
 	Usage *provider.Usage
 	Err   error
-	Tool  *provider.ToolInfo   // EventToolCall, EventToolResult
+	Tool  *provider.ToolInfo   // EventToolCall, EventToolResult; EventState when Answered allowed it
 	Perm  *provider.Permission // EventPermission
 	At    time.Time            // when it happened
 }

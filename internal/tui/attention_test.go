@@ -3,10 +3,12 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 )
 
@@ -128,5 +130,30 @@ func TestEnterGoesToTheNextDecision(t *testing.T) {
 	keys(m, "enter") // Back
 	if len(d.done) != 0 {
 		t.Errorf("answered %v", d.done)
+	}
+}
+
+// A late answer starts the quiet time over, and names the tool that runs now.
+func TestAnswerRestartsTheQuietTime(t *testing.T) {
+	for _, r := range []struct {
+		button, want string
+	}{{buttonYes, "Bash for 5 s"}, {buttonNo, "working, no output yet"}} {
+		m, _, d := team(t, 160, 48)
+		id := ""
+		for _, w := range m.missionState().Decisions {
+			if w.Kind == mission.DecidePermission {
+				id = w.ID
+			}
+		}
+		at := m.now().Add(10 * time.Minute)
+		m.now = func() time.Time { return at }
+		open(m, id)
+		to(t, m, r.button)
+		act(m, "enter")
+		d.tasks[1].(interface{ setState(moon.State) }).setState(moon.Running)
+		at = at.Add(5 * time.Second)
+		if out := frame(m); !strings.Contains(out, r.want) || strings.Contains(out, "no events for") {
+			t.Errorf("%s:\n%s", r.button, out)
+		}
 	}
 }
