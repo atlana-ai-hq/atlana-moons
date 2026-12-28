@@ -343,6 +343,13 @@ func TestAnswerMovesTheStateOn(t *testing.T) {
 	e.Perm.Reply(true)
 	for _, c := range []*Remote{c1, c2} {
 		waitFor(t, func() bool { return c.Moons()[0].State() == moon.Running })
+		e := next(t, c.Moons()[0].Events())
+		for e.Kind == moon.EventWarning { // the other terminal hears who answered
+			e = next(t, c.Moons()[0].Events())
+		}
+		if e.Kind != moon.EventState || e.Tool == nil || e.Tool.Name != "Bash" {
+			t.Errorf("event %+v", e)
+		}
 	}
 }
 

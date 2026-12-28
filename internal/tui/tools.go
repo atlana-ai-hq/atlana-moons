@@ -176,6 +176,9 @@ func (m *Model) answer(i int, allow bool) {
 	if a.perm.Reply != nil {
 		a.perm.Reply(allow)
 	}
+	// The moon says nothing about it: without this, its quiet time would count
+	// from the question, and the tool that runs now would have no name.
+	m.follow(moon.Answered(a.moon, "", a.perm.Tool, allow, m.now()))
 	verdict := i18n.Sprintf("denied %s", toolLabel(a.perm.Tool))
 	if allow {
 		verdict = i18n.Sprintf("allowed %s", toolLabel(a.perm.Tool))
