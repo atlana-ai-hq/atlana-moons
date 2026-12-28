@@ -257,8 +257,12 @@ func (m *Model) layout() {
 	if vh < 3 {
 		vh = 3
 	}
+	atBottom := m.vp.AtBottom()
 	m.vp.SetWidth(chatW - 2)
 	m.vp.SetHeight(vh)
+	if atBottom { // a shorter chat stays at its end; refresh keeps it there
+		m.vp.GotoBottom()
+	}
 	m.refresh()
 }
 

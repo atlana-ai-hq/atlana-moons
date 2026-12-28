@@ -119,7 +119,7 @@ O moons lê tudo isso a cada 2 segundos. O que ele não consegue ler aparece com
 
 1. Pare todo `moons` e `moons serve` do projeto, em cada máquina de onde você se conecta.
 2. Instale a v0.11.0 em todas: `go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@v0.11.0`. As duas pontas do `moons attach` precisam da mesma versão.
-3. Inicie. Seus arquivos de moons, o `moons.yaml` e o `.moons/state/` são os mesmos: a v0.12.0 não adiciona nada a eles nem move arquivos. A v0.11.0 ignora o seu `screen.yaml`. As tarefas em andamento voltam pausadas, como depois de qualquer reinício.
+3. Inicie. Seus arquivos de moons, o `moons.yaml` e o `.moons/state/` são os mesmos: a v0.12.0 não move arquivos e só adiciona um `.moons/state/goals.lock` vazio. A v0.11.0 ignora esse arquivo e o seu `screen.yaml`. As tarefas em andamento voltam pausadas, como depois de qualquer reinício.
 
 O que você perde está no [changelog](../CHANGELOG.md) (em inglês), inclusive as correções de segurança. Na v0.11.0, um `y` digitado no meio de uma mensagem pode responder a uma pergunta de permissão, e o `/approve` pode apagar trabalho que uma tarefa não colocou em um commit.
 

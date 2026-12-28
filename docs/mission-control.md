@@ -119,7 +119,7 @@ moons reads all this every 2 seconds. What it can't read shows as unknown, and w
 
 1. Stop every `moons` and `moons serve` of the project, on every machine you attach from.
 2. Install v0.11.0 on all of them: `go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@v0.11.0`. Both ends of `moons attach` need the same version.
-3. Start it. Your moon files, `moons.yaml` and `.moons/state/` are the same: v0.12.0 adds nothing to them and moves no file. v0.11.0 ignores your `screen.yaml`. Tasks at work come back paused, as after any restart.
+3. Start it. Your moon files, `moons.yaml` and `.moons/state/` are the same: v0.12.0 moves no file, and adds only an empty `.moons/state/goals.lock`. v0.11.0 ignores it and your `screen.yaml`. Tasks at work come back paused, as after any restart.
 
 What you lose is in the [changelog](../CHANGELOG.md), its safety fixes included. In v0.11.0 a `y` typed in the middle of a message can answer a permission question, and `/approve` can delete work a task didn't commit.
 

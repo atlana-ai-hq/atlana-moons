@@ -78,6 +78,7 @@ type appGoals struct {
 	def     string         // moons.yaml orchestrator.default, valid or ""
 	why     error          // why there is none, when names is empty
 	bg      sync.WaitGroup // alerts being handed to a planner
+	lock    *goalsLock     // says that this session's goals may wait; see restore
 }
 
 // orchGoals is one orchestrator (US-42): its planner, the socket its tools
@@ -236,6 +237,9 @@ func (g *appGoals) close() {
 		close(o.stop)
 		<-o.done
 	})
+	if g != nil {
+		g.lock.close()
+	}
 }
 
 // notify queues a turn for the orchestrator.
@@ -263,14 +267,30 @@ func (o *orchGoals) later(ask func() (string, bool)) {
 	}
 }
 
-// restore closes the goals the last run left waiting. Call it once tasks and
-// moons are there.
+// restore closes the goals the last run left waiting, unless another moons
+// runs on the project: the goal may wait there. Call it once tasks and moons
+// are there, and before the first turn.
 func (g *appGoals) restore() {
+	if g == nil || len(g.names) == 0 {
+		return
+	}
+	lock, alone, err := lockGoals(g.a.goalsDir().Dir)
+	if err != nil { // can't tell, so nothing is closed
+		g.log.Warn("goals lock", "err", err.Error())
+		return
+	}
+	g.lock = lock
+	if !alone {
+		return
+	}
 	g.each(func(o *orchGoals) {
 		if err := o.planner.Restore(); err != nil {
 			g.log.Warn("goals left waiting", "moon", o.name, "err", err.Error())
 		}
 	})
+	if err := lock.share(); err != nil {
+		g.log.Warn("goals lock", "err", err.Error())
+	}
 }
 
 // closed opens the PR of a goal that closed after its last approval, when

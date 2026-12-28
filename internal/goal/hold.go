@@ -6,13 +6,14 @@ package goal
 // with nothing left closes. Until then a rejected step can come back changed.
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 )
 
 // hold is why a goal may not close yet. Kept in memory: a request doesn't
-// outlive the app either, and Restore closes what a restart left open.
+// outlive the app either, and Restore closes what the last run left open.
 type hold struct {
 	asking int    // delegate calls that aren't over
 	queued bool   // settle runs once the orchestrator is free
@@ -55,11 +56,16 @@ func (p *Planner) asked(id string) {
 	}
 }
 
-// started records whether goal id's approved step started. The caller holds
-// the goal lock.
-func (p *Planner) started(id string, ok bool) {
+// started records whether goal id's approved step started. A step that has a
+// task already, because it was asked for twice, changes nothing. The caller
+// holds the goal lock.
+func (p *Planner) started(id string, err error) {
+	var e *Error
+	if errors.As(err, &e) && e.Code == CodeStepBusy {
+		return
+	}
 	if h := p.holds[id]; h != nil {
-		h.failed = !ok
+		h.failed = err != nil
 	}
 }
 
@@ -156,7 +162,8 @@ func (p *Planner) finishGoal(g Goal, task string) []func() {
 }
 
 // Restore closes the goals the last run left waiting for a step's answer:
-// the request went with it. The orchestrator gets no turn, so opening moons
+// the request went with it. Call it only while no other moons runs on the
+// project, whose goals may still wait. The orchestrator gets no turn, so opening moons
 // calls no model.
 func (p *Planner) Restore() error {
 	goals, err := p.Store.List()

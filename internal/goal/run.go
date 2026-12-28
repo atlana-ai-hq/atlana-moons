@@ -159,7 +159,7 @@ func nextStep(g Goal, n int, title, template, prompt string) (Step, bool, error)
 func (p *Planner) startStep(ctx context.Context, goalID string, step Step) (res orchmcp.Result, id string, err error) {
 	p.gmu.Lock()
 	defer p.gmu.Unlock() // held while the task starts: its updates find the step
-	defer func() { p.started(goalID, err == nil) }()
+	defer func() { p.started(goalID, err) }()
 	g, err := p.goalFor(goalID)
 	if err == nil {
 		_, _, err = nextStep(g, step.N, step.Title, step.Template, step.Prompt)
