@@ -52,7 +52,10 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		if i == 1 {
 			head(i18n.T("Also waiting"))
 		}
-		rows = append(rows, shellRow{key: keyDecision + d.ID, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d)})
+		rows = append(rows, shellRow{key: keyDecision + d.ID, text: toned(toneDecision, toneDecision.mark()) + " " + decisionText(d), fill: m.waitFill()})
+		if s := m.workText(d); s != "" {
+			faint("  " + s)
+		}
 	}
 	if st.Runs.Known != mission.Current { // no gate listed doesn't mean that none waits
 		line(toneUnknown, i18n.T("Workflow gates may be missing: /workflow"))
@@ -63,10 +66,6 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		unread(st.Goals.Known, st.Goals.Err)
 		for _, g := range goals {
 			text := stateLine(g.Status) + " · " + nameText(g.Request) // the name first: a narrow pane cuts the end
-			if !g.Open() {
-				rows = append(rows, shellRow{key: keyGoal + g.ID, text: text + " · " + stepsText(g)})
-				continue
-			}
 			rows = append(rows, shellRow{key: keyGoal + g.ID, text: text})
 			faint("  " + stepsText(g))
 			if g.Status == string(goal.Running) {
@@ -85,7 +84,11 @@ func (m *Model) mainRows(st mission.State) []shellRow {
 		faint(i18n.T("No task is open."))
 	}
 	for _, a := range st.Active {
-		rows = append(rows, shellRow{key: keyAgent + a.ID, text: taskText(a)})
+		row := shellRow{key: keyAgent + a.ID, text: taskText(a)}
+		if a.Waiting > 0 {
+			row.fill = m.waitFill()
+		}
+		rows = append(rows, row)
 	}
 
 	var runs []mission.Run

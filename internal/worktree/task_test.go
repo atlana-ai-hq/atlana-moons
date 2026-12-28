@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -149,5 +150,27 @@ func TestGitAtLeast(t *testing.T) {
 		if got := gitAtLeast(v, MinGit); got != want {
 			t.Errorf("%q: %v", v, got)
 		}
+	}
+}
+
+// Names come as they are, not quoted and in codes.
+func TestNewFilesKeepsNames(t *testing.T) {
+	root := repo(t)
+	m := manager(root)
+	a, err := m.AddTask(context.Background(), "moon-dev", taskA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"a file.txt", "relatório.md"}
+	for _, f := range want {
+		write(t, filepath.Join(a.Path, f), "x\n")
+	}
+	commitIn(t, m, a, "task a")
+	write(t, filepath.Join(a.Path, want[1]), "y\n")
+	commitIn(t, m, a, "again")
+	got, err := m.NewFiles(context.Background(), TaskBranch(taskA), "")
+	slices.Sort(got)
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("files %q, %v", got, err)
 	}
 }

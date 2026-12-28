@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
@@ -129,9 +128,6 @@ func text(m *Model) string {
 }
 
 func TestPanelFrames(t *testing.T) {
-	local := time.Local
-	time.Local = time.UTC
-	t.Cleanup(func() { time.Local = local })
 	for _, lang := range []i18n.Lang{i18n.English, i18n.Portuguese} {
 		i18n.Set(lang)
 		t.Cleanup(func() { i18n.Set(i18n.English) })

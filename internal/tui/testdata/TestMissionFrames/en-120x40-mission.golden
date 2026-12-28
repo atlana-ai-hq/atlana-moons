@@ -6,16 +6,16 @@
 │                          ││Also waiting                                                                              │
 │  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                              │
 │    ○ tech-lead !1        ││  ! Answer the plan of tech-lead                                                          │
-│  ▾ Active tasks [2]      ││? Workflow gates may be missing: /workflow                                                │
-│    ! t_aaaaaaaaaaaa !1   ││                                                                                          │
-│    ! t_bbbbbbbbbbbb !1   ││Tasks                                                                                     │
-│  ▸ Moons [1]             ││  ! report ready · t_aaaaaaaaaaaa · go-engineer                                           │
-│  ▸ Watchers [1]          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                        │
+│      waiting for you     ││? Workflow gates may be missing: /workflow                                                │
+│  ▾ Active tasks [2]      ││                                                                                          │
+│    ! t_aaaaaaaaaaaa !1   ││Tasks                                                                                     │
+│      waiting for you     ││  ! report ready · t_aaaaaaaaaaaa · waiting for you · go-engineer                         │
+│    ! t_bbbbbbbbbbbb !1   ││  ! needs an answer · t_bbbbbbbbbbbb · waiting for you · go-engineer                      │
+│      waiting for you     ││                                                                                          │
+│  ▸ Moons [1]             ││? Goals, workflows, budget and alerts: unknown                                            │
+│  ▸ Watchers [1]          ││                                                                                          │
 │  ▸ Finished tasks [1]    ││                                                                                          │
-│  ▸ Providers [1]         ││? Goals, workflows, budget and alerts: unknown                                            │
-│                          ││                                                                                          │
-│                          ││                                                                                          │
-│                          ││                                                                                          │
+│  ▸ Providers [1]         ││                                                                                          │
 │                          ││                                                                                          │
 │                          ││                                                                                          │
 │                          ││                                                                                          │

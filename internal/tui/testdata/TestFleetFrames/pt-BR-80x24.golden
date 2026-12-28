@@ -3,20 +3,20 @@
 │  Missão                  ││Provedor e modelo: como definidos, não verificado…│
 │› Frota                   ││                                                  │
 │  Comunicações            ││Orquestradores                                    │
-│                          ││› ○ ocioso · tech-lead · claude                   │
+│                          ││› ○ ocioso · tech-lead · esperando você · claude  │
 │  ▾ Orquestradores [1]    ││    ● rodando · Add a login page · 1 de 4 passos …│
-│    ○ tech-lead !3        ││      ! precisa de resposta · t_bbbbbbbbbbbb · go…│
-│  ▾ Tarefas ativas [3]    ││                                                  │
-│    ! t_aaaaaaaaaaaa !1   ││Suas tarefas                                      │
-│    ! t_bbbbbbbbbbbb !1   ││  ● trabalhando · t_dddddddddddd · go-engineer    │
+│    ○ tech-lead !3        ││      ! precisa de resposta · t_bbbbbbbbbbbb · es…│
+│      esperando você      ││                                                  │
+│  ▾ Tarefas ativas [3]    ││Suas tarefas                                      │
+│    ! t_aaaaaaaaaaaa !1   ││  ● trabalhando · t_dddddddddddd · go-engineer    │
+│      esperando você      ││                                                  │
+│    ! t_bbbbbbbbbbbb !1   ││Outras tarefas                                    │
+│      esperando você      ││  ! relatório pronto · t_aaaaaaaaaaaa · esperando…│
 │    ● t_dddddddddddd      ││                                                  │
-│  ▸ Moons [1]             ││Outras tarefas                                    │
-│  ▸ Watchers [1]          ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engine…│
+│  ▸ Moons [1]             ││Moons                                             │
+│  ▸ Watchers [1]          ││  ○ ocioso · go-engineer · claude · tarefas abert…│
 │  ▸ Encerradas [1]        ││                                                  │
-│  ▸ Provedores [1]        ││Moons                                             │
-│                          ││  ○ ocioso · go-engineer · claude · tarefas abert…│
-│                          ││                                                  │
-│                          ││Watchers                                          │
+│  ▸ Provedores [1]        ││Watchers                                          │
 │                          ││  ○ ocioso · sentry · claude                      │
 │                          ││                                                  │
 │                          ││Propostos, não criados                            │

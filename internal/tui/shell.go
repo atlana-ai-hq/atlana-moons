@@ -138,27 +138,7 @@ func (m *Model) missionState() mission.State {
 		}
 		in.Agents = append(in.Agents, a)
 	}
-	add := func(d mission.Decision) { in.Decisions = append(in.Decisions, d) }
-	for _, q := range m.queue {
-		add(mission.Decision{ID: questionID(q.seq), Kind: mission.DecidePermission, Actor: q.moon, About: toolLabel(q.perm.Tool), Chat: q.moon, Seq: q.seq})
-	}
-	if p := m.us6.pending; p != nil {
-		add(mission.Decision{ID: questionID(m.us6.seq), Kind: mission.DecideScript, Actor: p.Request.Moon, Chat: p.Request.Moon, Seq: m.us6.seq})
-	}
-	for _, w := range m.merges {
-		add(mission.Decision{ID: w.id, Kind: mission.DecideMerge, Actor: m.taskOf(w.id), About: w.id, Chat: w.id, Seq: w.seq})
-	}
-	kinds := map[string]mission.DecisionKind{AskPlan: mission.DecidePlan, AskDelegate: mission.DecideDelegation, AskMoon: mission.DecideMoon}
-	for _, w := range m.plans {
-		d := mission.Decision{ID: w.ask.ID, Kind: kinds[w.ask.Kind], Actor: w.ask.Moon, About: w.ask.Goal, Chat: w.ask.Moon, Seq: w.seq}
-		if w.ask.Proposal != nil {
-			d.About = w.ask.Proposal.Name
-		}
-		add(d)
-	}
-	for _, p := range m.props.queue {
-		add(mission.Decision{ID: p.p.ID, Kind: mission.DecideGroup, Actor: p.p.From, About: p.p.Topic, Chat: p.ch, Seq: p.seq})
-	}
+	in.Decisions = m.decisions()
 	return mission.Project(in)
 }
 
@@ -207,7 +187,7 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 		if k != "shift+tab" || m.wiz != nil || m.pal.open || m.pal.asking != nil {
 			return false
 		}
-		s.chat, m.askFocus = false, nil
+		m.backToMission()
 		m.resumeActivity()
 		return true
 	}
@@ -259,7 +239,7 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 		return true
 	}
 	st := m.missionState()
-	rows, sel, top := m.focused(st)
+	rows, sel := m.focused(st)
 	i := rowIndex(rows, *sel)
 	switch k {
 	case "tab", "shift+tab":
@@ -277,7 +257,7 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 			i = nextRow(rows, i, 1)
 		}
 	case "enter":
-		if i >= 0 {
+		if i >= 0 && !m.enterView(rows[i].key) {
 			m.openRow(rows[i])
 		}
 		return true
@@ -286,9 +266,25 @@ func (m *Model) shellKey(msg tea.KeyPressMsg) bool {
 	}
 	if i >= 0 {
 		*sel = rows[i].key
-		if i == nextRow(rows, -1, 1) {
-			*top = 0 // show what is above the first row too
-		}
+	}
+	return true
+}
+
+// enterView moves the focus from the sidebar's row of the view that is open to
+// the view itself, in Mission on its first decision: the row has nothing else
+// to open.
+func (m *Model) enterView(key string) bool {
+	s := &m.shell
+	open := keyView + viewMission
+	if s.fleet {
+		open = keyView + viewFleet
+	}
+	if s.mainFocus || !m.sidebarShown() || key != open {
+		return false
+	}
+	s.mainFocus = true
+	if list := m.missionState().Decisions; !s.fleet && len(list) > 0 {
+		s.mainKey = keyDecision + list[0].ID
 	}
 	return true
 }
@@ -302,6 +298,20 @@ func (s *shell) show(fleet bool) {
 		s.sideKey = keyView + viewMission
 		if fleet {
 			s.sideKey = keyView + viewFleet
+		}
+	}
+}
+
+// unscroll puts the lists back at their start, for a screen of another size;
+// drawing them brings the selected row into view.
+func (s *shell) unscroll() {
+	s.sideTop, s.mainTop, s.fleetTop = 0, 0, 0
+	for _, l := range s.layers {
+		if l.git != nil {
+			l.git.top = 0
+		}
+		if l.ev != nil {
+			l.ev.top = 0
 		}
 	}
 }
@@ -424,16 +434,16 @@ func (m *Model) layerChat(key string) string {
 }
 
 // focused is the pane with the focus: its rows, selection and scroll.
-func (m *Model) focused(st mission.State) ([]shellRow, *string, *int) {
+func (m *Model) focused(st mission.State) ([]shellRow, *string) {
 	s := &m.shell
 	if s.mainFocus || !m.sidebarShown() {
 		if s.fleet {
 			rows, _ := m.fleetRows(st)
-			return rows, &s.fleetKey, &s.fleetTop
+			return rows, &s.fleetKey
 		}
-		return m.mainRows(st), &s.mainKey, &s.mainTop
+		return m.mainRows(st), &s.mainKey
 	}
-	return m.sideRows(st), &s.sideKey, &s.sideTop
+	return m.sideRows(st), &s.sideKey
 }
 
 // openRow is Enter on a row.

@@ -160,7 +160,7 @@ func TestTaskFactsOverTheWire(t *testing.T) {
 		t.Errorf("snapshot %+v", f)
 	}
 	now := time.Now().UTC().Round(0)
-	want := mission.TaskFacts{ParentKind: "goal", Parent: "g_1", Commit: "bbb", Approval: "a_1", Created: now, Updated: now}
+	want := mission.TaskFacts{ParentKind: "goal", Parent: "g_1", Commit: "bbb", Approval: "a_1", Created: now, Updated: now, Request: "write", File: "a.md", Files: 2, Unchanged: true}
 	ft.updates <- tui.TaskUpdate{ID: task.name, Status: "reported", Pending: true, Report: &tui.TaskReport{Commit: "bbb"}, Facts: want}
 	if _, err := d.Approve(r.ctx, task.name, "bbb", "ok"); err != nil || ft.done[0] != "approve "+task.name+" bbb ok" {
 		t.Errorf("approve %v %v", err, ft.done)

@@ -66,9 +66,6 @@ func checkScreen(t *testing.T, m *Model, w, h int) {
 var shellSizes = [][2]int{{80, 24}, {120, 40}, {160, 48}}
 
 func TestMissionFrames(t *testing.T) {
-	local := time.Local
-	time.Local = time.UTC
-	t.Cleanup(func() { time.Local = local })
 	for _, lang := range []i18n.Lang{i18n.English, i18n.Portuguese} {
 		i18n.Set(lang)
 		t.Cleanup(func() { i18n.Set(i18n.English) })

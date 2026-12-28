@@ -4,9 +4,12 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+See the whole team on one screen, and approve only what you have read.
+
 ### Check before you update
 
 - **Attached terminals need the same version.** The session protocol is now v13 (the mission overview): `moons attach` from an older moons is refused with a message saying which side to upgrade. Remote workers are not affected.
+- **Nothing to change in your files.** The one new setting is optional and in a file of your own (`screen.yaml`), and the classic view is still the default. To go back to v0.11.0, install it again on both ends: see [the guide](docs/mission-control.md#go-back).
 
 ### Safety
 
@@ -19,19 +22,39 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### New
 
-- Mission Control, a preview you turn on with `moons --ui mission`, `moons attach --ui mission` or `/ui`. It shows what waits for you (workflow gates too), each goal with its approved and current steps, the open tasks and what their workers are doing or how long they have been quiet, open workflow runs, the project's budget, the newest alerts and the whole team. Press `f` for Fleet: every moon with the goals and tasks it answers for, the tasks you delegated yourself and the moons that are only proposed, with a filter on `s`. Enter shows the details of a row. On a decision it opens a panel with who asks, what for and what each answer would do; for a task's merge, also its report, what would stop the merge, likely conflicts and every changed file's patch. You approve or reject right there with its buttons; no letter answers, and it opens on Back. An approval names the commit you reviewed and the branch it goes into: if either changed, nothing is merged and you look again. `/approve` and `/reject` work as before. Press `l` for Activity: what the team did since moons started, each tool call with its input, output and how long it took, also in an attached terminal that connected later. It stays in memory only, with limits, and known secrets are cut out. **Full report**, in the details of a task, shows its whole last reply, not only the 8 KiB the chats get. Press `g` for Git: the project's branch, what changed, each file's patch, the newest commits and the tasks with a branch here; **Git** in a task's details shows the same for that task, its uncommitted work included. It only reads, and known secrets are cut out of patches. Press `e` for Evidence and safety: the newest saved runs with their results and raw output, the watcher's alerts, what each moon may do with files and commands and how its provider enforces it, and tokens per moon. The classic view is still the default. See [ADR 0009](docs/adr/0009-mission-control-shell.md) and [ADR 0012](docs/adr/0012-engineering-views.md).
+- **Mission Control, a preview.** Open it with `moons --ui mission` or `moons attach --ui mission`, or switch with `/ui`. See [the guide](docs/mission-control.md), also [in Portuguese](docs/mission-control.pt-BR.md).
+  - **Mission:** what waits for you, each goal's approved and current steps, the open tasks with what their workers do or how long they have been quiet, workflow runs, the budget and the newest alerts.
+  - **Decisions:** a panel says who asks and what each answer would do. For a task's merge it also shows the report, what blocks it, likely conflicts and each file's patch. Only its buttons answer, and it opens on Back. If the task or the branch changed since you looked, nothing is merged.
+  - **Fleet:** every moon with the goals and tasks it answers for, with a filter.
+  - **Activity:** each tool call with its input, output and how long it took, since moons started. In memory only.
+  - **Full report:** a task's whole last reply, not only the 8 KiB the chats get.
+  - **Git:** the project's or a task's branch, changes, patches and commits. It only reads.
+  - **Evidence and safety:** saved runs, alerts, what each moon may do and tokens per moon.
+  - Known secrets are cut out of all of these. It calls no model.
+  - How it works: [ADR 0009](docs/adr/0009-mission-control-shell.md), [0010](docs/adr/0010-mission-overview-protocol.md), [0011](docs/adr/0011-decision-panel.md) and [0012](docs/adr/0012-engineering-views.md).
+- **What waits for you stands out.** It is highlighted, with the words "waiting for you", in Mission Control's counter, sidebar and lists and in the chats' sidebar of both views, and pulses for up to 5 seconds when it comes in. Choose `pulse`, `highlight` or `neutral` in [your own `screen.yaml`](docs/mission-control.md#choose-how-strongly-it-shows). Before, a small `!` was easy to miss.
+- When a chat waits for your answer, a highlighted card above the prompt says so, also in the classic view. Before, a finished task's chat showed only a ✓ and "reported", and a permission question was three plain lines. Something that comes in while you are elsewhere shows as a small notice for 8 seconds. Neither takes a key.
 
 ### Fixed
 
+- An attached terminal says that a moon works again as soon as you answer its permission question. Before, it said "needs an answer" until the moon's turn ended.
+- The notice that your answer is needed comes back for what still waits, when you answer something else and once a minute. Before, it showed only the newest decision, once, and nothing pointed at the older one.
+- A task's review in Mission, and its notice, say which files the task changed and what it was asked. Before, two reviews from the same moon differed only by the task's ID. For a task on a remote worker, only the request shows.
+- After you answer a permission question, Mission says which tool runs and counts the quiet time from your answer. Before, it said "working, no output yet", and a late answer showed at once as minutes without events.
 - A permission question shows a command as it was written. Before, `&&` and `2>&1` showed as `\u0026\u0026` and `2\u003e\u00261` for moons on the Claude CLI.
 - `moons usage` and `/usage` count the tokens of a moon's tasks. Before, a worker that only did tasks wasn't listed. Tasks on a remote worker and tasks whose folders were removed still aren't counted.
 - In Mission Control, a workflow gate you answered leaves the list at once. Before, it could stay for about two seconds.
 - A task whose agent commits its own work no longer reports "no files changed": the report names the last commit and the files.
+- A goal no longer finishes while a new step waits for your answer. Before, approving its last step closed it, and approving the new step then failed with `goal_done`. Now the new step starts, or the goal closes if you reject it. Opening a second moons on the project doesn't close it either.
+- An attached terminal no longer misses a permission question that a new task asks at once. Before, the question could reach the terminal before the task did and was dropped, so the task waited and nothing said why.
+- When you approve a goal's step that changed nothing, such as a report, the orchestrator is told that nothing was merged. Before, it was told the step was "approved and merged".
 - A task's report over 8 KiB keeps its start and its end, and says how much was left out between them. Before, the end was dropped without a word, so a question or decision there never reached the chat that delegated the task, or the orchestrator. The task's own chat still has the whole reply (for a task on another host, until you quit moons).
 - On a remote worker, commits the agent makes itself are pushed. Before, they stayed on the worker, and approving the task merged nothing. Cancelling a remote task no longer pushes commits that weren't checked.
 - `/approve` closes a task that committed nothing even when your checkout has uncommitted changes or a detached HEAD. Before, it was refused although there was nothing to merge. With an older commit checked out, it merged the commits the task had started from; now it merges nothing.
 - A workflow gate that you rejected and whose run you resumed asks as a new question, and says so in the chat. Before, it kept its old request ID and wasn't announced again.
+- Long chats stay quick. Before, every key and every piece of a streamed reply drew the whole chat again: with 2,000 events in it, 0.19 seconds each time. Now each message is drawn once, which takes about 0.03 seconds there.
 - A script question goes away when its turn is cancelled or another attached terminal answers it.
+- A permission question goes away when another attached terminal answers it, or when the call that asked is over. Before, it stayed until the turn ended, and answering it did nothing while the chat said "allowed" or "denied". The note about the other terminal's answer now shows in the chat of the moon that asked.
 
 ## [0.11.0] - 2026-12-22
 

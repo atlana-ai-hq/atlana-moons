@@ -17,7 +17,7 @@ Mission Control can't show a goal's progress, a task's goal or commit, or a wait
 
 ### The overview
 
-1. **One read-only overview.** `mission.Overview` is a plain struct: what the records say about goals, workflow runs, the project's budget, pauses and alerts. The app fills it from the existing stores. Nothing new is saved, no record changes, and no model is called.
+1. **One read-only overview.** `mission.Overview` is a plain struct: what the records say about goals, workflow runs, the project's budget, pauses and alerts. The app fills it from the existing stores. Nothing new is saved, no record changes, and no model is called. (Amended before the release: `task.json` also keeps one changed file and their number, `file` and `files`, so that a list can tell two reviews apart.)
 2. **Read on a timer, not from events.** The app reads it every 2 seconds, away from the UI loop, as it reads pauses today. The task and goal channels keep their single reader.
 3. **Always whole.** Each overview replaces the one before. A lost, repeated or late message can't leave a half-updated view, and a reconnect needs no replay.
 4. **Attached terminals get the same struct:** in the welcome, then as an `overview` message when it changed. When nothing changed, the message carries only the time of the reading, so a terminal can tell "nothing new" from "no longer read".
@@ -30,7 +30,7 @@ Mission Control can't show a goal's progress, a task's goal or commit, or a wait
 | Overview: workflows | run ID, name, status, the chat it started in; for each step its status, task, code and note; for a waiting gate its request ID and question |
 | Overview: project | tokens and calls used, how many are estimates, the caps, and the rate-limit stop with its reason |
 | Overview: safety | each moon's pause (who, why) and the newest 20 alerts |
-| Tasks | parent (who delegated it), reported commit, merge approval ID, created and updated times |
+| Tasks | parent (who delegated it), reported commit, merge approval ID, created and updated times, first 200 characters of the request, one changed file and how many there are, whether nothing changed |
 | Moon events | the time each one happened |
 | Welcome | the server's time, and each moon's and task's last event: kind, tool name, time |
 | `task_approve` | the commit the person saw |
@@ -53,6 +53,8 @@ Worked out from the events, never from what a worker writes about itself. The ne
 | Last event | Shown |
 | --- | --- |
 | A permission question | needs an answer |
+| Your yes to it | the tool's name, and for how long since then |
+| Your no to it | working, no output yet |
 | A tool call without its result | the tool's name, and for how long |
 | A piece of the reply | replying |
 | The turn started, or a tool ended | working, no output yet |
@@ -60,12 +62,18 @@ Worked out from the events, never from what a worker writes about itself. The ne
 | The turn ended | the task's or moon's status |
 | None known | unknown |
 
-Some providers report a tool only once it ended, or not at all. So quiet is shown as quiet: the view never says that a worker is stuck, thinking or finished without an event or record that says so. Nothing is cancelled or restarted because of silence.
+Some providers report a tool only once it ended, or not at all. So quiet is shown as quiet: the view never says that a worker is stuck, thinking or finished without an event or record that says so. The view cancels or restarts nothing because of silence.
+
+*Amended 2026-12-27:* an answer counts as an event, on the server and in the terminal that gives it. The quiet time starts over with it.
+
+*Amended 2026-12-27:* the provider layer has one limit of its own, older than Mission Control. A Codex, Gemini, Grok or OpenCode CLI that prints nothing at all in the first 5 minutes of a turn is stopped, and the turn ends with an error (`FirstOutputLimit` in `internal/provider/cliproc`). The error is `unavailable`, so a backup model gets the same request, and a workflow step with `retries` may try again. The owner keeps this limit, fixed, because it ends a CLI that hangs. Once a CLI printed anything, silence never stops it.
 
 ### Goals and gates
 
 8. **Steps are counted, not turned into a percentage:** "3 of 6 steps approved". Only a step's `done` counts. Skipped steps are named apart.
 9. A finished goal says "all registered steps approved". That isn't a claim that the wider work is complete. Changing or continuing a goal after its last step isn't part of US-2.
+   - *Amended 2026-12-27:* a step asked for before the last approval does count. The goal stays open until a person answers it, and closes once the orchestrator's turn is over with nothing left. A done goal still never reopens. The wait is kept in memory: after a restart the request is gone and the goal closes, without a turn for the orchestrator. That also closes a goal whose approved step hadn't started yet.
+   - *Amended 2026-12-28:* only when no other moons runs on the project, because the goal may wait there. Each moons that runs the project's orchestrators holds a shared lock on `.moons/state/goals.lock`, an empty file; the system lets go of it when moons quits or dies. If moons can't tell, it closes nothing.
 10. A stopped goal shows why it stopped. Links between goals, steps, tasks and sub-goals come only from recorded IDs. Where there is none, the view shows none.
 11. **A waiting gate is a decision like the others.** Enter shows its question and the `/workflow approve` command; Enter again opens the chat where the run started, or the current chat if that one is gone. Only a person answers a gate, as before.
 

@@ -43,6 +43,8 @@ run_lint() {
 run_test() {
 	step "go test -race ($(go env GOOS))"
 	go test -race -cover ./...
+	step "speed and memory limits, without the race detector"
+	go test -count=1 -run '^(TestSpeedLimits|TestChatMemory)$' ./internal/tui
 	step "moons validate examples"
 	go run ./cmd/moons validate examples
 	step "moons-setup skill commands"

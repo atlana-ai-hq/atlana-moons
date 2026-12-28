@@ -78,6 +78,7 @@ type appGoals struct {
 	def     string         // moons.yaml orchestrator.default, valid or ""
 	why     error          // why there is none, when names is empty
 	bg      sync.WaitGroup // alerts being handed to a planner
+	lock    *goalsLock     // says that this session's goals may wait; see restore
 }
 
 // orchGoals is one orchestrator (US-42): its planner, the socket its tools
@@ -86,7 +87,7 @@ type orchGoals struct {
 	g       *appGoals
 	planner *goal.Planner
 	ln      *orchmcp.Listener
-	turns   chan string // the orchestrator's turns from moons, in order (US-43)
+	turns   chan orchTurn // the orchestrator's turns from moons, in order (US-43)
 	stop    chan struct{}
 	done    chan struct{} // closed when deliver has returned
 	name    string        // the orchestrator's moon file, valid
@@ -95,6 +96,13 @@ type orchGoals struct {
 	running bool       // its moon runs in this session
 	why     error      // why it doesn't
 	orch    *moon.Moon // its moon, once running
+}
+
+// orchTurn is a turn for an orchestrator: its text or, with ask set, what ask
+// returns once the orchestrator is free ("" for none).
+type orchTurn struct {
+	text string
+	ask  func() (text string, ready bool)
 }
 
 // notifyPoll is how often a turn for the orchestrator checks it is free.
@@ -145,13 +153,14 @@ func (a *App) newGoals(log *slog.Logger, res *moonspec.Result, queue *approve.Qu
 
 // open starts the goals runtime of the orchestrator named name.
 func (g *appGoals) open(name string, queue *approve.Queue, budget int) (*orchGoals, error) {
-	o := &orchGoals{g: g, name: name, turns: make(chan string, 64), stop: make(chan struct{}), done: make(chan struct{})}
+	o := &orchGoals{g: g, name: name, turns: make(chan orchTurn, 64), stop: make(chan struct{}), done: make(chan struct{})}
 	o.planner = goal.NewPlanner()
 	o.planner.Store, o.planner.Queue, o.planner.Moon = g.a.goalsDir(), queue, name
 	o.planner.Templates, o.planner.Known = o.templates, o.known
 	o.planner.Start, o.planner.Task, o.planner.Notify = o.startTask, g.taskInfo, o.notify
 	o.planner.Exists, o.planner.WriteMoon, o.planner.AddWatcher = g.exists, g.writeMoon, o.addWatcher
 	o.planner.DefaultBudget, o.planner.Tree = budget, tree{g}
+	o.planner.Later, o.planner.Closed = o.later, g.closed
 	ln, err := orchmcp.Listen("", o.planner.Handle)
 	if err != nil {
 		return nil, err
@@ -228,14 +237,81 @@ func (g *appGoals) close() {
 		close(o.stop)
 		<-o.done
 	})
+	if g != nil {
+		g.lock.close()
+	}
 }
 
 // notify queues a turn for the orchestrator.
 func (o *orchGoals) notify(text string) {
 	select {
-	case o.turns <- text:
+	case o.turns <- orchTurn{text: text}:
 	default:
 		o.g.log.Warn("orchestrator turn dropped", "moon", o.name)
+	}
+}
+
+// later queues ask for when the orchestrator is free. Unlike a text it is
+// never dropped: a goal waits for it.
+func (o *orchGoals) later(ask func() (string, bool)) {
+	t := orchTurn{ask: ask}
+	select {
+	case o.turns <- t:
+	default:
+		go func() {
+			select {
+			case o.turns <- t:
+			case <-o.stop:
+			}
+		}()
+	}
+}
+
+// restore closes the goals the last run left waiting, unless another moons
+// runs on the project: the goal may wait there. Call it once tasks and moons
+// are there, and before the first turn.
+func (g *appGoals) restore() {
+	if g == nil || len(g.names) == 0 {
+		return
+	}
+	lock, alone, err := lockGoals(g.a.goalsDir().Dir)
+	if err != nil { // can't tell, so nothing is closed
+		g.log.Warn("goals lock", "err", err.Error())
+		return
+	}
+	g.lock = lock
+	if !alone {
+		return
+	}
+	g.each(func(o *orchGoals) {
+		if err := o.planner.Restore(); err != nil {
+			g.log.Warn("goals left waiting", "moon", o.name, "err", err.Error())
+		}
+	})
+	if err := lock.share(); err != nil {
+		g.log.Warn("goals lock", "err", err.Error())
+	}
+}
+
+// closed opens the PR of a goal that closed after its last approval, when
+// the project has PRs on: publish found the goal still open then.
+func (g *appGoals) closed(goalID, taskID string) {
+	if g.tasks == nil {
+		return
+	}
+	for range goal.MaxDepth { // the last step is a sub-goal: its last task
+		if taskID != "" {
+			break
+		}
+		gl, err := g.a.goalsDir().Get(goalID)
+		if err != nil || len(gl.Steps) == 0 {
+			return
+		}
+		last := gl.Steps[len(gl.Steps)-1]
+		goalID, taskID = last.GoalID, last.TaskID
+	}
+	if t, err := g.a.tasksDir().Load(taskID); err == nil {
+		g.tasks.publish(t)
 	}
 }
 
@@ -248,13 +324,13 @@ func (o *orchGoals) deliver() {
 		select {
 		case <-o.stop:
 			return
-		case text := <-o.turns:
+		case t := <-o.turns:
 			select {
 			case <-o.stop: // both were ready: quitting wins
 				return
 			default:
 			}
-			for !o.send(text) {
+			for !o.send(&t) {
 				select {
 				case <-o.stop:
 					return
@@ -266,18 +342,29 @@ func (o *orchGoals) deliver() {
 }
 
 // send tries one turn; false means try again later.
-func (o *orchGoals) send(text string) bool {
+func (o *orchGoals) send(t *orchTurn) bool {
 	o.mu.Lock()
 	m := o.orch
 	o.mu.Unlock()
 	if m == nil {
+		if t.ask != nil { // it may close a goal all the same
+			_, ready := t.ask()
+			return ready
+		}
 		o.g.log.Warn("orchestrator turn dropped: it isn't running", "moon", o.name)
 		return true
 	}
 	if s := m.State(); s == moon.Running || s == moon.WaitingApproval {
 		return false
 	}
-	err := m.Send(context.Background(), text)
+	if t.ask != nil {
+		text, ready := t.ask()
+		if !ready || text == "" {
+			return ready
+		}
+		t.text, t.ask = text, nil // asked once, even if the turn has to wait
+	}
+	err := m.Send(context.Background(), t.text)
 	if errors.Is(err, moon.ErrBusy) {
 		return false
 	}
@@ -332,8 +419,15 @@ func (g *appGoals) onTask(t task.Task, why string, rejected bool, tokens int) {
 		return
 	}
 	if o := g.goalOrch(t.Parent.ID); o != nil {
-		o.planner.OnTask(t.Parent.ID, goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected, Tokens: tokens})
+		o.planner.OnTask(t.Parent.ID, stepEvent(t, why, rejected, tokens))
 	}
+}
+
+// stepEvent is t's update for the goal it is a step of. A task resolved by
+// another has no merge of its own, but its work is in.
+func stepEvent(t task.Task, why string, rejected bool, tokens int) goal.TaskEvent {
+	return goal.TaskEvent{Task: t.ID, Moon: t.Moon, Status: string(t.Status), Report: t.Report, Err: why, Rejected: rejected, Tokens: tokens,
+		NoMerge: t.Status == task.Approved && t.Merge == "" && t.ResolvedBy == ""}
 }
 
 // Resume implements tui.Goals.

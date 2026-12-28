@@ -6,19 +6,19 @@
 │                          ││Also waiting                                      │
 │  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer      │
 │    ○ tech-lead !2        ││  ! Answer the plan of tech-lead                  │
-│  ▾ Active tasks [2]      ││  ! Answer the gate ok · ship                     │
-│    ! t_aaaaaaaaaaaa !1   ││                                                  │
-│    ! t_bbbbbbbbbbbb !1   ││Goals                                             │
-│  ▸ Moons [1]             ││  ● running · Add a login page                    │
-│  ▸ Watchers [1]          ││    1 of 4 steps approved, 1 skipped              │
-│  ▸ Finished tasks [1]    ││    now: step 3 Handler · t_bbbbbbbbbbbb          │
-│  ▸ Providers [1]         ││  ✗ stopped · Port to Windows · 0 of 1 steps appr…│
-│                          ││  ✓ done · Rename the tool · all registered steps…│
+│      waiting for you     ││  ! Answer the gate ok · ship                     │
+│  ▾ Active tasks [2]      ││                                                  │
+│    ! t_aaaaaaaaaaaa !1   ││Goals                                             │
+│      waiting for you     ││  ● running · Add a login page                    │
+│    ! t_bbbbbbbbbbbb !1   ││    1 of 4 steps approved, 1 skipped              │
+│      waiting for you     ││    now: step 3 Handler · t_bbbbbbbbbbbb          │
+│  ▸ Moons [1]             ││  ✗ stopped · Port to Windows                     │
+│  ▸ Watchers [1]          ││    0 of 1 steps approved                         │
+│  ▸ Finished tasks [1]    ││  ✓ done · Rename the tool                        │
+│  ▸ Providers [1]         ││    all registered steps approved                 │
 │                          ││  4 older not shown                               │
 │                          ││                                                  │
 │                          ││Tasks                                             │
-│                          ││  ! report ready · t_aaaaaaaaaaaa · go-engineer   │
-│                          ││  ! needs an answer · t_bbbbbbbbbbbb · go-engineer│
-│                          ││                                                  │
+│                          ││  ! report ready · t_aaaaaaaaaaaa · waiting for y…│
 ╰──────────────────────────╯╰──────────────────────────────────────────────────╯
  Enter open · f fleet · c chats · l activity · g git · e evidence · ? help      

@@ -6,20 +6,22 @@
 │                          ││Também esperando                                                                              ││                                  │
 │  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                              ││ Pedido: Add a login page         │
 │    ○ tech-lead !2        ││  ! Responda ao plano de tech-lead                                                            ││ Orquestrador: tech-lead          │
-│  ▾ Tarefas ativas [2]    ││  ! Responda ao gate ok · ship                                                                ││ 41k de 200k tokens               │
-│    ! t_aaaaaaaaaaaa !1   ││                                                                                              ││                                  │
-│    ! t_bbbbbbbbbbbb !1   ││Metas                                                                                         ││ Passos                           │
-│  ▸ Moons [1]             ││› ● rodando · Add a login page                                                                ││ 1 ✓ concluído · Schema · go-     │
-│  ▸ Watchers [1]          ││    1 de 4 passos aprovados, 1 pulado(s)                                                      ││ engineer · t_cccccccccccc        │
-│  ▸ Encerradas [1]        ││    agora: passo 3 Handler · t_bbbbbbbbbbbb                                                   ││ 2 ○ pulado · Docs · go-engineer  │
-│  ▸ Provedores [1]        ││  ✗ parado · Port to Windows · 0 de 1 passos aprovados                                        ││ · falhou 2×                      │
-│                          ││  ✓ concluído · Rename the tool · todos os passos registrados aprovados                       ││ 3 ● delegado · Handler · go-     │
-│                          ││  4 mais antigos não mostrados                                                                ││ engineer · t_bbbbbbbbbbbb        │
-│                          ││                                                                                              ││ precisa de resposta              │
-│                          ││Tarefas                                                                                       ││ 4 ○ planejado · Tests · go-      │
-│                          ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engineer                                           ││ engineer                         │
-│                          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer                                        ││                                  │
-│                          ││                                                                                              ││ Enter abre o chat                │
+│      esperando você      ││  ! Responda ao gate ok · ship                                                                ││ 41k de 200k tokens               │
+│  ▾ Tarefas ativas [2]    ││                                                                                              ││                                  │
+│    ! t_aaaaaaaaaaaa !1   ││Metas                                                                                         ││ Passos                           │
+│      esperando você      ││› ● rodando · Add a login page                                                                ││ 1 ✓ concluído · Schema · go-     │
+│    ! t_bbbbbbbbbbbb !1   ││    1 de 4 passos aprovados, 1 pulado(s)                                                      ││ engineer · t_cccccccccccc        │
+│      esperando você      ││    agora: passo 3 Handler · t_bbbbbbbbbbbb                                                   ││ 2 ○ pulado · Docs · go-engineer  │
+│  ▸ Moons [1]             ││  ✗ parado · Port to Windows                                                                  ││ · falhou 2×                      │
+│  ▸ Watchers [1]          ││    0 de 1 passos aprovados                                                                   ││ 3 ● delegado · Handler · go-     │
+│  ▸ Encerradas [1]        ││  ✓ concluído · Rename the tool                                                               ││ engineer · t_bbbbbbbbbbbb        │
+│  ▸ Provedores [1]        ││    todos os passos registrados aprovados                                                     ││ precisa de resposta              │
+│                          ││  4 mais antigos não mostrados                                                                ││ 4 ○ planejado · Tests · go-      │
+│                          ││                                                                                              ││ engineer                         │
+│                          ││Tarefas                                                                                       ││                                  │
+│                          ││  ! relatório pronto · t_aaaaaaaaaaaa · esperando você · go-engineer                          ││ Enter abre o chat                │
+│                          ││  ! precisa de resposta · t_bbbbbbbbbbbb · esperando você · go-engineer                       ││                                  │
+│                          ││                                                                                              ││                                  │
 │                          ││Workflows                                                                                     ││                                  │
 │                          ││  ! esperando · ship · 1 de 2 passos concluídos                                               ││                                  │
 │                          ││                                                                                              ││                                  │
@@ -31,8 +33,6 @@
 │                          ││  ! média · sentry · há 2 h · third                                                           ││                                  │
 │                          ││  ○ baixa · sentry · há 3 h · second                                                          ││                                  │
 │                          ││  1 mais antigos: /alerts                                                                     ││                                  │
-│                          ││                                                                                              ││                                  │
-│                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │
 │                          ││                                                                                              ││                                  │

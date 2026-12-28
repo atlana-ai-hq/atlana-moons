@@ -75,6 +75,21 @@ func TestProposedMoonIsNotInTheTeam(t *testing.T) {
 	if !m.inMission() || !m.shell.fleet {
 		t.Error("Shift+Tab goes back to Fleet")
 	}
+	// With no decision left open, what waits in the chat comes first.
+	keys(m, "c")
+	if out := frame(m); !strings.Contains(out, "Shift+Tab Mission") {
+		t.Errorf("chat:\n%s", out)
+	}
+	keys(m, "shift+tab")
+	if out := frame(m); m.shell.fleet || !strings.Contains(out, "› ! Answer the") {
+		t.Errorf("Shift+Tab:\n%s", out)
+	}
+	keys(m, "f", "c")
+	m.SelectMoon("sentry")
+	keys(m, "shift+tab")
+	if !m.shell.fleet {
+		t.Error("nothing waits there: back to Fleet")
+	}
 }
 
 func TestEveryFleetRowOpens(t *testing.T) {

@@ -76,10 +76,13 @@ func (p *Planner) delegate(ctx context.Context, input json.RawMessage) orchmcp.R
 	if err == nil && p.isSubGoal(step.Template) {
 		err = p.checkTree(g, step.Template)
 	}
-	p.gmu.Unlock()
 	if err != nil {
+		p.gmu.Unlock()
 		return errResult(err)
 	}
+	p.asking(g.ID) // from here on, approving its last step doesn't close it
+	p.gmu.Unlock()
+	defer p.asked(g.ID)
 	ask := Ask{Kind: KindDelegate, Goal: g.ID, Moon: p.Moon, Steps: []Step{step}, Changed: changed}
 	summary := fmt.Sprintf("step %d: %s → %s", step.N, step.Title, step.Template)
 	ask.ID = p.Queue.Add(approve.KindDelegate, "", g.ID, summary).ID
@@ -153,9 +156,10 @@ func nextStep(g Goal, n int, title, template, prompt string) (Step, bool, error)
 }
 
 // startStep starts step's task and records it in its goal.
-func (p *Planner) startStep(ctx context.Context, goalID string, step Step) (orchmcp.Result, string, error) {
+func (p *Planner) startStep(ctx context.Context, goalID string, step Step) (res orchmcp.Result, id string, err error) {
 	p.gmu.Lock()
 	defer p.gmu.Unlock() // held while the task starts: its updates find the step
+	defer func() { p.started(goalID, err) }()
 	g, err := p.goalFor(goalID)
 	if err == nil {
 		_, _, err = nextStep(g, step.N, step.Title, step.Template, step.Prompt)
@@ -168,7 +172,7 @@ func (p *Planner) startStep(ctx context.Context, goalID string, step Step) (orch
 	}
 	// The task outlives the call that started it: a tool call, or an
 	// attached client's request.
-	id, err := p.Start(context.WithoutCancel(ctx), goalID, step.Template, step.Prompt)
+	id, err = p.Start(context.WithoutCancel(ctx), goalID, step.Template, step.Prompt)
 	if err != nil {
 		if strings.HasPrefix(err.Error(), CodeTooManyTasks+":") {
 			// tasks.max_running (US-49): the step waits; ask again later.
@@ -294,6 +298,15 @@ type TaskEvent struct {
 	Err        string // why it failed
 	Rejected   bool   // the user sent it back with /reject
 	Tokens     int    // the task's tokens so far, in and out (US-49)
+	NoMerge    bool   // approved, with nothing to merge: a report, for example
+}
+
+// approved says how the step's task ended, for the orchestrator.
+func (e TaskEvent) approved() string {
+	if e.NoMerge {
+		return "was approved; it had nothing to merge, so the checked-out branch didn't change"
+	}
+	return "was approved and merged into the checked-out branch"
 }
 
 // OnTask follows a step's task: an approved task makes
@@ -336,14 +349,16 @@ func (p *Planner) onTask(goalID string, e TaskEvent) (after []func()) {
 		s.Failures++
 	case e.Status == "approved":
 		s.Status = StepDone
-		msg = fmt.Sprintf("moons: step %d of goal %s (task %s, %s) was approved and merged into the checked-out branch.\n", s.N, g.ID, e.Task, s.Template)
-		if p.allDone(g) {
+		msg = fmt.Sprintf("moons: step %d of goal %s (task %s, %s) %s.\n", s.N, g.ID, e.Task, s.Template, e.approved())
+		if p.allDone(g) && p.waits(g, msg, e.Report, e.Task) {
+			msg = ""
+			break
+		}
+		if p.closes(g) {
 			g.Status = Done
-			msg = fmt.Sprintf("moons: step %d of goal %s (task %s) was approved and merged; every step of the goal is done. Tell the user the goal is done, with a short summary.\n", s.N, g.ID, e.Task)
-		} else if g.Status == Stopped {
-			msg += "The goal is still stopped: ask the user before you delegate again.\n"
+			msg = fmt.Sprintf("moons: step %d of goal %s (task %s) %s; every step of the goal is done. Tell the user the goal is done, with a short summary.\n", s.N, g.ID, e.Task, e.approved())
 		} else {
-			msg += "Write the next step's prompt from its report and call delegate, or change the plan if the report says so.\n"
+			msg += p.next(g, writeNext)
 		}
 		msg += untrusted(e.Report)
 	case e.Status == "failed" || e.Status == "cancelled":

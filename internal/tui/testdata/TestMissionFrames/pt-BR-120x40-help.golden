@@ -6,16 +6,16 @@
 │                          ││Também esperando                                      ││ Tarefa de: go-engineer           │
 │  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││ Provedor: claude                 │
 │    ○ tech-lead !1        ││  ! Responda ao plano de tech-lead                    ││ Delegada por: desconhecido       │
-│  ▾ Tarefas ativas [2]    ││? Podem faltar gates de workflow: /workflow           ││ Commit: desconhecido             │
-│    ! t_aaaaaaaaaaaa !1 ╭─ [Teclas] ─────────────────────────────────────────────────────────╮                        │
-│    ! t_bbbbbbbbbbbb !1 │ Tab            mover entre a barra lateral e o painel              │a tarefa t_aaaaaaaaaaaa │
-│  ▸ Moons [1]           │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │neer                    │
-│  ▸ Watchers [1]        │ Enter          abrir a linha selecionada                           │                        │
-│  ▸ Encerradas [1]      │ Tab ← →        numa decisão ou nos detalhes, mover entre os botões │                        │
-│  ▸ Provedores [1]      │ Esc            fechar o que está por cima                          │                        │
-│                        │ m              Missão                                              │                        │
-│                        │ f              Frota: cada moon e o trabalho dele                  │                        │
-│                        │ s              na Frota, filtrar por qualquer texto da linha       │                        │
+│      esperando você      ││? Podem faltar gates de workflow: /workflow           ││ Commit: desconhecido             │
+│  ▾ Tarefas ativas [2]  ╭─ [Teclas] ─────────────────────────────────────────────────────────╮                        │
+│    ! t_aaaaaaaaaaaa !1 │ Tab            mover entre a barra lateral e o painel              │a tarefa t_aaaaaaaaaaaa │
+│      esperando você    │ ↑ ↓ PgUp PgDn  mover, ou rolar o que está aberto                   │neer                    │
+│    ! t_bbbbbbbbbbbb !1 │ Enter          abrir a linha selecionada                           │                        │
+│      esperando você    │ Tab ← →        numa decisão ou nos detalhes, mover entre os botões │                        │
+│  ▸ Moons [1]           │ Esc            fechar o que está por cima                          │                        │
+│  ▸ Watchers [1]        │ m              Missão                                              │                        │
+│  ▸ Encerradas [1]      │ f              Frota: cada moon e o trabalho dele                  │                        │
+│  ▸ Provedores [1]      │ s              na Frota, filtrar por qualquer texto da linha       │                        │
 │                        │ c              Comunicações: os chats e os comandos                │                        │
 │                        │ /              Comunicações, com um comando iniciado               │                        │
 │                        │ b              mostrar ou esconder a barra lateral                 │                        │

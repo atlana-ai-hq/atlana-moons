@@ -2,21 +2,21 @@
 ╭────────────────────────╮╭────────────────────────────────────────────────────╮
 │Moons                   ││· tech-lead propõe um plano de 0 passos:            │
 │○ tech-lead             ││/approve guarda como meta; /edit deixa você mudar os│
-│  claude · orchestrator ││passos; /reject <texto> devolve com o que mudar.    │
+│  esperando você        ││passos; /reject <texto> devolve com o que mudar.    │
 │○ go-engineer           ││                                                    │
 │  claude                ││                                                    │
 │  ✓ t_aaaaaaaaaaaa      ││                                                    │
-│    tarefa · com        ││                                                    │
-│relatório               ││                                                    │
+│    esperando você      ││                                                    │
 │  ? t_bbbbbbbbbbbb !1   ││                                                    │
-│    tarefa · trabalhando││                                                    │
+│    esperando você      ││                                                    │
 │  · t_cccccccccccc      ││                                                    │
 │    tarefa · aprovada   ││                                                    │
-│○ sentry                ││                                                    │
-│  claude · watcher      ││                                                    │
-│                        ││                                                    │
-│←/→ troca               │╰────────────────────────────────────────────────────╯
-│ctrl+c sai              │╭────────────────────────────────────────────────────╮
+│○ sentry                ││╭─ ! Sua resposta é necessária ────────────────────╮│
+│  claude · watcher      │││ Responda ao plano de tech-lead                   ││
+│                        │││ Shift+Tab e depois Enter para ver · ou /approve  ││
+│←/→ troca               ││╰──────────────────────────────────────────────────╯│
+│ctrl+c sai              │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
 │                        ││Mensagem ao moon · Enter envia · Alt+Enter nova     │
 │                        ││linha · Esc cancela                                 │
 │                        ││                                                    │

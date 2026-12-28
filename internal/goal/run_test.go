@@ -430,3 +430,18 @@ func TestDelegateWithdrawn(t *testing.T) {
 		t.Errorf("answered a withdrawn delegation: %v", err)
 	}
 }
+
+// A step that only reports is approved with nothing to merge, and the
+// orchestrator hears that, not that it was merged.
+func TestReportOnlyStepIsntCalledMerged(t *testing.T) {
+	r, f, g := goalRig(t, 2)
+	ctx := context.Background()
+	r.p.Queue.SetAuto(true)
+	for n, more := range []string{"call delegate", "every step of the goal is done"} {
+		id := taskID(t, wait(t, r.delegate(ctx, map[string]any{"goal_id": g.ID, "step": n + 1})))
+		r.p.OnTask(g.ID, TaskEvent{Task: id, Status: "approved", Report: "looks fine", NoMerge: true})
+		if turn := f.lastTurn(); strings.Contains(turn, "and merged") || !strings.Contains(turn, "had nothing to merge") || !strings.Contains(turn, more) {
+			t.Errorf("step %d: %s", n+1, turn)
+		}
+	}
+}

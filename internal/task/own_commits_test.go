@@ -135,6 +135,32 @@ func TestApproveChecksOwnCommits(t *testing.T) {
 	}
 }
 
+// The facts count the files of every turn, and say when there is nothing.
+func TestTaskFactsOverTurns(t *testing.T) {
+	turn := 0
+	f := setup(t, func(req provider.Request) string {
+		if turn++; turn == 2 {
+			write(t, req.Dir, "a.md", "a\n")
+		} else if turn == 3 {
+			write(t, req.Dir, "b.md", "b\n")
+		}
+		return "Done."
+	})
+	r, u := f.report(t, strings.Repeat("é ", 300))
+	if got := r.FactsAt(u.Task); !got.Unchanged || got.Files != 0 || len([]rune(got.Request)) != maxRequest {
+		t.Errorf("nothing changed: %+v", got)
+	}
+	for _, want := range []int{1, 2, 2} { // the last turn changes nothing more
+		if err := f.sup.Reject(context.Background(), r.Name(), r.TaskFacts().Commit, "go on"); err != nil {
+			t.Fatal(err)
+		}
+		u = nextUpdate(t, f.sup, r.Name(), func(u Update) bool { return u.Pending })
+		if got := r.FactsAt(u.Task); got.Unchanged || got.Files != want || got.File == "" {
+			t.Errorf("%d files: %+v", want, got)
+		}
+	}
+}
+
 // The facts name the commit an approval would merge, in the same update as
 // the report.
 func TestTaskFacts(t *testing.T) {
@@ -146,6 +172,9 @@ func TestTaskFacts(t *testing.T) {
 	got := r.FactsAt(u.Task)
 	if got.Commit == "" || got.Commit != u.Report.Commit || got.ParentKind != "user" || got.Approval == "" || got.Created.IsZero() || got != r.TaskFacts() {
 		t.Errorf("facts %+v, report %+v", got, u.Report)
+	}
+	if got.Request != "write" || got.File != "a.md" || got.Files != 1 || got.Unchanged {
+		t.Errorf("what it did: %+v", got)
 	}
 	if (Task{Host: "box", Base: "b", Tip: "t"}).Offered() != "b" || (Task{Host: "box", Base: "b", Pushed: "p"}).Offered() != "p" {
 		t.Error("a remote task offers what its worker pushed, or its base")

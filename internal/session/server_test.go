@@ -5,6 +5,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,15 +21,21 @@ import (
 )
 
 type fakeMoon struct {
+	state  atomic.Value // a moon.State; idle when unset
 	name   string
 	mu     sync.Mutex
 	sent   []string
 	events chan moon.Event
 }
 
-func (m *fakeMoon) Name() string          { return m.name }
-func (m *fakeMoon) Spec() moonspec.Moon   { return moonspec.Moon{Name: m.name, Provider: "claude"} }
-func (m *fakeMoon) State() moon.State     { return moon.Idle }
+func (m *fakeMoon) Name() string        { return m.name }
+func (m *fakeMoon) Spec() moonspec.Moon { return moonspec.Moon{Name: m.name, Provider: "claude"} }
+func (m *fakeMoon) State() moon.State {
+	if s, ok := m.state.Load().(moon.State); ok {
+		return s
+	}
+	return moon.Idle
+}
 func (m *fakeMoon) Usage() provider.Usage { return provider.Usage{In: 7} }
 func (m *fakeMoon) Send(_ context.Context, t string) error {
 	m.mu.Lock()
@@ -316,6 +323,33 @@ func TestOversizedClientLineClosesOnlyThatConnection(t *testing.T) {
 	// The other client still works.
 	if err := good.Moons()[0].Send(context.Background(), "still here"); err != nil {
 		t.Fatalf("other client broken: %v", err)
+	}
+}
+
+// An answer moves the moon on without an event of its own, so the session says
+// so: an attached terminal kept showing "needs an answer" while a long command
+// ran.
+func TestAnswerMovesTheStateOn(t *testing.T) {
+	r := newRig(t)
+	c1, c2 := r.attach(t), r.attach(t)
+	waitFor(t, func() bool { return r.srv.Clients() == 2 })
+	r.moon.state.Store(moon.WaitingApproval)
+	r.moon.events <- moon.Event{Moon: "moon-a", Kind: moon.EventPermission, Perm: &provider.Permission{Tool: "Bash", Summary: "sleep 80", Reply: func(bool) { r.moon.state.Store(moon.Running) }}}
+	e := next(t, c1.Moons()[0].Events())
+	_ = next(t, c2.Moons()[0].Events())
+	if s := c2.Moons()[0].State(); s != moon.WaitingApproval {
+		t.Fatalf("state %s before the answer", s)
+	}
+	e.Perm.Reply(true)
+	for _, c := range []*Remote{c1, c2} {
+		waitFor(t, func() bool { return c.Moons()[0].State() == moon.Running })
+		e := next(t, c.Moons()[0].Events())
+		for e.Kind == moon.EventWarning { // the other terminal hears who answered
+			e = next(t, c.Moons()[0].Events())
+		}
+		if e.Kind != moon.EventState || e.Tool == nil || e.Tool.Name != "Bash" {
+			t.Errorf("event %+v", e)
+		}
 	}
 }
 

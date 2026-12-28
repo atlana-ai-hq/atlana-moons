@@ -291,7 +291,7 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons op run context.manifest`, `moons op run <git.summary\|git.diff> --reuse` | A task's goal, limits, current evidence and what changed since last time; take Git's saved answer when nothing changed ([when](docs/adr/0004-reuse-and-context.md)) |
 | `moons op enable go`, `moons op disable go` | Let this project use the Go pack; a person has to type yes in a terminal ([what it runs](docs/adr/0002-developer-packs.md)) |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
-| `moons --ui mission` | Open Mission Control, a preview of a view of the whole team (also with `moons attach`) |
+| `moons --ui mission` | Open [Mission Control](docs/mission-control.md), a preview of a view of the whole team (also with `moons attach`) |
 | `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
 | `moons tasks [--all] [--json]` | List delegated tasks; `show`, `log` and `prune` work without the app |
 | `moons tasks approve\|reject\|cancel\|discard\|resume <id>` | Answer a task through the running `moons serve` |
@@ -347,6 +347,7 @@ Each moon keeps its own context window. When it passes `compact_at`, older turns
 ## Documentation
 
 - [Getting started](docs/getting-started.md) · [Primeiros passos](docs/getting-started.pt-BR.md)
+- [Mission Control](docs/mission-control.md) · [em português](docs/mission-control.pt-BR.md): the view of the whole team, a preview
 - [Manual test](docs/manual-test.md): every feature, step by step
 - [Providers](docs/providers/)
 - [Examples](examples/)

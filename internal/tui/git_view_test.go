@@ -60,9 +60,6 @@ func patchOf(text string, next int) mission.GitPage {
 
 func gitTeam(t *testing.T, w, h int) (*Model, *gitReader) {
 	t.Helper()
-	local := time.Local
-	time.Local = time.UTC
-	t.Cleanup(func() { time.Local = local })
 	m, _, d := team(t, w, h)
 	g := &gitReader{fakeDelegator: d, pages: map[string]mission.GitPage{
 		"||0":             gitProject(),

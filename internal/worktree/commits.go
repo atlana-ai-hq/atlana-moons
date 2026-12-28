@@ -32,18 +32,26 @@ func (m *Manager) NewCommits(ctx context.Context, tip, since string) (New, error
 	if n.Diff, err = m.addedBy(ctx, tip, since); err != nil {
 		return n, err
 	}
-	out, err = m.git(ctx, m.Root, m.newArgs(tip, since, "log", "--format=", "--no-show-signature", "--first-parent", "-c", "--name-only", "--no-renames")...)
+	n.Files, err = m.NewFiles(ctx, tip, since)
+	return n, err
+}
+
+// NewFiles are the files those same commits changed. With -z, Git gives each
+// name as it is; without it, one with an accent comes quoted, in octal codes.
+func (m *Manager) NewFiles(ctx context.Context, tip, since string) ([]string, error) {
+	out, err := m.git(ctx, m.Root, m.newArgs(tip, since, "log", "--format=", "--no-show-signature", "--first-parent", "-c", "--name-only", "--no-renames", "-z")...)
 	if err != nil {
-		return n, wrap(CodeMergeFailed, err)
+		return nil, wrap(CodeMergeFailed, err)
 	}
+	var files []string
 	seen := map[string]bool{}
-	for _, f := range strings.Split(out, "\n") {
+	for _, f := range strings.Split(out, "\x00") {
 		if f != "" && !seen[f] {
 			seen[f] = true
-			n.Files = append(n.Files, f)
+			files = append(files, f)
 		}
 	}
-	return n, nil
+	return files, nil
 }
 
 // addedBy is the diff of every commit tip has that since and the project's

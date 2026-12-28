@@ -219,6 +219,7 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
 	tasks := a.newTasks(log, drivers, approvals, alerts, queue, goals)
+	goals.restore()
 	return &session.Local{
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
@@ -275,7 +276,7 @@ func (a *App) runOn(sess session.Session, log *slog.Logger) (code int) {
 	newCfg, _ := a.newMoonConfig(false)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	opts := append(session.Options(ctx, sess), tui.WithUI(a.ui, a.asciiOnly()))
+	opts := append(session.Options(ctx, sess), tui.WithUI(a.ui, a.asciiOnly()), tui.WithAttention(a.attention()))
 	if sess.Attached() == "" { // the wizard writes moon files on this machine
 		opts = append(opts, tui.WithNewMoon(newCfg))
 	}

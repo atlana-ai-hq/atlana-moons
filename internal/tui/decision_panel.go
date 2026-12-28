@@ -307,6 +307,7 @@ func (m *Model) pressButton(p *panel, id string) {
 	case buttonChat:
 		m.openChat(p.d.Chat)
 	case buttonCheck:
+		p.fail = "" // it was about the review before this one
 		m.checkReview(p)
 	case buttonPrev:
 		m.showFile(p, p.file-1)

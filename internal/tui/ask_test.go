@@ -196,3 +196,24 @@ func TestAnswerNamedTask(t *testing.T) {
 		t.Errorf("done %v", d.done)
 	}
 }
+
+// A question that ended while it was on screen can't be answered: nobody
+// would get the answer, and the chat would say the opposite of what happened.
+func TestEndedPermissionGoesAway(t *testing.T) {
+	f := newFake("moon-a")
+	m := model(f)
+	ans, done := &answers{}, make(chan struct{})
+	e := permEv("moon-a", ans.perm("Bash", "ls"))
+	e.Event.Perm.Done = done
+	m.Update(e)
+	m.Update(press("tab"))
+	close(done)
+	m.Update(press("n"))
+	if out := frame(m); len(ans.list()) != 0 || len(m.queue) != 0 || strings.Contains(out, "denied") {
+		t.Errorf("answers %v, %d waiting:\n%s", ans.list(), len(m.queue), out)
+	}
+	m.Update(e) // it ended before it got here
+	if len(m.queue) != 0 {
+		t.Error("queued a question that is over")
+	}
+}

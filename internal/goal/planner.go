@@ -84,6 +84,13 @@ type Planner struct {
 	Task func(id string) (TaskInfo, error)
 	// Notify gives the orchestrator a turn, once it is free.
 	Notify func(text string)
+	// Later calls f once the orchestrator is free, until f says it is ready;
+	// a text f returns becomes a turn. nil: a goal closes with its last
+	// step's approval, whatever was asked for.
+	Later func(f func() (text string, ready bool))
+	// Closed hears of a goal that closed after its last approval, and that
+	// approval's task ("" when it was a sub-goal); nil for nobody.
+	Closed func(goal, task string)
 	// Exists says whether a moon named name exists (US-44).
 	Exists func(name string) bool
 	// WriteMoon writes a proposed moon as it is (US-44).
@@ -104,7 +111,8 @@ type Planner struct {
 	waiting []*waiter // oldest first
 	updates chan Ask
 
-	gmu sync.Mutex // one change to a goal at a time
+	gmu   sync.Mutex // one change to a goal at a time
+	holds map[string]*hold
 }
 
 type waiter struct {

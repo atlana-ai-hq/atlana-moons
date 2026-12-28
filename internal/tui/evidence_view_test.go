@@ -41,9 +41,6 @@ func (e *evidenceReader) Evidence(_ context.Context, q mission.EvidenceRequest) 
 
 func evidenceTeam(t *testing.T, w, h int) (*Model, *evidenceReader) {
 	t.Helper()
-	local := time.Local
-	time.Local = time.UTC
-	t.Cleanup(func() { time.Local = local })
 	m, _, d := team(t, w, h, WithUsage(func(usage.By) ([]usage.Row, error) {
 		return []usage.Row{{Name: "go-engineer", In: 1200, Out: 300, CostKnown: true, CostUSD: 0.0125}, {Name: "tech-lead", In: 90, Out: 10}}, nil
 	}))

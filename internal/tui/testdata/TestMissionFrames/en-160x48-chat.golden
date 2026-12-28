@@ -2,13 +2,13 @@
 ╭────────────────────────╮╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Moons                   ││· tech-lead proposes a plan of 0 steps:                                                                                             │
 │○ tech-lead             ││/approve stores it as a goal; /edit lets you change the steps; /reject <text> sends it back with what to change.                    │
-│  claude · orchestrator ││                                                                                                                                    │
+│  waiting for you       ││                                                                                                                                    │
 │○ go-engineer           ││                                                                                                                                    │
 │  claude                ││                                                                                                                                    │
 │  ✓ t_aaaaaaaaaaaa      ││                                                                                                                                    │
-│    task · reported     ││                                                                                                                                    │
+│    waiting for you     ││                                                                                                                                    │
 │  ? t_bbbbbbbbbbbb !1   ││                                                                                                                                    │
-│    task · working      ││                                                                                                                                    │
+│    waiting for you     ││                                                                                                                                    │
 │  · t_cccccccccccc      ││                                                                                                                                    │
 │    task · approved     ││                                                                                                                                    │
 │○ sentry                ││                                                                                                                                    │
@@ -35,10 +35,10 @@
 │                        ││                                                                                                                                    │
 │                        ││                                                                                                                                    │
 │                        ││                                                                                                                                    │
-│                        ││                                                                                                                                    │
-│                        ││                                                                                                                                    │
-│                        ││                                                                                                                                    │
-│                        ││                                                                                                                                    │
+│                        ││╭─ ! Your answer is needed ────────────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│                        │││ Answer the plan of tech-lead                                                                                                     ││
+│                        │││ Shift+Tab, then Enter, to look · or /approve                                                                                     ││
+│                        ││╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯│
 │                        │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 │                        │╭────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                        ││Message the moon · Enter sends · Alt+Enter new line · Esc cancels                                                                   │
