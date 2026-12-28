@@ -2,13 +2,13 @@
 ╭────────────────────────╮╭────────────────────────────────────────────────────────────────────────────────────────────╮
 │Moons                   ││· tech-lead proposes a plan of 0 steps:                                                     │
 │○ tech-lead             ││/approve stores it as a goal; /edit lets you change the steps; /reject <text> sends it back │
-│  claude · orchestrator ││with what to change.                                                                        │
+│  waiting for you       ││with what to change.                                                                        │
 │○ go-engineer           ││                                                                                            │
 │  claude                ││                                                                                            │
 │  ✓ t_aaaaaaaaaaaa      ││                                                                                            │
-│    task · reported     ││                                                                                            │
+│    waiting for you     ││                                                                                            │
 │  ? t_bbbbbbbbbbbb !1   ││                                                                                            │
-│    task · working      ││                                                                                            │
+│    waiting for you     ││                                                                                            │
 │  · t_cccccccccccc      ││                                                                                            │
 │    task · approved     ││                                                                                            │
 │○ sentry                ││                                                                                            │

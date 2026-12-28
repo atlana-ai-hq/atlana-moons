@@ -6,16 +6,16 @@
 │                          ││Also waiting                                          ││ Task of: go-engineer             │
 │  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer          ││ Provider: claude                 │
 │    ○ tech-lead !1        ││  ! Answer the plan of tech-lead                      ││ Delegated by: unknown            │
-│  ▾ Active tasks [2]      ││? Workflow gates may be missing: /workflow            ││ Commit: unknown                  │
-│    ! t_aaaaaaaaaaaa !1 ╭─ [Keys] ───────────────────────────────────────────────────────────╮                        │
-│    ! t_bbbbbbbbbbbb !1 │ Tab            move between the sidebar and the main pane          │task t_aaaaaaaaaaaa ·   │
-│  ▸ Moons [1]           │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │er                      │
-│  ▸ Watchers [1]        │ Enter          open the selected row                               │                        │
-│  ▸ Finished tasks [1]  │ Tab ← →        in a decision or details, move between the buttons  │                        │
-│  ▸ Providers [1]       │ Esc            close what is on top                                │                        │
-│                        │ m              Mission                                             │                        │
-│                        │ f              Fleet: every moon and its work                      │                        │
-│                        │ s              in Fleet, filter by any text of a row               │                        │
+│      waiting for you     ││? Workflow gates may be missing: /workflow            ││ Commit: unknown                  │
+│  ▾ Active tasks [2]    ╭─ [Keys] ───────────────────────────────────────────────────────────╮                        │
+│    ! t_aaaaaaaaaaaa !1 │ Tab            move between the sidebar and the main pane          │task t_aaaaaaaaaaaa ·   │
+│      waiting for you   │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │er                      │
+│    ! t_bbbbbbbbbbbb !1 │ Enter          open the selected row                               │                        │
+│      waiting for you   │ Tab ← →        in a decision or details, move between the buttons  │                        │
+│  ▸ Moons [1]           │ Esc            close what is on top                                │                        │
+│  ▸ Watchers [1]        │ m              Mission                                             │                        │
+│  ▸ Finished tasks [1]  │ f              Fleet: every moon and its work                      │                        │
+│  ▸ Providers [1]       │ s              in Fleet, filter by any text of a row               │                        │
 │                        │ c              Communications: the chats and every command         │                        │
 │                        │ /              Communications, with a command started              │                        │
 │                        │ b              show or hide the sidebar                            │                        │

@@ -127,6 +127,7 @@ type Model struct {
 	// cardH the room the chat leaves for its card (attention.go).
 	toastN  int
 	waited  map[int]bool
+	hl      highlight // highlight.go
 	seenSeq int
 	toast   toast
 	cardH   int
@@ -360,6 +361,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case toastDoneMsg:
 		return m, m.toastDone(msg)
+
+	case pulseMsg:
+		return m, m.onPulse(msg)
 
 	case toastAgainMsg:
 		if msg.n != m.toastN {
@@ -767,6 +771,10 @@ func stateLabel(s moon.State) string {
 func (m *Model) sidebar(h int) string {
 	var b strings.Builder
 	b.WriteString(styleHeading.Render(i18n.T("Moons")) + "\n")
+	waiting := map[string]bool{}
+	for _, d := range m.decisions() {
+		waiting[d.Chat] = true
+	}
 	for i, mo := range m.moons {
 		name, badge := mo.Name(), m.badge(mo.Name())
 		indent := ""
@@ -782,6 +790,10 @@ func (m *Model) sidebar(h int) string {
 		}
 		line := indent + m.moonMark(mo) + " " + name + badge
 		b.WriteString(line + "\n")
+		if waiting[mo.Name()] {
+			b.WriteString(m.waitLine(indent+"  ", sidebarWidth-2) + "\n")
+			continue
+		}
 		b.WriteString(styleFaint.Render(indent+"  "+m.roleLine(mo)) + "\n")
 	}
 	b.WriteString(m.channelSidebar())
@@ -849,7 +861,7 @@ func (m *Model) renderClassic() string {
 	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(overlay(m.vp.View(), m.overlayLines(m.vp.Width())))
 	style := styleFocus
 	if m.asked() != nil {
-		style = style.BorderForeground(tokenDecision)
+		style = style.BorderForeground(m.waitBorder())
 	}
 	prompt := style.Width(m.vp.Width() + 2).Render(m.promptView())
 	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)

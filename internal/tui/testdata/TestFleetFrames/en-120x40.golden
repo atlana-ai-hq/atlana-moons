@@ -3,20 +3,20 @@
 │  Mission                 ││Provider and model: as set, not checked.                                                  │
 │› Fleet                   ││                                                                                          │
 │  Communications          ││Orchestrators                                                                             │
-│                          ││› ○ idle · tech-lead · claude                                                             │
+│                          ││› ○ idle · tech-lead · waiting for you · claude                                           │
 │  ▾ Orchestrators [1]     ││    ● running · Add a login page · 1 of 4 steps approved, 1 skipped                       │
-│    ○ tech-lead !3        ││      ! needs an answer · t_bbbbbbbbbbbb · go-engineer                                    │
-│  ▾ Active tasks [3]      ││                                                                                          │
-│    ! t_aaaaaaaaaaaa !1   ││Your tasks                                                                                │
-│    ! t_bbbbbbbbbbbb !1   ││  ● working · t_dddddddddddd · go-engineer                                                │
+│    ○ tech-lead !3        ││      ! needs an answer · t_bbbbbbbbbbbb · waiting for you · go-engineer                  │
+│      waiting for you     ││                                                                                          │
+│  ▾ Active tasks [3]      ││Your tasks                                                                                │
+│    ! t_aaaaaaaaaaaa !1   ││  ● working · t_dddddddddddd · go-engineer                                                │
+│      waiting for you     ││                                                                                          │
+│    ! t_bbbbbbbbbbbb !1   ││Other tasks                                                                               │
+│      waiting for you     ││  ! report ready · t_aaaaaaaaaaaa · waiting for you · go-engineer · delegated by: unknown │
 │    ● t_dddddddddddd      ││                                                                                          │
-│  ▸ Moons [1]             ││Other tasks                                                                               │
-│  ▸ Watchers [1]          ││  ! report ready · t_aaaaaaaaaaaa · go-engineer · delegated by: unknown                   │
+│  ▸ Moons [1]             ││Moons                                                                                     │
+│  ▸ Watchers [1]          ││  ○ idle · go-engineer · claude · open tasks: 3                                           │
 │  ▸ Finished tasks [1]    ││                                                                                          │
-│  ▸ Providers [1]         ││Moons                                                                                     │
-│                          ││  ○ idle · go-engineer · claude · open tasks: 3                                           │
-│                          ││                                                                                          │
-│                          ││Watchers                                                                                  │
+│  ▸ Providers [1]         ││Watchers                                                                                  │
 │                          ││  ○ idle · sentry · claude                                                                │
 │                          ││                                                                                          │
 │                          ││Proposed, not created                                                                     │

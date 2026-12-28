@@ -1,21 +1,21 @@
  MOONS · Fleet                                            [! 8 waiting for you] 
 ╭─ Team ───────────────────╮╭─ [Filter: go▍ · found: 3] ───────────────────────╮
 │  Mission                 ││Orchestrators                                     │
-│› Fleet                   ││  ○ idle · tech-lead · claude                     │
+│› Fleet                   ││  ○ idle · tech-lead · waiting for you · claude   │
 │  Communications          ││    ● running · ação café 日本語 👩🚀 · 1 of 4 st…│
-│                          ││›     ! needs an answer · t_bbbbbbbbbbbb · go-eng…│
+│                          ││›     ! needs an answer · t_bbbbbbbbbbbb · waitin…│
 │  ▾ Orchestrators [1]     ││                                                  │
 │    ○ tech-lead !5        ││Other tasks                                       │
-│  ▾ Active tasks [2]      ││  ! report ready · t_aaaaaaaaaaaa · go-engineer ·…│
-│    ! t_aaaaaaaaaaaa !1   ││                                                  │
-│    ! t_bbbbbbbbbbbb !1   ││Moons                                             │
-│  ▸ Moons [1]             ││  ○ idle · go-engineer · claude · open tasks: 2   │
+│      waiting for you     ││  ! report ready · t_aaaaaaaaaaaa · waiting for y…│
+│  ▾ Active tasks [2]      ││                                                  │
+│    ! t_aaaaaaaaaaaa !1   ││Moons                                             │
+│      waiting for you     ││  ○ idle · go-engineer · claude · open tasks: 2   │
+│    ! t_bbbbbbbbbbbb !1   ││                                                  │
+│      waiting for you     ││                                                  │
+│  ▸ Moons [1]             ││                                                  │
 │  ▸ Watchers [1]          ││                                                  │
 │  ▸ Finished tasks [1]    ││                                                  │
 │  ▸ Providers [1]         ││                                                  │
-│                          ││                                                  │
-│                          ││                                                  │
-│                          ││                                                  │
 │                          ││                                                  │
 │                          ││                                                  │
 │                          ││                                                  │

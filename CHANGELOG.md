@@ -9,7 +9,7 @@ See the whole team on one screen, and approve only what you have read.
 ### Check before you update
 
 - **Attached terminals need the same version.** The session protocol is now v13 (the mission overview): `moons attach` from an older moons is refused with a message saying which side to upgrade. Remote workers are not affected.
-- **Nothing to change in your files.** There is no new setting, and the classic view is still the default. To go back to v0.11.0, install it again on both ends: see [the guide](docs/mission-control.md#go-back).
+- **Nothing to change in your files.** The one new setting is optional and in a file of your own (`screen.yaml`), and the classic view is still the default. To go back to v0.11.0, install it again on both ends: see [the guide](docs/mission-control.md#go-back).
 
 ### Safety
 
@@ -32,6 +32,7 @@ See the whole team on one screen, and approve only what you have read.
   - **Evidence and safety:** saved runs, alerts, what each moon may do and tokens per moon.
   - Known secrets are cut out of all of these. It calls no model.
   - How it works: [ADR 0009](docs/adr/0009-mission-control-shell.md), [0010](docs/adr/0010-mission-overview-protocol.md), [0011](docs/adr/0011-decision-panel.md) and [0012](docs/adr/0012-engineering-views.md).
+- **What waits for you stands out.** It is highlighted, with the words "waiting for you", in Mission Control's counter, sidebar and lists and in the chats' sidebar of both views, and pulses for up to 5 seconds when it comes in. Choose `pulse`, `highlight` or `neutral` in [your own `screen.yaml`](docs/mission-control.md#choose-how-strongly-it-shows). Before, a small `!` was easy to miss.
 - When a chat waits for your answer, a highlighted card above the prompt says so, also in the classic view. Before, a finished task's chat showed only a ✓ and "reported", and a permission question was three plain lines. Something that comes in while you are elsewhere shows as a small notice for 8 seconds. Neither takes a key.
 
 ### Fixed

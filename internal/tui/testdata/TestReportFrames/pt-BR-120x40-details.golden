@@ -6,16 +6,16 @@
 │                          ││Também esperando                                      ││ Tarefa de: go-engineer           │
 │  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer      ││ Provedor: claude                 │
 │    ○ tech-lead !1        ││  ! Responda ao plano de tech-lead                    ││ Delegada por: desconhecido       │
-│  ▾ Tarefas ativas [2]    ││? Podem faltar gates de workflow: /workflow           ││ Commit: desconhecido             │
-│›   ! t_aaaaaaaaaaaa !1   ││                                                      ││                                  │
-│    ! t_bbbbbbbbbbbb !1   ││Tarefas                                               ││ ! Revise a tarefa t_aaaaaaaaaaaa │
-│  ▸ Moons [1]             ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engineer   ││ · go-engineer                    │
-│  ▸ Watchers [1]          ││  ! precisa de resposta · t_bbbbbbbbbbbb · go-engineer││                                  │
+│      esperando você      ││? Podem faltar gates de workflow: /workflow           ││ Commit: desconhecido             │
+│  ▾ Tarefas ativas [2]    ││                                                      ││                                  │
+│›   ! t_aaaaaaaaaaaa !1   ││Tarefas                                               ││ ! Revise a tarefa t_aaaaaaaaaaaa │
+│      esperando você      ││  ! relatório pronto · t_aaaaaaaaaaaa · esperando voc…││ · go-engineer                    │
+│    ! t_bbbbbbbbbbbb !1   ││  ! precisa de resposta · t_bbbbbbbbbbbb · esperando …││                                  │
+│      esperando você      ││                                                      ││                                  │
+│  ▸ Moons [1]             ││? Metas, workflows, orçamento e alertas: desconhecido ││                                  │
+│  ▸ Watchers [1]          ││                                                      ││                                  │
 │  ▸ Encerradas [1]        ││                                                      ││                                  │
-│  ▸ Provedores [1]        ││? Metas, workflows, orçamento e alertas: desconhecido ││                                  │
-│                          ││                                                      ││                                  │
-│                          ││                                                      ││                                  │
-│                          ││                                                      ││                                  │
+│  ▸ Provedores [1]        ││                                                      ││                                  │
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │
 │                          ││                                                      ││                                  │

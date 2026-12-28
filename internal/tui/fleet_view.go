@@ -61,6 +61,11 @@ func (m *Model) fleetTree(st mission.State) []treeRow {
 	add := func(depth int, key, text string) {
 		out = append(out, treeRow{shellRow{key: key, text: text}, depth})
 	}
+	mark := func(a mission.Agent) { // the row just added
+		if a.Waiting > 0 {
+			out[len(out)-1].fill = m.waitFill()
+		}
+	}
 	head := func(s string) { add(0, "", styleHeading.Render(s)) }
 	var tasks func(depth int, list []mission.TaskNode, parent bool)
 	tasks = func(depth int, list []mission.TaskNode, parent bool) {
@@ -72,6 +77,7 @@ func (m *Model) fleetTree(st mission.State) []treeRow {
 				text += " · " + from
 			}
 			add(depth, keyAgent+t.ID, text)
+			mark(t.Agent)
 			tasks(depth+1, t.Fixes, true)
 		}
 	}
@@ -99,11 +105,16 @@ func (m *Model) fleetTree(st mission.State) []treeRow {
 		}
 		head(title)
 		for _, a := range list {
-			text := statusLine(a.Status) + " · " + nameText(a.ID) + " · " + setText(a)
+			text := statusLine(a.Status) + " · " + nameText(a.ID)
+			if s := waitText(a); s != "" {
+				text += " · " + s
+			}
+			text += " · " + setText(a)
 			if n := open[a.ID]; n > 0 {
 				text += " · " + i18n.Sprintf("open tasks: %d", n)
 			}
 			add(1, keyAgent+a.ID, text)
+			mark(a)
 			goals(2, fleet.Goals[a.ID], a.ID)
 		}
 	}
@@ -140,7 +151,7 @@ func (m *Model) fleetTree(st mission.State) []treeRow {
 			title = true
 			head(i18n.T("Proposed, not created"))
 		}
-		out = append(out, treeRow{shellRow{key: keyDecision + d.ID,
+		out = append(out, treeRow{shellRow{key: keyDecision + d.ID, fill: m.waitFill(),
 			text: toned(toneDecision, toneDecision.mark()+" "+i18n.T("waits for your answer")) + " · " + nameText(d.About) + " · " + i18n.Sprintf("proposed by %s", nameText(d.Actor))}, 1})
 	}
 	return out
@@ -148,7 +159,11 @@ func (m *Model) fleetTree(st mission.State) []treeRow {
 
 // taskText is a task's status, ID, moon and activity.
 func taskText(a mission.Agent) string {
-	text := statusLine(a.Status) + " · " + nameText(a.ID) + " · " + nameText(a.Template)
+	text := statusLine(a.Status) + " · " + nameText(a.ID)
+	if s := waitText(a); s != "" {
+		text += " · " + s
+	}
+	text += " · " + nameText(a.Template)
 	if a.Activity.Kind != mission.ActivityQuestion { // the status says that
 		if s := activityText(a.Activity); s != "" {
 			text += " · " + s

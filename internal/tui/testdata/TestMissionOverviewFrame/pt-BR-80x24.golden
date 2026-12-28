@@ -6,19 +6,19 @@
 │                          ││Também esperando                                  │
 │  ▾ Orquestradores [1]    ││  ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer  │
 │    ○ tech-lead !2        ││  ! Responda ao plano de tech-lead                │
-│  ▾ Tarefas ativas [2]    ││  ! Responda ao gate ok · ship                    │
-│    ! t_aaaaaaaaaaaa !1   ││                                                  │
-│    ! t_bbbbbbbbbbbb !1   ││Metas                                             │
-│  ▸ Moons [1]             ││  ● rodando · Add a login page                    │
-│  ▸ Watchers [1]          ││    1 de 4 passos aprovados, 1 pulado(s)          │
-│  ▸ Encerradas [1]        ││    agora: passo 3 Handler · t_bbbbbbbbbbbb       │
-│  ▸ Provedores [1]        ││  ✗ parado · Port to Windows                      │
-│                          ││    0 de 1 passos aprovados                       │
-│                          ││  ✓ concluído · Rename the tool                   │
-│                          ││    todos os passos registrados aprovados         │
+│      esperando você      ││  ! Responda ao gate ok · ship                    │
+│  ▾ Tarefas ativas [2]    ││                                                  │
+│    ! t_aaaaaaaaaaaa !1   ││Metas                                             │
+│      esperando você      ││  ● rodando · Add a login page                    │
+│    ! t_bbbbbbbbbbbb !1   ││    1 de 4 passos aprovados, 1 pulado(s)          │
+│      esperando você      ││    agora: passo 3 Handler · t_bbbbbbbbbbbb       │
+│  ▸ Moons [1]             ││  ✗ parado · Port to Windows                      │
+│  ▸ Watchers [1]          ││    0 de 1 passos aprovados                       │
+│  ▸ Encerradas [1]        ││  ✓ concluído · Rename the tool                   │
+│  ▸ Provedores [1]        ││    todos os passos registrados aprovados         │
 │                          ││  4 mais antigos não mostrados                    │
 │                          ││                                                  │
 │                          ││Tarefas                                           │
-│                          ││  ! relatório pronto · t_aaaaaaaaaaaa · go-engine…│
+│                          ││  ! relatório pronto · t_aaaaaaaaaaaa · esperando…│
 ╰──────────────────────────╯╰──────────────────────────────────────────────────╯
  Enter abrir · f frota · c chats · l atividade · g git · e evidências · ? ajuda 

@@ -276,7 +276,7 @@ func (a *App) runOn(sess session.Session, log *slog.Logger) (code int) {
 	newCfg, _ := a.newMoonConfig(false)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	opts := append(session.Options(ctx, sess), tui.WithUI(a.ui, a.asciiOnly()))
+	opts := append(session.Options(ctx, sess), tui.WithUI(a.ui, a.asciiOnly()), tui.WithAttention(a.attention()))
 	if sess.Attached() == "" { // the wizard writes moon files on this machine
 		opts = append(opts, tui.WithNewMoon(newCfg))
 	}
