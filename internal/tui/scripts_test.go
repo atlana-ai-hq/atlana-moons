@@ -31,6 +31,7 @@ func TestScriptApproval(t *testing.T) {
 		if !strings.Contains(frame(m), "Run script lint-ui") {
 			t.Fatalf("no question:\n%s", frame(m))
 		}
+		m.Update(press("tab"))
 		m.Update(tea.KeyPressMsg{Code: rune(tc.key[0]), Text: tc.key})
 		select {
 		case ok := <-got:

@@ -21,6 +21,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -62,6 +63,11 @@ type entry struct {
 	role role
 	text string
 	tool *provider.ToolInfo // roleToolCall, roleToolResult
+
+	// How it was last drawn, and for which width. An entry never changes, so
+	// a chat draws each one once, however long it gets.
+	drawn  string
+	drawnW int
 }
 
 type chat struct {
@@ -96,6 +102,7 @@ type Model struct {
 	subs     map[string]<-chan bus.ChannelMsg
 	feeds    map[string]*feed
 	queue    []approval // permission requests, oldest first (US-5)
+	askFocus any        // the question that has the keys (ask.go), nil: the prompt has them
 
 	hist        history        // sent prompts, for ↑ and ↓
 	grp         Groups         // nil: no groups (US-8)
@@ -115,6 +122,15 @@ type Model struct {
 	// with the group proposals.
 	merges []waiting
 	askSeq int
+	// seenSeq is the last one the person was told about, toast how, toastN
+	// counts the toasts, waited is what waited after the last message, and
+	// cardH the room the chat leaves for its card (attention.go).
+	toastN  int
+	waited  map[int]bool
+	hl      highlight // highlight.go
+	seenSeq int
+	toast   toast
+	cardH   int
 	// goals reaches the orchestrator (US-42); plans are the plans waiting
 	// for an answer, planEdit the one /edit put in the prompt.
 	goals    Goals
@@ -124,9 +140,21 @@ type Model struct {
 	autoApprove bool
 	after       []tea.Cmd // commands a slash command started, run after this update
 
-	roles       Roles               // nil: no role badges or /pause (US-30)
-	roleInfo    map[string]RoleInfo // the last poll
-	resumeAsked string              // the watcher-paused moon /resume warned about
+	roles    Roles               // nil: no role badges or /pause (US-30)
+	roleInfo map[string]RoleInfo // the last poll
+
+	// Mission Control's data (ADR 0010): what reads the overview, the last
+	// one, the order its gates were first seen in, and each moon's last event.
+	readOverview func() mission.Overview
+	activity     Activity // nil: none is kept
+	overview     mission.Overview
+	gateSeq      map[string]int
+	gateDone     map[string]bool // gates answered here that the last reading still has
+	last         map[string]moon.Last
+	resumeAsked  string // the watcher-paused moon /resume warned about
+
+	shell shell            // Mission Control's view state (ADR 0009)
+	now   func() time.Time // tests replace it
 }
 
 // Option changes a new Model.
@@ -160,11 +188,12 @@ func New(moons []Moon, opts ...Option) *Model {
 	ta.SetStyles(st)
 	ta.Focus()
 	m := &Model{
-		moons: moons, chats: map[string]*chat{}, vp: viewport.New(), ta: ta,
-		width: 80, height: 24, ctx: context.Background(),
+		moons: moons, chats: map[string]*chat{}, last: map[string]moon.Last{}, vp: viewport.New(), ta: ta,
+		width: 80, height: 24, ctx: context.Background(), now: time.Now,
 	}
 	for _, mo := range moons {
 		m.chats[mo.Name()] = &chat{}
+		m.knowLast(mo)
 	}
 	for _, o := range opts {
 		o(m)
@@ -198,7 +227,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.grp != nil {
 		cmds = append(cmds, listenGroups(m.grp))
 	}
-	cmds = append(cmds, m.pollRoles(0), m.listenTasks(), m.listenPlans())
+	cmds = append(cmds, m.pollRoles(0), m.pollOverview(0), m.listenTasks(), m.listenPlans())
 	return tea.Batch(cmds...)
 }
 
@@ -224,12 +253,16 @@ func (m *Model) layout() {
 		chatW = 20
 	}
 	m.ta.SetWidth(chatW - 2)
-	vh := m.height - m.ta.Height() - 2 /* prompt border */ - 1 /* status */ - 2 /* chat border */
+	vh := m.height - m.chrome() - m.ta.Height() - 2 /* prompt border */ - 1 /* status */ - 2 /* chat border */
 	if vh < 3 {
 		vh = 3
 	}
+	atBottom := m.vp.AtBottom()
 	m.vp.SetWidth(chatW - 2)
 	m.vp.SetHeight(vh)
+	if atBottom { // a shorter chat stays at its end; refresh keeps it there
+		m.vp.GotoBottom()
+	}
 	m.refresh()
 }
 
@@ -243,7 +276,11 @@ func (m *Model) tick() tea.Cmd {
 
 // Update implements tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m.dropEnded()
 	next, cmd := m.update(msg)
+	if c := m.attend(); c != nil {
+		cmd = tea.Batch(cmd, c)
+	}
 	if len(m.after) > 0 { // work a command started (US-38 /delegate)
 		cmd = tea.Batch(append([]tea.Cmd{cmd}, m.after...)...)
 		m.after = nil
@@ -257,6 +294,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		m.shell.unscroll()
 		m.width, m.height = msg.Width, msg.Height
 		m.layout()
 		return m, nil
@@ -278,6 +316,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case rolesMsg:
 		return m, m.onRoles(msg)
 
+	case overviewMsg:
+		return m, m.onOverview(mission.Overview(msg))
+
 	case delegatedMsg:
 		return m, m.onDelegated(msg)
 
@@ -286,6 +327,30 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case taskDoneMsg:
 		return m, m.onTaskDone(msg)
+
+	case answeredMsg:
+		m.onAnswered(msg)
+		return m, nil
+
+	case reportMsg:
+		m.onReport(msg)
+		return m, nil
+
+	case gitMsg:
+		m.onGit(msg)
+		return m, nil
+
+	case evidenceMsg:
+		m.onEvidence(msg)
+		return m, nil
+
+	case activityMsg:
+		m.onActivity(msg)
+		return m, nil
+
+	case reviewMsg:
+		m.onReview(msg)
+		return m, nil
 
 	case planUpdateMsg:
 		m.onPlan(msg.a)
@@ -297,6 +362,18 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case goalMsg:
 		return m, m.onGoal(msg)
+
+	case toastDoneMsg:
+		return m, m.toastDone(msg)
+
+	case pulseMsg:
+		return m, m.onPulse(msg)
+
+	case toastAgainMsg:
+		if msg.n != m.toastN {
+			return m, nil
+		}
+		return m, m.remind()
 
 	case frameMsg:
 		m.ticking = false
@@ -312,16 +389,26 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onEvent(moon.Event{Moon: msg.Moon, Kind: moon.EventPermission, Perm: msg.Permission})
 
 	case tea.MouseClickMsg:
+		if m.inMission() {
+			return m, nil
+		}
+		msg.Y -= m.chrome()
 		m.onClick(msg)
 		return m, nil
 
 	case tea.MouseWheelMsg:
+		if m.inMission() {
+			return m, nil
+		}
 		var cmd tea.Cmd
 		m.vp, cmd = m.vp.Update(msg)
 		return m, cmd
 
 	case tea.KeyPressMsg:
 		return m.onKey(msg)
+	}
+	if m.shellPaste(msg) {
+		return m, nil
 	}
 	var cmd tea.Cmd
 	m.ta, cmd = m.ta.Update(msg)
@@ -342,8 +429,11 @@ func (m *Model) currentName() string {
 }
 
 func (m *Model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if m.approvalKey(msg) {
+	if m.shell.on && m.shellKey(msg) {
 		return m, nil
+	}
+	if cmd, ok := m.questionKey(msg.String()); ok {
+		return m, cmd
 	}
 	if m.wiz != nil && msg.String() != "ctrl+c" {
 		cmd := m.wiz.Key(msg)
@@ -405,6 +495,7 @@ func (m *Model) selectMoon(i int) {
 		return
 	}
 	m.sel = (i%n + n) % n
+	m.askFocus = nil
 	m.refresh()
 	m.vp.GotoBottom()
 }
@@ -487,11 +578,15 @@ func (m *Model) note(name string, r role, text string) {
 }
 
 func (m *Model) onEvent(e moon.Event) tea.Cmd {
+	if f, ok := m.activity.(activityFollower); ok {
+		f.Follow(e)
+	}
 	c := m.chats[e.Moon]
 	if c == nil {
 		return nil
 	}
 	visible := e.Moon == m.currentName()
+	m.follow(e)
 	switch e.Kind {
 	case moon.EventTurnDone, moon.EventCancelled, moon.EventError:
 		m.dropApprovals(e.Moon) // the turn is over: nothing waits for them
@@ -595,14 +690,36 @@ func (m *Model) markdown(s string) string {
 	return strings.Trim(out, "\n")
 }
 
+// drawEntry is an entry of the chat with name, w cells wide.
+func (m *Model) drawEntry(name string, e entry, w int) string {
+	wrap := lipgloss.NewStyle().Width(w)
+	switch e.role {
+	case roleUser:
+		return styleUser.Render(i18n.T("you")) + "\n" + wrap.Render(cleanText(e.text)) + "\n\n"
+	case roleMoon:
+		return styleMoon.Render(name) + "\n" + m.markdown(e.text) + "\n\n"
+	case roleNote: // wrapped, so a long approval question shows its y/n choices
+		return styleNote.Render(wrap.Render("· "+cleanText(e.text))) + "\n\n"
+	case roleError:
+		return styleError.Render(wrap.Render("✗ "+cleanText(e.text))) + "\n\n"
+	case roleToolCall, roleToolResult:
+		return renderTool(e, w) + "\n\n"
+	}
+	return ""
+}
+
 // refresh rebuilds the chat content, keeping the view at the bottom unless
-// the user scrolled up.
+// the user scrolled up. While Mission or Fleet covers the chat it does nothing:
+// opening the chat draws it.
 func (m *Model) refresh() {
 	m.dirty = false
+	if m.inMission() {
+		return
+	}
 	mo := m.current()
 	if c, ok := m.currentChannel(); ok {
 		atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
-		m.vp.SetContent(strings.TrimRight(m.channelContent(c), "\n"))
+		m.setChat(m.channelContent(c))
 		if atBottom {
 			m.vp.GotoBottom()
 		}
@@ -610,7 +727,7 @@ func (m *Model) refresh() {
 	}
 	if id, ok := m.currentGroup(); ok {
 		atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
-		m.vp.SetContent(strings.TrimRight(m.groupContent(id), "\n"))
+		m.setChat(m.groupContent(id))
 		if atBottom {
 			m.vp.GotoBottom()
 		}
@@ -622,27 +739,19 @@ func (m *Model) refresh() {
 	}
 	c := m.chats[mo.Name()]
 	w := m.vp.Width()
-	wrap := lipgloss.NewStyle().Width(w)
 	var b strings.Builder
-	for _, e := range c.entries {
-		switch e.role {
-		case roleUser:
-			b.WriteString(styleUser.Render(i18n.T("you")) + "\n" + wrap.Render(cleanText(e.text)) + "\n\n")
-		case roleMoon:
-			b.WriteString(styleMoon.Render(mo.Name()) + "\n" + m.markdown(e.text) + "\n\n")
-		case roleNote: // wrapped, so a long approval question shows its y/n choices
-			b.WriteString(styleNote.Render(wrap.Render("· "+cleanText(e.text))) + "\n\n")
-		case roleError:
-			b.WriteString(styleError.Render(wrap.Render("✗ "+cleanText(e.text))) + "\n\n")
-		case roleToolCall, roleToolResult:
-			b.WriteString(renderTool(e, w) + "\n\n")
+	for i := range c.entries {
+		e := &c.entries[i]
+		if e.drawnW != w {
+			e.drawn, e.drawnW = m.drawEntry(mo.Name(), *e, w), w
 		}
+		b.WriteString(e.drawn)
 	}
 	if c.live {
-		b.WriteString(styleMoon.Render(mo.Name()) + "\n" + wrap.Render(cleanText(c.streaming.String())+"▍") + "\n")
+		b.WriteString(styleMoon.Render(mo.Name()) + "\n" + lipgloss.NewStyle().Width(w).Render(cleanText(c.streaming.String())+"▍") + "\n")
 	}
 	atBottom := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height()
-	m.vp.SetContent(strings.TrimRight(b.String(), "\n"))
+	m.setChat(b.String())
 	if atBottom {
 		m.vp.GotoBottom()
 	}
@@ -666,6 +775,10 @@ func stateLabel(s moon.State) string {
 func (m *Model) sidebar(h int) string {
 	var b strings.Builder
 	b.WriteString(styleHeading.Render(i18n.T("Moons")) + "\n")
+	waiting := map[string]bool{}
+	for _, d := range m.decisions() {
+		waiting[d.Chat] = true
+	}
 	for i, mo := range m.moons {
 		name, badge := mo.Name(), m.badge(mo.Name())
 		indent := ""
@@ -681,6 +794,10 @@ func (m *Model) sidebar(h int) string {
 		}
 		line := indent + m.moonMark(mo) + " " + name + badge
 		b.WriteString(line + "\n")
+		if waiting[mo.Name()] {
+			b.WriteString(m.waitLine(indent+"  ", sidebarWidth-2) + "\n")
+			continue
+		}
 		b.WriteString(styleFaint.Render(indent+"  "+m.roleLine(mo)) + "\n")
 	}
 	b.WriteString(m.channelSidebar())
@@ -736,15 +853,28 @@ func (m *Model) baseStatus() string {
 
 // Render returns the screen as a string (the View content).
 func (m *Model) Render() string {
-	mainH := m.height - 1
+	if m.shell.on {
+		return m.renderShell()
+	}
+	return m.renderClassic()
+}
+
+// renderClassic is the classic screen, and Mission Control's Communications.
+func (m *Model) renderClassic() string {
+	mainH := m.height - m.chrome() - 1
 	chatBox := styleBorder.Width(m.vp.Width() + 2).Render(overlay(m.vp.View(), m.overlayLines(m.vp.Width())))
-	prompt := styleFocus.Width(m.vp.Width() + 2).Render(m.promptView())
+	style := styleFocus
+	if m.asked() != nil {
+		style = style.BorderForeground(m.waitBorder())
+	}
+	prompt := style.Width(m.vp.Width() + 2).Render(m.promptView())
 	right := lipgloss.JoinVertical(lipgloss.Left, chatBox, prompt)
 	side := m.sidebar(lipgloss.Height(right))
 	body := lipgloss.JoinHorizontal(lipgloss.Top, side, right)
 	if lipgloss.Height(body) > mainH {
 		body = strings.Join(strings.Split(body, "\n")[:mainH], "\n")
 	}
+	body = strings.Join(m.withToast(strings.Split(body, "\n"), m.width), "\n")
 	return body + "\n" + m.status()
 }
 

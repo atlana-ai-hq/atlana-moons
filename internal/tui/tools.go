@@ -2,9 +2,9 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
@@ -13,11 +13,12 @@ import (
 )
 
 // approval is a permission request waiting for the user. Requests queue per
-// moon; the modal shows the oldest request of the selected moon, and other
-// moons show a badge in the sidebar. There is no timeout.
+// moon; the oldest request of the selected moon shows over its chat (see
+// ask.go), and other moons show a badge in the sidebar. There is no timeout.
 type approval struct {
 	moon string
 	perm *provider.Permission
+	seq  int // its place among everything that waits
 }
 
 // ApprovalRequestMsg is the tech spec's TUI message for a permission request.
@@ -130,13 +131,14 @@ func (m *Model) onToolEvent(c *chat, e moon.Event) {
 		}
 		c.entries = append(c.entries, entry{role: r, tool: e.Tool})
 	case moon.EventPermission:
-		if e.Perm != nil {
-			m.queue = append(m.queue, approval{moon: e.Moon, perm: e.Perm})
+		if e.Perm != nil && !ended(e.Perm) {
+			m.askSeq++
+			m.queue = append(m.queue, approval{moon: e.Moon, perm: e.Perm, seq: m.askSeq})
 		}
 	}
 }
 
-// active is the request the modal shows: the oldest one of the selected moon.
+// active is the request the chat shows: the oldest one of the selected moon.
 func (m *Model) active() int {
 	name := m.currentName()
 	for i, a := range m.queue {
@@ -153,6 +155,9 @@ func (m *Model) pendingFor(name string) int {
 		if a.moon == name {
 			n++
 		}
+	}
+	if p := m.us6.pending; p != nil && p.Request.Moon == name {
+		n++
 	}
 	return n
 }
@@ -171,32 +176,14 @@ func (m *Model) answer(i int, allow bool) {
 	if a.perm.Reply != nil {
 		a.perm.Reply(allow)
 	}
+	// The moon says nothing about it: without this, its quiet time would count
+	// from the question, and the tool that runs now would have no name.
+	m.follow(moon.Answered(a.moon, "", a.perm.Tool, allow, m.now()))
 	verdict := i18n.Sprintf("denied %s", toolLabel(a.perm.Tool))
 	if allow {
 		verdict = i18n.Sprintf("allowed %s", toolLabel(a.perm.Tool))
 	}
 	m.note(a.moon, roleNote, verdict)
-}
-
-// approvalKey answers the modal: y or a allows, n or d denies. While the
-// modal is open, other typing is ignored so it can't reach the prompt;
-// switching moons, scrolling, Esc and Ctrl+C still work.
-func (m *Model) approvalKey(msg tea.KeyPressMsg) bool {
-	i := m.active()
-	if i < 0 {
-		return false
-	}
-	switch msg.String() {
-	case "y", "a":
-		m.answer(i, true)
-		return true
-	case "n", "d":
-		m.answer(i, false)
-		return true
-	case "ctrl+c", "esc", "ctrl+n", "ctrl+down", "ctrl+p", "ctrl+up", "pgup", "pgdown", "ctrl+u", "ctrl+d":
-		return false
-	}
-	return true
 }
 
 // dropApprovals forgets a moon's requests once its turn is over.
@@ -210,6 +197,23 @@ func (m *Model) dropApprovals(name string) {
 	m.queue = q
 }
 
+// ended reports whether nobody waits for the answer any more: the call is
+// over, or another attached terminal answered.
+func ended(p *provider.Permission) bool {
+	select {
+	case <-p.Done: // nil never ends
+		return true
+	default:
+		return false
+	}
+}
+
+// dropEnded forgets the requests that ended, so none of them can be answered
+// with no effect.
+func (m *Model) dropEnded() {
+	m.queue = slices.DeleteFunc(m.queue, func(a approval) bool { return ended(a.perm) })
+}
+
 // denyAll answers every open request with deny (on quit).
 func (m *Model) denyAll() {
 	for _, a := range m.queue {
@@ -218,23 +222,4 @@ func (m *Model) denyAll() {
 		}
 	}
 	m.queue = nil
-}
-
-// promptView is the prompt, or the approval modal in its place.
-func (m *Model) promptView() string {
-	i := m.active()
-	if i < 0 {
-		return m.ta.View()
-	}
-	a := m.queue[i]
-	w := m.vp.Width()
-	lines := []string{
-		styleApprove.Render(clip(i18n.Sprintf("Allow %s?", toolLabel(a.perm.Tool)), w)),
-		clip(strings.Join(strings.Fields(cleanText(a.perm.Summary)), " "), w),
-		clip(i18n.Sprintf("[y] allow · [n] deny · %d waiting", m.pendingFor(a.moon)), w),
-	}
-	for len(lines) < m.ta.Height() {
-		lines = append(lines, "")
-	}
-	return strings.Join(lines[:max(m.ta.Height(), 3)], "\n")
 }

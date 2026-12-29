@@ -131,6 +131,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, cfg Config) error {
 			if errors.Is(err, io.EOF) {
 				err = errors.New(i18n.T("the connection closed"))
 			}
+			p.lost = true
 			return p.cancel(sup, r, err)
 		case e := <-inputs:
 			switch e.Type {

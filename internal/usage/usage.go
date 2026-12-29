@@ -1,6 +1,6 @@
 // Package usage builds the token usage report (US-13) from the records the
-// app already writes: each moon's log.jsonl, each channel's usage.jsonl and
-// each group's group.json and transcript.jsonl. Nothing new is stored.
+// app already writes: each moon's and each task's log.jsonl, each channel's
+// usage.jsonl and each group's group.json and transcript.jsonl. Nothing new is stored.
 package usage
 
 import (
@@ -168,6 +168,21 @@ func read(dir string, topics map[string]string) ([]entry, error) {
 			return nil, err
 		}
 	}
+	// A task's turns count for the moon that did it. A task on a remote worker
+	// has no log here, and removing a task's folder removes its usage.
+	tasks, _ := filepath.Glob(filepath.Join(dir, "tasks", "*", "log.jsonl"))
+	for _, p := range tasks {
+		name := taskMoon(filepath.Dir(p))
+		err := lines(p, func(b []byte) {
+			var r store.Record
+			if json.Unmarshal(b, &r) == nil && r.Usage != nil {
+				es = append(es, entry{ts: r.TS, moon: name, u: *r.Usage})
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
 	chans, _ := filepath.Glob(filepath.Join(dir, "channels", "*.usage.jsonl"))
 	for _, p := range chans {
 		ch := "#" + strings.TrimSuffix(filepath.Base(p), ".usage.jsonl")
@@ -190,6 +205,19 @@ func read(dir string, topics map[string]string) ([]entry, error) {
 		es = append(es, ge...)
 	}
 	return es, nil
+}
+
+// taskMoon is the moon a task's folder names, else the task's ID: its tokens
+// were used all the same.
+func taskMoon(dir string) string {
+	var t struct {
+		Moon string `json:"moon"`
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "task.json"))
+	if err != nil || json.Unmarshal(b, &t) != nil || t.Moon == "" {
+		return filepath.Base(dir)
+	}
+	return t.Moon
 }
 
 // group.json and transcript.jsonl, read here without importing package group.

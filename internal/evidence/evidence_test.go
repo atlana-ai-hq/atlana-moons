@@ -178,3 +178,31 @@ func TestRetention(t *testing.T) {
 		t.Errorf("%d bytes kept", size)
 	}
 }
+
+func TestNewest(t *testing.T) {
+	s := open(t, t.TempDir())
+	if list, n, err := s.Newest(5); list != nil || n != 0 || err != nil {
+		t.Errorf("%v %d %v", list, n, err)
+	}
+	if _, err := os.Stat(s.Dir); err == nil {
+		t.Error("reading made a folder")
+	}
+	for i := range 3 {
+		id := fmt.Sprintf("op_%012x", i)
+		if err := s.Put(id, Meta{}, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+		at := time.Now().Add(time.Duration(i-5) * time.Hour)
+		if err := os.Chtimes(s.path(id), at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A changed record is still named; Get refuses it.
+	if err := os.WriteFile(s.path("op_000000000002"), []byte("{}\nchanged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	list, n, err := s.Newest(2)
+	if err != nil || n != 3 || len(list) != 2 || list[0].ID != "op_000000000002" || list[1].ID != "op_000000000001" {
+		t.Errorf("%+v %d %v", list, n, err)
+	}
+}

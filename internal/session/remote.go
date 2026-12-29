@@ -13,6 +13,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moonspec"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider"
@@ -44,6 +45,7 @@ type Remote struct {
 	limits   group.Limits
 	scripts  map[string]context.CancelFunc
 	answered map[string]bool
+	perms    map[string]openPerm // permissions this client was asked for, by request; only the reader uses it
 
 	auto     bool                   // the server runs with --auto-approve (US-41)
 	tmu      sync.Mutex             // guards tasks and torder
@@ -56,6 +58,10 @@ type Remote struct {
 	plans    []tui.GoalAsk // waiting, oldest first
 	pupdates chan tui.GoalAsk
 
+	clock       time.Duration    // this machine's clock minus the server's
+	hasOverview bool             // the server has an overview (v13)
+	overview    mission.Overview // guarded by mu
+
 	approvals *tui.ScriptApprovals
 	gevents   chan group.Event
 	done      chan struct{}
@@ -67,7 +73,7 @@ type Remote struct {
 func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 	r := &Remote{host: host, c: newConn(rw, maxServerLine), calls: map[string]chan Envelope{},
 		subs: map[string]map[int]chan bus.ChannelMsg{}, groups: map[string]group.Info{},
-		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{},
+		scripts: map[string]context.CancelFunc{}, answered: map[string]bool{}, perms: map[string]openPerm{},
 		approvals: tui.NewScriptApprovals(), gevents: make(chan group.Event, 256), done: make(chan struct{}),
 		tasks: map[string]*remoteTask{}, tupdates: make(chan tui.TaskUpdate, 1024), pupdates: make(chan tui.GoalAsk, 256)}
 	if err := r.c.send("", TypeHello, Hello{Client: client}, ""); err != nil {
@@ -76,8 +82,13 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 	}
 	w, err := r.c.read()
 	// The server registers a client before it takes the snapshot, so an
-	// event may come before the welcome; the snapshot already has it.
+	// event may come before the welcome. The snapshot has it, or not yet if it
+	// is a moon's: those wait until the snapshot is loaded.
+	var early []Envelope
 	for skipped := 0; err == nil && w.V == Version && w.Type != TypeWelcome && w.Type != TypeRefused && w.ID == "" && skipped < 4096; skipped++ {
+		if w.Type == TypeMoon || w.Type == TypeDecided {
+			early = append(early, w)
+		}
 		w, err = r.c.read()
 	}
 	if err != nil {
@@ -89,11 +100,14 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 	}
 	if w.Type == TypeRefused {
 		rw.Close()
+		if w.V != Version { // an older server words it from its own side
+			return nil, versionError(Version, w.V)
+		}
 		return nil, errors.New(w.Err)
 	}
 	if w.V != Version {
 		rw.Close()
-		return nil, versionError(w.V)
+		return nil, versionError(Version, w.V)
 	}
 	if w.Type != TypeWelcome {
 		rw.Close()
@@ -105,11 +119,24 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 		return nil, err
 	}
 	r.load(snap)
-	go r.readLoop()
+	go func() {
+		for _, e := range early {
+			if e.Type == TypeDecided && !r.asks(e) {
+				continue // of a question this client never had
+			}
+			r.dispatch(e)
+		}
+		r.readLoop()
+	}()
 	return r, nil
 }
 
 func (r *Remote) load(s Snapshot) {
+	r.clock = time.Since(s.Now)
+	if s.Overview != nil {
+		r.hasOverview = true
+		r.onOverview(OverviewMsg{Overview: s.Overview})
+	}
 	r.limits = s.Limits
 	r.auto = s.Auto
 	r.goals, r.plans = s.Goals, s.Plans
@@ -137,6 +164,10 @@ func (r *Remote) setGroup(g group.Info) {
 
 // Done is closed when the connection ends; Err says why.
 func (r *Remote) Done() <-chan struct{} { return r.done }
+
+// ErrClosed is Err when the connection just ended: the server stopped, or
+// ssh or the network went away. Close, a detach, isn't an error.
+var ErrClosed = errors.New("the connection closed")
 
 // Err is why the connection ended (nil for a clean detach).
 func (r *Remote) Err() error {
@@ -167,7 +198,7 @@ func (r *Remote) readLoop() {
 		e, err := r.c.read()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				err = nil
+				err = ErrClosed
 			}
 			r.finish(err)
 			return
@@ -192,10 +223,18 @@ func (r *Remote) dispatch(e Envelope) {
 			return
 		}
 		if m := r.anyMoon(u.Event.Moon); m != nil {
+			if u.Seq != 0 && u.Seq <= m.seen {
+				return // the snapshot had it
+			}
+			m.seen = max(m.seen, u.Seq)
+			u.Event.At = r.here(u.Event.At)
 			m.mu.Lock()
 			m.state, m.usage = u.State, u.Total
 			m.mu.Unlock()
-			m.events <- u.Event.Event(r.replier(u.Event.PermID))
+			if _, dup := r.perms[u.Event.PermID]; dup {
+				return // the snapshot asked already
+			}
+			m.events <- r.event(u.Event, u.Event.PermID)
 		}
 	case TypeTask:
 		var t TaskMsg
@@ -206,6 +245,11 @@ func (r *Remote) dispatch(e Envelope) {
 		var a tui.GoalAsk
 		if json.Unmarshal(e.Body, &a) == nil {
 			r.onPlan(a)
+		}
+	case TypeOverview:
+		var o OverviewMsg
+		if json.Unmarshal(e.Body, &o) == nil {
+			r.onOverview(o)
 		}
 	case TypeChannel:
 		var p ChannelPost
@@ -258,26 +302,65 @@ func (r *Remote) dispatch(e Envelope) {
 		cancel, ok := r.scripts[d.RequestID]
 		delete(r.scripts, d.RequestID)
 		mine := r.answered[d.RequestID]
+		perm, asked := r.perms[d.RequestID]
+		delete(r.perms, d.RequestID)
 		r.mu.Unlock()
+		if asked {
+			close(perm.done) // the view drops the question
+		}
 		if ok {
 			cancel()
 		}
 		if !mine && !d.Expired {
-			r.noteDecided(d)
+			r.noteDecided(d, perm.moon)
 		}
 	}
 }
 
-// noteDecided tells this TUI that another client answered first.
-func (r *Remote) noteDecided(d Decided) {
-	if len(r.moons) == 0 {
-		return
+// asks reports whether e decides a permission question this client has.
+func (r *Remote) asks(e Envelope) bool {
+	var d Decided
+	if json.Unmarshal(e.Body, &d) != nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.perms[d.RequestID]
+	return ok
+}
+
+// openPerm is a permission that waits: whose, and what tells that it's over.
+type openPerm struct {
+	moon *remoteMoon
+	done chan struct{}
+}
+
+// event is a moon's event for this TUI; a permission in it ends when the
+// server says it is decided.
+func (r *Remote) event(w MoonEvent, id string) moon.Event {
+	e := w.Event(r.replier(id))
+	if e.Perm != nil {
+		done := make(chan struct{})
+		e.Perm.Done = done
+		r.perms[id] = openPerm{moon: r.anyMoon(w.Moon), done: done}
+	}
+	return e
+}
+
+// noteDecided tells this TUI that another client answered first: in the chat
+// of the moon that asked, when it is known.
+func (r *Remote) noteDecided(d Decided, m *remoteMoon) {
+	if m == nil {
+		if len(r.moons) == 0 {
+			return
+		}
+		m = r.moons[0]
 	}
 	text := i18n.T("another attached terminal denied an approval request")
 	if d.Allow {
 		text = i18n.T("another attached terminal allowed an approval request")
 	}
-	r.moons[0].events <- moon.Event{Moon: r.moons[0].name, Kind: moon.EventWarning, Text: text}
+	m.events <- moon.Event{Moon: m.name, Kind: moon.EventWarning, Text: text, At: time.Now()}
 }
 
 // onApproval asks this TUI; called with r.mu held.
@@ -304,7 +387,9 @@ func (r *Remote) onApproval(a Approval) {
 			return
 		}
 		if m := r.anyMoon(a.Perm.Moon); m != nil {
-			m.events <- a.Perm.Event(r.replier(a.ID))
+			ev := r.event(*a.Perm, a.ID)
+			ev.At = r.here(ev.At)
+			m.events <- ev
 		}
 	}
 }
@@ -384,7 +469,12 @@ func (r *Remote) anyMoon(name string) *remoteMoon {
 }
 
 func (r *Remote) newMoon(name string, mi MoonInfo) *remoteMoon {
-	return &remoteMoon{r: r, name: name, spec: mi.Spec, state: mi.State, usage: mi.Usage, events: make(chan moon.Event, 1024)}
+	m := &remoteMoon{r: r, name: name, spec: mi.Spec, state: mi.State, usage: mi.Usage, last: r.lastHere(mi.Last), seen: mi.Seq, events: make(chan moon.Event, 1024)}
+	for _, w := range mi.Turn[:min(len(mi.Turn), cap(m.events)/2)] { // the server sends fewer
+		w.At = r.here(w.At)
+		m.events <- w.Event(nil)
+	}
+	return m
 }
 
 // task returns the task ti describes, made if this client didn't have it,
@@ -395,7 +485,7 @@ func (r *Remote) task(ti TaskInfo) (*remoteTask, bool) {
 	if t, ok := r.tasks[ti.ID]; ok {
 		return t, false
 	}
-	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status, pending: ti.Pending, host: ti.Host}
+	t := &remoteTask{remoteMoon: r.newMoon(ti.ID, ti.MoonInfo), of: ti.Of, chat: ti.Chat, status: ti.Status, pending: ti.Pending, host: ti.Host, facts: ti.Facts}
 	r.tasks[ti.ID] = t
 	r.torder = append(r.torder, ti.ID)
 	return t, true
@@ -413,7 +503,7 @@ func (r *Remote) onTask(msg TaskMsg) {
 	}
 	if t != nil {
 		t.mu.Lock()
-		t.status, t.pending = msg.Status, msg.Pending
+		t.status, t.pending, t.facts = msg.Status, msg.Pending, msg.Facts
 		t.mu.Unlock()
 	}
 	if msg.Removed {
@@ -422,7 +512,7 @@ func (r *Remote) onTask(msg TaskMsg) {
 		r.torder = slices.DeleteFunc(r.torder, func(id string) bool { return id == msg.ID })
 		r.tmu.Unlock()
 	}
-	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed, Pending: msg.Pending, Note: msg.Note}
+	u := tui.TaskUpdate{ID: msg.ID, Moon: msg.Moon, Status: msg.Status, Chat: msg.Chat, Report: msg.Report, Removed: msg.Removed, Pending: msg.Pending, Note: msg.Note, Facts: msg.Facts}
 	if t != nil && !msg.Removed {
 		u.Task = t
 	}
@@ -543,9 +633,9 @@ func (d remoteTasks) Resume(_ context.Context, id string) error {
 	return d.r.call(ReqTaskResume, TaskReq{Task: id}, nil)
 }
 
-func (d remoteTasks) Approve(_ context.Context, id, note string) (tui.TaskMerge, error) {
+func (d remoteTasks) Approve(_ context.Context, id, commit, note string) (tui.TaskMerge, error) {
 	var m tui.TaskMerge
-	err := d.r.call(ReqTaskApprove, TaskReq{Task: id, Text: note}, &m)
+	err := d.r.call(ReqTaskApprove, TaskReq{Task: id, Text: note, Commit: commit}, &m)
 	return m, err
 }
 
@@ -570,6 +660,13 @@ func (d remoteTasks) Workflow(_ context.Context, chat string, args []string) (st
 	return res.Text, err
 }
 
+// AnswerGate implements tui.GateAnswerer (mission-control US-3).
+func (d remoteTasks) AnswerGate(_ context.Context, approval, run, step string, yes bool, note string) (string, error) {
+	var res Distributed
+	err := d.r.call(ReqWorkflow, WorkflowReq{Gate: &GateAnswer{Approval: approval, Run: run, Step: step, Yes: yes, Note: note}}, &res)
+	return res.Text, err
+}
+
 // Remote implements tui.Remoter (US-35).
 func (d remoteTasks) Remote(arg string) (string, error) {
 	var res Distributed
@@ -577,17 +674,67 @@ func (d remoteTasks) Remote(arg string) (string, error) {
 	return res.Text, err
 }
 
-func (d remoteTasks) Reject(_ context.Context, id, text string) error {
-	return d.r.call(ReqTaskReject, TaskReq{Task: id, Text: text}, nil)
+func (d remoteTasks) Reject(_ context.Context, id, commit, text string) error {
+	return d.r.call(ReqTaskReject, TaskReq{Task: id, Text: text, Commit: commit}, nil)
+}
+
+// ReviewTask implements tui.Reviewer (mission-control US-3).
+func (d remoteTasks) ReviewTask(_ context.Context, q mission.ReviewRequest) (mission.TaskReview, error) {
+	var v mission.TaskReview
+	err := d.r.call(ReqTaskReview, q, &v)
+	return v, err
+}
+
+// TaskReport implements tui.Reporter, with times on this machine's clock.
+func (d remoteTasks) TaskReport(_ context.Context, q mission.ReportRequest) (mission.ReportPage, error) {
+	var p mission.ReportPage
+	err := d.r.call(ReqTaskReport, q, &p)
+	p.At = d.r.here(p.At)
+	return p, err
+}
+
+// Git implements tui.GitReader. Its times are the commits' own.
+func (d remoteTasks) Git(_ context.Context, q mission.GitRequest) (mission.GitPage, error) {
+	var p mission.GitPage
+	err := d.r.call(ReqGit, q, &p)
+	return p, err
+}
+
+// Evidence implements tui.EvidenceReader, with times on this machine's clock.
+func (d remoteTasks) Evidence(_ context.Context, q mission.EvidenceRequest) (mission.EvidencePage, error) {
+	var p mission.EvidencePage
+	err := d.r.call(ReqEvidence, q, &p)
+	for i := range p.Runs {
+		p.Runs[i].At = d.r.here(p.Runs[i].At)
+	}
+	for i := range p.Alerts {
+		p.Alerts[i].At = d.r.here(p.Alerts[i].At)
+	}
+	return p, err
+}
+
+// ApproveInto implements tui.Reviewer.
+func (d remoteTasks) ApproveInto(_ context.Context, id, commit string, into mission.Target, note string) (tui.TaskMerge, error) {
+	var m tui.TaskMerge
+	err := d.r.call(ReqTaskApprove, TaskReq{Task: id, Text: note, Commit: commit, Into: &into}, &m)
+	return m, err
 }
 
 // remoteTask is a task on the server.
 type remoteTask struct {
 	*remoteMoon
 	of, chat string
-	host     string // the worker it runs on (US-33)
-	status   string // guarded by remoteMoon.mu
-	pending  bool   // guarded by remoteMoon.mu
+	host     string            // the worker it runs on (US-33)
+	status   string            // guarded by remoteMoon.mu
+	pending  bool              // guarded by remoteMoon.mu
+	facts    mission.TaskFacts // guarded by remoteMoon.mu
+}
+
+// TaskFacts is what the server's record says about the task.
+func (t *remoteTask) TaskFacts() mission.TaskFacts {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.facts
 }
 
 // TaskHost is the worker the task runs on.
@@ -658,8 +805,14 @@ type remoteMoon struct {
 	mu     sync.Mutex
 	state  moon.State
 	usage  provider.Usage
+	last   moon.Last // its newest event when this client heard of it
+	seen   uint64    // the newest event's number; only the read loop uses it
 	events chan moon.Event
 }
+
+// LastEvent is the moon's newest event from before this client attached;
+// later ones arrive through Events.
+func (m *remoteMoon) LastEvent() moon.Last { return m.last }
 
 func (m *remoteMoon) Name() string        { return m.name }
 func (m *remoteMoon) Spec() moonspec.Moon { return m.spec }

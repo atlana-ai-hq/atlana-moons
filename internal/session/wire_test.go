@@ -87,8 +87,8 @@ func TestEventConversions(t *testing.T) {
 func TestOptionsAndLocal(t *testing.T) {
 	stopped := false
 	l := &Local{ScriptAsk: tui.NewScriptApprovals(), Stop: func() { stopped = true }}
-	if n := len(Options(context.Background(), l)); n != 3 {
-		t.Errorf("a session without channels or groups gives 3 options, got %d", n)
+	if n := len(Options(context.Background(), l)); n != 4 {
+		t.Errorf("a session without channels or groups gives 4 options, got %d", n)
 	}
 	if l.Attached() != "" || l.Close() != nil || !stopped {
 		t.Error("local session")

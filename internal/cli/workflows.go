@@ -168,6 +168,20 @@ func (f *appFlows) current(ctx context.Context, runs []string) workflow.OpResult
 	return opResult(ops.CallReportBundle(ctx, f.d, ops.ReportBundleInput{Runs: strings.Join(runs, " ")}, ops.Read))
 }
 
+// AnswerGate implements tui.GateAnswerer.
+func (t *appTasks) AnswerGate(ctx context.Context, approval, run, step string, yes bool, note string) (string, error) {
+	if t.flows == nil {
+		return "", i18n.New("workflows aren't available in this session")
+	}
+	if !yes && strings.TrimSpace(note) == "" {
+		return "", i18n.New("say why: /workflow reject <run> <step> <why>")
+	}
+	if err := t.flows.e.AnswerAsked(ctx, run, step, approval, yes, note); err != nil {
+		return "", err
+	}
+	return i18n.Sprintf("%s: step %s answered", run, step), nil
+}
+
 // Workflow implements tui.Workflower: /workflow and its subcommands.
 func (t *appTasks) Workflow(ctx context.Context, chat string, args []string) (string, error) {
 	f := t.flows

@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 )
 
@@ -35,6 +36,7 @@ type fakeDelegator struct {
 	err     error
 	tasks   []Moon
 	updates chan TaskUpdate
+	commit  string   // the commit the last approval named
 	done    []string // "cancel t_…", "discard t_…", "resume t_…"
 }
 
@@ -74,14 +76,16 @@ func (d *fakeDelegator) Resume(_ context.Context, id string) error {
 	d.done = append(d.done, "resume "+id)
 	return d.err
 }
-func (d *fakeDelegator) Approve(_ context.Context, id, note string) (TaskMerge, error) {
+func (d *fakeDelegator) Approve(_ context.Context, id, commit, note string) (TaskMerge, error) {
 	d.done = append(d.done, "approve "+id+" "+note)
+	d.commit = commit
 	if d.err != nil {
 		return TaskMerge{}, d.err
 	}
 	return TaskMerge{Into: "main", Commit: "abcdef1234567"}, nil
 }
-func (d *fakeDelegator) Reject(_ context.Context, id, text string) error {
+func (d *fakeDelegator) Reject(_ context.Context, id, commit, text string) error {
+	d.commit = commit
 	d.done = append(d.done, "reject "+id+" "+text)
 	return d.err
 }
@@ -381,8 +385,8 @@ func TestApproveAndRejectTasks(t *testing.T) {
 	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_aaaaaaaaaaaa", Moon: "moon-b-dev", Status: "approved"}})
 	// b reports: the report says how to answer.
 	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-b-dev", Status: "reported", Chat: "moon-a-ui", Pending: true,
-		Report: &TaskReport{Reply: "done"}}})
-	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "/approve merges it into your branch") {
+		Report: &TaskReport{Reply: "done"}, Facts: mission.TaskFacts{Commit: "c0ffee"}}})
+	if got := entriesText(m.chats["moon-a-ui"]); !strings.Contains(got, "/approve t_bbbbbbbbbbbb merges it into your branch") {
 		t.Errorf("chat %q", got)
 	}
 	// /reject needs what to change; /edit is for proposals.
@@ -394,7 +398,7 @@ func TestApproveAndRejectTasks(t *testing.T) {
 		t.Errorf("done %v chat %q", d.done, got)
 	}
 	run("/reject smaller steps")
-	if strings.Join(d.done, ",") != "reject t_bbbbbbbbbbbb smaller steps" {
+	if strings.Join(d.done, ",") != "reject t_bbbbbbbbbbbb smaller steps" || d.commit != "c0ffee" {
 		t.Errorf("done %v", d.done)
 	}
 	m.Update(taskUpdateMsg{TaskUpdate{ID: "t_bbbbbbbbbbbb", Moon: "moon-b-dev", Status: "working"}})
@@ -421,10 +425,10 @@ func TestApproveAndRejectTasks(t *testing.T) {
 func TestMergeTargetOrder(t *testing.T) {
 	d := &fakeDelegator{}
 	m, _ := delegateModel(d)
-	m.waitMerge("t_1")
+	m.waitMerge("t_1", "")
 	m.askSeq++
 	m.props.queue = append(m.props.queue, pendingProposal{seq: m.askSeq})
-	m.waitMerge("t_2")
+	m.waitMerge("t_2", "")
 	if id, ok := m.mergeTarget(); !ok || id != "t_1" {
 		t.Errorf("oldest: %s %v", id, ok)
 	}

@@ -270,6 +270,7 @@ func (m *remoteMoon) hangUp() {
 }
 
 func (m *remoteMoon) emit(e moon.Event) {
+	e.At = m.r.s.cfg.Now() // when this machine heard of it: the worker sends no time
 	select {
 	case m.events <- e:
 	case <-m.r.stop:
@@ -426,13 +427,10 @@ func (r *Run) checkFetchedLocked(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, hits := watch.Scan(watch.Reply, added(diff))
-	for _, h := range hits {
-		if h.Rule == watch.SecretLeak && h.Severity == watch.High {
-			text := i18n.Sprintf("%s in what task %s pushed from %s", h.What, r.t.ID, r.t.Host)
-			r.alertWith(alertID(), h, watch.Alerted, text)
-			return &Error{CodeInvalidTransition, i18n.Sprintf("watcher: %s; nothing was merged. Reject the task, or remove the secret from %s and rotate it", text, r.t.Branch)}
-		}
+	if h := highSecret(diff); h != nil {
+		text := i18n.Sprintf("%s in what task %s pushed from %s", h.What, r.t.ID, r.t.Host)
+		r.alertWith(alertID(), *h, watch.Alerted, text)
+		return &Error{CodeInvalidTransition, i18n.Sprintf("watcher: %s; nothing was merged. Reject the task, or remove the secret from %s and rotate it", text, r.t.Branch)}
 	}
 	return trees.SetTaskBranch(ctx, r.t.ID, r.t.Pushed)
 }

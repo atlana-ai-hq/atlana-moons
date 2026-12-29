@@ -77,7 +77,7 @@ func TestAutoMergeRefusedWaits(t *testing.T) {
 		t.Error("the user's change was touched")
 	}
 	gitT(t, f.root, "checkout", "--", "a.txt")
-	if _, err := f.sup.Approve(context.Background(), r.Name(), ""); err != nil {
+	if _, err := f.sup.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
 }

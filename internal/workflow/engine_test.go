@@ -254,7 +254,7 @@ func TestGateIsForAPerson(t *testing.T) {
 	run, _ := r.e.Start(context.Background(), flow(1, op("a", "git.summary"), gate("ok", []string{"a"}, "a"), op("b", "git.diff", "ok")), "moon-a")
 	got := r.wait(run.ID, status(Waiting))
 	p := r.q.Pending()
-	if len(p) != 1 || p[0].Kind != approve.KindWorkflowGate || p[0].ID != gateID(run.ID, "ok", 0) || p[0].Run != run.ID || got.Steps[1].Approval != p[0].ID {
+	if len(p) != 1 || p[0].Kind != approve.KindWorkflowGate || p[0].ID != gateID(run.ID, "ok", 0, 0) || p[0].Run != run.ID || got.Steps[1].Approval != p[0].ID {
 		t.Fatalf("pending %+v step %+v", p, got.Steps[1])
 	}
 	time.Sleep(50 * time.Millisecond)
@@ -304,7 +304,7 @@ func TestGateNeedsCurrentEvidence(t *testing.T) {
 	}
 	run, _ := r.e.Start(context.Background(), flow(1, op("a", "git.diff"), gate("ok", []string{"a"}, "a")), "moon-a")
 	got := r.wait(run.ID, status(Waiting))
-	if r.opCalls["a"] != 2 || got.Steps[1].Approval != gateID(run.ID, "ok", 1) {
+	if r.opCalls["a"] != 2 || got.Steps[1].Approval != gateID(run.ID, "ok", 1, 0) {
 		t.Errorf("calls %v step %+v", r.opCalls, got.Steps[1])
 	}
 
@@ -415,7 +415,7 @@ func TestRestore(t *testing.T) {
 	r := newRig(t)
 	w := flow(3, op("read", "git.summary"), op("write", "script.run"), taskStep("fix"), gate("ok", nil), op("after", "git.diff", "write"))
 	r.tasks["t_000000000009"] = TaskState{Status: "approved"}
-	id := gateID("w_000000000001", "ok", 0)
+	id := gateID("w_000000000001", "ok", 0, 0)
 	_ = id
 	run := crashed(t, r, w,
 		Step{ID: "read", Status: StepRunning, Attempts: 1},
@@ -425,7 +425,7 @@ func TestRestore(t *testing.T) {
 		Step{ID: "after", Status: StepPending})
 	// The gate was asked before the stop, with its stable id.
 	st := run.Steps[3]
-	st.Approval = gateID(run.ID, "ok", 0)
+	st.Approval = gateID(run.ID, "ok", 0, 0)
 	run.Steps[3] = st
 	_ = r.e.d.Store.Save(run)
 
@@ -439,7 +439,7 @@ func TestRestore(t *testing.T) {
 	if got.Steps[2].Status != StepDone || got.Steps[4].Status != StepBlocked || r.opCalls["after"] != 0 {
 		t.Errorf("%s", steps(got))
 	}
-	if p := r.q.Pending(); len(p) != 1 || p[0].ID != gateID(run.ID, "ok", 0) {
+	if p := r.q.Pending(); len(p) != 1 || p[0].ID != gateID(run.ID, "ok", 0, 0) {
 		t.Errorf("gate %+v", p)
 	}
 	// The gate still waits: the run stops only once it is answered.
@@ -481,4 +481,30 @@ func TestStartChecksWhatExists(t *testing.T) {
 	if len(r.e.d.Store.List()) != 0 {
 		t.Error("a refused run was saved")
 	}
+}
+
+// A gate that asks again, after its run was rejected and resumed, is another
+// question: an answer to the first one doesn't reach it, and it is told again.
+func TestResumedGateIsANewQuestion(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	run, _ := r.e.Start(ctx, flow(1, gate("ok", nil), op("b", "git.diff", "ok")), "moon-a")
+	first := r.wait(run.ID, status(Waiting)).Steps[0].Approval
+	if err := r.e.AnswerAsked(ctx, run.ID, "ok", first, false, "not yet"); err != nil {
+		t.Fatal(err)
+	}
+	r.wait(run.ID, status(Failed))
+	if err := r.e.Resume(ctx, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	second := r.wait(run.ID, status(Waiting)).Steps[0].Approval
+	if second == first || !strings.Contains(strings.Join(r.notes, "\n"), second) {
+		t.Fatalf("asked as %s, then %s: %v", first, second, r.notes)
+	}
+	if err := r.e.AnswerAsked(ctx, run.ID, "ok", first, true, ""); err == nil {
+		t.Fatal("an answer to the first question answered the second")
+	}
+	if err := r.e.AnswerAsked(ctx, run.ID, "ok", second, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	r.wait(run.ID, status(Done))
 }

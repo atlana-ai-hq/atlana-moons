@@ -200,9 +200,8 @@ func (s *Supervisor) resolved(ctx context.Context, id, by string) string {
 	}
 	r.changedLocked(nil)
 	r.mu.Unlock()
-	r.mo.Cancel()
-	r.once.Do(func() { close(r.stop) })
-	if err := s.cfg.Trees.DiscardTask(context.WithoutCancel(ctx), id); err != nil && !errors.Is(err, context.Canceled) {
+	r.finish()
+	if err := s.cfg.Trees.CloseTask(context.WithoutCancel(ctx), id); err != nil && !errors.Is(err, context.Canceled) {
 		note += "\n" + i18n.Sprintf("its worktree or branch is still there: %v", err)
 	}
 	return note

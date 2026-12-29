@@ -116,6 +116,7 @@ func (brokenStore) Put(string, evidence.Meta, []byte) error { return errors.New(
 func (brokenStore) Get(string) ([]byte, time.Time, error) {
 	return nil, time.Time{}, evidence.ErrNotFound
 }
+func (brokenStore) Newest(int) ([]evidence.Entry, int, error)  { return nil, 0, errors.New("disk full") }
 func (brokenStore) List() ([]evidence.Entry, error)            { return nil, nil }
 func (brokenStore) Find(string, time.Duration) (string, error) { return "", nil }
 

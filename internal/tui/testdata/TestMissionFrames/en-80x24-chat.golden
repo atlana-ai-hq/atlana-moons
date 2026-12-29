@@ -1,0 +1,24 @@
+ MOONS · Communications               Shift+Tab Mission · [! 3 waiting for you] 
+╭────────────────────────╮╭────────────────────────────────────────────────────╮
+│Moons                   ││· tech-lead proposes a plan of 0 steps:             │
+│○ tech-lead             ││/approve stores it as a goal; /edit lets you change │
+│  waiting for you       ││the steps; /reject <text> sends it back with what to│
+│○ go-engineer           ││change.                                             │
+│  claude                ││                                                    │
+│  ✓ t_aaaaaaaaaaaa      ││                                                    │
+│    waiting for you     ││                                                    │
+│  ? t_bbbbbbbbbbbb !1   ││                                                    │
+│    waiting for you     ││                                                    │
+│  · t_cccccccccccc      ││                                                    │
+│    task · approved     ││                                                    │
+│○ sentry                ││╭─ ! Your answer is needed ────────────────────────╮│
+│  claude · watcher      │││ Answer the plan of tech-lead                     ││
+│                        │││ Shift+Tab, then Enter, to look · or /approve     ││
+│←/→ switch              ││╰──────────────────────────────────────────────────╯│
+│ctrl+c quit             │╰────────────────────────────────────────────────────╯
+│                        │╭────────────────────────────────────────────────────╮
+│                        ││Message the moon · Enter sends · Alt+Enter new line │
+│                        ││· Esc cancels                                       │
+│                        ││                                                    │
+╰────────────────────────╯╰────────────────────────────────────────────────────╯
+ tech-lead · claude · idle · tokens 120 in / 34 out                             

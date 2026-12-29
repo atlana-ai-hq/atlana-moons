@@ -1,0 +1,48 @@
+ MOONS · Missão                                                                                                                            [! 3 esperando você] 
+╭─ [Decisão] ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ! Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                                                                                               │
+│                                                                                                                                                              │
+│ Se você aprovar: o commit c0ffee1 é mesclado em main (deadbee) e depois a pasta e o branch da tarefa são removidos. Commits: 2                               │
+│ Se você recusar: seu texto vai para a tarefa, que continua trabalhando                                                                                       │
+│                                                                                                                                                              │
+│ ✗ Bloqueado: main has uncommitted changes; commit or stash them, then approve again                                                                          │
+│ ✓ Conflitos: nenhum num merge de teste                                                                                                                       │
+│ Verificado às 10:00:00. Aprovar verifica tudo de novo e procura segredos.                                                                                    │
+│                                                                                                                                                              │
+│ O relatório dela                                                                                                                                             │
+│ │ Added the login page.                                                                                                                                      │
+│ │                                                                                                                                                            │
+│ │ Tests pass.                                                                                                                                                │
+│                                                                                                                                                              │
+│ Arquivos mudados: 3 (+12 -3). Próximo arquivo mostra cada um.                                                                                                │
+│ │ A web/login.go · +10 -0                                                                                                                                    │
+│ │ M web/routes.go · +2 -3                                                                                                                                    │
+│ │ A logo.png · binário                                                                                                                                       │
+│                                                                                                                                                              │
+│ Para responder pela conversa:                                                                                                                                │
+│ /approve t_aaaaaaaaaaaa                                                                                                                                      │
+│ /reject t_aaaaaaaaaaaa <o que mudar>                                                                                                                         │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│                                                                                                                                                              │
+│──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
+│›O que mudar, ou por quê: keep the old route                                                                                                                  │
+│  Voltar    Enviar a recusa                                                                                                                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ digite o motivo · Enter vai ao botão Enviar · Esc volta                                                                                                        

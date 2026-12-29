@@ -1,0 +1,40 @@
+ MOONS · Mission                                                                                  [! 3 waiting for you] 
+╭─ Team ───────────────────╮╭─ Mission ────────────────────────────────────────────╮╭─ [Details] ──────────────────────╮
+│  Mission                 ││Next decision                                         ││ t_aaaaaaaaaaaa                   │
+│  Fleet                   ││› ! Allow Bash? · t_bbbbbbbbbbbb                      ││ ! report ready                   │
+│  Communications          ││                                                      ││                                  │
+│                          ││Also waiting                                          ││ Task of: go-engineer             │
+│  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer          ││ Provider: claude                 │
+│    ○ tech-lead !1        ││  ! Answer the plan of tech-lead                      ││ Delegated by: unknown            │
+│      waiting for you     ││? Workflow gates may be missing: /workflow            ││ Commit: unknown                  │
+│  ▾ Active tasks [2]      ││                                                      ││                                  │
+│›   ! t_aaaaaaaaaaaa !1   ││Tasks                                                 ││ ! Review task t_aaaaaaaaaaaa ·   │
+│      waiting for you     ││  ! report ready · t_aaaaaaaaaaaa · waiting for you ·…││ go-engineer                      │
+│    ! t_bbbbbbbbbbbb !1   ││  ! needs an answer · t_bbbbbbbbbbbb · waiting for yo…││                                  │
+│      waiting for you     ││                                                      ││                                  │
+│  ▸ Moons [1]             ││? Goals, workflows, budget and alerts: unknown        ││                                  │
+│  ▸ Watchers [1]          ││                                                      ││                                  │
+│  ▸ Finished tasks [1]    ││                                                      ││                                  │
+│  ▸ Providers [1]         ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││  Open the chat  [ Full report ]  │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────╯╰──────────────────────────────────╯
+ Tab buttons · Enter press · ↑/↓ scroll · Esc close                                                                     

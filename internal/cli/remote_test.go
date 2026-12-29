@@ -100,9 +100,25 @@ func TestPublishPicksThePR(t *testing.T) {
 		t.Errorf("note %q", n)
 	}
 	tk.publish(task.Task{ID: "t_eeeeeeeeeeee", Status: task.Approved}) // changed nothing
+	// A goal that closed after its last approval opens its PR then, also when
+	// its last step is a sub-goal.
+	late := goal.Goal{ID: "g_cccccccccccc", Request: "late", Status: goal.Done, Steps: []goal.Step{{N: 1, GoalID: "g_dddddddddddd"}}}
+	inner := goal.Goal{ID: "g_dddddddddddd", Request: "inner", Status: goal.Done, Parent: &goal.Ref{Goal: late.ID, Step: 1}, Steps: []goal.Step{{N: 1, TaskID: "t_999999999999"}}}
+	for _, x := range []goal.Goal{late, inner} {
+		if err := a.goalsDir().Save(x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.tasksDir().Save(approved("t_999999999999", task.Parent{Kind: "goal", ID: inner.ID}, "")); err != nil {
+		t.Fatal(err)
+	}
+	(&appGoals{a: a, tasks: tk}).closed(late.ID, "")
+	if n := note(); !strings.Contains(n, "for "+late.ID) {
+		t.Errorf("note %q", n)
+	}
 	mu.Lock()
 	defer mu.Unlock()
-	if got := strings.Join(heads, " "); got != "moons/pr-t_aaaaaaaaaaaa moons/pr-"+g.ID+" moons/pr-"+top.ID+" moons/pr-t_dddddddddddd" {
+	if got := strings.Join(heads, " "); got != "moons/pr-t_aaaaaaaaaaaa moons/pr-"+g.ID+" moons/pr-"+top.ID+" moons/pr-t_dddddddddddd moons/pr-"+late.ID {
 		t.Errorf("PR heads %s", got)
 	}
 }

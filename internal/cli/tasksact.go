@@ -51,10 +51,18 @@ func (a *App) taskAction(verb string, args []string) int {
 	defer rem.Close()
 	d, ctx := rem.Delegator(), context.Background()
 	var msg string
+	// This command is new to the task: it can only name what the task offers
+	// now, not what the person read before.
+	commit := ""
+	for _, t := range d.Tasks() {
+		if t.Name() == id {
+			commit = tui.FactsOf(t).Commit
+		}
+	}
 	switch verb {
 	case "approve":
 		var m tui.TaskMerge
-		if m, err = d.Approve(ctx, id, text); err == nil {
+		if m, err = d.Approve(ctx, id, commit, text); err == nil {
 			msg = i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
 			if m.Commit != "" {
 				msg = i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, m.Into, m.Commit[:min(7, len(m.Commit))])
@@ -64,7 +72,7 @@ func (a *App) taskAction(verb string, args []string) int {
 			}
 		}
 	case "reject":
-		err, msg = d.Reject(ctx, id, text), i18n.Sprintf("task %s is sent back with your feedback", id)
+		err, msg = d.Reject(ctx, id, commit, text), i18n.Sprintf("task %s is sent back with your feedback", id)
 	case "cancel":
 		err, msg = d.Cancel(ctx, id), i18n.Sprintf("task %s is cancelled; its branch stays", id)
 	case "discard":

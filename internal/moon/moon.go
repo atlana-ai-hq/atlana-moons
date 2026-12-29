@@ -62,8 +62,9 @@ type Event struct {
 	Turns int
 	Usage *provider.Usage
 	Err   error
-	Tool  *provider.ToolInfo   // EventToolCall, EventToolResult
+	Tool  *provider.ToolInfo   // EventToolCall, EventToolResult; EventState when Answered allowed it
 	Perm  *provider.Permission // EventPermission
+	At    time.Time            // when it happened
 }
 
 // Config builds a Moon.
@@ -287,7 +288,7 @@ func (m *Moon) Turns() ([]provider.Message, string) {
 }
 
 func (m *Moon) emit(e Event) {
-	e.Moon = m.spec.Name
+	e.Moon, e.At = m.spec.Name, m.now()
 	m.events <- e
 }
 

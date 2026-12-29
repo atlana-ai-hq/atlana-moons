@@ -49,10 +49,10 @@ func TestConflictHelp(t *testing.T) {
 		t.Errorf("resolve before any conflict: %v", err)
 	}
 
-	if _, err := f.sup.Approve(ctx, a.Name(), ""); err != nil {
+	if _, err := f.sup.Approve(ctx, a.Name(), a.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.sup.Approve(ctx, b.Name(), "")
+	_, err := f.sup.Approve(ctx, b.Name(), b.TaskFacts().Commit, "")
 	if err == nil || strings.Contains(err.Error(), "/resolve") {
 		t.Fatalf("first conflict: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestConflictHelp(t *testing.T) {
 			t.Errorf("conflict prompt lacks %q:\n%s", w, u.Report.Reply)
 		}
 	}
-	_, err = f.sup.Approve(ctx, b.Name(), "")
+	_, err = f.sup.Approve(ctx, b.Name(), b.TaskFacts().Commit, "")
 	if err == nil || !strings.Contains(err.Error(), "/resolve "+b.Name()) {
 		t.Fatalf("second conflict: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestConflictHelp(t *testing.T) {
 		t.Fatalf("auto: %+v", n)
 	}
 
-	m, err := f.sup.Approve(ctx, c.Name(), "")
+	m, err := f.sup.Approve(ctx, c.Name(), c.TaskFacts().Commit, "")
 	if err != nil {
 		t.Fatal(err)
 	}

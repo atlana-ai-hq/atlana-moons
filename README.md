@@ -291,6 +291,7 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons op run context.manifest`, `moons op run <git.summary\|git.diff> --reuse` | A task's goal, limits, current evidence and what changed since last time; take Git's saved answer when nothing changed ([when](docs/adr/0004-reuse-and-context.md)) |
 | `moons op enable go`, `moons op disable go` | Let this project use the Go pack; a person has to type yes in a terminal ([what it runs](docs/adr/0002-developer-packs.md)) |
 | `moons serve` / `moons attach [user@host]` | Run moons on a server and attach to it, locally or over SSH; both ends need the same moons version |
+| `moons --ui mission` | Open [Mission Control](docs/mission-control.md), a preview of a view of the whole team (also with `moons attach`) |
 | `moons --auto-approve` | Answer every approval yes for this run (also with `moons serve`) |
 | `moons tasks [--all] [--json]` | List delegated tasks; `show`, `log` and `prune` work without the app |
 | `moons tasks approve\|reject\|cancel\|discard\|resume <id>` | Answer a task through the running `moons serve` |
@@ -307,7 +308,8 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | `/resume` | Resume a group that was open when you quit |
 | `/summarize` | Retry a decision summary that failed |
 | `/delegate @moon <prompt>` | Start a task on a new instance of a moon, in its own worktree |
-| `/approve [text]`, `/reject <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
+| `/approve [task] [text]`, `/reject [task] <text>`, `/edit` | Answer what waits: a task's merge, a plan, a delegation, a proposed moon or group |
+| `/ui [classic\|mission]` | Switch between the classic view and Mission Control |
 | `/approve-rest` | Approve the orchestrator's delegation and the rest of its goal |
 | `/cancel [task]`, `/discard [task]` | Stop a task (its branch stays), or delete a cancelled one |
 | `/resolve [task] [@moon]` | Start a task that resolves a task's merge conflict |
@@ -322,13 +324,15 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | Enter | Send the prompt |
 | Alt+Enter | New line |
 | Esc | Cancel the moon's reply |
+| Tab | Answer the permission or script question on screen: then `y` allows, `n` denies, Esc goes back |
 | Ctrl+N / Ctrl+P, Alt+← / Alt+→ | Next / previous moon, channel or group |
 | ← / → (empty prompt) | Next / previous moon, channel or group |
 | ↑ / ↓ | Earlier prompts |
+| `/approve` and a space | List the tasks it can take: ↑ / ↓ choose, Tab or Enter fill in the ID. Also `/reject`, `/resolve`, `/cancel`, `/discard` and `/resume` |
 | PgUp / PgDn, mouse wheel | Scroll the chat |
 | Ctrl+C | Quit |
 
-The app captures the mouse for clicks and scrolling. To select text, hold Option (macOS Terminal, iTerm2) or Shift (most other terminals).
+The app captures the mouse for clicks and scrolling. To select text, hold Fn (macOS Terminal; Option on some versions), Option (iTerm2) or Shift (most other terminals) while you drag.
 
 ## Where things are kept
 
@@ -344,6 +348,7 @@ Each moon keeps its own context window. When it passes `compact_at`, older turns
 ## Documentation
 
 - [Getting started](docs/getting-started.md) · [Primeiros passos](docs/getting-started.pt-BR.md)
+- [Mission Control](docs/mission-control.md) · [em português](docs/mission-control.pt-BR.md): the view of the whole team, a preview
 - [Manual test](docs/manual-test.md): every feature, step by step
 - [Providers](docs/providers/)
 - [Examples](examples/)

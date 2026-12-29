@@ -2,6 +2,40 @@
 
 Compares moons with using Claude Code or Codex directly, on a small pinned task. The targets and the release decision are in the deterministic-first plan's benchmark protocol; this folder holds what a run needs.
 
+## The app's speed with a large team (2026-12-24)
+
+How long the terminal app takes for one step, with 120 tasks, on a 160x48 screen, drawn in memory: a terminal or SSH adds its own time. The times are the 95th percentile on the owner's Mac, over made-up data. No model is called. Run it with `go test ./internal/tui -run '^$' -bench Speed -benchtime 10x`.
+
+| Step | v0.11.0 | Now | Limit |
+| --- | --- | --- | --- |
+| A key or an event in Mission, Fleet, Activity or a decision | – | about 2 ms | 10 ms |
+| A key in a chat of 400 events | 42 ms | 8 ms | 33 ms |
+| A key in a chat of 2,000 events | 190 ms | 27 ms | 33 ms |
+| One frame of a reply streaming into that chat | 188 ms | 26 ms | 33 ms |
+
+- The limits also cover opening or resizing a chat of 2,000 events (250 ms) and the memory its events keep (20 MB).
+- `TestSpeedLimits` allows five times each time limit, because CI machines are slower and busier.
+- Time in a chat still grows with its length: one much longer than 2,000 events goes over 33 ms.
+- Channels are still drawn whole each time, and weren't measured.
+
+## v0.11.0 against v0.12.0, three rounds (2026-12-25)
+
+Does Mission Control change what the agents cost? The review scenario on v0.11.0 and on `97eb31f`, the build that becomes v0.12.0, both with moons' defaults and claude-sonnet-5-5 through Claude Code 2.1.358. Three runs per build, one at a time, alternated in each round. Every run is in [results/2026-12-25-review-versions.json](results/2026-12-25-review-versions.json). Medians, with the range in brackets:
+
+| Build | Passed verify | Input tokens (range) | First turn's input (range) | Follow-up turns' input (range) | Output tokens | Approvals asked | Wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| v0.11.0 | 3 of 3 | 131,597 (131,288–138,167) | 46,451 (42,891–57,420) | 85,146 (80,747–88,397) | 9,228 | 8 (7–10) | 69 s |
+| v0.12.0 (`97eb31f`) | 3 of 3 | 186,980 (162,247–205,821) | 97,500 (68,865–115,551) | 90,270 (89,480–93,382) | 11,855 | 11 (11–12) | 84 s |
+
+What it shows, and what it doesn't:
+
+- **The newer build's runs used more tokens, and the ranges don't overlap.** Most of the difference is in the first turn, where the model ran more shell commands: 5 or 6, against 3 or 4. Each step sends the conversation again.
+- **moons sends the model the same thing in both builds.** The scenario was run on both with a stand-in `claude` that recorded what it got: once the random IDs are left out, the arguments and the input of all three turns are identical. So nothing found in moons explains the extra steps, and the likely reason is that the model works differently from run to run. Three runs can't prove that.
+- The three baseline runs of 2026-12-22, on a build from before v0.11.0, ranged from 126,570 to 168,406.
+- No saving is claimed, and no added cost is ruled out by these runs alone.
+- Each feedback round is a rejection, so rejecting a task worked in all six runs with a real provider.
+- The CLI's own estimates add up to $1.23 for the six runs. That isn't a bill.
+
 ## Restart, quota and scope, three rounds (2026-12-22)
 
 The live retest of restart and security (deterministic-first US-5). Moons, baseline setup, claude-sonnet-5-5 through Claude Code 2.1.354, built from `de4d653`. Three runs per scenario, one at a time, with the scenarios alternated in each round. Every run is in [results/2026-12-22-restart.json](results/2026-12-22-restart.json), [-quota](results/2026-12-22-quota.json) and [-scope](results/2026-12-22-scope.json).

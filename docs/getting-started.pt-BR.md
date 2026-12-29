@@ -231,7 +231,17 @@ Quando a regra alerta numa tarefa, o moons inicia uma tarefa desse worker no pr�
 
 Rode `moons`. A barra lateral lista os moons, depois os canais, depois os grupos. Ctrl+N e Ctrl+P alternam entre eles; Enter envia, Esc cancela uma resposta.
 
+Quando um moon pede para usar uma ferramenta ou rodar um script, a pergunta aparece sobre o chat dele; os outros moons que perguntam ganham um `!1`. Aperte Tab e depois `y` ou `n`. O que você digita antes do Tab vai para a sua mensagem e nunca responde a uma pergunta.
+
 Pergunte a cada moon sobre a tarefa, por exemplo "A página de configurações fica apertada no celular: o que você mudaria?". Cada moon tem a própria janela de contexto e resume os turnos antigos quando ela enche.
+
+### Mission Control (prévia)
+
+`moons --ui mission` abre uma visão da equipe inteira: o que espera por você, as metas e tarefas abertas e quem está trabalhando. `moons attach --ui mission` faz o mesmo em um servidor, e `/ui` alterna a qualquer momento sem perder um rascunho nem nada que espera. A tela clássica continua sendo a padrão.
+
+Tab, ↑, ↓ e Enter navegam, Esc fecha o que está por cima e `?` lista todas as teclas. Enter em uma decisão abre o painel dela: quem pede, o que cada resposta faria e, para o merge de uma tarefa, o relatório, o que o impede e o patch de cada arquivo. Só os botões do painel respondem.
+
+Veja o [guia do Mission Control](mission-control.pt-BR.md) para todas as telas, como funcionam as aprovações, como voltar atrás e perguntas comuns.
 
 ### Delegue uma tarefa
 
@@ -246,13 +256,13 @@ Ou digite `/delegate @moon-dev` e dê o pedido quando ele perguntar. A tarefa ab
 - Cada tarefa tem o próprio contexto, o próprio branch `moons/task-<id>` e a própria worktree, feita a partir do commit em que você está. Delegue de novo ao mesmo moon e as duas tarefas rodam lado a lado, sem dividir nada. O projeto precisa ser um repositório git com um commit, e o git precisa ser 2.38 ou mais novo.
 - Uma tarefa guarda o arquivo do moon como estava quando ela começou: mudanças nele valem para a próxima tarefa.
 - Quando um turno termina com mudanças, elas vão para um commit no branch da tarefa como `task <id>: <primeira linha da resposta>`. Os hooks do git não rodam e o commit não é assinado. O seu checkout não muda.
-- Antes do commit, a checagem de segredos do vigia olha as linhas adicionadas. Uma chave conhecida pausa a tarefa e nada vai para o commit: tire a chave da pasta da tarefa e troque-a, depois rode `moons resume <id>`. Um possível segredo só gera um alerta.
+- Antes do commit, a checagem de segredos do vigia olha as linhas adicionadas. Uma chave conhecida pausa a tarefa e nada vai para o commit: tire a chave da pasta da tarefa e troque-a, depois rode `moons resume <id>`. Um possível segredo só gera um alerta. Os commits que o próprio agente faz passam pela mesma checagem no fim do turno e de novo no `/approve`. Tirar a chave deles em um novo commit não basta, porque o histórico a guarda: reescreva os commits na pasta da tarefa.
 - Um moon sem `access: ask` ou `write`, ou cujo papel não muda nada, ainda começa a tarefa: ele lê e conta o que achou, e o chat avisa.
 
 Acompanhe suas tarefas:
 
 - A barra lateral mostra cada tarefa abaixo do moon dela: ✓ com relatório, ⏸ pausada, ✗ falhou, · cancelada. Selecione uma para abrir o chat; uma mensagem ali a faz trabalhar de novo.
-- Quando um turno termina, a tarefa manda um relatório ao chat de onde você delegou: a resposta, o commit e os arquivos mudados. Um turno que falha faz a tarefa falhar, e diz por quê.
+- Quando um turno termina, a tarefa manda um relatório ao chat de onde você delegou: a resposta, o commit e os arquivos mudados. Uma resposta com mais de 8 KiB perde o meio ali, e uma linha diz quanto; o chat da tarefa tem ela inteira (numa tarefa em outro host, até você sair do moons). Um turno que falha faz a tarefa falhar, e diz por quê.
 - `/cancel [tarefa]` para uma tarefa: o que ela mudou até ali vai para um commit `wip` e o branch fica. `/discard [tarefa]` depois apaga o branch, a worktree e o chat. No chat de uma tarefa você pode deixar a tarefa de fora.
 - Quando você sai, as tarefas abertas param; o próximo `moons` as traz de volta pausadas, com os chats. `/resume` no chat de uma tarefa (ou `moons resume <id>`) a deixa continuar.
 - Um terminal conectado ao `moons serve` vê as mesmas tarefas e também pode delegar.
@@ -260,9 +270,11 @@ Acompanhe suas tarefas:
 
 Aprove ou recuse uma tarefa pronta:
 
-- Quando uma tarefa manda o relatório, ela espera por você. `/approve` faz o merge do branch dela no branch em uso no seu projeto (`git merge --no-ff`) e depois remove a worktree e o branch. Uma tarefa que não mudou nada só fecha.
-- `/reject <o que mudar>` a devolve: a mesma instância continua, com suas palavras como próximo turno.
-- No chat de uma tarefa, esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
+- Quando uma tarefa manda o relatório, ela espera por você. `/approve` faz o merge do branch dela no branch em uso no seu projeto (`git merge --no-ff`) e depois remove a worktree e o branch. Uma tarefa que não mudou nada só fecha, esteja o seu checkout como estiver.
+- O `/approve` mescla o commit que o seu terminal mostrou e nada mais novo. Se a tarefa enviou o relatório de outro commit desde então, por exemplo porque alguém a rejeitou em outro terminal, nada é mesclado (`reported_again`): leia o novo relatório e use `/approve` de novo. O `moons tasks approve` usa o commit que a tarefa oferece na hora em que você roda o comando.
+- `/reject <o que mudar>` a devolve: a mesma instância continua, com suas palavras como próximo turno. Também é recusado com `reported_again` quando a tarefa enviou outro relatório depois do que o seu terminal mostrou; use ↑ para recuperar o seu texto.
+- Diga a tarefa para responder a ela: `/approve t_…` ou `/reject t_… <o que mudar>`. Uma tarefa que não está esperando é recusada. Sem dizer qual, no chat de uma tarefa esses comandos respondem a ela; em outro lugar, respondem à aprovação mais antiga esperando, tarefa ou proposta de grupo.
+- O `/approve` remove a pasta da tarefa, então é recusado (`unsaved_work`) enquanto essa pasta tiver mudanças sem commit ou um commit que o branch da tarefa não tem. Use `/reject` para a tarefa fazer o commit. Arquivos que o git ignora são apagados.
 - O merge é recusado, sem mexer em nada, quando arquivos rastreados têm mudanças sem commit, quando um arquivo não rastreado está onde a tarefa cria um, ou quando o HEAD está destacado. Seus hooks do git e sua assinatura valem para o commit de merge.
 - Um conflito não muda nada: o merge é abortado e a tarefa recebe os arquivos em conflito como próximo pedido. Quando a última mudança veio do merge de outra tarefa, o pedido também diz o que foi pedido a ela e o relatório dela, marcado como não confiável.
 - Um relatório avisa quando outra tarefa aberta muda os mesmos arquivos, e qual aprovar primeiro (a que relatou antes). A aprovação mostra isso também.
@@ -293,7 +305,7 @@ Depois, `/delegate @moon-dev --on build-box --prompt "…"`. O moons roda `ssh -
 - O moon vem do `.moons` commitado no projeto ou dos moons globais do worker. Moons com chave de API não rodam remotamente, e nada pede aprovação lá: um script, servidor MCP ou permissão de ferramenta que pediria é recusado. Isso inclui todo comando de shell: uma tarefa remota edita arquivos com suas ferramentas de arquivo.
 - O seu commit precisa estar enviado antes: a tarefa começa dele, e é recusada com `base_not_pushed` se não estiver.
 - `/approve` busca o branch, confere que é o commit que o worker enviou por último (`fetch_mismatch` se não for), roda de novo a checagem de segredos em tudo o que foi buscado e então mescla como sempre. O branch no `repo` fica para você apagar.
-- Uma conexão perdida faz a tarefa falhar e guarda o que foi enviado; `/resume` (ou `moons tasks resume <id>`) a inicia de novo dali. Sair do moons faz o mesmo com as tarefas remotas.
+- Uma conexão perdida faz a tarefa falhar e guarda o que foi enviado; `/resume` (ou `moons tasks resume <id>`) a inicia de novo dali. O worker para a tarefa, apaga o clone e não envia mais nada. Sair do moons faz o mesmo com as tarefas remotas.
 - Um host desconhecido em `--on` é recusado com `unknown_worker`.
 
 #### Abra um PR para o trabalho aprovado
@@ -358,10 +370,10 @@ O `/goal` abre o chat do orquestrador e envia a meta; digitar lá também funcio
 Com o plano aprovado, o orquestrador delega um passo de cada vez:
 
 - Cada passo pede sua aprovação antes, no chat dele: o passo, o moon e o prompt, marcado "mudou em relação ao plano" quando for diferente. `/approve` inicia a tarefa na própria worktree; `/approve-rest` também aprova os próximos passos da meta (cada um continua registrado); `/reject <texto>` devolve com o que mudar.
-- Os relatórios da tarefa chegam ao chat do orquestrador, e você aprova ou rejeita o merge como sempre. Depois do merge (ou se ela falhar, ou você a cancelar), o orquestrador recebe o relatório, marcado como não confiável, e escreve o próximo passo a partir dele. Ele pode mudar um passo ou acrescentar um: você vê cada mudança antes de começar.
+- Os relatórios da tarefa chegam ao chat do orquestrador, e você aprova ou rejeita o merge como sempre. Depois do merge (ou se ela falhar, ou você a cancelar), o orquestrador recebe o relatório, marcado como não confiável, e escreve o próximo passo a partir dele. Um passo que só entrega um relatório não tem o que mesclar, e o orquestrador é avisado disso. Ele pode mudar um passo ou acrescentar um: você vê cada mudança antes de começar.
 - Um passo rejeitado ou com falha duas vezes para a meta: o orquestrador pergunta o que fazer, e `/resume <id da meta>` deixa continuar.
 - Uma meta pode ter um orçamento de tokens: `/goal --budget 200k <texto>`, ou `tasks.goal_budget` no `moons.yaml` para todas. Quando as tarefas dela o usam, a meta para: uma tarefa em andamento termina o turno e relata, e nenhum passo novo começa. `/resume <id da meta> --budget 400k` dá mais. `moons tasks show <tarefa>` mostra os tokens e o orçamento da meta.
-- Quando todos os passos tiverem merge, a meta está concluída e o orquestrador avisa.
+- Quando todos os passos forem aprovados, a meta está concluída e o orquestrador avisa. Se ele pediu um passo novo nesse meio-tempo, a meta continua aberta até você responder: aprove e o passo começa, ou rejeite e a meta fecha quando o turno do orquestrador terminar, a menos que ele peça o passo com mudanças. Uma meta concluída nunca reabre. Sair do moons retira o pedido.
 
 Quando nenhum moon serve para um passo, o orquestrador pode propor um novo, worker ou watcher: nome, provedor, propósito, tarefas e acesso aparecem no chat dele. `/approve` abre o assistente do `/new` na revisão, já preenchido, e o Enter escreve `.moons/moons/<nome>/moon.yaml`; `/edit` abre no primeiro passo; `/reject <texto>`, ou sair do assistente, recusa. Um nome já usado abre o assistente no nome. Só você cria um orquestrador. No `moons attach`, `/approve` escreve o moon como proposto, no servidor.
 
@@ -468,6 +480,7 @@ Grupos encerrados ficam na barra lateral como histórico somente leitura, també
 | O quê | Onde |
 | --- | --- |
 | Arquivos dos moons | `.moons/` (projeto) ou `~/.config/atlana-moons/` (global) |
+| Como aparece o que espera por você | `~/.config/atlana-moons/screen.yaml`: [Mission Control](mission-control.pt-BR.md#escolha-a-força-do-destaque) |
 | Conversas, canais, grupos | `.moons/state/` (projeto) ou `~/.local/share/atlana-moons/` |
 | Tarefas delegadas | `.moons/state/tasks/<id>/`; as worktrees delas em `.moons/state/worktrees/` |
 | Log | `~/.local/state/atlana-moons/moons.log` |

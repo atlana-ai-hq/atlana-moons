@@ -1,0 +1,24 @@
+ MOONS · Mission                                          [! 4 waiting for you] 
+╭─ [Details] ──────────────────────────────────────────────────────────────────╮
+│ g_1                                                                          │
+│ ● running · 1 of 4 steps approved, 1 skipped                                 │
+│                                                                              │
+│ Request: Add a login page                                                    │
+│ Orchestrator: tech-lead                                                      │
+│ 41k of 200k tokens                                                           │
+│                                                                              │
+│ Steps                                                                        │
+│ 1 ✓ done · Schema · go-engineer · t_cccccccccccc                             │
+│ 2 ○ skipped · Docs · go-engineer · failed 2×                                 │
+│ 3 ● delegated · Handler · go-engineer · t_bbbbbbbbbbbb needs an answer       │
+│ 4 ○ planned · Tests · go-engineer                                            │
+│                                                                              │
+│ Enter opens the chat                                                         │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ Enter chat · ↑/↓ scroll · Esc close                                            

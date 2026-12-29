@@ -1,0 +1,40 @@
+ MOONS · Mission                                                                                  [! 3 waiting for you] 
+╭─ [Activity] ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Kept in memory since 2026-12-23 09:59; gone when moons stops.                                                        │
+│  09:59:00 t_bbbbbbbbbbbb ○ asked · Bash · make deploy                                                                │
+│  09:59:31 tech-lead ✓ done · turn · 4 s                                                                              │
+│  09:59:32 t_bbbbbbbbbbbb ● running · turn · for 28 s                                                                 │
+│  09:59:33 t_bbbbbbbbbbbb ✗ failed · Bash · 1 s · go test ./one && make lint                                          │
+│› 09:59:36 t_bbbbbbbbbbbb ● running · Bash · for 24 s · go test ./two && make lint                                    │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ move · Enter details · End newest · Esc close                                                                      

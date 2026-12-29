@@ -1,0 +1,48 @@
+ MOONS · Mission                                                                                                                          [! 4 waiting for you] 
+╭─ [Team] ─────────────────╮╭─ Mission ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│› Mission                 ││Next decision                                                                                                                     │
+│  Fleet                   ││› ! Allow Bash? · t_bbbbbbbbbbbb                                                                                                  │
+│  Communications          ││                                                                                                                                  │
+│                          ││Also waiting                                                                                                                      │
+│  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer                                                                                      │
+│    ○ tech-lead !2        ││  ! Answer the plan of tech-lead                                                                                                  │
+│      waiting for you     ││  ! Answer the gate ok · ship                                                                                                     │
+│  ▾ Active tasks [2]      ││                                                                                                                                  │
+│    ! t_aaaaaaaaaaaa !1   ││Goals                                                                                                                             │
+│      waiting for you     ││  ● running · Add a login page                                                                                                    │
+│    ! t_bbbbbbbbbbbb !1   ││    1 of 4 steps approved, 1 skipped                                                                                              │
+│      waiting for you     ││    now: step 3 Handler · t_bbbbbbbbbbbb                                                                                          │
+│  ▸ Moons [1]             ││  ✗ stopped · Port to Windows                                                                                                     │
+│  ▸ Watchers [1]          ││    0 of 1 steps approved                                                                                                         │
+│  ▸ Finished tasks [1]    ││  ✓ done · Rename the tool                                                                                                        │
+│  ▸ Providers [1]         ││    all registered steps approved                                                                                                 │
+│                          ││  4 older not shown                                                                                                               │
+│                          ││                                                                                                                                  │
+│                          ││Tasks                                                                                                                             │
+│                          ││  ! report ready · t_aaaaaaaaaaaa · waiting for you · go-engineer                                                                 │
+│                          ││  ! needs an answer · t_bbbbbbbbbbbb · waiting for you · go-engineer                                                              │
+│                          ││                                                                                                                                  │
+│                          ││Workflows                                                                                                                         │
+│                          ││  ! waiting · ship · 1 of 2 steps done                                                                                            │
+│                          ││                                                                                                                                  │
+│                          ││Budget                                                                                                                            │
+│                          ││  ○ 91k of 500k tokens · 40 calls, no limit                                                                                       │
+│                          ││                                                                                                                                  │
+│                          ││Alerts                                                                                                                            │
+│                          ││  ✗ high · go-engineer · 1 min ago · a key in a file                                                                              │
+│                          ││  ! medium · sentry · 2 h ago · third                                                                                             │
+│                          ││  ○ low · sentry · 3 h ago · second                                                                                               │
+│                          ││  1 older: /alerts                                                                                                                │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+│                          ││                                                                                                                                  │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Enter open · f fleet · c chats · l activity · g git · e evidence · ? help                                                                                      

@@ -232,7 +232,17 @@ When the rule alerts on a task, moons starts a task of that worker in its own wo
 
 Run `moons`. The sidebar lists the moons, then the channels, then the groups. Ctrl+N and Ctrl+P switch between them; Enter sends, Esc cancels a reply.
 
+When a moon asks to use a tool or run a script, the question shows over its chat; other moons that ask get a `!1` badge. Press Tab, then `y` or `n`. What you type before Tab goes to your message and never answers a question.
+
 Ask each moon about the task, for example "The settings page feels cramped on mobile: what would you change?". Each moon keeps its own context window and compacts older turns when it fills up.
+
+### Mission Control (preview)
+
+`moons --ui mission` opens a view of the whole team: what waits for you, the open goals and tasks, and who is at work. `moons attach --ui mission` does the same on a server, and `/ui` switches at any time without losing a draft or anything that waits. The classic view stays the default.
+
+Tab, ↑, ↓ and Enter move around, Esc closes what is on top, and `?` lists every key. Enter on a decision opens its panel: who asks, what each answer would do, and for a task's merge its report, what blocks it and each file's patch. Only the panel's buttons answer.
+
+See the [Mission Control guide](mission-control.md) for every view, how approvals work, how to go back and common questions.
 
 ### Delegate a task
 
@@ -247,13 +257,13 @@ Or type `/delegate @moon-dev` and give the prompt when asked. The task opens in 
 - Each task has its own context, its own branch `moons/task-<id>` and its own worktree, made from the commit you are on. Delegate to the same moon again and the two tasks run side by side, sharing nothing. The project needs to be a git repository with a commit, and git 2.38 or newer.
 - A task keeps the moon file as it was when the task started: edits to it count for the next task.
 - When a turn ends with changes, they are committed on the task's branch as `task <id>: <first line of the reply>`. Git hooks don't run and the commit isn't signed. Your checkout doesn't change.
-- Before committing, the watcher's secret check looks at the added lines. A known key pauses the task and commits nothing: remove the key from the task's folder and replace it, then `moons resume <id>`. A possible secret only raises an alert.
+- Before committing, the watcher's secret check looks at the added lines. A known key pauses the task and commits nothing: remove the key from the task's folder and replace it, then `moons resume <id>`. A possible secret only raises an alert. Commits the agent makes itself are checked the same way when the turn ends, and again at `/approve`. Removing a key from those in a new commit isn't enough, because the history keeps it: rewrite the commits in the task's folder.
 - A moon without `access: ask` or `write`, or whose role changes nothing, still starts the task: it reads and reports, and the chat says so.
 
 Follow your tasks:
 
 - The sidebar shows each task under its moon: ✓ reported, ⏸ paused, ✗ failed, · cancelled. Select one to open its chat; a message there makes it work again.
-- When a turn ends, the task reports to the chat you delegated from: its reply, the commit and the files changed. A turn that fails fails the task, and says why.
+- When a turn ends, the task reports to the chat you delegated from: its reply, the commit and the files changed. A reply over 8 KiB loses its middle there, and a line says how much; the task's chat has it whole (for a task on another host, until you quit moons). A turn that fails fails the task, and says why.
 - `/cancel [task]` stops a task: what it changed so far is committed as `wip` and the branch stays. `/discard [task]` then deletes the branch, the worktree and the chat. In a task's chat you can leave out the task.
 - When you quit, open tasks stop; the next `moons` brings them back paused, with their chats. `/resume` in a task's chat (or `moons resume <id>`) lets one go on.
 - A terminal attached to `moons serve` sees the same tasks and can delegate too.
@@ -261,11 +271,12 @@ Follow your tasks:
 
 Approve or reject a finished task:
 
-- When a task reports, it waits for you. `/approve` merges its branch into the branch checked out in your project (`git merge --no-ff`), then removes its worktree and branch. A task that changed nothing just closes.
-- `/approve` merges the commit the task reported and nothing newer. If the branch got a commit after the report, from outside the task's turns, the merge is refused with `branch_moved` and waits; `/reject` sends the task back so it reports what it has. Merges into your project run one at a time.
+- When a task reports, it waits for you. `/approve` merges its branch into the branch checked out in your project (`git merge --no-ff`), then removes its worktree and branch. A task that changed nothing just closes, whatever state your checkout is in.
+- `/approve` merges the commit your terminal showed and nothing newer. If the task has reported another one since, for example because someone rejected it from another terminal, nothing is merged (`reported_again`): read the new report, then `/approve` again. `moons tasks approve` takes the commit the task offers when you run it. If the branch got a commit after the report, from outside the task's turns, the merge is refused with `branch_moved` and waits; `/reject` sends the task back so it reports what it has. Merges into your project run one at a time.
 - If moons stops between merging a task and recording it, the next start finds the merge in Git: the task waits, paused with a note naming the merge commit, and `/approve` records it without merging again. `--auto-approve` leaves that to you. A worktree that is gone without a merge still fails the task.
-- `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn.
-- In a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
+- `/reject <what to change>` sends it back: the same instance goes on with your words as its next turn. It is refused with `reported_again` too when the task has reported since what your terminal showed; press ↑ to get your text back.
+- Name a task to answer that one: `/approve t_…` or `/reject t_… <what to change>`. A task that isn't waiting is refused. Without a name, in a task's chat these answer that task; anywhere else they answer the oldest waiting approval, task or group proposal.
+- `/approve` removes the task's folder, so it is refused (`unsaved_work`) while that folder has changes that aren't committed or a commit the task's branch lacks. `/reject` the task so it commits them. Files that git ignores are deleted.
 - The merge is refused, and nothing is touched, when tracked files have uncommitted changes, when an untracked file is where the task adds one, or when HEAD is detached. Your git hooks and signing apply to the merge commit.
 - A conflict changes nothing: the merge is aborted and the task gets the conflicting files as its next prompt. When a task whose merge brought those files in did the last change, the prompt also says what that task was asked and its report, marked as untrusted.
 - A report says when another open task changes the same files, and which to approve first (the one that reported first). The approval shows it too.
@@ -296,7 +307,7 @@ Then `/delegate @moon-dev --on build-box --prompt "…"`. moons runs `ssh -T -o 
 - The moon comes from the project's committed `.moons` or the worker's global moons. API-key moons don't run remotely, and nothing asks for approval there: a script, MCP server or tool permission that would ask is refused. That includes every shell command: a remote task edits files with its file tools.
 - Your commit must be pushed first: the task starts from it, and is refused with `base_not_pushed` otherwise.
 - `/approve` fetches the branch, checks it is the commit the worker last pushed (`fetch_mismatch` otherwise), runs the secret check again on everything fetched, then merges as usual. The branch on `repo` stays for you to delete.
-- A lost connection fails the task and keeps what was pushed; `/resume` (or `moons tasks resume <id>`) starts it again from there. Quitting moons does the same to remote tasks.
+- A lost connection fails the task and keeps what was pushed; `/resume` (or `moons tasks resume <id>`) starts it again from there. The worker stops the task, removes its clone and pushes nothing more. Quitting moons does the same to remote tasks.
 - An unknown `--on` host is refused with `unknown_worker`.
 
 #### Open a PR for approved work
@@ -361,10 +372,10 @@ An orchestrator splits a goal into tasks for you. Create one with `moons new` an
 Once the plan is approved, the orchestrator delegates it one step at a time:
 
 - Each step asks you first, in its chat: the step, the moon and the prompt, marked "changed from the plan" when it differs. `/approve` starts the task in its own worktree; `/approve-rest` also approves the goal's later steps (each is still logged); `/reject <text>` sends it back with what to change.
-- The task's reports come to the orchestrator's chat, and you approve or reject its merge as usual. Once it is merged (or it failed, or you cancelled it), the orchestrator gets the report, marked as untrusted, and writes the next step from it. It may change a step or add one: you see each change before it starts.
+- The task's reports come to the orchestrator's chat, and you approve or reject its merge as usual. Once it is merged (or it failed, or you cancelled it), the orchestrator gets the report, marked as untrusted, and writes the next step from it. A step that only reports has nothing to merge, and the orchestrator is told so. It may change a step or add one: you see each change before it starts.
 - A step rejected or failed twice stops the goal: the orchestrator asks you what to do, and `/resume <goal id>` lets it go on.
 - A goal can have a token budget: `/goal --budget 200k <text>`, or `tasks.goal_budget` in `moons.yaml` for every goal. When its tasks have used it, the goal stops: a task that runs finishes its turn and reports, and no new step starts. The budget is a soft limit: every task running at that moment finishes its turn, so a goal can end above its budget, by up to one turn per running task (`tasks.max_running` caps how many run at once). Moons can't reserve tokens ahead: providers report usage after a turn. Every token still counts in the goal's total. `/resume <goal id> --budget 400k` gives it more. `moons tasks show <task>` prints the goal's tokens and budget.
-- When every step is merged, the goal is done and the orchestrator tells you.
+- When every step is approved, the goal is done and the orchestrator tells you. If it asked for a new step meanwhile, the goal stays open until you answer: approve it and the step starts, or reject it and the goal closes once the orchestrator's turn ends, unless it asks for a changed step. A goal that is done never reopens. Quitting moons withdraws the request.
 
 When no moon fits a step, the orchestrator may propose a new one, a worker or a watcher: its name, provider, purpose, tasks and access show in its chat. `/approve` opens the `/new` wizard on its review, prefilled, so Enter writes `.moons/moons/<name>/moon.yaml`; `/edit` opens it at the first step; `/reject <text>`, or leaving the wizard, turns it down. A name in use opens the wizard on the name. Only you create an orchestrator. From `moons attach`, `/approve` writes the moon as proposed on the server.
 
@@ -471,6 +482,7 @@ Closed groups stay in the sidebar as read-only history, also after you restart. 
 | What | Where |
 | --- | --- |
 | Moon files | `.moons/` (project) or `~/.config/atlana-moons/` (global) |
+| How what waits is shown | `~/.config/atlana-moons/screen.yaml`: [Mission Control](mission-control.md#choose-how-strongly-it-shows) |
 | Chats, channels, groups | `.moons/state/` (project) or `~/.local/share/atlana-moons/` |
 | Delegated tasks | `.moons/state/tasks/<id>/`; their worktrees in `.moons/state/worktrees/` |
 | Log | `~/.local/state/atlana-moons/moons.log` |

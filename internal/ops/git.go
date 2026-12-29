@@ -149,54 +149,56 @@ type TaskState struct {
 
 func (d Deps) gitSummary(_ context.Context, in summaryInput) (Job, *Outcome) {
 	reuse := func(ctx context.Context) (string, *Snapshot, string) { return d.gitKey(ctx, in.Task, nil) }
-	return Job{Reuse: reuse, Run: func(ctx context.Context) Outcome {
-		sc, no := d.scope(ctx, in.Task)
-		if no != nil {
+	return Job{Reuse: reuse, Run: func(ctx context.Context) Outcome { return d.summary(ctx, in.Task) }}, nil
+}
+
+func (d Deps) summary(ctx context.Context, task string) Outcome {
+	sc, no := d.scope(ctx, task)
+	if no != nil {
+		return *no
+	}
+	main, no := d.open(ctx, d.Root)
+	if no != nil {
+		return *no
+	}
+	g := main
+	if sc.task != nil && sc.dir != "" {
+		if g, no = d.open(ctx, sc.dir); no != nil {
 			return *no
 		}
-		main, no := d.open(ctx, d.Root)
-		if no != nil {
+	}
+	snap, st, err := snapshot(ctx, g)
+	if err != nil {
+		return gitOutcome(ctx, err)
+	}
+	out := SummaryOutput{Branch: st.Branch, Detached: st.Branch == "", CompareTo: st.Upstream, Ahead: st.Ahead, Behind: st.Behind}
+	o := Outcome{Status: Success, Snapshot: &snap}
+	if sc.task != nil {
+		o.TaskID = sc.task.ID
+		if no := taskSummary(ctx, main, sc, &snap, &st, &out); no != nil {
 			return *no
 		}
-		g := main
-		if sc.task != nil && sc.dir != "" {
-			if g, no = d.open(ctx, sc.dir); no != nil {
-				return *no
+	}
+	for _, f := range st.Files {
+		switch {
+		case f.Untracked:
+			out.Untracked++
+		case f.Conflicted:
+			out.Conflicted++
+		default:
+			if f.Staged != "" {
+				out.Staged++
+			}
+			if f.Unstaged != "" {
+				out.Unstaged++
 			}
 		}
-		snap, st, err := snapshot(ctx, g)
-		if err != nil {
-			return gitOutcome(ctx, err)
-		}
-		out := SummaryOutput{Branch: st.Branch, Detached: st.Branch == "", CompareTo: st.Upstream, Ahead: st.Ahead, Behind: st.Behind}
-		o := Outcome{Status: Success, Snapshot: &snap}
-		if sc.task != nil {
-			o.TaskID = sc.task.ID
-			if no := taskSummary(ctx, main, sc, &snap, &st, &out); no != nil {
-				return *no
-			}
-		}
-		for _, f := range st.Files {
-			switch {
-			case f.Untracked:
-				out.Untracked++
-			case f.Conflicted:
-				out.Conflicted++
-			default:
-				if f.Staged != "" {
-					out.Staged++
-				}
-				if f.Unstaged != "" {
-					out.Unstaged++
-				}
-			}
-		}
-		out.TotalFiles = len(st.Files)
-		out.Files = append([]gitinspect.File{}, st.Files[:min(maxFiles, len(st.Files))]...)
-		out.FiltersOff = g.Filters
-		o.Output, o.Truncated = out, out.TotalFiles > maxFiles
-		return o
-	}}, nil
+	}
+	out.TotalFiles = len(st.Files)
+	out.Files = append([]gitinspect.File{}, st.Files[:min(maxFiles, len(st.Files))]...)
+	out.FiltersOff = g.Filters
+	o.Output, o.Truncated = out, out.TotalFiles > maxFiles
+	return o
 }
 
 // taskSummary fills in what only a task has. Without its worktree the state
@@ -504,6 +506,21 @@ func (d Deps) diff(ctx context.Context, in diffInput) Outcome {
 	out.Patch = &p
 	o.Output, o.Truncated = out, cut || out.NextOffset != 0
 	return end(o)
+}
+
+// TaskDiff is GitDiff of what a task committed, for a person's review.
+func (d Deps) TaskDiff(ctx context.Context, id, head, path string, offset int) (DiffOutput, *Error) {
+	c, err := d.GitDiff(ctx, id, false, head, path, offset)
+	return c.DiffOutput, err
+}
+
+// TrialMerge lists what would conflict: see gitinspect.Inspector.TrialMerge.
+func (d Deps) TrialMerge(ctx context.Context, onto, tip string) ([]string, error) {
+	in, err := gitinspect.Open(ctx, d.Root, d.LookPath, d.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	return in.TrialMerge(ctx, onto, tip)
 }
 
 func stale(want, got string) Outcome {

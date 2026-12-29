@@ -7,6 +7,7 @@
 package task
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -45,8 +46,11 @@ const (
 // Error codes.
 const (
 	CodeInvalidTransition = "invalid_transition"
-	CodeInvalidTask       = "invalid_task"
-	CodeUnknownTask       = "unknown_task"
+	// CodeReportedAgain: the task offers another commit than the one the
+	// person approving saw.
+	CodeReportedAgain = "reported_again"
+	CodeInvalidTask   = "invalid_task"
+	CodeUnknownTask   = "unknown_task"
 )
 
 // Error is a failure with a stable code.
@@ -106,7 +110,11 @@ type Task struct {
 	// it changed nothing.
 	// Tip is the commit the branch was at when the task last reported: an
 	// approval merges that and nothing newer. "" in tasks from before.
-	Tip       string    `json:"tip,omitempty"`
+	Tip string `json:"tip,omitempty"`
+	// Files is how many files the commits up to Tip changed, and File one of
+	// them. Unset for remote tasks, whose commits aren't here yet.
+	File      string    `json:"file,omitempty"`
+	Files     int       `json:"files,omitempty"`
 	Merge     string    `json:"merge,omitempty"`
 	Into      string    `json:"into,omitempty"`
 	Host      string    `json:"host,omitempty"`
@@ -172,19 +180,43 @@ func (t *Task) To(s Status, now time.Time) error {
 	return nil
 }
 
+// Offered is the commit approving t would merge: the one it reported, or for
+// a remote task the one its worker pushed. "" in tasks from before moons
+// kept it.
+func (t Task) Offered() string {
+	if t.Host == "" {
+		return t.Tip
+	}
+	return cmp.Or(t.Pushed, t.Base)
+}
+
 // Ended reports whether t can't change any more.
 func (t Task) Ended() bool { return len(next[t.Status]) == 0 }
 
-// SetReport keeps the last reply, cut to MaxReport bytes on a rune boundary.
+// SetReport keeps the last reply. One over MaxReport bytes loses its middle,
+// and says so there: the end often has the decision or the question.
 func (t *Task) SetReport(reply string) {
 	if len(reply) > MaxReport {
-		cut := MaxReport
-		for cut > 0 && !utf8Start(reply[cut]) {
-			cut--
-		}
-		reply = reply[:cut]
+		reply = cutMiddle(reply, MaxReport)
 	}
 	t.Report = reply
+}
+
+// cutMiddle keeps the start and the end of s, with a line between them that
+// says how much is missing, in at most limit bytes. It cuts between runes.
+func cutMiddle(s string, limit int) string {
+	mark := func(n int) string {
+		return "\n\n" + i18n.Sprintf("[moons left out %d bytes here; the task's chat has the whole reply]", n) + "\n\n"
+	}
+	keep := limit - len(mark(len(s))) // the real count is never longer
+	head, tail := keep/2, len(s)-(keep-keep/2)
+	for head > 0 && !utf8Start(s[head]) {
+		head--
+	}
+	for tail < len(s) && !utf8Start(s[tail]) {
+		tail++
+	}
+	return s[:head] + mark(tail-head) + s[tail:]
 }
 
 func utf8Start(b byte) bool { return b&0xC0 != 0x80 }

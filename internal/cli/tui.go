@@ -3,11 +3,13 @@ package cli
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -217,12 +219,44 @@ func (a *App) localSession(log *slog.Logger) (*session.Local, bool) {
 	limits := group.Limits{MaxTurns: res.Settings.Defaults.Group.MaxTurns, MaxTokens: res.Settings.Defaults.Group.MaxTokens}
 
 	tasks := a.newTasks(log, drivers, approvals, alerts, queue, goals)
+	goals.restore()
 	return &session.Local{
 		MoonList: moons, Bus: channels, Roles: roles, GroupManager: groups, GroupLimits: limits, ScriptAsk: approvals,
 		Report: func(by usage.By) ([]usage.Row, error) { return usage.Report(a.usageDirs(), by, time.Time{}) },
-		Tasks:  tasks, Goals: goals, AutoApprove: a.autoApprove,
+		Tasks:  tasks, Goals: goals, AutoApprove: a.autoApprove, Overview: (&overviewReader{a: a, roles: roles}).read,
 		Stop: shutdown(log, moons, tasks, goals, groups),
 	}, true
+}
+
+func (a *App) uiFlag(fs *flag.FlagSet) *string {
+	return fs.String("ui", "", i18n.T("the view to open: classic or mission"))
+}
+
+// setUI keeps --ui's value; "" leaves the one given before the command.
+func (a *App) setUI(name string) bool {
+	switch name {
+	case "":
+	case tui.UIClassic, tui.UIMission:
+		a.ui = name
+	default:
+		a.errorf(i18n.Sprintf("unknown view %q (use classic or mission)", name))
+		return false
+	}
+	return true
+}
+
+// asciiOnly reports whether the terminal's locale says it isn't UTF-8. With no
+// locale set, UTF-8 is assumed, as the classic view does.
+func (a *App) asciiOnly() bool {
+	if a.Env.Getenv == nil {
+		return false
+	}
+	for _, k := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
+		if v := strings.ToLower(a.Env.Getenv(k)); v != "" {
+			return !strings.Contains(v, "utf-8") && !strings.Contains(v, "utf8")
+		}
+	}
+	return false
 }
 
 // runTUI opens the terminal app on a local session.
@@ -242,7 +276,7 @@ func (a *App) runOn(sess session.Session, log *slog.Logger) (code int) {
 	newCfg, _ := a.newMoonConfig(false)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	opts := session.Options(ctx, sess)
+	opts := append(session.Options(ctx, sess), tui.WithUI(a.ui, a.asciiOnly()), tui.WithAttention(a.attention()))
 	if sess.Attached() == "" { // the wizard writes moon files on this machine
 		opts = append(opts, tui.WithNewMoon(newCfg))
 	}

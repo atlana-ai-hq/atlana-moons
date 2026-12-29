@@ -104,7 +104,7 @@ func TestLiveResolve(t *testing.T) {
 	if !strings.Contains(ap.Summary, "task "+a.Name()+" also changes greeting.txt") {
 		t.Errorf("no overlap note: %q", ap.Summary)
 	}
-	if _, err := sup.Approve(ctx, a.Name(), ""); err != nil {
+	if _, err := sup.Approve(ctx, a.Name(), a.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
 	b.mu.Lock()
@@ -123,7 +123,7 @@ func TestLiveResolve(t *testing.T) {
 	if strings.Contains(string(got), "<<<<<<<") || strings.Contains(string(got), ">>>>>>>") {
 		t.Fatalf("markers left:\n%s", got)
 	}
-	if _, err := sup.Approve(ctx, c.Name(), ""); err != nil {
+	if _, err := sup.Approve(ctx, c.Name(), c.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
 	if bt, _ := sup.cfg.Store.Load(b.Name()); bt.Status != Approved || bt.ResolvedBy != c.Name() {

@@ -84,6 +84,8 @@ type App struct {
 
 	// autoApprove is --auto-approve (US-41): this run only, never a file.
 	autoApprove bool
+	// ui is --ui: the view the app opens with, this run only (ADR 0009).
+	ui string
 	// ledger is the project's budget while a session runs
 	// (deterministic-first US-4).
 	ledger *budget.Ledger
@@ -126,6 +128,7 @@ func (a *App) Run(args []string) int {
 	version := fs.Bool("version", false, i18n.T("print the version and exit"))
 	lang := fs.String("lang", "", i18n.T("output language: en or pt-BR"))
 	auto := fs.Bool("auto-approve", false, i18n.T("answer every approval yes for this run"))
+	ui := a.uiFlag(fs)
 	fs.Usage = func() { a.usage() }
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -150,11 +153,18 @@ func (a *App) Run(args []string) int {
 	}
 	rest := fs.Args()
 	a.autoApprove = *auto
+	if !a.setUI(*ui) {
+		return ExitInvalid
+	}
 	if len(rest) == 0 {
 		return a.runTUI()
 	}
 	if *auto && rest[0] != "serve" {
 		a.errorf(i18n.Sprintf("--auto-approve works with moons and moons serve, not %s", rest[0]))
+		return ExitInvalid
+	}
+	if *ui != "" && rest[0] != "attach" {
+		a.errorf(i18n.Sprintf("--ui works with moons and moons attach, not %s", rest[0]))
 		return ExitInvalid
 	}
 	switch rest[0] {
@@ -221,7 +231,7 @@ func (a *App) Run(args []string) int {
 }
 
 func (a *App) usage() {
-	fmt.Fprint(a.Stderr, i18n.T(`Usage: moons [--lang en|pt-BR] [--auto-approve] [command]
+	fmt.Fprint(a.Stderr, i18n.T(`Usage: moons [--lang en|pt-BR] [--ui classic|mission] [--auto-approve] [command]
 
 With no command, moons opens the terminal app.
 
@@ -247,7 +257,7 @@ Commands:
   constellations check [file] validate a constellations.json
   serve [--root dir] [--auto-approve]
                               run the project's moons with no TUI, for "moons attach"
-  attach [user@host] [--root dir]
+  attach [user@host] [--root dir] [--ui classic|mission]
                               open the TUI on a running "moons serve", here or over ssh
   remove <moon> | --pack <pack> --from <moon>
                               remove what add installed
@@ -285,6 +295,7 @@ Commands:
 
 Flags:
   --version                   print the version
+  --ui classic|mission        the view to open; /ui switches (default: classic)
   --auto-approve              answer every approval yes for this run: task merges, and
                               ask prompts of moons working in a worktree
 `))

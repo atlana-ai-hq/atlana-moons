@@ -19,8 +19,9 @@ import (
 // (US-33) remote workers; v10 (US-35) /remote; v11 (US-52) more than one
 // orchestrator: ReqOrchestrator takes to and open and may answer choose,
 // and goal_budget names its orchestrator; v12 (deterministic-first US-4)
-// workflows and budgets.
-const Version = 12
+// workflows and budgets; v13 (mission-control US-2, ADR 0010) the mission
+// overview, a task's facts, when events happened, and the turn a moon is on.
+const Version = 13
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
 type Envelope struct {
@@ -47,6 +48,7 @@ const (
 	TypeRefused  = "refused"
 	TypeTask     = "task"
 	TypeGoalAsk  = "plan"
+	TypeOverview = "overview" // mission-control US-2, v13
 
 	// requests (client → server, answered with a result)
 	ReqSend            = "send"
@@ -68,6 +70,11 @@ const (
 	ReqTaskResume      = "task_resume"
 	ReqTaskApprove     = "task_approve"
 	ReqTaskReject      = "task_reject"
+	ReqTaskReview      = "task_review" // mission-control US-3, v13
+	ReqActivity        = "activity"    // mission-control US-4, v13
+	ReqTaskReport      = "task_report" // mission-control US-4, v13
+	ReqGit             = "git"         // mission-control US-4, v13
+	ReqEvidence        = "evidence"    // mission-control US-4, v13
 	ReqOrchestrator    = "orchestrator"
 	ReqGoalAnswer      = "plan_answer"
 	ReqGoalResume      = "goal_resume"  // US-43
@@ -89,6 +96,7 @@ type MoonUpdate struct {
 	Event MoonEvent      `json:"event"`
 	State moon.State     `json:"state"`
 	Total provider.Usage `json:"total"`
+	Seq   uint64         `json:"seq,omitempty"` // counts the moon's events, from 1 (v13)
 }
 
 // conn reads and writes envelopes on a stream.
@@ -140,10 +148,11 @@ func (c *conn) read() (Envelope, error) {
 	return e, nil
 }
 
-// versionError is what each side says when the other speaks another version.
-func versionError(theirs int) error {
-	if theirs < Version {
-		return i18n.Errorf("protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on the other side", Version, theirs)
+// versionError says which side to upgrade, for a reader on the side that
+// speaks ours.
+func versionError(ours, theirs int) error {
+	if theirs < ours {
+		return i18n.Errorf("protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on the other side", ours, theirs)
 	}
-	return i18n.Errorf("protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on this side", Version, theirs)
+	return i18n.Errorf("protocol mismatch: this side speaks v%d, the other v%d; upgrade moons on this side", ours, theirs)
 }

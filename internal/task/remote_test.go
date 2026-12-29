@@ -241,7 +241,7 @@ func TestRemoteTaskReportsAndMerges(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(p.work, "b.txt")); err == nil {
 		t.Fatal("b.txt is here before the merge")
 	}
-	m, err := s.Approve(context.Background(), r.Name(), "")
+	m, err := s.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestRemoteFetchIsChecked(t *testing.T) {
 				t.Fatal(err)
 			}
 			waitFor(t, s, r.Name(), status(task.Reported))
-			_, err = s.Approve(context.Background(), r.Name(), "")
+			_, err = s.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, "")
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("approve: %v", err)
 			}
@@ -319,6 +319,46 @@ func TestRemoteFetchIsChecked(t *testing.T) {
 				t.Error("merged anyway")
 			}
 		})
+	}
+}
+
+// Approving ends the worker's task-run, so it doesn't stay with its clone
+// until moons quits.
+func TestRemoteApproveEndsTheWorker(t *testing.T) {
+	p := newProject(t)
+	ended := make(chan string, 1)
+	s := supervisor(p, scripted(func(sp remote.Spec, c *remote.Conn, in io.Reader) {
+		sha := p.push(t, sp.ID, sp.Base, map[string]string{"b.txt": "two\n"})
+		_ = c.Send(remote.TypeCommitted, remote.Committed{SHA: sha, Files: []string{"b.txt"}})
+		_ = c.Send(remote.TypePushed, remote.Pushed{SHA: sha})
+		_ = c.Send(remote.TypeReported, remote.Reported{Report: "done", SHA: sha})
+		e, err := remote.NewConn(in, io.Discard).Read()
+		if err != nil {
+			ended <- err.Error()
+			return
+		}
+		ended <- e.Type
+		_ = c.Send(remote.TypeFailed, remote.Failed{Code: "cancelled", Error: "the task was cancelled"})
+	}))
+	defer s.Stop()
+	r, err := s.StartOn(context.Background(), task.Template{Spec: spec("moon-dev")}, "add b.txt", task.User, worker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, s, r.Name(), status(task.Reported))
+	if _, err := s.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-ended:
+		if got != remote.TypeCancel {
+			t.Errorf("the worker got %q", got)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("task-run is still running")
+	}
+	if r.TaskStatus() != string(task.Approved) {
+		t.Errorf("status %s", r.TaskStatus())
 	}
 }
 
@@ -362,7 +402,7 @@ func TestRemoteDisconnectAndResume(t *testing.T) {
 		t.Errorf("retry spec %+v", sp)
 	}
 	waitFor(t, s, r.Name(), status(task.Reported))
-	if _, err := s.Approve(context.Background(), r.Name(), ""); err != nil {
+	if _, err := s.Approve(context.Background(), r.Name(), r.TaskFacts().Commit, ""); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(p.work, "b.txt")); string(b) != "done\n" {

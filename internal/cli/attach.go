@@ -26,13 +26,17 @@ func (a *App) attach(args []string) int {
 	root := fs.String("root", "", i18n.T("the project folder on the server (default: the current one)"))
 	stdio := fs.Bool("stdio", false, i18n.T("bridge stdin and stdout to the local server (what ssh runs)"))
 	auto := fs.Bool("auto-approve", false, "")
+	ui := a.uiFlag(fs)
 	host, rest := splitFirst(args)
 	if err := fs.Parse(rest); err != nil || fs.NArg() > 0 || (*stdio && host != "") {
-		a.errorf(i18n.T("usage: moons attach [user@host] [--root dir] | moons attach --stdio [--root dir]"))
+		a.errorf(i18n.T("usage: moons attach [user@host] [--root dir] [--ui classic|mission] | moons attach --stdio [--root dir]"))
 		return ExitInvalid
 	}
 	if *auto { // a run flag of the server (US-41)
 		a.errorf(i18n.T("attach can't turn on --auto-approve: start the server with moons serve --auto-approve"))
+		return ExitInvalid
+	}
+	if !a.setUI(*ui) {
 		return ExitInvalid
 	}
 	if *stdio {
@@ -82,6 +86,14 @@ func (a *App) attach(args []string) int {
 	defer rem.Close()
 	code := a.runOn(rem, log)
 	if err := rem.Err(); err != nil {
+		if errors.Is(err, session.ErrClosed) {
+			msg := i18n.T("the connection to the server was lost; if the server still runs, its work goes on: attach again to see it")
+			if stderr != nil && strings.TrimSpace(stderr.String()) != "" {
+				msg += "\n" + termtext.Clean(strings.TrimSpace(stderr.String()))
+			}
+			a.errorf(msg)
+			return ExitError
+		}
 		a.errorf(i18n.Sprintf("the connection to the server was lost: %v", termtext.Clean(err.Error())))
 		return ExitError
 	}

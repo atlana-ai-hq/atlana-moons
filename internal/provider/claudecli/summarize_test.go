@@ -45,3 +45,11 @@ func TestSummarizeShowsKeyFieldsFirst(t *testing.T) {
 		t.Errorf("path not first: %q", got)
 	}
 }
+
+// The command reads as it was written, and stays valid JSON.
+func TestSummaryKeepsShellCharacters(t *testing.T) {
+	got := summarize(json.RawMessage(`{"command":"go test ./... 2>&1 && cat <x \u001b[31m","description":"a && b"}`))
+	if want := `command="go test ./... 2>&1 && cat <x \u001b[31m" {"description":"a && b"}`; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

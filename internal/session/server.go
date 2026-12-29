@@ -6,13 +6,17 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/bus"
 	"github.com/atlana-ai-hq/atlana-moons/internal/group"
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
+	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
+	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
 	"github.com/atlana-ai-hq/atlana-moons/internal/tui"
 )
 
@@ -27,8 +31,16 @@ type Server struct {
 	mu      sync.Mutex
 	clients map[*conn]bool
 	tasks   map[string]tui.Moon // delegated tasks by id (US-39)
+	piped   map[string]bool     // the tasks whose events go out
 	pending map[string]*pending // approvals not answered yet, by id
 	seq     int
+	last    map[string]moon.Last // the newest event of each moon and task
+	turns   map[string]*turnLog  // the turn each moon and task is on
+
+	omu           sync.Mutex    // guards overview and resend
+	overview      []byte        // the last reading, without its time
+	resend        bool          // the next reading goes out whole
+	overviewEvery time.Duration // 0: OverviewEvery
 }
 
 type pending struct {
@@ -42,13 +54,21 @@ func (s *Server) Start(ctx context.Context) {
 	s.clients = map[*conn]bool{}
 	s.pending = map[string]*pending{}
 	s.tasks = map[string]tui.Moon{}
+	s.piped = map[string]bool{}
+	s.last = map[string]moon.Last{}
+	s.turns = map[string]*turnLog{}
 	s.mu.Unlock()
+	s.Sess.activity() // kept from now on
+	if s.Sess.Overview != nil {
+		go s.pumpOverview(ctx)
+	}
 	for _, m := range s.Sess.MoonList {
 		go s.pumpMoon(ctx, m)
 	}
 	if d := s.Sess.Tasks; d != nil {
 		for _, t := range d.Tasks() {
-			s.addTask(ctx, t)
+			s.addTask(t)
+			s.pipeTask(ctx, t)
 		}
 		go s.pumpTasks(ctx, d)
 	}
@@ -113,43 +133,64 @@ func (s *Server) nextID(prefix string) string {
 }
 
 func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
+	// An answer changes the moon's state with no event of its own. It's sent
+	// from here, in line with the events, so an old state never comes last.
+	answered := make(chan moon.Event, 16)
 	for {
 		select {
+		case e := <-answered:
+			e.State = m.State()
+			s.follow(m.Name(), e)
+			s.sendMoon(m.Name(), FromMoonEvent(e, ""), e.State, m.Usage())
 		case e, ok := <-m.Events():
 			if !ok {
 				return
 			}
+			s.follow(m.Name(), e)
+			s.Sess.activity().Follow(e)
 			permID := ""
 			if e.Perm != nil {
 				s.mu.Lock()
 				permID = s.nextID("perm-")
 				s.mu.Unlock()
 				w := FromMoonEvent(e, permID)
-				reply := e.Perm.Reply
-				s.register(Approval{ID: permID, Kind: ApprovalPermission, Perm: &w}, reply)
+				reply, tool := e.Perm.Reply, e.Perm.Tool
+				s.register(Approval{ID: permID, Kind: ApprovalPermission, Perm: &w}, func(allow bool) {
+					reply(allow)
+					select {
+					case answered <- moon.Answered(m.Name(), "", tool, allow, time.Now()):
+					default: // those on their way read the state when they go
+					}
+				})
 				if done := e.Perm.Done; done != nil {
 					go s.expireOn(ctx, permID, done)
 				}
 			}
-			s.broadcast(TypeMoon, MoonUpdate{Event: FromMoonEvent(e, permID), State: m.State(), Total: m.Usage()})
+			s.sendMoon(m.Name(), FromMoonEvent(e, permID), m.State(), m.Usage())
 		case <-ctx.Done():
 			return
 		}
 	}
 }
 
-// addTask follows task t's events; it reports false when it already does.
-func (s *Server) addTask(ctx context.Context, t tui.Moon) bool {
+// addTask lets clients name task t in their requests.
+func (s *Server) addTask(t tui.Moon) {
 	s.mu.Lock()
-	_, known := s.tasks[t.Name()]
-	if !known {
-		s.tasks[t.Name()] = t
-	}
+	defer s.mu.Unlock()
+	s.tasks[t.Name()] = t
+}
+
+// pipeTask sends task t's events to every client, from now on. The clients
+// must know t by then: they drop the events of a task they don't know, and a
+// permission it asked for would wait with nobody seeing it.
+func (s *Server) pipeTask(ctx context.Context, t tui.Moon) {
+	s.mu.Lock()
+	piped := s.piped[t.Name()]
+	s.piped[t.Name()] = true
 	s.mu.Unlock()
-	if !known {
+	if !piped {
 		go s.pumpMoon(ctx, t)
 	}
-	return !known
 }
 
 // pumpTasks sends every task change to every client.
@@ -160,18 +201,25 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 			if !ok {
 				return
 			}
-			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed, Pending: u.Pending, Note: u.Note}
+			msg := TaskMsg{ID: u.ID, Moon: u.Moon, Status: u.Status, Chat: u.Chat, Report: u.Report, Removed: u.Removed, Pending: u.Pending, Note: u.Note, Facts: u.Facts}
 			if u.Task != nil {
-				s.addTask(ctx, u.Task)
-				info := taskInfo(u.Task)
+				s.addTask(u.Task)
+				info := s.taskInfo(u.Task)
 				msg.Info = &info
 			}
 			if u.Removed {
 				s.mu.Lock()
 				delete(s.tasks, u.ID)
+				delete(s.piped, u.ID)
+				delete(s.last, u.ID)
+				delete(s.turns, u.ID)
 				s.mu.Unlock()
+				s.Sess.activity().Drop(u.ID)
 			}
 			s.broadcast(TypeTask, msg)
+			if u.Task != nil && !u.Removed {
+				s.pipeTask(ctx, u.Task)
+			}
 		case <-ctx.Done():
 			return
 		}
@@ -282,9 +330,9 @@ func (s *Server) Clients() int {
 }
 
 func (s *Server) snapshot() Snapshot {
-	snap := Snapshot{Limits: s.Sess.GroupLimits, Moons: []MoonInfo{}, Channels: []ChannelInfo{}, Groups: []group.Info{}, Approvals: []Approval{}}
+	snap := Snapshot{Limits: s.Sess.GroupLimits, Moons: []MoonInfo{}, Channels: []ChannelInfo{}, Groups: []group.Info{}, Approvals: []Approval{}, Overview: s.welcomeOverview()}
 	for _, m := range s.Sess.MoonList {
-		snap.Moons = append(snap.Moons, MoonInfo{Spec: m.Spec(), State: m.State(), Usage: m.Usage()})
+		snap.Moons = append(snap.Moons, s.withTurn(m.Name(), s.moonInfo(m)))
 	}
 	snap.Channels = s.channels()
 	if g := s.Sess.GroupManager; g != nil {
@@ -297,7 +345,9 @@ func (s *Server) snapshot() Snapshot {
 	snap.Tasks = []TaskInfo{}
 	if d := s.Sess.Tasks; d != nil {
 		for _, t := range d.Tasks() {
-			snap.Tasks = append(snap.Tasks, taskInfo(t))
+			ti := s.taskInfo(t)
+			ti.MoonInfo = s.withTurn(t.Name(), ti.MoonInfo)
+			snap.Tasks = append(snap.Tasks, ti)
 		}
 	}
 	s.mu.Lock()
@@ -305,6 +355,7 @@ func (s *Server) snapshot() Snapshot {
 		snap.Approvals = append(snap.Approvals, p.approval)
 	}
 	s.mu.Unlock()
+	snap.Now = time.Now()
 	return snap
 }
 
@@ -332,12 +383,12 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 		return i18n.New("expected hello")
 	}
 	if hello.V != Version {
-		err := versionError(hello.V)
-		_ = c.send("", TypeRefused, nil, err.Error())
-		return err
+		// An older client shows this text as it is, so it is worded for that side.
+		_ = c.send("", TypeRefused, nil, versionError(hello.V, Version).Error())
+		return versionError(Version, hello.V)
 	}
-	// Register before taking the snapshot, so no event falls between them
-	// (a client may see an event twice, never miss one).
+	// Register before taking the snapshot, so no event falls between them.
+	// The client drops those the snapshot already has, by their number.
 	s.mu.Lock()
 	s.clients[c] = true
 	s.mu.Unlock()
@@ -353,6 +404,29 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 	if err := c.send("", TypeWelcome, s.snapshot(), ""); err != nil {
 		return err
 	}
+	answer := func(ctx context.Context, e Envelope) error {
+		body, err := s.handle(ctx, e)
+		errText := ""
+		if err != nil {
+			errText = err.Error()
+		}
+		return c.send(e.ID, TypeResult, body, errText)
+	}
+	// Reviews only read and can take a while, so one at a time runs beside
+	// the other requests: an answer to a question mustn't wait for a diff.
+	reviews := make(chan Envelope, 8)
+	reading, stop := context.WithCancel(ctx)
+	defer stop()
+	go func() {
+		for {
+			select {
+			case <-reading.Done():
+				return
+			case e := <-reviews:
+				_ = answer(reading, e) // a dead connection ends the loop below
+			}
+		}
+	}()
 	for {
 		e, err := c.read()
 		if err != nil {
@@ -361,16 +435,24 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 			}
 			return err
 		}
-		body, err := s.handle(ctx, e)
-		errText := ""
-		if err != nil {
-			errText = err.Error()
+		if slices.Contains(slowReads, e.Type) {
+			select {
+			case reviews <- e:
+			default:
+				if err := c.send(e.ID, TypeResult, nil, i18n.T("too many reviews at once; try again")); err != nil {
+					return err
+				}
+			}
+			continue
 		}
-		if err := c.send(e.ID, TypeResult, body, errText); err != nil {
+		if err := answer(ctx, e); err != nil {
 			return err
 		}
 	}
 }
+
+// slowReads are the requests that only read, and can take a while.
+var slowReads = []string{ReqTaskReview, ReqTaskReport, ReqGit, ReqEvidence}
 
 func decode[T any](e Envelope) (T, error) {
 	var v T
@@ -454,8 +536,8 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.addTask(ctx, t)
-		return Delegated{Task: taskInfo(t), Note: note}, nil
+		s.addTask(t) // its events go out once pumpTasks announced it
+		return Delegated{Task: s.taskInfo(t), Note: note}, nil
 	case ReqTaskResolve:
 		r, err := decode[TaskResolveReq](e)
 		if err != nil {
@@ -469,8 +551,8 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.addTask(ctx, t)
-		return Delegated{Task: taskInfo(t), Note: note}, nil
+		s.addTask(t) // its events go out once pumpTasks announced it
+		return Delegated{Task: s.taskInfo(t), Note: note}, nil
 	case ReqOrchestrator:
 		r, err := decode[OrchestratorReq](e)
 		if err != nil {
@@ -527,11 +609,80 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		case ReqTaskDiscard:
 			return nil, d.Discard(ctx, r.Task)
 		case ReqTaskApprove:
-			return d.Approve(ctx, r.Task, r.Text)
+			if r.Into != nil {
+				v, ok := d.(tui.Reviewer)
+				if !ok {
+					return nil, i18n.New("this session can't review tasks")
+				}
+				return v.ApproveInto(ctx, r.Task, r.Commit, *r.Into, r.Text)
+			}
+			return d.Approve(ctx, r.Task, r.Commit, r.Text)
 		case ReqTaskReject:
-			return nil, d.Reject(ctx, r.Task, r.Text)
+			return nil, d.Reject(ctx, r.Task, r.Commit, r.Text)
 		}
 		return nil, d.Resume(ctx, r.Task)
+	case ReqTaskReview:
+		r, err := decode[mission.ReviewRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.Reviewer)
+		if !ok {
+			return nil, i18n.New("this session can't review tasks")
+		}
+		return v.ReviewTask(ctx, r)
+	case ReqTaskReport:
+		r, err := decode[mission.ReportRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.Reporter)
+		if !ok {
+			return nil, i18n.New("this session can't read task reports")
+		}
+		return v.TaskReport(ctx, r)
+	case ReqGit:
+		r, err := decode[mission.GitRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.GitReader)
+		if !ok {
+			return nil, i18n.New("this session can't read Git")
+		}
+		return v.Git(ctx, r)
+	case ReqEvidence:
+		r, err := decode[mission.EvidenceRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		v, ok := d.(tui.EvidenceReader)
+		if !ok {
+			return nil, i18n.New("this session can't read saved runs and alerts")
+		}
+		return v.Evidence(ctx, r)
+	case ReqActivity:
+		r, err := decode[mission.ActivityRequest](e)
+		if err != nil {
+			return nil, err
+		}
+		return s.Sess.activity().Activity(ctx, r)
 	case ReqRemote:
 		r, err := decode[RemoteReq](e)
 		if err != nil {
@@ -576,6 +727,17 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		d, err := s.delegator()
 		if err != nil {
 			return nil, err
+		}
+		if g := r.Gate; g != nil {
+			ga, ok := d.(tui.GateAnswerer)
+			if !ok || g.Approval == "" {
+				return nil, i18n.New("workflows aren't available in this session")
+			}
+			text, err := ga.AnswerGate(ctx, g.Approval, g.Run, g.Step, g.Yes, g.Note)
+			if err != nil {
+				return nil, err
+			}
+			return Distributed{Text: text}, nil
 		}
 		wd, ok := d.(tui.Workflower)
 		if !ok {

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/moon"
@@ -38,9 +39,16 @@ func (a *App) taskRun(args []string) int {
 	ctx := a.ServeContext
 	if ctx == nil {
 		var stop context.CancelFunc
-		ctx, stop = signal.NotifyContext(context.Background(), os.Interrupt)
+		ctx, stop = signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		defer stop()
 	}
+	// When ssh goes away, the next line written would end this process at
+	// once and leave the clone behind. With SIGPIPE caught, the write fails
+	// instead, and Serve ends and cleans up. (Not signal.Ignore: the moon's
+	// commands would inherit that.)
+	pipe := make(chan os.Signal, 1)
+	signal.Notify(pipe, syscall.SIGPIPE)
+	defer signal.Stop(pipe)
 	log, closeLog := a.logger()
 	defer closeLog()
 	if dir := a.runDir(); dir != "" { // the clone goes there; a fresh host has none yet

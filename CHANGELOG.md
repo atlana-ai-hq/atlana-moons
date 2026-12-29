@@ -2,7 +2,75 @@
 
 What changed in each moons release. The release workflow publishes the section of a version as its GitHub release notes, so add the next version's section before you push its tag.
 
-## [Unreleased]
+## [0.12.0] - 2026-12-29
+
+See the whole team on one screen, and approve only what you have read.
+
+### Check before you update
+
+- **Attached terminals need the same version.** The session protocol is now v13 (the mission overview): `moons attach` from an older moons is refused with a message saying which side to upgrade. Remote workers are not affected.
+- **Nothing to change in your files.** The one new setting is optional and in a file of your own (`screen.yaml`), and the classic view is still the default. To go back to v0.11.0, install it again on both ends: see [the guide](docs/mission-control.md#go-back).
+
+### Safety
+
+- Typing can't approve anything any more. A permission or script question used to take the next `y`, `a`, `n` or `d` you typed, even in the middle of a message, and a script question took it from any chat. Now the question shows over its moon's chat, your typing goes on in the prompt, and only Tab, then `y` or `n`, answers it. Each question needs its own Tab. Esc goes back to the prompt without answering.
+- `/approve <task>` and `/reject <task> <text>` answer the task you name. Before, they answered the oldest one waiting and kept the ID as a note. A task that isn't waiting is refused.
+- `/approve` merges only the commit your terminal showed. If the task has reported another one since, nothing is merged and moons asks you to read the new report. `moons tasks approve` takes the commit the task offers when you run it.
+- `/reject` answers only the report your terminal showed, in the same way. If the task has reported again since, it isn't sent back and moons asks you to read the new report. What you typed stays in the prompt's history (↑).
+- `/approve` no longer deletes work that wasn't committed. It removes the task's folder, so it is refused while that folder has uncommitted changes, or a commit the task's branch doesn't have, and says which.
+- Commits an agent makes itself with `git commit` now go through the secret check too. A known key in one of them pauses the task, even when a later commit removed it, because the history would still be merged. `/approve` checks every commit again, for local and remote tasks, so tasks that reported before this version are covered.
+
+### New
+
+- **Mission Control, a preview.** Open it with `moons --ui mission` or `moons attach --ui mission`, or switch with `/ui`. See [the guide](docs/mission-control.md), also [in Portuguese](docs/mission-control.pt-BR.md).
+  - **Mission:** what waits for you, each goal's approved and current steps, the open tasks with what their workers do or how long they have been quiet, workflow runs, the budget and the newest alerts.
+  - **Decisions:** a panel says who asks and what each answer would do. For a task's merge it also shows the report, what blocks it, likely conflicts and each file's patch. Only its buttons answer, and it opens on Back. If the task or the branch changed since you looked, nothing is merged.
+  - **Fleet:** every moon with the goals and tasks it answers for, with a filter.
+  - **Activity:** each tool call with its input, output and how long it took, since moons started. In memory only.
+  - **Full report:** a task's whole last reply, not only the 8 KiB the chats get.
+  - **Git:** the project's or a task's branch, changes, patches and commits. It only reads.
+  - **Evidence and safety:** saved runs, alerts, what each moon may do and tokens per moon.
+  - Known secrets are cut out of all of these. It calls no model.
+  - How it works: [ADR 0009](docs/adr/0009-mission-control-shell.md), [0010](docs/adr/0010-mission-overview-protocol.md), [0011](docs/adr/0011-decision-panel.md) and [0012](docs/adr/0012-engineering-views.md).
+- **What waits for you stands out.** It is highlighted, with the words "waiting for you", in Mission Control's counter, sidebar and lists and in the chats' sidebar of both views, and pulses for up to 5 seconds when it comes in. Choose `pulse`, `highlight` or `neutral` in [your own `screen.yaml`](docs/mission-control.md#choose-how-strongly-it-shows). Before, a small `!` was easy to miss.
+- When a chat waits for your answer, a highlighted card above the prompt says so, also in the classic view. Before, a finished task's chat showed only a ✓ and "reported", and a permission question was three plain lines. Something that comes in while you are elsewhere shows as a small notice for 8 seconds. Neither takes a key.
+- **Task IDs fill themselves in.** Type `/approve` and a space, and the tasks that wait are listed with what they were asked; ↑ and ↓ choose, Tab or Enter writes the ID, and another Enter runs the command. `/reject`, `/resolve`, `/cancel`, `/discard` and `/resume` do the same with the tasks they can take.
+
+### Fixed
+
+- A terminal that attaches while a moon is replying shows what it was asked, its tool calls and the reply so far, and goes on live. Before, that chat stayed empty until the turn ended, as if the moon had stopped.
+- An attached terminal says that a moon works again as soon as you answer its permission question. Before, it said "needs an answer" until the moon's turn ended.
+- The notice that your answer is needed comes back for what still waits, when you answer something else and once a minute. Before, it showed only the newest decision, once, and nothing pointed at the older one.
+- A task's review in Mission, and its notice, say which files the task changed and what it was asked. Before, two reviews from the same moon differed only by the task's ID. For a task on a remote worker, only the request shows.
+- After you answer a permission question, Mission says which tool runs and counts the quiet time from your answer. Before, it said "working, no output yet", and a late answer showed at once as minutes without events.
+- A permission question shows a command as it was written. Before, `&&` and `2>&1` showed as `\u0026\u0026` and `2\u003e\u00261` for moons on the Claude CLI.
+- `moons usage` and `/usage` count the tokens of a moon's tasks. Before, a worker that only did tasks wasn't listed. Tasks on a remote worker and tasks whose folders were removed still aren't counted.
+- In Mission Control, a workflow gate you answered leaves the list at once. Before, it could stay for about two seconds.
+- A task whose agent commits its own work no longer reports "no files changed": the report names the last commit and the files.
+- A goal no longer finishes while a new step waits for your answer. Before, approving its last step closed it, and approving the new step then failed with `goal_done`. Now the new step starts, or the goal closes if you reject it. Opening a second moons on the project doesn't close it either.
+- An attached terminal no longer misses a permission question that a new task asks at once. Before, the question could reach the terminal before the task did and was dropped, so the task waited and nothing said why.
+- When you approve a goal's step that changed nothing, such as a report, the orchestrator is told that nothing was merged. Before, it was told the step was "approved and merged".
+- A task's report over 8 KiB keeps its start and its end, and says how much was left out between them. Before, the end was dropped without a word, so a question or decision there never reached the chat that delegated the task, or the orchestrator. The task's own chat still has the whole reply (for a task on another host, until you quit moons).
+- On a remote worker, commits the agent makes itself are pushed. Before, they stayed on the worker, and approving the task merged nothing. Cancelling a remote task no longer pushes commits that weren't checked.
+- `moons attach` says when the connection was lost, and exits with an error. Before, it said "detached; the server keeps running" and exited with success, even when the server had died.
+- When the versions differ, `moons attach` names the right side to upgrade. Before, the server's message was shown as it was, so a newer terminal on an older server was told to upgrade itself.
+- A remote worker removes its copy of the repository when the connection is lost or moons quits, and ends its `task-run` once you approve the task. Before, the copy stayed in `~/.local/state/atlana-moons/run/` and the process ran until moons quit. Copies left by an older version aren't removed: with no task at work there, delete the `moons-task-*` folders in it.
+- `/approve` closes a task that committed nothing even when your checkout has uncommitted changes or a detached HEAD. Before, it was refused although there was nothing to merge. With an older commit checked out, it merged the commits the task had started from; now it merges nothing.
+- A workflow gate that you rejected and whose run you resumed asks as a new question, and says so in the chat. Before, it kept its old request ID and wasn't announced again.
+- Long chats stay quick. Before, every key and every piece of a streamed reply drew the whole chat again: with 2,000 events in it, 0.19 seconds each time. Now each message is drawn once, which takes about 0.03 seconds there.
+- A script question goes away when its turn is cancelled or another attached terminal answers it.
+- A permission question goes away when another attached terminal answers it, or when the call that asked is over. Before, it stayed until the turn ended, and answering it did nothing while the chat said "allowed" or "denied". The note about the other terminal's answer now shows in the chat of the moon that asked.
+
+### Known limits
+
+- Mission Control is a preview. It opens only when you ask for it.
+- `moons attach` doesn't reconnect: when the connection ends it exits, and a message you hadn't sent is lost. The server and its tasks go on. A network that comes back within seconds doesn't end it.
+- After you attach, the chats of turns that had already ended start empty. A task's last reply is in its full report.
+- Approving a goal's last task in a second moons on the same project may close a goal that waits in the first.
+- Quitting moons turns a remote task that waits for your review into a failed one; finishing it costs another turn.
+- Mission Control doesn't check whether a provider answers, and has no search and no view of GitHub. A tool call shows as failed without its exit code.
+- moons running on Windows itself, and a remote worker with a real provider, weren't tried for this version. `moons attach` was, from a Mac to Ubuntu on WSL 2.
+- No token saving is claimed. In [three runs per version](benchmarks/README.md#v0110-against-v0120-three-rounds-2026-12-25), an early build of this one used more tokens than v0.11.0, though moons sent the model the same thing in both. Three runs can't say why.
 
 ## [0.11.0] - 2026-12-22
 

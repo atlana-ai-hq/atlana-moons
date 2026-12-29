@@ -239,6 +239,12 @@ func (e *Engine) syncTaskLocked(l *live, st *Step) {
 // Answer is a person's answer to a waiting gate. Only a person answers:
 // nothing in moons calls this for --auto-approve.
 func (e *Engine) Answer(ctx context.Context, runID, stepID string, yes bool, note string) error {
+	return e.AnswerAsked(ctx, runID, stepID, "", yes, note)
+}
+
+// AnswerAsked is Answer for a person who saw the gate ask as approval: a run
+// resumed since asks again, and that one isn't answered. "" is any.
+func (e *Engine) AnswerAsked(ctx context.Context, runID, stepID, approval string, yes bool, note string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	l, st, err := e.find(runID, stepID)
@@ -247,6 +253,9 @@ func (e *Engine) Answer(ctx context.Context, runID, stepID string, yes bool, not
 	}
 	if l.spec(stepID).Kind() != "gate" || st.Status != StepWaiting {
 		return &Error{CodeNotWaiting, i18n.Sprintf("step %s of %s isn't a gate waiting for an answer", stepID, runID)}
+	}
+	if approval != "" && approval != st.Approval {
+		return &Error{CodeNotWaiting, i18n.Sprintf("step %s of %s asks again since you looked; nothing was answered", stepID, runID)}
 	}
 	ans := approve.No
 	if yes {
@@ -327,6 +336,9 @@ func (e *Engine) Resume(ctx context.Context, runID string) error {
 		st := &l.r.Steps[i]
 		switch st.Status {
 		case StepFailed, StepBlocked, StepUnknown, StepCancelled:
+			if st.Approval != "" { // the gate asks anew: an old answer isn't for it
+				st.Asked++
+			}
 			st.Status, st.Code, st.Note, st.Reruns = StepPending, "", "", 0
 			st.TaskID, st.Approval = "", ""
 			n++
@@ -580,15 +592,19 @@ func (e *Engine) gateLocked(ctx context.Context, l *live, spec moonspec.Workflow
 	return true
 }
 
-// gateID is a gate's approval id: the same for the same run, step and
-// reruns, so it is asked again with it after a restart.
-func gateID(run, step string, reruns int) string {
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%d", run, step, reruns)))
+// gateID is a gate's approval id: the same for the same run, step, reruns and
+// earlier questions, so it is asked again with it after a restart.
+func gateID(run, step string, reruns, asked int) string {
+	key := fmt.Sprintf("%s\x00%s\x00%d", run, step, reruns)
+	if asked > 0 {
+		key += fmt.Sprintf("\x00%d", asked)
+	}
+	sum := sha256.Sum256([]byte(key))
 	return "a_" + hex.EncodeToString(sum[:6])
 }
 
 func (e *Engine) ask(l *live, spec moonspec.WorkflowStep, st *Step) {
-	st.Approval = gateID(l.r.ID, st.ID, st.Reruns)
+	st.Approval = gateID(l.r.ID, st.ID, st.Reruns, st.Asked)
 	summary := i18n.Sprintf("workflow %s (%s), step %s: %s", l.r.Workflow, l.r.ID, st.ID, spec.Gate)
 	e.d.Queue.Put(approve.Approval{ID: st.Approval, Kind: approve.KindWorkflowGate, Run: l.r.ID, Summary: summary})
 	e.tellOnce(l, "gate:"+st.Approval, summary+"\n"+i18n.Sprintf("/workflow approve %s %s, or /workflow reject %s %s <why> (request %s)", l.r.ID, st.ID, l.r.ID, st.ID, st.Approval))

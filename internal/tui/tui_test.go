@@ -68,12 +68,18 @@ func model(moons ...Moon) *Model {
 }
 
 // frame is the screen without colors, for golden files.
-func frame(m *Model) string { return ansi.Strip(m.Render()) + "\n" }
+// frame is the screen once a toast is over; attention_test.go looks at those.
+func frame(m *Model) string {
+	m.toast = toast{}
+	return ansi.Strip(m.Render()) + "\n"
+}
 
 func press(s string) tea.KeyPressMsg {
 	switch s {
 	case "enter":
 		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "tab":
+		return tea.KeyPressMsg{Code: tea.KeyTab}
 	case "esc":
 		return tea.KeyPressMsg{Code: tea.KeyEscape}
 	case "alt+enter":

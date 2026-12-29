@@ -1,0 +1,24 @@
+ MOONS · Mission                                          [! 8 waiting for you] 
+╭─ [Saved run] ────────────────────────────────────────────────────────────────╮
+│ op_000000000001                                                              │
+│ ✗ failed · go.test                                                           │
+│ Time: 2026-12-23 10:00:00                                                    │
+│ Commit: aaaaaaa                                                              │
+│ Task: t_aaaaaaaaaaaa                                                         │
+│ This is what was true then. The files may have changed since.                │
+│                                                                              │
+│ Result · 0 bytes                                                             │
+│ │ {"name": "ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀│
+│ ↳  ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação caf│
+│ ↳ é 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 ação café 日本語 │
+│ ↳ 👩🚀 ação café 日本語 👩🚀 ação café 日本語 👩🚀 "}                        │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ Tab result or raw output · ↑/↓ scroll · Esc close                              

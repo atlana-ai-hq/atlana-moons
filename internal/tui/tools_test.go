@@ -83,6 +83,8 @@ func TestApprovalModalFrame(t *testing.T) {
 	m.Update(permEv("moon-b-api", ans.perm("mcp__atlana__plan_install", `{"pack": "packs/ui"}`)))
 	t.Run("badge", func(t *testing.T) { golden.RequireEqual(t, frame(m)) })
 	m.SelectMoon("moon-b-api")
+	t.Run("waiting", func(t *testing.T) { golden.RequireEqual(t, frame(m)) })
+	m.Update(press("tab"))
 	t.Run("modal", func(t *testing.T) { golden.RequireEqual(t, frame(m)) })
 }
 
@@ -92,6 +94,7 @@ func TestApprovalKeys(t *testing.T) {
 	m := model(a)
 	m.Update(permEv("moon-a-ui", ans.perm("mcp__atlana__plan_install", "{}")))
 	m.Update(permEv("moon-a-ui", ans.perm("mcp__atlana__scan", "{}")))
+	m.Update(press("tab"))
 	m.Update(press("x")) // ignored while the modal is open
 	if m.ta.Value() != "" || len(ans.list()) != 0 {
 		t.Fatalf("typing must not reach the prompt: %q %v", m.ta.Value(), ans.list())
@@ -103,6 +106,7 @@ func TestApprovalKeys(t *testing.T) {
 	if !strings.Contains(frame(m), "Allow atlana/scan?") {
 		t.Fatalf("next request:\n%s", frame(m))
 	}
+	m.Update(press("tab"))
 	m.Update(press("n"))
 	if got := ans.list(); len(got) != 2 || !got[0] || got[1] {
 		t.Fatalf("answers %v", got)
@@ -153,6 +157,7 @@ func TestApprovalEndToEnd(t *testing.T) {
 	a.setState(moon.WaitingApproval)
 	a.ch <- moon.Event{Moon: "moon-a-ui", Kind: moon.EventPermission, Perm: ans.perm("mcp__atlana__validate", `{"path":"packs"}`)}
 	teatest.WaitFor(t, tm.Output(), contains("Allow atlana/validate?"), teatest.WithDuration(3*time.Second))
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyTab})
 	tm.Send(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	if got := waitAnswers(t, ans, 1); !got[0] {
 		t.Fatalf("want allow, got %v", got)
@@ -161,6 +166,7 @@ func TestApprovalEndToEnd(t *testing.T) {
 	// Deny on the selected moon.
 	a.ch <- moon.Event{Moon: "moon-a-ui", Kind: moon.EventPermission, Perm: ans.perm("mcp__atlana__plan_install", "{}")}
 	teatest.WaitFor(t, tm.Output(), contains("plan_install?") /* the renderer may redraw only what changed */, teatest.WithDuration(3*time.Second))
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyTab})
 	tm.Send(tea.KeyPressMsg{Code: 'n', Text: "n"})
 	if got := waitAnswers(t, ans, 2); got[1] {
 		t.Fatalf("want deny, got %v", got)
@@ -177,6 +183,7 @@ func TestApprovalEndToEnd(t *testing.T) {
 	}
 	tm.Send(tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl})
 	teatest.WaitFor(t, tm.Output(), contains("Allow deploy/run?"), teatest.WithDuration(3*time.Second))
+	tm.Send(tea.KeyPressMsg{Code: tea.KeyTab})
 	tm.Send(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	if got := waitAnswers(t, ans, 3); !got[2] {
 		t.Fatalf("want allow, got %v", got)

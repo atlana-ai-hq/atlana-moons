@@ -5,6 +5,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,15 +21,21 @@ import (
 )
 
 type fakeMoon struct {
+	state  atomic.Value // a moon.State; idle when unset
 	name   string
 	mu     sync.Mutex
 	sent   []string
 	events chan moon.Event
 }
 
-func (m *fakeMoon) Name() string          { return m.name }
-func (m *fakeMoon) Spec() moonspec.Moon   { return moonspec.Moon{Name: m.name, Provider: "claude"} }
-func (m *fakeMoon) State() moon.State     { return moon.Idle }
+func (m *fakeMoon) Name() string        { return m.name }
+func (m *fakeMoon) Spec() moonspec.Moon { return moonspec.Moon{Name: m.name, Provider: "claude"} }
+func (m *fakeMoon) State() moon.State {
+	if s, ok := m.state.Load().(moon.State); ok {
+		return s
+	}
+	return moon.Idle
+}
 func (m *fakeMoon) Usage() provider.Usage { return provider.Usage{In: 7} }
 func (m *fakeMoon) Send(_ context.Context, t string) error {
 	m.mu.Lock()
@@ -270,23 +277,51 @@ func TestProposalDecidedOnce(t *testing.T) {
 	}
 }
 
+// The client tells a connection that ended by itself from a detach.
+func TestErrSaysWhyTheConnectionEnded(t *testing.T) {
+	r := newRig(t)
+	for _, detach := range []bool{false, true} {
+		a, b := net.Pipe()
+		go r.srv.Serve(r.ctx, a)
+		c, err := Dial(b, "x", "h")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var want error
+		if detach {
+			c.Close()
+		} else {
+			a.Close()
+			want = ErrClosed
+		}
+		select {
+		case <-c.Done():
+		case <-time.After(10 * time.Second):
+			t.Fatal("the connection didn't end")
+		}
+		if got := c.Err(); got != want {
+			t.Errorf("detach %v: %v, want %v", detach, got, want)
+		}
+	}
+}
+
 func TestVersionMismatch(t *testing.T) {
 	r := newRig(t)
 	a, b := net.Pipe()
 	go r.srv.Serve(r.ctx, a)
 	c := newConn(b, maxServerLine)
-	go c.rw.Write([]byte(`{"v":13,"type":"hello","body":{"client":"x"}}` + "\n"))
+	go c.rw.Write([]byte(`{"v":14,"type":"hello","body":{"client":"x"}}` + "\n"))
 	e, err := c.read()
-	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v12, the other v13") {
+	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v14, the other v13; upgrade moons on the other side") {
 		t.Errorf("%+v %v", e, err)
 	}
-	// An attach from before workflows (v11) is refused with the version message.
+	// An attach from before the overview (v12) is refused with the version message.
 	a, b = net.Pipe()
 	go r.srv.Serve(r.ctx, a)
 	c = newConn(b, maxServerLine)
-	go c.rw.Write([]byte(`{"v":11,"type":"hello","body":{"client":"old"}}` + "\n"))
+	go c.rw.Write([]byte(`{"v":12,"type":"hello","body":{"client":"old"}}` + "\n"))
 	e, err = c.read()
-	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v12, the other v11; upgrade moons on the other side") {
+	if err != nil || e.Type != TypeRefused || !strings.Contains(e.Err, "v12, the other v13; upgrade moons on this side") {
 		t.Errorf("%+v %v", e, err)
 	}
 }
@@ -316,6 +351,33 @@ func TestOversizedClientLineClosesOnlyThatConnection(t *testing.T) {
 	// The other client still works.
 	if err := good.Moons()[0].Send(context.Background(), "still here"); err != nil {
 		t.Fatalf("other client broken: %v", err)
+	}
+}
+
+// An answer moves the moon on without an event of its own, so the session says
+// so: an attached terminal kept showing "needs an answer" while a long command
+// ran.
+func TestAnswerMovesTheStateOn(t *testing.T) {
+	r := newRig(t)
+	c1, c2 := r.attach(t), r.attach(t)
+	waitFor(t, func() bool { return r.srv.Clients() == 2 })
+	r.moon.state.Store(moon.WaitingApproval)
+	r.moon.events <- moon.Event{Moon: "moon-a", Kind: moon.EventPermission, Perm: &provider.Permission{Tool: "Bash", Summary: "sleep 80", Reply: func(bool) { r.moon.state.Store(moon.Running) }}}
+	e := next(t, c1.Moons()[0].Events())
+	_ = next(t, c2.Moons()[0].Events())
+	if s := c2.Moons()[0].State(); s != moon.WaitingApproval {
+		t.Fatalf("state %s before the answer", s)
+	}
+	e.Perm.Reply(true)
+	for _, c := range []*Remote{c1, c2} {
+		waitFor(t, func() bool { return c.Moons()[0].State() == moon.Running })
+		e := next(t, c.Moons()[0].Events())
+		for e.Kind == moon.EventWarning { // the other terminal hears who answered
+			e = next(t, c.Moons()[0].Events())
+		}
+		if e.Kind != moon.EventState || e.Tool == nil || e.Tool.Name != "Bash" {
+			t.Errorf("event %+v", e)
+		}
 	}
 }
 

@@ -1,0 +1,40 @@
+ MOONS · Mission                                                                                  [! 3 waiting for you] 
+╭─ Team ───────────────────╮╭─ Mission ────────────────────────────────────────────╮╭─ Details ────────────────────────╮
+│› Mission                 ││Next decision                                         ││ t_aaaaaaaaaaaa                   │
+│  Fleet                   ││  ! Allow Bash? · t_bbbbbbbbbbbb                      ││ ! report ready                   │
+│  Communications          ││                                                      ││                                  │
+│                          ││Also waiting                                          ││ Task of: go-engineer             │
+│  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer          ││ Provider: claude                 │
+│    ○ tech-lead !1        ││  ! Answer the plan of tech-lead                      ││ Delegated by: unknown            │
+│      waiting for you     ││? Workflow gates may be missing: /workflow            ││ Commit: unknown                  │
+│  ▾ Active tasks [2]    ╭─ [Keys] ───────────────────────────────────────────────────────────╮                        │
+│    ! t_aaaaaaaaaaaa !1 │ Tab            move between the sidebar and the main pane          │task t_aaaaaaaaaaaa ·   │
+│      waiting for you   │ ↑ ↓ PgUp PgDn  move, or scroll what is open                        │er                      │
+│    ! t_bbbbbbbbbbbb !1 │ Enter          open the selected row                               │                        │
+│      waiting for you   │ Tab ← →        in a decision or details, move between the buttons  │                        │
+│  ▸ Moons [1]           │ Esc            close what is on top                                │                        │
+│  ▸ Watchers [1]        │ m              Mission                                             │                        │
+│  ▸ Finished tasks [1]  │ f              Fleet: every moon and its work                      │                        │
+│  ▸ Providers [1]       │ s              in Fleet, filter by any text of a row               │                        │
+│                        │ c              Communications: the chats and every command         │                        │
+│                        │ /              Communications, with a command started              │                        │
+│                        │ b              show or hide the sidebar                            │                        │
+│                        │ l              Activity: turns and tool calls                      │                        │
+│                        │ g              Git: branch, changes and commits                    │                        │
+│                        │ e              Evidence: saved runs, alerts, access, tokens        │                        │
+│                        │ ?              this help                                           │                        │
+│                        │ Ctrl+C         quit                                                │                        │
+│                        │ Shift+Tab      from Communications, back to Mission or Fleet       │                        │
+│                        │                                                                    │                        │
+│                        │ Only a decision's own buttons answer it; no letter does.           │                        │
+│                        ╰────────────────────────────────────────────────────────────────────╯                        │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││                                  │
+│                          ││                                                      ││[ Open the chat ]                 │
+╰──────────────────────────╯╰──────────────────────────────────────────────────────╯╰──────────────────────────────────╯
+ ↑/↓ scroll · Esc close                                                                                                 

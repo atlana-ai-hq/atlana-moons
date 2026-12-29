@@ -1,15 +1,22 @@
 name: CI
 
+# A cheap gate: lint, Linux tests and govulncheck on each pull request, all
+# through scripts/ci.sh. macOS, Linux-in-Docker and fuzzing run on your
+# machine with scripts/ci.sh before you open the PR. Fuzzing (on develop) and
+# govulncheck also run here once a week. Nothing runs again on the push after a merge.
 on:
-  push:
-    branches: [main, develop]
   pull_request:
   schedule:
-    - cron: "0 6 * * *" # daily macOS run on develop, see test-macos
+    - cron: "0 6 * * 1" # weekly fuzz on develop
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
@@ -20,28 +27,7 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
-      - name: gofmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "Files not formatted with gofmt:"; echo "$unformatted"; exit 1
-          fi
-      - name: go vet
-        run: go vet ./...
-      - name: schemas match atlana
-        # atlana validates moons and catalogues with its own copies (US-18);
-        # bump ATLANA_VERSION when a schema changes in both repos.
-        env:
-          ATLANA_VERSION: 0.1.28
-        run: |
-          set -euo pipefail
-          base=https://raw.githubusercontent.com/atlana-ai-hq/atlana-station/v${ATLANA_VERSION}/spec/schemas
-          curl -fsSL "$base/moon.schema.json" | diff -u - internal/moonspec/schema/moon.schema.json
-          curl -fsSL "$base/constellations.schema.json" | diff -u - internal/constellations/constellations.schema.json
-      - name: staticcheck
-        uses: dominikh/staticcheck-action@9716614d4101e79b4340dd97b10e54d68234e431 # v1
-        with:
-          install-go: false
+      - run: scripts/ci.sh lint
 
   test:
     name: test (ubuntu-latest)
@@ -52,21 +38,22 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
-      - name: go test
-        run: go test -race -cover ./...
-      - name: moons validate examples
-        run: go run ./cmd/moons validate examples
-      - name: moons-setup skill commands
-        run: scripts/check-setup-skill.sh
+      - run: scripts/ci.sh test
 
-  # macOS runners are scarce, so macOS runs only where it guards a release:
-  # pull requests into main, pushes to main, a daily run on develop, and by
-  # hand. Elsewhere the job is skipped, which counts as passed for the
-  # required "test (macos-latest)" check.
-  test-macos:
-    name: test (macos-latest)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+  govulncheck:
+    # Also weekly: a new advisory can affect code that didn't change.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - run: scripts/ci.sh vuln
+
+  fuzz:
+    # Each committed fuzz test for 60 s, weekly and by hand.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -74,42 +61,6 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
-      - name: go test
-        run: go test -race -cover ./...
-      - name: moons validate examples
-        run: go run ./cmd/moons validate examples
-
-  govulncheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version-file: go.mod
-      - name: govulncheck
-        # Fails the build when a known vulnerability is reachable from our code.
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-          "$(go env GOPATH)/bin/govulncheck" ./...
-
-  fuzz:
-    # Each committed fuzz test runs for 60 s on every pull request and push.
-    if: github.event_name != 'schedule'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - pkg: ./internal/sources
-            target: FuzzParse
-          - pkg: ./internal/sources
-            target: FuzzExtract
-          - pkg: ./internal/constellations
-            target: FuzzParse
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version-file: go.mod
-      - name: fuzz ${{ matrix.pkg }} ${{ matrix.target }}
-        run: go test -run='^$' -fuzz='^${{ matrix.target }}$' -fuzztime=60s ${{ matrix.pkg }}
+      - run: scripts/ci.sh fuzz
+        env:
+          FUZZTIME: 60s
