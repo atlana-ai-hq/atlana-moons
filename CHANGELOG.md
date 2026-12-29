@@ -2,7 +2,7 @@
 
 What changed in each moons release. The release workflow publishes the section of a version as its GitHub release notes, so add the next version's section before you push its tag.
 
-## [Unreleased]
+## [0.12.0] - 2026-12-29
 
 See the whole team on one screen, and approve only what you have read.
 
@@ -60,6 +60,17 @@ See the whole team on one screen, and approve only what you have read.
 - Long chats stay quick. Before, every key and every piece of a streamed reply drew the whole chat again: with 2,000 events in it, 0.19 seconds each time. Now each message is drawn once, which takes about 0.03 seconds there.
 - A script question goes away when its turn is cancelled or another attached terminal answers it.
 - A permission question goes away when another attached terminal answers it, or when the call that asked is over. Before, it stayed until the turn ended, and answering it did nothing while the chat said "allowed" or "denied". The note about the other terminal's answer now shows in the chat of the moon that asked.
+
+### Known limits
+
+- Mission Control is a preview. It opens only when you ask for it.
+- `moons attach` doesn't reconnect: when the connection ends it exits, and a message you hadn't sent is lost. The server and its tasks go on. A network that comes back within seconds doesn't end it.
+- After you attach, the chats of turns that had already ended start empty. A task's last reply is in its full report.
+- Approving a goal's last task in a second moons on the same project may close a goal that waits in the first.
+- Quitting moons turns a remote task that waits for your review into a failed one; finishing it costs another turn.
+- Mission Control doesn't check whether a provider answers, and has no search and no view of GitHub. A tool call shows as failed without its exit code.
+- moons running on Windows itself, and a remote worker with a real provider, weren't tried for this version. `moons attach` was, from a Mac to Ubuntu on WSL 2.
+- No token saving is claimed. In [three runs per version](benchmarks/README.md#v0110-against-v0120-three-rounds-2026-12-25), an early build of this one used more tokens than v0.11.0, though moons sent the model the same thing in both. Three runs can't say why.
 
 ## [0.11.0] - 2026-12-22
 
