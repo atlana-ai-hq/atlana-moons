@@ -82,8 +82,13 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 	}
 	w, err := r.c.read()
 	// The server registers a client before it takes the snapshot, so an
-	// event may come before the welcome; the snapshot already has it.
+	// event may come before the welcome. The snapshot has it, or not yet if it
+	// is a moon's: those wait until the snapshot is loaded.
+	var early []Envelope
 	for skipped := 0; err == nil && w.V == Version && w.Type != TypeWelcome && w.Type != TypeRefused && w.ID == "" && skipped < 4096; skipped++ {
+		if w.Type == TypeMoon || w.Type == TypeDecided {
+			early = append(early, w)
+		}
 		w, err = r.c.read()
 	}
 	if err != nil {
@@ -114,7 +119,15 @@ func Dial(rw io.ReadWriteCloser, client, host string) (*Remote, error) {
 		return nil, err
 	}
 	r.load(snap)
-	go r.readLoop()
+	go func() {
+		for _, e := range early {
+			if e.Type == TypeDecided && !r.asks(e) {
+				continue // of a question this client never had
+			}
+			r.dispatch(e)
+		}
+		r.readLoop()
+	}()
 	return r, nil
 }
 
@@ -210,10 +223,17 @@ func (r *Remote) dispatch(e Envelope) {
 			return
 		}
 		if m := r.anyMoon(u.Event.Moon); m != nil {
+			if u.Seq != 0 && u.Seq <= m.seen {
+				return // the snapshot had it
+			}
+			m.seen = max(m.seen, u.Seq)
 			u.Event.At = r.here(u.Event.At)
 			m.mu.Lock()
 			m.state, m.usage = u.State, u.Total
 			m.mu.Unlock()
+			if _, dup := r.perms[u.Event.PermID]; dup {
+				return // the snapshot asked already
+			}
 			m.events <- r.event(u.Event, u.Event.PermID)
 		}
 	case TypeTask:
@@ -295,6 +315,18 @@ func (r *Remote) dispatch(e Envelope) {
 			r.noteDecided(d, perm.moon)
 		}
 	}
+}
+
+// asks reports whether e decides a permission question this client has.
+func (r *Remote) asks(e Envelope) bool {
+	var d Decided
+	if json.Unmarshal(e.Body, &d) != nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.perms[d.RequestID]
+	return ok
 }
 
 // openPerm is a permission that waits: whose, and what tells that it's over.
@@ -437,7 +469,12 @@ func (r *Remote) anyMoon(name string) *remoteMoon {
 }
 
 func (r *Remote) newMoon(name string, mi MoonInfo) *remoteMoon {
-	return &remoteMoon{r: r, name: name, spec: mi.Spec, state: mi.State, usage: mi.Usage, last: r.lastHere(mi.Last), events: make(chan moon.Event, 1024)}
+	m := &remoteMoon{r: r, name: name, spec: mi.Spec, state: mi.State, usage: mi.Usage, last: r.lastHere(mi.Last), seen: mi.Seq, events: make(chan moon.Event, 1024)}
+	for _, w := range mi.Turn[:min(len(mi.Turn), cap(m.events)/2)] { // the server sends fewer
+		w.At = r.here(w.At)
+		m.events <- w.Event(nil)
+	}
+	return m
 }
 
 // task returns the task ti describes, made if this client didn't have it,
@@ -769,6 +806,7 @@ type remoteMoon struct {
 	state  moon.State
 	usage  provider.Usage
 	last   moon.Last // its newest event when this client heard of it
+	seen   uint64    // the newest event's number; only the read loop uses it
 	events chan moon.Event
 }
 

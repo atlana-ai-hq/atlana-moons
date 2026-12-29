@@ -35,6 +35,7 @@ type Server struct {
 	pending map[string]*pending // approvals not answered yet, by id
 	seq     int
 	last    map[string]moon.Last // the newest event of each moon and task
+	turns   map[string]*turnLog  // the turn each moon and task is on
 
 	omu           sync.Mutex    // guards overview and resend
 	overview      []byte        // the last reading, without its time
@@ -55,6 +56,7 @@ func (s *Server) Start(ctx context.Context) {
 	s.tasks = map[string]tui.Moon{}
 	s.piped = map[string]bool{}
 	s.last = map[string]moon.Last{}
+	s.turns = map[string]*turnLog{}
 	s.mu.Unlock()
 	s.Sess.activity() // kept from now on
 	if s.Sess.Overview != nil {
@@ -139,7 +141,7 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 		case e := <-answered:
 			e.State = m.State()
 			s.follow(m.Name(), e)
-			s.broadcast(TypeMoon, MoonUpdate{Event: FromMoonEvent(e, ""), State: e.State, Total: m.Usage()})
+			s.sendMoon(m.Name(), FromMoonEvent(e, ""), e.State, m.Usage())
 		case e, ok := <-m.Events():
 			if !ok {
 				return
@@ -164,7 +166,7 @@ func (s *Server) pumpMoon(ctx context.Context, m tui.Moon) {
 					go s.expireOn(ctx, permID, done)
 				}
 			}
-			s.broadcast(TypeMoon, MoonUpdate{Event: FromMoonEvent(e, permID), State: m.State(), Total: m.Usage()})
+			s.sendMoon(m.Name(), FromMoonEvent(e, permID), m.State(), m.Usage())
 		case <-ctx.Done():
 			return
 		}
@@ -210,6 +212,7 @@ func (s *Server) pumpTasks(ctx context.Context, d tui.Delegator) {
 				delete(s.tasks, u.ID)
 				delete(s.piped, u.ID)
 				delete(s.last, u.ID)
+				delete(s.turns, u.ID)
 				s.mu.Unlock()
 				s.Sess.activity().Drop(u.ID)
 			}
@@ -329,7 +332,7 @@ func (s *Server) Clients() int {
 func (s *Server) snapshot() Snapshot {
 	snap := Snapshot{Limits: s.Sess.GroupLimits, Moons: []MoonInfo{}, Channels: []ChannelInfo{}, Groups: []group.Info{}, Approvals: []Approval{}, Overview: s.welcomeOverview()}
 	for _, m := range s.Sess.MoonList {
-		snap.Moons = append(snap.Moons, s.moonInfo(m))
+		snap.Moons = append(snap.Moons, s.withTurn(m.Name(), s.moonInfo(m)))
 	}
 	snap.Channels = s.channels()
 	if g := s.Sess.GroupManager; g != nil {
@@ -342,7 +345,9 @@ func (s *Server) snapshot() Snapshot {
 	snap.Tasks = []TaskInfo{}
 	if d := s.Sess.Tasks; d != nil {
 		for _, t := range d.Tasks() {
-			snap.Tasks = append(snap.Tasks, s.taskInfo(t))
+			ti := s.taskInfo(t)
+			ti.MoonInfo = s.withTurn(t.Name(), ti.MoonInfo)
+			snap.Tasks = append(snap.Tasks, ti)
 		}
 	}
 	s.mu.Lock()
@@ -382,8 +387,8 @@ func (s *Server) Serve(ctx context.Context, rw io.ReadWriteCloser) error {
 		_ = c.send("", TypeRefused, nil, versionError(hello.V, Version).Error())
 		return versionError(Version, hello.V)
 	}
-	// Register before taking the snapshot, so no event falls between them
-	// (a client may see an event twice, never miss one).
+	// Register before taking the snapshot, so no event falls between them.
+	// The client drops those the snapshot already has, by their number.
 	s.mu.Lock()
 	s.clients[c] = true
 	s.mu.Unlock()

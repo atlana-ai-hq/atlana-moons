@@ -47,7 +47,7 @@ For a task's merge the panel also shows:
 - **likely conflicts**, which don't block: a merge that conflicts is undone and goes back to the task;
 - **the changed files**: **Next file** shows each patch.
 
-In a chat, a yellow card above the prompt says when that chat waits for you, for as long as it does. When something comes in elsewhere, a small notice shows for 8 seconds and the counter stays. The notice comes back for what still waits: when you answer something else, and once a minute. Neither takes a key, so you can go on typing. From a chat that waits, Shift+Tab goes to Mission with that decision selected, and Enter opens it. `/approve` in the chat works too, without the review.
+In a chat, a yellow card above the prompt says when that chat waits for you, for as long as it does. When something comes in elsewhere, a small notice shows for 8 seconds and the counter stays. The notice comes back for what still waits: when you answer something else, and once a minute. Neither takes a key, so you can go on typing. From a chat that waits, Shift+Tab goes to Mission with that decision selected, and Enter opens it. `/approve` in the chat works too, without the review. In the task's own chat it needs no ID. Elsewhere, type `/approve` and a space: the tasks that wait are listed, ↑ and ↓ choose one, and Tab or Enter writes its ID. Another Enter approves it.
 
 Reviewing changes nothing in your repository. Approving merges the commit you reviewed into the branch you saw. If the task reported again or the branch moved since, nothing is merged and the panel shows the new state.
 
@@ -133,7 +133,9 @@ What you lose is in the [changelog](../CHANGELOG.md), its safety fixes included.
 
 **The task's report ends in a question. Where do I answer?** Open **Full report** to read it all, then answer with **Reject** and your text: the same task goes on with it.
 
-**I closed the terminal while something waited.** With `moons serve`, attach again and it still waits. Without it, tasks at work come back paused, and a merge that waited still waits. A permission question ends with its turn.
+**I closed the terminal while something waited.** With `moons serve`, attach again and it still waits. The chat of a moon at work shows what it was asked and its reply so far, and goes on from there. Chats of turns that ended start empty: read a task's last reply in its **Full report**. Without it, tasks at work come back paused, and a merge that waited still waits. A permission question ends with its turn.
+
+**How do I select text with the mouse?** moons uses the mouse for clicks and scrolling, so hold a key while you drag: Fn in the macOS Terminal (Option on some versions), Option in iTerm2, Shift in most others.
 
 **Two terminals are attached. Who answers?** The first one. The other sees the decision leave the list.
 

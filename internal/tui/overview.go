@@ -95,6 +95,9 @@ func (m *Model) follow(e moon.Event) {
 	if e.At.IsZero() {
 		e.At = m.now()
 	}
+	if e.At.Before(m.last[e.Moon].Seen) {
+		return // from before this terminal attached, to fill the chat
+	}
 	m.last[e.Moon] = m.last[e.Moon].After(e)
 }
 
