@@ -246,3 +246,20 @@ func TestSpanAndParentText(t *testing.T) {
 		}
 	}
 }
+
+// The events that fill the chat of a terminal that attached in the middle of
+// a turn are older than what it already knows: an allowed tool still runs.
+func TestOldEventsDontMoveTheLastOneBack(t *testing.T) {
+	m := model(newFake("moon-a"))
+	now := time.Now()
+	m.last["moon-a"] = moon.Last{Kind: moon.EventToolCall, Tool: "Bash", At: now, Seen: now}
+	m.onEvent(moon.Event{Moon: "moon-a", Kind: moon.EventTurnStart, Text: "go", At: now.Add(-time.Minute)})
+	m.onEvent(moon.Event{Moon: "moon-a", Kind: moon.EventDelta, Text: "so far", At: now.Add(-time.Second)})
+	m.refresh()
+	if l := m.last["moon-a"]; l.Kind != moon.EventToolCall || !l.Seen.Equal(now) {
+		t.Errorf("last %+v", l)
+	}
+	if out := frame(m); !strings.Contains(out, "so far") {
+		t.Errorf("the chat lacks the reply:\n%s", out)
+	}
+}

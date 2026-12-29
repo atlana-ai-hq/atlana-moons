@@ -328,10 +328,11 @@ Add `--lang pt-BR` to any command for Brazilian Portuguese. Run `moons help` for
 | Ctrl+N / Ctrl+P, Alt+← / Alt+→ | Next / previous moon, channel or group |
 | ← / → (empty prompt) | Next / previous moon, channel or group |
 | ↑ / ↓ | Earlier prompts |
+| `/approve` and a space | List the tasks it can take: ↑ / ↓ choose, Tab or Enter fill in the ID. Also `/reject`, `/resolve`, `/cancel`, `/discard` and `/resume` |
 | PgUp / PgDn, mouse wheel | Scroll the chat |
 | Ctrl+C | Quit |
 
-The app captures the mouse for clicks and scrolling. To select text, hold Option (macOS Terminal, iTerm2) or Shift (most other terminals).
+The app captures the mouse for clicks and scrolling. To select text, hold Fn (macOS Terminal; Option on some versions), Option (iTerm2) or Shift (most other terminals) while you drag.
 
 ## Where things are kept
 

@@ -78,6 +78,7 @@ func required(name string) []ArgSpec {
 // palette is the "/" list; asking is the argument prompt in progress.
 type palette struct {
 	open      bool
+	tasks     bool // it lists tasks, not commands
 	sel       int
 	dismissed string // the prompt text Esc closed the list on
 
@@ -128,9 +129,24 @@ func subsequence(needle, s string) bool {
 	return i == len(needle)
 }
 
-// syncPalette opens the list while the prompt is a bare "/word" being typed.
+// syncPalette opens the list while the prompt is a bare "/word" being typed,
+// or the task ID of a command that takes one.
 func (m *Model) syncPalette() {
 	v := m.ta.Value()
+	if list := m.taskChoices(v); len(list) > 0 && v != m.pal.dismissed {
+		_, typed, _ := taskWord(v)
+		switch {
+		case typed == "":
+			m.pal.sel = -1 // nothing is chosen until ↑, ↓ or a letter
+		case !m.pal.open || !m.pal.tasks || m.pal.sel < 0:
+			m.pal.sel = 0
+		}
+		m.pal.open, m.pal.tasks = true, true
+		m.pal.sel = min(m.pal.sel, len(list)-1)
+		return
+	}
+	m.pal.tasks = false
+	m.pal.sel = max(m.pal.sel, 0)
 	m.pal.open = strings.HasPrefix(v, "/") && !strings.ContainsAny(v, " \n") && v != m.pal.dismissed
 	if !m.pal.open {
 		m.pal.sel = 0
@@ -147,6 +163,15 @@ func (m *Model) paletteKey(k string) (handled bool) {
 	}
 	if !m.pal.open {
 		return false
+	}
+	if m.pal.tasks {
+		list := m.taskChoices(m.ta.Value())
+		if len(list) == 0 { // the last one was answered elsewhere
+			m.syncPalette()
+			return false
+		}
+		m.pal.sel = min(m.pal.sel, len(list)-1)
+		return m.taskListKey(k, list)
 	}
 	list := matches(strings.TrimPrefix(m.ta.Value(), "/"))
 	switch k {
@@ -191,7 +216,7 @@ func (m *Model) paletteKey(k string) (handled bool) {
 func (m *Model) fill(name string) {
 	m.ta.SetValue("/" + name + " ")
 	m.ta.MoveToEnd()
-	m.pal.open = false
+	m.syncPalette() // a command that takes a task lists them
 	m.refresh()
 }
 
@@ -387,6 +412,12 @@ func (m *Model) paletteLines(w int) []string {
 		return m.askLines(p, w)
 	}
 	if !m.pal.open {
+		return nil
+	}
+	if m.pal.tasks {
+		if list := m.taskChoices(m.ta.Value()); len(list) > 0 {
+			return m.taskListLines(list, w)
+		}
 		return nil
 	}
 	list := matches(strings.TrimPrefix(m.ta.Value(), "/"))

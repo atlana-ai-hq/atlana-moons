@@ -31,13 +31,14 @@ Mission Control can't show a goal's progress, a task's goal or commit, or a wait
 | Overview: project | tokens and calls used, how many are estimates, the caps, and the rate-limit stop with its reason |
 | Overview: safety | each moon's pause (who, why) and the newest 20 alerts |
 | Tasks | parent (who delegated it), reported commit, merge approval ID, created and updated times, first 200 characters of the request, one changed file and how many there are, whether nothing changed |
-| Moon events | the time each one happened |
-| Welcome | the server's time, and each moon's and task's last event: kind, tool name, time |
+| Moon events | the time each one happened, and its number |
+| Welcome | the server's time, and each moon's and task's last event: kind, tool name, time. For one in the middle of a turn, that turn's request, reply so far and tool calls |
 | `task_approve` | the commit the person saw |
 
 - **Limits:** every open goal and run, plus the 20 newest finished ones of each. The overview says how many it left out.
 - **Left out on purpose:** step prompts, file contents, diffs, script output and tool arguments. Exit codes too: drivers don't report them in one way, so they wait for US-4's timeline.
 - **Trust:** an attached terminal already gets every chat, so this shows it nothing more private. Alerts and pause reasons never quote the secret they found.
+- *Amended 2026-12-29:* the welcome carries the turn a moon is on. Before, a terminal that attached in the middle of a reply showed an empty chat until the turn ended, because it draws a reply only after it saw the turn start. The reply is whole. Of the tool calls it has the newest 200, each cut at 8 KiB of input and of output. The events are numbered, so that a terminal shows none twice when it attaches while they arrive. A turn that ended isn't kept.
 - The protocol of remote workers (`task-run`) stays at v9. Their events get the time this machine received them.
 
 ### Unknown and stale

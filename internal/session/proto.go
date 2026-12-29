@@ -20,7 +20,7 @@ import (
 // orchestrator: ReqOrchestrator takes to and open and may answer choose,
 // and goal_budget names its orchestrator; v12 (deterministic-first US-4)
 // workflows and budgets; v13 (mission-control US-2, ADR 0010) the mission
-// overview, a task's facts, and when events happened.
+// overview, a task's facts, when events happened, and the turn a moon is on.
 const Version = 13
 
 // Envelope is one JSON line. Requests carry an ID that their result echoes.
@@ -96,6 +96,7 @@ type MoonUpdate struct {
 	Event MoonEvent      `json:"event"`
 	State moon.State     `json:"state"`
 	Total provider.Usage `json:"total"`
+	Seq   uint64         `json:"seq,omitempty"` // counts the moon's events, from 1 (v13)
 }
 
 // conn reads and writes envelopes on a stream.

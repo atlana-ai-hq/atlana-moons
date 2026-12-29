@@ -25,6 +25,10 @@ type MoonInfo struct {
 	State moon.State     `json:"state"`
 	Usage provider.Usage `json:"usage"`
 	Last  *moon.Last     `json:"last,omitempty"` // its newest event (v13)
+	// Turn is the turn it is on, as the events that made it, and Seq the
+	// number of its newest event. Only a snapshot has them (v13).
+	Turn []MoonEvent `json:"turn,omitempty"`
+	Seq  uint64      `json:"seq,omitempty"`
 }
 
 // MoonEvent is a moon.Event on the wire.

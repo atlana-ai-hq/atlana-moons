@@ -34,9 +34,11 @@ See the whole team on one screen, and approve only what you have read.
   - How it works: [ADR 0009](docs/adr/0009-mission-control-shell.md), [0010](docs/adr/0010-mission-overview-protocol.md), [0011](docs/adr/0011-decision-panel.md) and [0012](docs/adr/0012-engineering-views.md).
 - **What waits for you stands out.** It is highlighted, with the words "waiting for you", in Mission Control's counter, sidebar and lists and in the chats' sidebar of both views, and pulses for up to 5 seconds when it comes in. Choose `pulse`, `highlight` or `neutral` in [your own `screen.yaml`](docs/mission-control.md#choose-how-strongly-it-shows). Before, a small `!` was easy to miss.
 - When a chat waits for your answer, a highlighted card above the prompt says so, also in the classic view. Before, a finished task's chat showed only a ✓ and "reported", and a permission question was three plain lines. Something that comes in while you are elsewhere shows as a small notice for 8 seconds. Neither takes a key.
+- **Task IDs fill themselves in.** Type `/approve` and a space, and the tasks that wait are listed with what they were asked; ↑ and ↓ choose, Tab or Enter writes the ID, and another Enter runs the command. `/reject`, `/resolve`, `/cancel`, `/discard` and `/resume` do the same with the tasks they can take.
 
 ### Fixed
 
+- A terminal that attaches while a moon is replying shows what it was asked, its tool calls and the reply so far, and goes on live. Before, that chat stayed empty until the turn ended, as if the moon had stopped.
 - An attached terminal says that a moon works again as soon as you answer its permission question. Before, it said "needs an answer" until the moon's turn ended.
 - The notice that your answer is needed comes back for what still waits, when you answer something else and once a minute. Before, it showed only the newest decision, once, and nothing pointed at the older one.
 - A task's review in Mission, and its notice, say which files the task changed and what it was asked. Before, two reviews from the same moon differed only by the task's ID. For a task on a remote worker, only the request shows.

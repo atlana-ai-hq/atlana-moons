@@ -12,6 +12,7 @@ func init() {
 		"type the %s":                                          "digite %s",
 		"↑/↓ choose · Enter confirm · Esc cancel":              "↑/↓ escolhe · Enter confirma · Esc cancela",
 		"↑/↓ choose · Enter pick · Tab fill · Esc close":       "↑/↓ escolhe · Enter seleciona · Tab completa · Esc fecha",
+		"↑/↓ choose · Tab or Enter fill in the ID · Esc close": "↑/↓ escolhe · Tab ou Enter preenche o ID · Esc fecha",
 		"↑/↓ choose · Space pick · Enter confirm · Esc cancel": "↑/↓ escolhe · Espaço marca · Enter confirma · Esc cancela",
 
 		// command descriptions (commandInfos)

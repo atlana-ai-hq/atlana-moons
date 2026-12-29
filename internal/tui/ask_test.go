@@ -176,7 +176,9 @@ func TestAnswerNamedTask(t *testing.T) {
 		{"/reject t_bbbbbbbbbbbb", "", "say what to change"},
 		{"/approve t_cccccccccccc", "", "task t_cccccccccccc isn't waiting"},
 		{"/reject t_cccccccccccc no", "", "task t_cccccccccccc isn't waiting"},
-		{"/approve t_bbbb", "", "there is no task t_bbbb"},
+		{"/approve t_bbbbbbbbbbbd", "", "there is no task t_bbbbbbbbbbbd"},
+		{"/approve t_bbbb ship it", "", "there is no task t_bbbb"},
+		{"/approve t_bbbb", "", ""}, // Enter only writes the rest of the ID
 		{"/approve ship it", "approve t_aaaaaaaaaaaa ship it", ""},
 	} {
 		d.done = nil

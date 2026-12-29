@@ -47,7 +47,7 @@ Para o merge de uma tarefa, o painel também mostra:
 - **os conflitos prováveis**, que não impedem: um merge com conflito é desfeito e volta para a tarefa;
 - **os arquivos mudados**: **Próximo arquivo** mostra cada patch.
 
-Em um chat, um cartão amarelo acima do campo de mensagem diz quando aquele chat espera por você, enquanto esperar. Quando algo chega em outro lugar, um aviso pequeno aparece por 8 segundos e o contador fica. O aviso volta para o que ainda espera: quando você responde a outra coisa e uma vez por minuto. Nenhum dos dois usa teclas, então você pode continuar digitando. De um chat que espera, Shift+Tab vai para a Missão com aquela decisão selecionada, e Enter a abre. `/approve` no chat também funciona, sem a revisão.
+Em um chat, um cartão amarelo acima do campo de mensagem diz quando aquele chat espera por você, enquanto esperar. Quando algo chega em outro lugar, um aviso pequeno aparece por 8 segundos e o contador fica. O aviso volta para o que ainda espera: quando você responde a outra coisa e uma vez por minuto. Nenhum dos dois usa teclas, então você pode continuar digitando. De um chat que espera, Shift+Tab vai para a Missão com aquela decisão selecionada, e Enter a abre. `/approve` no chat também funciona, sem a revisão. No chat da própria tarefa, ele não precisa do ID. Em outro lugar, digite `/approve` e um espaço: aparece a lista das tarefas que esperam, ↑ e ↓ escolhem uma, e Tab ou Enter escreve o ID. Outro Enter aprova.
 
 Revisar não muda nada no seu repositório. Aprovar mescla o commit que você revisou no branch que você viu. Se a tarefa enviou outro relatório ou o branch mudou desde então, nada é mesclado e o painel mostra o novo estado.
 
@@ -133,7 +133,9 @@ O que você perde está no [changelog](../CHANGELOG.md) (em inglês), inclusive 
 
 **O relatório termina com uma pergunta. Onde eu respondo?** Abra o **Relatório completo** para ler tudo e responda com **Recusar** e o seu texto: a mesma tarefa continua com ele.
 
-**Fechei o terminal enquanto algo esperava.** Com o `moons serve`, conecte de novo e aquilo ainda espera. Sem ele, as tarefas em andamento voltam pausadas, e um merge que esperava continua esperando. Uma pergunta de permissão termina junto com o turno dela.
+**Fechei o terminal enquanto algo esperava.** Com o `moons serve`, conecte de novo e aquilo ainda espera. O chat de um moon que está trabalhando mostra o que foi pedido e a resposta até ali, e continua a partir daí. Os chats de turnos que já terminaram começam vazios: leia a última resposta de uma tarefa no **Relatório completo** dela. Sem ele, as tarefas em andamento voltam pausadas, e um merge que esperava continua esperando. Uma pergunta de permissão termina junto com o turno dela.
+
+**Como seleciono texto com o mouse?** O moons usa o mouse para cliques e rolagem, então segure uma tecla enquanto arrasta: Fn no Terminal do macOS (Option em algumas versões), Option no iTerm2 e Shift na maioria dos outros.
 
 **Há dois terminais conectados. Quem responde?** O primeiro. O outro vê a decisão sair da lista.
 
