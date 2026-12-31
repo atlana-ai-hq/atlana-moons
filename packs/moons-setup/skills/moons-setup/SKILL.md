@@ -4,7 +4,7 @@ description: Sets up a moons team (an orchestrator and workers that run in the t
 license: MIT
 metadata:
   pack: moons-setup
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Set up moons for a project
