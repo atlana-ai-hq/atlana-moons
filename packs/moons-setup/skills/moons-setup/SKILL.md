@@ -17,7 +17,7 @@ Run `moons doctor --json` in the project folder.
 
 - Command not found: moons isn't installed. Tell the person to install it from https://github.com/atlana-ai-hq/atlana-moons/releases/latest (or `go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest`), then stop using this skill. Don't install it yourself.
 - `unknown command "doctor"`: moons is older than v0.10.0. Tell the person to update it the same way, then stop.
-- `tools.atlana.found` is false: mention that atlana adds shared packs and moons, and that it is optional.
+- `tools.station.found` is false (`tools.atlana` in moons up to v0.12.0, which misses a newer Station): mention that Atlana Station adds shared packs and moons, and that it is optional.
 - Keep `providers`: only the ones with `"connected": true` can be used. If none is usable, tell the person to run `moons login` and stop.
 - If you run in a sandbox (Codex `workspace-write`, a container), the provider CLIs may not see the person's login and look unusable. Then ask the person to run `moons doctor` in their own terminal and tell you which providers are usable, or to let the command run outside the sandbox.
 - `project.state`:

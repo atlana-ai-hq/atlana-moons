@@ -57,10 +57,13 @@ func (a *App) doctor(args []string) int {
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
 		return ExitInvalid
 	}
-	r := doctorReport{Version: Version, Tools: map[string]doctorTool{}, Providers: []doctorProvider{}}
-	for _, name := range []string{"git", "atlana"} {
-		r.Tools[name] = a.tool(name)
+	r := doctorReport{Version: currentVersion(), Tools: map[string]doctorTool{}, Providers: []doctorProvider{}}
+	r.Tools["git"] = a.tool("git")
+	r.Tools["station"] = a.tool("station")
+	if !r.Tools["station"].Found {
+		r.Tools["station"] = a.tool("atlana") // its name before v0.1.19
 	}
+	r.Tools["atlana"] = r.Tools["station"] // for moons-setup skills up to v0.12.0
 	for _, c := range a.providerChoices() {
 		r.Providers = append(r.Providers, doctorProvider{Provider: c.Provider, Auth: c.Auth, Connected: c.Connected, Hint: c.Hint})
 	}
@@ -74,7 +77,7 @@ func (a *App) doctor(args []string) int {
 		return ExitOK
 	}
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("moons %s", r.Version))
-	for _, name := range []string{"git", "atlana"} {
+	for _, name := range []string{"git", "station"} {
 		t := r.Tools[name]
 		if t.Found {
 			fmt.Fprintf(a.Stdout, "  %s: %s\n", name, t.Version)

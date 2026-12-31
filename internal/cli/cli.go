@@ -38,9 +38,6 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/xaiapi"
 )
 
-// Version is set at build time with -ldflags "-X .../internal/cli.Version=...".
-var Version = "dev"
-
 // Exit codes from the tech spec.
 const (
 	ExitOK           = 0
@@ -148,7 +145,7 @@ func (a *App) Run(args []string) int {
 		}
 	}
 	if *version {
-		fmt.Fprintln(a.Stdout, "moons", Version)
+		fmt.Fprintln(a.Stdout, "moons", currentVersion())
 		return ExitOK
 	}
 	rest := fs.Args()
