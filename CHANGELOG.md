@@ -2,7 +2,9 @@
 
 What changed in each moons release. The release workflow publishes the section of a version as its GitHub release notes, so add the next version's section before you push its tag.
 
-## [Unreleased]
+## [0.12.1] - 2026-12-31
+
+`moons doctor` finds Atlana Station again. Nothing to change in your files, and v0.12.0 terminals and servers work with this version.
 
 ### Fixed
 
