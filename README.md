@@ -66,23 +66,27 @@ They run on the subscriptions you already pay for (Claude, Grok, Gemini through 
 
 ## Install
 
-### Binary (recommended)
+### macOS
 
-Download the archive for your system from the [latest release](https://github.com/atlana-ai-hq/atlana-moons/releases/latest): macOS (Apple silicon or Intel), Linux (amd64 or arm64) or Windows (amd64). Check it against `checksums.txt`.
+Use [Go](#with-go) for now. The program in the release isn't signed by Apple yet, so macOS blocks it when a browser downloads it. Don't remove the quarantine flag to work around it.
 
-macOS (Apple silicon) example, always the latest version:
+### Linux and Windows
+
+Download the archive for your system from the [latest release](https://github.com/atlana-ai-hq/atlana-moons/releases/latest): Linux (amd64 or arm64) or Windows (amd64, not tested). Check it against `checksums.txt`.
+
+Linux example, always the latest version:
 
 ```sh
-curl -fsSL https://github.com/atlana-ai-hq/atlana-moons/releases/latest/download/moons_darwin_arm64.tar.gz | tar xz
-sudo mv moons_darwin_arm64/moons /usr/local/bin/
+curl -fsSL https://github.com/atlana-ai-hq/atlana-moons/releases/latest/download/moons_linux_amd64.tar.gz | tar xz
+sudo mv moons_linux_amd64/moons /usr/local/bin/
 moons --version
 ```
 
-For Intel Macs or Linux, swap `darwin_arm64` for `darwin_amd64`, `linux_amd64` or `linux_arm64`.
+On ARM, use `linux_arm64` instead of `linux_amd64`.
 
 ### With Go
 
-Requires Go 1.27.5 or later:
+Go 1.21 or later works: it downloads the Go version moons needs.
 
 ```sh
 go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest
@@ -120,10 +124,10 @@ The [getting started guide](docs/getting-started.md) walks through this end to e
 
 ### Start from your AI agent
 
-Already chatting with Claude Code, Codex or another agent about what to build? Install the `moons-setup` skill with [atlana](https://github.com/atlana-ai-hq/atlana-station):
+Already chatting with Claude Code, Codex or another agent about what to build? Install the `moons-setup` skill with [Atlana Station](https://github.com/atlana-ai-hq/atlana-station):
 
 ```sh
-atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup
+station install github:atlana-ai-hq/atlana-moons//packs/moons-setup
 ```
 
 The agent checks what is installed (`moons doctor`) and helps you as usual. When there is work to build, it proposes a team, writes it with `moons init` once you agree, and tells you what to run: `moons`, then `/goal …`. It never handles your logins or installs anything. To do the same by hand, write a team spec like [examples/team.yaml](examples/team.yaml) and run `moons init --team team.yaml`.
