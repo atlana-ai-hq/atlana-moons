@@ -19,7 +19,9 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 )
@@ -221,9 +223,42 @@ func (f *Fetcher) get(ctx context.Context, u, accept string) (*http.Response, er
 		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusUnprocessableEntity {
 			return nil, i18n.Errorf("not found on GitHub (check the repo and ref; private repos need GITHUB_TOKEN)")
 		}
+		if err := f.limitError(resp, time.Now()); err != nil {
+			return nil, err
+		}
 		return nil, i18n.Errorf("GitHub answered %s", resp.Status)
 	}
 	return resp, nil
+}
+
+// limitError explains a refusal caused by GitHub's request limit, and nil for
+// any other. GitHub answers 403 or 429 for it, and a plain 403 means something
+// else, so the headers decide.
+func (f *Fetcher) limitError(resp *http.Response, now time.Time) error {
+	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusTooManyRequests {
+		return nil
+	}
+	used := resp.Header.Get("X-RateLimit-Remaining") == "0"
+	var wait time.Duration
+	if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
+		wait = time.Duration(s) * time.Second
+	} else if s, err := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64); used && err == nil {
+		wait = time.Unix(s, 0).Sub(now)
+	} else if !used && resp.StatusCode != http.StatusTooManyRequests {
+		return nil
+	}
+	// GitHub's limits reset within an hour: don't repeat a wait that makes no sense.
+	minutes := int((wait + time.Minute - 1) / time.Minute)
+	known := wait > 0 && wait <= 2*time.Hour
+	switch {
+	case known && used && f.Token == "":
+		return i18n.Errorf("GitHub's hourly limit for requests without a token is used up on this network; try again in %d min, or set GITHUB_TOKEN to raise it", minutes)
+	case known:
+		return i18n.Errorf("GitHub is limiting requests; try again in %d min", minutes)
+	case used && f.Token == "":
+		return i18n.New("GitHub's hourly limit for requests without a token is used up on this network; try again later, or set GITHUB_TOKEN to raise it")
+	}
+	return i18n.New("GitHub is limiting requests; try again later")
 }
 
 var shaPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)

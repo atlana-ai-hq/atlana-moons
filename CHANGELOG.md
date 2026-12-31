@@ -7,6 +7,7 @@ What changed in each moons release. The release workflow publishes the section o
 ### Fixed
 
 - `moons add` says `station validate`, the current name of the command, when Atlana Station isn't installed or refuses a pack. It said `atlana validate`.
+- When GitHub's request limit is reached, `moons add` and `moons search` say so, when to try again, and that `GITHUB_TOKEN` raises it. They said only `403 Forbidden`.
 
 ## [0.12.1] - 2026-12-31
 
