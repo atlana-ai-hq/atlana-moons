@@ -318,7 +318,7 @@ func TestInstallPack(t *testing.T) {
 	if _, err := InstallPack(f, r, "moon-a", mdir, nil, false); !errors.Is(err, ErrInstalled) {
 		t.Errorf("reinstall: %v", err)
 	}
-	if _, err := InstallPack(f, r, "moon-a", mdir, func(string) error { return errors.New("bad module") }, true); err == nil || !strings.Contains(err.Error(), "atlana validate") {
+	if _, err := InstallPack(f, r, "moon-a", mdir, func(string) error { return errors.New("bad module") }, true); err == nil || !strings.Contains(err.Error(), "station validate") {
 		t.Errorf("validate failure: %v", err)
 	}
 	if err := RemovePack(r, "moon-a", mdir, "tools"); err != nil {
