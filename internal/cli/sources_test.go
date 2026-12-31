@@ -288,7 +288,7 @@ func TestAddPackWithoutAtlana(t *testing.T) {
 	put(t, filepath.Join(env.Cwd, ".moons"), map[string]string{"moons/moon-a/moon.yaml": moonFile("moon-a", "project")})
 	env.LookPath = func(string) (string, error) { return "", exec.ErrNotFound }
 	code, _, errOut := run(env, "add", "github:acme/kit//packs/tools", "--to", "moon-a")
-	if code != ExitOK || !strings.Contains(errOut, "atlana validate` was skipped") {
+	if code != ExitOK || !strings.Contains(errOut, "`station validate` was skipped") {
 		t.Errorf("%d %s", code, errOut)
 	}
 	if code, _, errOut := run(env, "add", "github:acme/kit//packs/tools", "--to", "nobody"); code != ExitInvalid || !strings.Contains(errOut, `no moon "nobody"`) {

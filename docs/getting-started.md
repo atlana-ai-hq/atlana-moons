@@ -9,7 +9,7 @@ This walkthrough takes about 20 minutes. At the end, two moons on different prov
 If you start with an idea and an empty folder, you can let your AI agent set moons up for you. Install the `moons-setup` skill once:
 
 ```bash
-atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex and the other agents atlana knows
+station install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex and the other agents Station knows
 ```
 
 Then talk to the agent as usual, for example "I want to build a language-learning workbench". When there is work to build, the agent:

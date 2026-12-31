@@ -21,7 +21,7 @@ GOVULNCHECK_VERSION=v1.10.0
 STATION_VERSION=0.1.29
 # Station's check that the released products work together, at a fixed commit.
 # https://github.com/atlana-ai-hq/atlana-station/blob/develop/docs/compatibility.md
-COMPAT_REF=402672adcfa743edcc25920b2c679357da51d38d
+COMPAT_REF=5511296c3f7986a20f62df112caf7f1ee53ae428
 GO_IMAGE=golang:1.27
 
 step() { printf '\n== %s\n' "$*"; }

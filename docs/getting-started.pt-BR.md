@@ -9,7 +9,7 @@ Este passo a passo leva uns 20 minutos. No fim, dois moons em provedores diferen
 Se você começa com uma ideia e uma pasta vazia, pode deixar o seu agente de IA configurar o moons para você. Instale a skill `moons-setup` uma vez:
 
 ```bash
-atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex e os outros agentes que o atlana conhece
+station install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex e os outros agentes que o Station conhece
 ```
 
 Depois converse com o agente como sempre, por exemplo "quero construir um workbench para aprender idiomas". Quando houver trabalho para construir, o agente:

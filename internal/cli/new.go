@@ -27,7 +27,7 @@ func (l *list) Set(v string) error { *l = append(*l, v); return nil }
 
 // newMoon is `moons new [--global]` (US-10): the setup wizard, full screen.
 // With a name, `moons new <name> --provider … --purpose … --task …` writes
-// the moon in one go, without the TUI (US-20; same flags as `atlana new moon`).
+// the moon in one go, without the TUI (US-20; same flags as `station new moon`).
 func (a *App) newMoon(args []string) int {
 	fs := flag.NewFlagSet("new", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
