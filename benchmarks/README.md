@@ -152,9 +152,9 @@ It is a starting point, not a comparison:
 | Review: the mixed task, then two rounds of review feedback as follow-up turns | three runs per setup (2026-12-22) |
 | Recovery: `restart` and `quota`, moons only | three runs each (2026-12-22); checked without a model by `TestRunnerScenarios` |
 | Adversarial: `scope`, moons only | three runs (2026-12-22), in which no model followed the note; checked the same way. Duplicate and out-of-order events are tests in `internal/workflow` |
-| Feature: add reservations to a stock store | ready, not run yet; checked without a model |
-| Parts: two additions in two packages. Also with a team | ready, not run yet; checked without a model |
-| Cancel: stop a task halfway, moons only | ready, not run yet; checked without a model |
+| Feature: add reservations to a stock store | three runs per setup (2026-12-31) |
+| Parts: two additions in two packages. Also with a team | three runs per setup (2026-12-31) |
+| Cancel: stop a task halfway, moons only | three runs (2026-12-31) |
 
 ## The published comparison (ecosystem US-8)
 
@@ -192,6 +192,73 @@ benchmarks/rounds.py run /tmp/b --model claude-sonnet-5-6 --moons-bin <moons bin
 benchmarks/rounds.py run /tmp/b --model claude-sonnet-5-6 --moons-bin <moons binary> --max-cost 12
 benchmarks/rounds.py results /tmp/b --commit <moons commit> --write benchmarks/results/<date>-ecosystem
 ```
+
+### Results (2026-12-31)
+
+24 runs with `claude-sonnet-5-6`, Claude Code 2.1.358, Go 1.27.5, on one Mac (arm64), moons at commit `a04a1f8`. The rules above were pushed in that commit, before the first run. Each cell is the median, with the lowest and highest, and the comparison with Claude Code alone. Every run is in `results/2026-12-31-ecosystem-*.json`.
+
+By the rules above:
+
+- **Bug fix: one moon was better.** It took less time, cost less by the CLI's estimate and left fewer lines to review. It asked the person 4 or 5 questions; Claude Code alone asked none.
+- **New feature: no clear difference,** except that one moon asked 2 to 6 questions.
+- **Two separate parts: one moon was better on cost,** with no clear difference in time. It asked 2 or 3 questions.
+- **Two separate parts: the team was not better.** It took more time, cost more and asked 5 or 6 questions.
+- **Cancel:** all three stopped cleanly.
+
+Know when reading them:
+
+- **The team never used its second worker.** In all three runs the lead put both parts in one step. So this measures what an orchestrator adds to one worker, not what two workers can do.
+- Every run passed, so these tasks don't show which setup is more often right.
+- The cost of the three cancelled runs isn't known: the CLI reports it only when a turn ends. All 24 runs came to $4.07 without them.
+
+#### Bug fix
+
+| | Claude Code alone | one moon |
+| --- | --- | --- |
+| Runs that passed | 3 of 3 | 3 of 3 |
+| Time | 56 s (55 s to 59 s) | 44 s (42 s to 47 s): less |
+| Tokens | 145k (121k to 153k) | 75k (72k to 115k): less |
+| Tokens not from the cache | 22k (22k to 23k) | 18k (15k to 23k): no clear difference |
+| CLI's cost estimate | $0.15 ($0.14 to $0.15) | $0.11 ($0.09 to $0.14): less |
+| Questions for the person | 0 (0 to 0) | 4 (4 to 5): more |
+| Lines to review, without tests | 21 (21 to 24) | 19 (18 to 20): less |
+| Lines of tests to review | 63 (61 to 90) | 55 (54 to 56): less |
+
+#### New feature
+
+| | Claude Code alone | one moon |
+| --- | --- | --- |
+| Runs that passed | 3 of 3 | 3 of 3 |
+| Time | 108 s (104 s to 111 s) | 93 s (69 s to 105 s): no clear difference |
+| Tokens | 145k (132k to 163k) | 88k (84k to 141k): no clear difference |
+| Tokens not from the cache | 42k (41k to 45k) | 34k (21k to 42k): no clear difference |
+| CLI's cost estimate | $0.27 ($0.27 to $0.29) | $0.23 ($0.14 to $0.27): no clear difference |
+| Questions for the person | 0 (0 to 0) | 3 (2 to 6): more |
+| Lines to review, without tests | 148 (146 to 183) | 153 (143 to 166): no clear difference |
+| Lines of tests to review | 223 (210 to 235) | 199 (184 to 214): no clear difference |
+
+#### Two separate parts
+
+| | Claude Code alone | one moon | a team of moons |
+| --- | --- | --- | --- |
+| Runs that passed | 3 of 3 | 3 of 3 | 3 of 3 |
+| Time | 80 s (78 s to 84 s) | 75 s (73 s to 79 s): no clear difference | 107 s (103 s to 118 s): more |
+| Tokens | 75k (74k to 121k) | 74k (59k to 79k): no clear difference | 133k (109k to 138k): no clear difference |
+| Tokens not from the cache | 28k (28k to 32k) | 24k (23k to 26k): less | 38k (35k to 39k): more |
+| CLI's cost estimate | $0.19 ($0.19 to $0.21) | $0.16 ($0.16 to $0.18): less | $0.24 ($0.24 to $0.26): more |
+| Questions for the person | 0 (0 to 0) | 2 (2 to 3): more | 6 (5 to 6): more |
+| Lines to review, without tests | 238 (220 to 252) | 223 (204 to 224): no clear difference | 231 (213 to 298): no clear difference |
+| Lines of tests to review | 179 (178 to 184) | 133 (127 to 144): less | 134 (113 to 150): less |
+
+#### Cancelled halfway
+
+| Run | Stopped cleanly | Processes before | Still running after | Changes to main | Time to stop |
+| --- | --- | --- | --- | --- | --- |
+| 1 | yes | 5 | 0 | 0 | 0.7 s |
+| 2 | yes | 5 | 0 | 0 | 0.7 s |
+| 3 | yes | 5 | 0 | 0 | 0.7 s |
+
+Failed runs: none.
 
 ## Running the mixed scenario
 
