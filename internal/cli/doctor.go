@@ -57,7 +57,7 @@ func (a *App) doctor(args []string) int {
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
 		return ExitInvalid
 	}
-	r := doctorReport{Version: Version, Tools: map[string]doctorTool{}, Providers: []doctorProvider{}}
+	r := doctorReport{Version: currentVersion(), Tools: map[string]doctorTool{}, Providers: []doctorProvider{}}
 	r.Tools["git"] = a.tool("git")
 	r.Tools["station"] = a.tool("station")
 	if !r.Tools["station"].Found {
