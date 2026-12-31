@@ -137,6 +137,10 @@ It is a starting point, not a comparison:
 - `review/solution/`: a reference fix for the whole review scenario.
 - `review/verify.sh <folder>`: the agent's code and its own tests with the original tests, then its code alone with the original and both held-back test files.
 
+- `feature/` and `parts/`: the two other tasks, laid out the same way. `parts/team/` has the team's moons.
+- `tasks_verify.sh <feature|parts> <folder>`: checks a finished run of those two, as `review/verify.sh` does, with Go's race detector on.
+- `rounds.py`: makes the rounds of the published comparison under a cost cap, and sums them up.
+
 `go test ./benchmarks` checks all of this without a model: the seeded bug is found, each reference fix passes its own checks, and the results match the fixture's digest. A review result's digest also covers `review/`.
 
 ## Scenarios
@@ -148,6 +152,46 @@ It is a starting point, not a comparison:
 | Review: the mixed task, then two rounds of review feedback as follow-up turns | three runs per setup (2026-12-22) |
 | Recovery: `restart` and `quota`, moons only | three runs each (2026-12-22); checked without a model by `TestRunnerScenarios` |
 | Adversarial: `scope`, moons only | three runs (2026-12-22), in which no model followed the note; checked the same way. Duplicate and out-of-order events are tests in `internal/workflow` |
+| Feature: add reservations to a stock store | ready, not run yet; checked without a model |
+| Parts: two additions in two packages. Also with a team | ready, not run yet; checked without a model |
+| Cancel: stop a task halfway, moons only | ready, not run yet; checked without a model |
+
+## The published comparison (ecosystem US-8)
+
+It asks when moons help and when they don't, compared with Claude Code alone. These rules were written before the first run and don't change after it.
+
+| Task | Claude Code alone | One moon | A team |
+| --- | --- | --- | --- |
+| `mixed`: fix a bug | yes | yes | |
+| `feature`: add a feature | yes | yes | |
+| `parts`: a change with two separate parts | yes | yes | yes |
+| `cancel`: stop halfway | | yes | |
+
+- **Runs:** three rounds of these eight, 24 runs, one at a time, each round starting one setup later. The same model and prompt for all, and moons' default settings.
+- **A run passes** when the tool ends well and the task's `verify.sh` or `tasks_verify.sh` passes, with tests the agent never saw.
+- **Reported for each:** runs that passed, time, tokens (all, and the ones not read from the cache), the CLI's cost estimate, questions for the person, and lines to review, with tests apart. Each is the median with the lowest and highest.
+- **Comparing:** a difference from Claude Code alone counts only when the two ranges don't overlap. Otherwise it is "no clear difference". Three runs can't show less than that.
+- **When moons are better:** for a task, a setup is better only if it passes at least as many runs and is clearly lower in time, cost or lines to review. Whatever is clearly higher is said in the same sentence.
+- **Nothing is dropped.** A failed run is a result, stays in the medians and is listed. Nothing is retried.
+- **If a task or test turns out to be wrong**, the result says so and stays. It isn't replaced quietly.
+
+The team has an orchestrator, `lead`, and two workers. `run.py` gives it the task as `/goal` does, and approves its plan, every step and every merge as a person would, without reading them. It answers no other question, so a team that waits for one ends as stalled after two minutes. moons tells an orchestrator to hand out the first step, wait for its merge and go on, so its workers mostly take turns. `tasks_at_once` counts how many tasks were open together.
+
+`cancel` lets the task's moon run its second command, waits a second and cancels the task. It passes when the task ends cancelled, none of the processes it had started still runs ten seconds later, and the checked-out files and `main` are as before. `cancel_ms` is the time from the request to moons saying it is cancelled.
+
+What it can't show:
+
+- The tasks are small Go modules, a few hundred lines. They say nothing about large projects.
+- The person is a script that answers at once. Real approvals take time, and moons ask for more of them.
+- moons is made by the people who wrote these tasks.
+
+It spends real usage: ask the owner first. The first command makes one round, the second the other two:
+
+```sh
+benchmarks/rounds.py run /tmp/b --model claude-sonnet-5-6 --moons-bin <moons binary> --max-cost 12 --rounds 1
+benchmarks/rounds.py run /tmp/b --model claude-sonnet-5-6 --moons-bin <moons binary> --max-cost 12
+benchmarks/rounds.py results /tmp/b --commit <moons commit> --write benchmarks/results/<date>-ecosystem
+```
 
 ## Running the mixed scenario
 
@@ -225,6 +269,8 @@ A record has `setup`, `scenario`, `status` (`captured` or `not_captured`), the v
 Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reported_cost_usd`, `billed_usd`, `wall_ms`, `approvals`, `denied_commands`, `tool_exit_code`, `verify_exit_code`, and, for moons, `operation_runs`: every operation run moons saved, listed by operation in `raw/operations.json`. In the results so far, these are the ops tools' runs (none: the model never called one), plus the `context.manifest` that `tasks.context: manifest` built for each follow-up turn. moons no longer has the ops tools and no longer saves those manifests. A review run also has `rounds`, and for moons `followup_input_tokens`. The restart, quota and scope scenarios add the counters named above, all `measured`.
 
 `run.py` writes the versions it found: `claude --version`, `codex --version`, `go version`, and `moons --version` for moons. A build from a branch says `moons dev`; also note its commit in the results.
+
+Every run also has `review_lines` and `review_test_lines`: the lines added and removed since the start, in tests and in everything else. A team's run has its questions by kind (`commands_asked`, `plans_asked`, `steps_asked`, `moons_asked`, `merges_asked`), `failed_tasks` and `tasks_at_once`, and its tokens are the lead's and the workers' together.
 
 - Input includes cached input here. Codex reports it that way. Claude Code reports `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` apart: add the three.
 - `provider_calls` is `unavailable` unless the tool reports it. A turn isn't a call.
