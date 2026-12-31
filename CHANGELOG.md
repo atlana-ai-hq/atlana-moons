@@ -2,6 +2,12 @@
 
 What changed in each moons release. The release workflow publishes the section of a version as its GitHub release notes, so add the next version's section before you push its tag.
 
+## [Unreleased]
+
+### Fixed
+
+- `moons doctor` finds Atlana Station under its current name, `station`. It looked for `atlana`, so it said a Station installed with `go install` was missing. The JSON has a new `tools.station`; `tools.atlana` stays, with the same value.
+
 ## [0.12.0] - 2026-12-29
 
 See the whole team on one screen, and approve only what you have read.
