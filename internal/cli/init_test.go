@@ -47,6 +47,8 @@ func setupEnv(t *testing.T, tools ...string) Env {
 			case "init":
 				return nil, os.Mkdir(filepath.Join(dir, ".git"), 0o755)
 			}
+		case "station":
+			return []byte("station 0.1.29 · spec atlana/v1\n"), nil
 		case "atlana":
 			return []byte("atlana 0.1.18 · spec atlana/v1\n"), nil
 		}
@@ -163,7 +165,7 @@ func TestInitRefusalsWriteNothing(t *testing.T) {
 }
 
 func TestDoctor(t *testing.T) {
-	env := setupEnv(t, "git", "atlana")
+	env := setupEnv(t, "git", "station")
 	report := func() doctorReport {
 		t.Helper()
 		code, out, errOut := run(env, "doctor", "--json")
@@ -180,7 +182,7 @@ func TestDoctor(t *testing.T) {
 		return r
 	}
 	r := report()
-	if !r.Tools["git"].Found || r.Tools["atlana"].Version != "atlana 0.1.18 · spec atlana/v1" || r.Project.State != StateNoGit {
+	if !r.Tools["git"].Found || r.Tools["station"].Version != "station 0.1.29 · spec atlana/v1" || r.Project.State != StateNoGit {
 		t.Fatalf("report: %+v", r)
 	}
 	usable := false
@@ -206,8 +208,24 @@ func TestDoctor(t *testing.T) {
 	if r := report(); r.Project.State != StateInvalid || len(r.Project.Issues) == 0 {
 		t.Fatalf("project %+v", r.Project)
 	}
-	if code, out, _ := run(env, "doctor"); code != ExitOK || !strings.Contains(out, "project: invalid") {
+	if code, out, _ := run(env, "doctor"); code != ExitOK || !strings.Contains(out, "project: invalid") || !strings.Contains(out, "station: station 0.1.29") {
 		t.Fatalf("text: %s", out)
+	}
+}
+
+// The JSON keeps the old "atlana" key, which installed moons-setup skills
+// read, and an old Station is still found under its old name.
+func TestDoctorFindsStationByEitherName(t *testing.T) {
+	for binary, version := range map[string]string{"station": "station 0.1.29 · spec atlana/v1", "atlana": "atlana 0.1.18 · spec atlana/v1"} {
+		code, out, _ := run(setupEnv(t, "git", binary), "doctor", "--json")
+		var r doctorReport
+		if err := json.Unmarshal([]byte(out), &r); err != nil || code != ExitOK {
+			t.Fatalf("%s: exit %d %v", binary, code, err)
+		}
+		want := doctorTool{Found: true, Version: version}
+		if r.Tools["station"] != want || r.Tools["atlana"] != want {
+			t.Errorf("%s: %+v", binary, r.Tools)
+		}
 	}
 }
 
@@ -217,7 +235,7 @@ func TestDoctorWithoutTools(t *testing.T) {
 	code, out, _ := run(env, "doctor", "--json")
 	var r doctorReport
 	json.Unmarshal([]byte(out), &r)
-	if code != ExitOK || r.Tools["git"].Found || r.Tools["atlana"].Found || r.Project.State != StateNoGit {
+	if code != ExitOK || r.Tools["git"].Found || r.Tools["station"].Found || r.Tools["atlana"].Found || r.Project.State != StateNoGit {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 }

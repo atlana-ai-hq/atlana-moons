@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The project's checks, in one place. GitHub Actions runs the cheap ones on
-# each pull request (lint, test, vuln); run the rest on your machine before
+# each pull request (lint, test, compat, vuln); run the rest on your machine before
 # you open one: macOS is your Mac, Linux runs in Docker.
 #
-#   scripts/ci.sh            everything: lint test vuln fuzz linux
+#   scripts/ci.sh            everything: lint test compat vuln fuzz linux
 #   scripts/ci.sh lint test  only those steps
 #
 # FUZZTIME sets how long each fuzz test runs (default 10s; the weekly CI run
@@ -16,9 +16,12 @@ cd "$repo"
 # Pinned tool versions. Bump them on purpose: a new staticcheck can add checks.
 STATICCHECK_VERSION=2026.2.2
 GOVULNCHECK_VERSION=v1.10.0
-# atlana validates moons and catalogues with its own copies (US-18); bump it
-# when a schema changes in both repos.
-ATLANA_VERSION=0.1.28
+# Station validates moons and catalogues with its own copies (US-18); bump it
+# when a schema changes in both repos, and with each Station release.
+STATION_VERSION=0.1.29
+# Station's check that the released products work together, at a fixed commit.
+# https://github.com/atlana-ai-hq/atlana-station/blob/develop/docs/compatibility.md
+COMPAT_REF=402672adcfa743edcc25920b2c679357da51d38d
 GO_IMAGE=golang:1.27
 
 step() { printf '\n== %s\n' "$*"; }
@@ -32,8 +35,8 @@ run_lint() {
 	fi
 	step go vet
 	go vet ./...
-	step "schemas match atlana v$ATLANA_VERSION"
-	local base=https://raw.githubusercontent.com/atlana-ai-hq/atlana-station/v${ATLANA_VERSION}/spec/schemas
+	step "schemas match station v$STATION_VERSION"
+	local base=https://raw.githubusercontent.com/atlana-ai-hq/atlana-station/v${STATION_VERSION}/spec/schemas
 	curl -fsSL "$base/moon.schema.json" | diff -u - internal/moonspec/schema/moon.schema.json
 	curl -fsSL "$base/constellations.schema.json" | diff -u - internal/constellations/constellations.schema.json
 	step "staticcheck $STATICCHECK_VERSION"
@@ -49,6 +52,15 @@ run_test() {
 	go run ./cmd/moons validate examples
 	step "moons-setup skill commands"
 	scripts/check-setup-skill.sh
+}
+
+run_compat() {
+	step "this moons with the current Station and Basalto"
+	local bin
+	bin=$(mktemp -d)
+	go build -o "$bin/moons" ./cmd/moons
+	go run "github.com/atlana-ai-hq/atlana-station/compat@$COMPAT_REF" --set current --moons "$bin/moons"
+	rm -rf "$bin"
 }
 
 run_vuln() {
@@ -78,15 +90,15 @@ run_linux() {
 		"$GO_IMAGE" bash -c '
 			set -e
 			command -v jq >/dev/null || { apt-get update -qq && apt-get install -qq -y jq >/dev/null; }
-			cp -a /src /w && cd /w && scripts/ci.sh test'
+			cp -a /src /w && cd /w && scripts/ci.sh test compat'
 }
 
 steps=("$@")
-[ ${#steps[@]} -gt 0 ] || steps=(lint test vuln fuzz linux)
+[ ${#steps[@]} -gt 0 ] || steps=(lint test compat vuln fuzz linux)
 for s in "${steps[@]}"; do
 	case $s in
-	lint | test | vuln | fuzz | linux) "run_$s" ;;
-	*) echo "unknown step $s: use lint, test, vuln, fuzz or linux" >&2; exit 2 ;;
+	lint | test | compat | vuln | fuzz | linux) "run_$s" ;;
+	*) echo "unknown step $s: use lint, test, compat, vuln, fuzz or linux" >&2; exit 2 ;;
 	esac
 done
 printf '\nci: passed: %s\n' "${steps[*]}"
