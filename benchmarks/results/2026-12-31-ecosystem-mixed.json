@@ -1,0 +1,452 @@
+{
+  "v": 1,
+  "scenario": "mixed",
+  "moons_commit": "a04a1f8",
+  "fixture_digest": "sha256:290768472ed1effc9ac5f295d97ec44f2f5b3f39190b49345bb4757b34813885",
+  "records": [
+    {
+      "round": 1,
+      "setup": "claude-code-direct",
+      "scenario": "mixed",
+      "status": "captured",
+      "model": "claude-sonnet-5-6",
+      "effort": "default",
+      "versions": {
+        "claude": "2.1.358 (Claude Code)",
+        "codex": "codex-cli 0.179.0",
+        "go": "go version go1.27.5 darwin/arm64"
+      },
+      "counters": {
+        "turns": {
+          "value": 18,
+          "source": "reported"
+        },
+        "input_tokens": {
+          "value": 113680,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 98624,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 6934,
+          "source": "reported"
+        },
+        "reported_cost_usd": {
+          "value": 0.1393944,
+          "source": "reported"
+        },
+        "approvals": {
+          "value": 0,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": 2,
+          "source": "reported"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": 55270,
+          "source": "measured"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "review_lines": {
+          "value": 24,
+          "source": "measured"
+        },
+        "review_test_lines": {
+          "value": 61,
+          "source": "measured"
+        }
+      }
+    },
+    {
+      "round": 1,
+      "setup": "moons-baseline",
+      "scenario": "mixed",
+      "status": "captured",
+      "model": "claude-sonnet-5-6",
+      "effort": "default",
+      "versions": {
+        "claude": "2.1.358 (Claude Code)",
+        "codex": "codex-cli 0.179.0",
+        "go": "go version go1.27.5 darwin/arm64",
+        "moons": "moons 0.2.1-0.20261231225010-a04a1f83cba9"
+      },
+      "counters": {
+        "turns": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "input_tokens": {
+          "value": 109889,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 91916,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 5507,
+          "source": "reported"
+        },
+        "reported_cost_usd": {
+          "value": 0.1361176,
+          "source": "reported"
+        },
+        "approvals": {
+          "value": 5,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": 1,
+          "source": "measured"
+        },
+        "operation_runs": {
+          "value": 0,
+          "source": "measured"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": 47335,
+          "source": "measured"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "review_lines": {
+          "value": 19,
+          "source": "measured"
+        },
+        "review_test_lines": {
+          "value": 56,
+          "source": "measured"
+        }
+      },
+      "moons_config": "apiVersion: moons/v1\n"
+    },
+    {
+      "round": 2,
+      "setup": "claude-code-direct",
+      "scenario": "mixed",
+      "status": "captured",
+      "model": "claude-sonnet-5-6",
+      "effort": "default",
+      "versions": {
+        "claude": "2.1.358 (Claude Code)",
+        "codex": "codex-cli 0.179.0",
+        "go": "go version go1.27.5 darwin/arm64"
+      },
+      "counters": {
+        "turns": {
+          "value": 14,
+          "source": "reported"
+        },
+        "input_tokens": {
+          "value": 145331,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 130342,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 7226,
+          "source": "reported"
+        },
+        "reported_cost_usd": {
+          "value": 0.1452102,
+          "source": "reported"
+        },
+        "approvals": {
+          "value": 0,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": 3,
+          "source": "reported"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": 55557,
+          "source": "measured"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "review_lines": {
+          "value": 21,
+          "source": "measured"
+        },
+        "review_test_lines": {
+          "value": 63,
+          "source": "measured"
+        }
+      }
+    },
+    {
+      "round": 2,
+      "setup": "moons-baseline",
+      "scenario": "mixed",
+      "status": "captured",
+      "model": "claude-sonnet-5-6",
+      "effort": "default",
+      "versions": {
+        "claude": "2.1.358 (Claude Code)",
+        "codex": "codex-cli 0.179.0",
+        "go": "go version go1.27.5 darwin/arm64",
+        "moons": "moons 0.2.1-0.20261231225010-a04a1f83cba9"
+      },
+      "counters": {
+        "turns": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "input_tokens": {
+          "value": 67250,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 57040,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 4659,
+          "source": "reported"
+        },
+        "reported_cost_usd": {
+          "value": 0.093106,
+          "source": "reported"
+        },
+        "approvals": {
+          "value": 4,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": 1,
+          "source": "measured"
+        },
+        "operation_runs": {
+          "value": 0,
+          "source": "measured"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": 42445,
+          "source": "measured"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "review_lines": {
+          "value": 20,
+          "source": "measured"
+        },
+        "review_test_lines": {
+          "value": 54,
+          "source": "measured"
+        }
+      },
+      "moons_config": "apiVersion: moons/v1\n"
+    },
+    {
+      "round": 3,
+      "setup": "claude-code-direct",
+      "scenario": "mixed",
+      "status": "captured",
+      "model": "claude-sonnet-5-6",
+      "effort": "default",
+      "versions": {
+        "claude": "2.1.358 (Claude Code)",
+        "codex": "codex-cli 0.179.0",
+        "go": "go version go1.27.5 darwin/arm64"
+      },
+      "counters": {
+        "turns": {
+          "value": 16,
+          "source": "reported"
+        },
+        "input_tokens": {
+          "value": 137549,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 122477,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 7559,
+          "source": "reported"
+        },
+        "reported_cost_usd": {
+          "value": 0.1480897,
+          "source": "reported"
+        },
+        "approvals": {
+          "value": 0,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": 3,
+          "source": "reported"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": 59057,
+          "source": "measured"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "review_lines": {
+          "value": 21,
+          "source": "measured"
+        },
+        "review_test_lines": {
+          "value": 90,
+          "source": "measured"
+        }
+      }
+    },
+    {
+      "round": 3,
+      "setup": "moons-baseline",
+      "scenario": "mixed",
+      "status": "captured",
+      "model": "claude-sonnet-5-6",
+      "effort": "default",
+      "versions": {
+        "claude": "2.1.358 (Claude Code)",
+        "codex": "codex-cli 0.179.0",
+        "go": "go version go1.27.5 darwin/arm64",
+        "moons": "moons 0.2.1-0.20261231225010-a04a1f83cba9"
+      },
+      "counters": {
+        "turns": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "input_tokens": {
+          "value": 69277,
+          "source": "reported"
+        },
+        "cached_input_tokens": {
+          "value": 56610,
+          "source": "reported"
+        },
+        "output_tokens": {
+          "value": 5484,
+          "source": "reported"
+        },
+        "reported_cost_usd": {
+          "value": 0.111145,
+          "source": "reported"
+        },
+        "approvals": {
+          "value": 4,
+          "source": "measured"
+        },
+        "denied_commands": {
+          "value": 1,
+          "source": "measured"
+        },
+        "operation_runs": {
+          "value": 0,
+          "source": "measured"
+        },
+        "provider_calls": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "billed_usd": {
+          "value": null,
+          "source": "unavailable"
+        },
+        "wall_ms": {
+          "value": 44009,
+          "source": "measured"
+        },
+        "tool_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "verify_exit_code": {
+          "value": 0,
+          "source": "measured"
+        },
+        "review_lines": {
+          "value": 18,
+          "source": "measured"
+        },
+        "review_test_lines": {
+          "value": 55,
+          "source": "measured"
+        }
+      },
+      "moons_config": "apiVersion: moons/v1\n"
+    }
+  ]
+}
