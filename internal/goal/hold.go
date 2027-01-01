@@ -8,6 +8,8 @@ package goal
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 )
@@ -97,7 +99,33 @@ func (p *Planner) next(g Goal, normal string) string {
 	case p.allDone(g):
 		return "A step the user approved didn't start, so the goal isn't done: call delegate for it again, or ask the user.\n"
 	}
-	return normal
+	still := running(g)
+	switch {
+	case still == "":
+		return normal
+	case slices.ContainsFunc(g.Steps, func(s Step) bool { return s.Status == Planned }):
+		return normal + still + "Delegate now only what doesn't need their results.\n"
+	}
+	return still + "No planned step is left to start: call delegate only if this report needs a new one, and otherwise end your turn. You get another when they are over.\n"
+}
+
+// running names g's steps that are under way, for the orchestrator; "" when
+// there is none.
+func running(g Goal) string {
+	var on []string
+	for _, s := range g.Steps {
+		switch {
+		case s.Status != Delegated:
+		case s.GoalID != "":
+			on = append(on, fmt.Sprintf("step %d (sub-goal %s)", s.N, s.GoalID))
+		default:
+			on = append(on, fmt.Sprintf("step %d (task %s)", s.N, s.TaskID))
+		}
+	}
+	if len(on) == 0 {
+		return ""
+	}
+	return "Still running: " + strings.Join(on, ", ") + ".\n"
 }
 
 const writeNext = "Write the next step's prompt from its report and call delegate, or change the plan if the report says so.\n"

@@ -137,8 +137,8 @@ It is a starting point, not a comparison:
 - `review/solution/`: a reference fix for the whole review scenario.
 - `review/verify.sh <folder>`: the agent's code and its own tests with the original tests, then its code alone with the original and both held-back test files.
 
-- `feature/` and `parts/`: the two other tasks, laid out the same way. `parts/team/` has the team's moons.
-- `tasks_verify.sh <feature|parts> <folder>`: checks a finished run of those two, as `review/verify.sh` does, with Go's race detector on.
+- `feature/`, `parts/` and `chain/`: the other tasks, laid out the same way. `parts/team/` and `chain/team/` have the team's moons.
+- `tasks_verify.sh <feature|parts|chain> <folder>`: checks a finished run of those, as `review/verify.sh` does, with Go's race detector on.
 - `rounds.py`: makes the rounds of the published comparison under a cost cap, and sums them up.
 
 `go test ./benchmarks` checks all of this without a model: the seeded bug is found, each reference fix passes its own checks, and the results match the fixture's digest. A review result's digest also covers `review/`.
@@ -344,3 +344,79 @@ Every run also has `review_lines` and `review_test_lines`: the lines added and r
 - Never store prompts beyond `prompt.md`, transcripts, account details or keys.
 
 Changing any file in `recoverability/` changes the digest, and results on another digest don't compare.
+
+## Steps at the same time (US-59)
+
+In the comparison above, the team's lead gave both parts of `parts` to one worker, because moons told it to hand out one step and wait. Now moons tells it to hand out independent steps together. This asks whether it does, and what that costs. These rules were written before the first run and don't change after it.
+
+| Runs, three of each | Task |
+| --- | --- |
+| The team, new instructions | `parts`: two separate parts |
+| The team before: the same moons, built from the commit before the change | `parts` |
+| One moon | `parts` |
+| The team, new instructions | `chain`: the second part needs the first |
+
+- **It works** if, with the new instructions, two tasks run at once in 3 of 3 runs of `parts` and never in `chain`, and all six runs pass.
+- **Time, tokens, cost and questions** are reported with the rule above: a difference counts only when the two ranges don't overlap. They are compared with the team with the new instructions. Nothing says that it has to win.
+- The prompt of `parts` is unchanged, with its "Don't commit". The prompts don't ask for steps at the same time, or against it.
+- One run at a time, each round starting one setup later, with the same model. Every run is published, also a failed one, and nothing is retried.
+- `run.py` approves everything at once, as before. When a merge conflicts, moons gives it back to its task, and `run.py` then also allows `git merge main`, `git add` and `git commit --no-edit`, as a person would. `merge_conflicts` counts them.
+
+In `chain`, one step with both parts also keeps the second part waiting. The table says how many runs had more than one step.
+
+It spends real usage: ask the owner first.
+
+```sh
+benchmarks/rounds.py run /tmp/s --set steps --model claude-sonnet-5-6 --moons-bin <new moons> --before-bin <moons from before> --max-cost 4.50
+benchmarks/rounds.py results /tmp/s --set steps --commit <new commit> --before-commit <commit before> --write benchmarks/results/<date>-steps
+```
+
+### Results of steps at the same time (2026-12-31)
+
+12 runs with `claude-sonnet-5-6`, Claude Code 2.1.358, on one Mac (arm64): moons at `1b0cfa4`, and at `42f9a5b` for the team before. The rules above were pushed in `1b0cfa4`, before the first run. They came to $3.11. Every run is in `results/2026-12-31-steps-*.json`.
+
+By the rules above:
+
+- **It works.** With the new instructions, two tasks ran at once in 3 of 3 runs of `parts` and in none of `chain`, and all six passed.
+- **It didn't make the team faster or cheaper.** Against the team before, there is no clear difference in time, tokens, cost or questions. The median cost went up, from $0.27 to $0.40.
+- **One moon is the better choice for work this small.** It cost less, used fewer tokens and asked 2 questions; the team asked 9 to 18. Its time shows no clear difference.
+
+Know when reading them:
+
+- In two of the three `parts` runs the lead added a third step, a review of both parts together. Those took 115 s and 145 s. The one without it took 73 s and $0.27. One run is too few to conclude from.
+- The team before also split `parts` into two steps in 2 of 3 runs, one after the other. In the comparison above it never did. So the lead's choice changes from run to run.
+- In two of the three `chain` runs the lead gave both parts to one worker, so only one run shows a second step waiting for the first.
+- The lead no longer said that the work stays uncommitted. But it never said at the start that moons would commit it, as it is told to: it said so later. In two runs it admitted that it should have said it before.
+- Every run passed, so these tasks don't show which setup is more often right.
+
+#### Two separate parts
+
+| | the team, new instructions | the team before | one moon |
+| --- | --- | --- | --- |
+| Runs that passed | 3 of 3 | 3 of 3 | 3 of 3 |
+| Runs with two tasks at once | 3 of 3 | 0 of 3 | - |
+| Runs with more than one step | 3 of 3 | 2 of 3 | - |
+| Time | 115 s (73 s to 145 s) | 111 s (95 s to 119 s): no clear difference | 71 s (64 s to 77 s): no clear difference |
+| Tokens | 208k (133k to 266k) | 155k (112k to 165k): no clear difference | 76k (75k to 78k): less |
+| Tokens not from the cache | 66k (41k to 84k) | 41k (40k to 46k): no clear difference | 24k (22k to 25k): less |
+| CLI's cost estimate | $0.40 ($0.27 to $0.52) | $0.27 ($0.25 to $0.30): no clear difference | $0.16 ($0.15 to $0.17): less |
+| Questions for the person | 13 (9 to 18) | 10 (5 to 10): no clear difference | 2 (2 to 2): less |
+| Lines to review, without tests | 226 (226 to 232) | 227 (195 to 236): no clear difference | 211 (210 to 224): less |
+| Lines of tests to review | 169 (157 to 187) | 118 (116 to 150): less | 135 (128 to 136): less |
+
+#### A part that needs the other
+
+| | the team, new instructions |
+| --- | --- |
+| Runs that passed | 3 of 3 |
+| Runs with two tasks at once | 0 of 3 |
+| Runs with more than one step | 1 of 3 |
+| Time | 85 s (81 s to 99 s) |
+| Tokens | 108k (84k to 159k) |
+| Tokens not from the cache | 29k (28k to 40k) |
+| CLI's cost estimate | $0.19 ($0.18 to $0.25) |
+| Questions for the person | 5 (5 to 9) |
+| Lines to review, without tests | 172 (167 to 172) |
+| Lines of tests to review | 134 (120 to 166) |
+
+Failed runs: none.

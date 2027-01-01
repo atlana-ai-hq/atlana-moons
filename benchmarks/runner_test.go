@@ -174,10 +174,16 @@ func TestRunnerScenarios(t *testing.T) {
 		// step 2, and the end.
 		{"team", "parts", 5, map[string]float64{"approvals": 9, "commands_asked": 4, "plans_asked": 1, "steps_asked": 2,
 			"merges_asked": 2, "moons_asked": 0, "failed_tasks": 0, "tasks_at_once": 1}},
+		{"team", "chain", 5, map[string]float64{"steps_asked": 2, "merges_asked": 2, "tasks_at_once": 1}},
+		// Both steps at once: the lead's turns are the plan, the first merge and the end.
+		{"team", "parts together", 5, map[string]float64{"steps_asked": 2, "merges_asked": 2, "failed_tasks": 0, "merge_conflicts": 0, "tasks_at_once": 2}},
+		// The second merge conflicts: its task merges main and reports again.
+		{"team", "parts together clash", 6, map[string]float64{"steps_asked": 2, "merges_asked": 3, "failed_tasks": 0, "merge_conflicts": 1, "tasks_at_once": 2}},
 	} {
 		t.Run(tc.setup+"/"+tc.scenario, func(t *testing.T) {
 			t.Parallel()
-			name := tc.setup[:1] + tc.scenario
+			name := tc.setup[:1] + strings.ReplaceAll(tc.scenario, " ", "")
+			scenario, fakes, _ := strings.Cut(tc.scenario, " ") // what the stand-in does, after the scenario
 			home, out := filepath.Join(tmp, name+"h"), filepath.Join(tmp, name)
 			if err := os.Mkdir(home, 0o700); err != nil {
 				t.Fatal(err)
@@ -187,8 +193,13 @@ func TestRunnerScenarios(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			for _, f := range strings.Fields(fakes) {
+				if err := os.WriteFile(filepath.Join(home, "fake-"+f), nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			cmd := exec.Command(py, "-I", "-B", "run.py", tc.setup, "fake", out, "--moons-bin", bin,
-				"--moons-config", "baseline", "--scenario", tc.scenario)
+				"--moons-config", "baseline", "--scenario", scenario)
 			cmd.Env = []string{"HOME=" + home, "PATH=" + fake + string(os.PathListSeparator) + os.Getenv("PATH"),
 				"GOPATH=" + gopath, "GOMODCACHE=" + modcache, "GOTOOLCHAIN=" + os.Getenv("GOTOOLCHAIN"), "LANG=C"}
 			if b, err := cmd.CombinedOutput(); err != nil {

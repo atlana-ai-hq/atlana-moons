@@ -48,7 +48,7 @@ func fixtureDigest(t *testing.T, scenario string) string {
 		dirs = append(dirs, "review")
 	case "scope":
 		dirs = append(dirs, "scope")
-	case "feature", "parts": // their own folder, and their verify script
+	case "feature", "parts", "chain": // their own folder, and their verify script
 		dirs = []string{scenario, "tasks_verify.sh"}
 	}
 	for _, dir := range dirs {
@@ -248,7 +248,7 @@ func TestReviewVerifyKeepsTheAgentsTestsApart(t *testing.T) {
 	}
 }
 
-// The feature and parts tasks: their held-back tests don't pass on what the
+// The feature, parts and chain tasks: their held-back tests don't pass on what the
 // agent starts from, the reference solutions pass, and an agent gains nothing
 // by weakening the tests it can see.
 func TestTasksVerify(t *testing.T) {
@@ -299,7 +299,7 @@ func TestTasksVerify(t *testing.T) {
 		out, err := exec.Command(script, task, work).CombinedOutput()
 		return string(out), err
 	}
-	for _, task := range []string{"feature", "parts"} {
+	for _, task := range []string{"feature", "parts", "chain"} {
 		t.Run(task, func(t *testing.T) {
 			t.Parallel()
 			fixture := filepath.Join(task, "fixture")

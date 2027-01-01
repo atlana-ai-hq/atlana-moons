@@ -265,7 +265,7 @@ A task is a fresh instance of a moon working in its own git worktree, on branch 
 **With an orchestrator.** Create a moon with `role: orchestrator` on a claude or openai subscription (`moons new`), then type `/goal <text>`:
 
 1. It lists the moons that can do the work and proposes a numbered plan. `/approve`, `/edit` or `/reject <text>` answer it.
-2. It delegates one step at a time, each after your `/approve`. `/approve-rest` approves the goal's later steps.
+2. It delegates each step after your `/approve`. Steps that don't need each other can run at the same time. `/approve-rest` approves the goal's later steps.
 3. Once a step's task is merged, it reads the report and writes the next step from it.
 4. A step rejected or failed twice stops the goal until you `/resume <goal id>`. So does a goal whose tasks used its token budget (`/goal --budget 200k <text>`, or `tasks.goal_budget`): `/resume <goal id> --budget 400k` gives it more.
 5. When no moon fits a step, it can propose a new one, which you create in the `/new` wizard. It can also add a read-only watcher, whose alerts on its tasks it handles. Only you resume a paused task.
