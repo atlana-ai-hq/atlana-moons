@@ -4,16 +4,26 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+## [0.13.0] - 2027-01-01
+
+A team works on independent parts at the same time. Nothing to change in your files, and v0.12 terminals and servers work with this version.
+
+### Know before you use it
+
+- **A goal can now have several tasks running at once.** More tokens may be used at the same time, and approvals can arrive together. For one step at a time, as before, say so in the goal or set `tasks.max_running: 1`.
+- **It isn't faster or cheaper on small work.** In [12 runs](https://github.com/atlana-ai-hq/atlana-moons/blob/main/benchmarks/README.md#steps-at-the-same-time-us-59) on a small change with two parts, there was no clear difference from the team before, and one moon cost less and asked fewer questions. We haven't measured larger work.
+
 ### Changed
 
 - **An orchestrator can have independent steps done at the same time.** It was told to hand out one step and wait for its report. Now it also hands out the steps that don't need each other's result; the others still wait. You approve each step and each merge as before. For one step at a time, say so in the goal or set `tasks.max_running: 1`.
 - After a step, the orchestrator is told which steps still run, and isn't asked for a next step when none is left.
-- An orchestrator knows that moons commits each task and merges it when you approve, so it no longer promises that work stays uncommitted.
+- An orchestrator knows that moons commits each task and merges it when you approve, so it no longer promises that work stays uncommitted. In those runs it still said so only after the first step had started.
 
 ### Fixed
 
 - `moons add` says `station validate`, the current name of the command, when Atlana Station isn't installed or refuses a pack. It said `atlana validate`.
 - When GitHub's request limit is reached, `moons add` and `moons search` say so, when to try again, and that `GITHUB_TOKEN` raises it. They said only `403 Forbidden`.
+- The `moons-setup` pack has a licence and is marked as public.
 
 ## [0.12.1] - 2026-12-31
 
