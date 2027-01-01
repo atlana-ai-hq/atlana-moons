@@ -368,7 +368,7 @@ func (p *Planner) onTask(goalID string, e TaskEvent) (after []func()) {
 		if e.Status == "cancelled" {
 			why = "was cancelled by the user"
 		}
-		msg = fmt.Sprintf("moons: step %d of goal %s (task %s, %s) %s. Delegate it again, change it, or ask the user.\n", s.N, g.ID, e.Task, s.Template, why)
+		msg = fmt.Sprintf("moons: step %d of goal %s (task %s, %s) %s. Delegate it again, change it, or ask the user.\n", s.N, g.ID, e.Task, s.Template, why) + running(g)
 	default:
 		return after
 	}

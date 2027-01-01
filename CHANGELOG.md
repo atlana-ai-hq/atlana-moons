@@ -4,6 +4,12 @@ What changed in each moons release. The release workflow publishes the section o
 
 ## [Unreleased]
 
+### Changed
+
+- **An orchestrator can have independent steps done at the same time.** It was told to hand out one step and wait for its report. Now it also hands out the steps that don't need each other's result; the others still wait. You approve each step and each merge as before. For one step at a time, say so in the goal or set `tasks.max_running: 1`.
+- After a step, the orchestrator is told which steps still run, and isn't asked for a next step when none is left.
+- An orchestrator knows that moons commits each task and merges it when you approve, so it no longer promises that work stays uncommitted.
+
 ### Fixed
 
 - `moons add` says `station validate`, the current name of the command, when Atlana Station isn't installed or refuses a pack. It said `atlana validate`.

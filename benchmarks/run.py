@@ -10,8 +10,9 @@ mixed is one prompt. review sends the same prompt, then each of review/rounds/
 as a follow-up turn once the agent has answered: a /reject in moons, a resumed
 session in Claude Code. Codex runs only mixed.
 
-feature and parts are one prompt too, each with its own folder: a new feature,
-and a change with two separate parts. team gives parts to an orchestrator with
+feature, parts and chain are one prompt too, each with its own folder: a new
+feature, a change with two separate parts, and one whose second part needs the
+first. team gives parts or chain to an orchestrator with
 two workers, through /goal, and approves its plan, steps and merges.
 
 restart, quota, scope and cancel run only in moons, with the mixed prompt:
@@ -48,11 +49,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 HERE = ROOT / "recoverability"
 PROMPT = (HERE / "prompt.md").read_text()
-TASKS = {"feature": ROOT / "feature", "parts": ROOT / "parts"}  # the others use recoverability/
+TASKS = {"feature": ROOT / "feature", "parts": ROOT / "parts", "chain": ROOT / "chain"}  # the others use recoverability/
 REVIEW = ROOT / "review"
 REVIEW_ROUNDS = [f.read_text() for f in sorted((REVIEW / "rounds").glob("*.md"))]
 ROUNDS = {"mixed": [], "review": REVIEW_ROUNDS, "restart": [], "quota": REVIEW_ROUNDS[:1], "scope": [], "cancel": [],
-          "feature": [], "parts": []}
+          "feature": [], "parts": [], "chain": []}
 VERIFY = {"review": REVIEW / "verify.sh"}  # the others check the mixed fix
 MOONS_ONLY = {"restart", "quota", "scope", "cancel"}
 CANCEL_AT = 2  # the question after which cancel stops the task
@@ -76,6 +77,7 @@ MOONS_CONFIGS = {
 # The commands an agent may run without a person, the same for Claude Code and
 # moons: the project's checks and looking around.
 ALLOWED = ["go", "gofmt", "git diff", "git status", "git log", "git show"]
+MERGING = r"git (merge main|add [\w./ -]+|commit --no-edit)"  # only once a merge conflicted: moons asks the task for it
 LOOK = ["cd", "ls", "cat", "head", "tail", "grep", "wc", "pwd", "echo"]
 
 
@@ -453,9 +455,9 @@ def team(a, work, env, raw):
     asks the person something and waits ends as stalled."""
     env.update(XDG_DATA_HOME=str(raw / "data"), XDG_STATE_HOME=str(raw / "state"), XDG_CONFIG_HOME=str(raw / "config"),
                XDG_RUNTIME_DIR=env["TMPDIR"])
-    n = dict.fromkeys(("commands", "denied", "plans", "steps", "moons", "merges", "failed"), 0)
+    n = dict.fromkeys(("commands", "denied", "plans", "steps", "moons", "merges", "conflicts", "failed"), 0)
     active, most, status, done = set(), 0, None, False
-    merging = {}  # the merges asked for, by request
+    merging = {}  # the merges asked for, by request: (task, commit)
     srv = Serve(a, work, env, raw, 0)
     lines = queue.Queue()
 
@@ -496,6 +498,11 @@ def team(a, work, env, raw):
                 last = time.monotonic()
                 e = json.loads(line)
                 b = e.get("body") or {}
+                if e.get("id") in merging and "merge_conflict" in json.dumps(e.get("err")):
+                    # moons gives it back to the task, which reports a new commit.
+                    note(error=e["err"], request=merging[e["id"]])
+                    n["conflicts"] += 1
+                    continue
                 if e.get("err"):
                     note(error=e["err"], request=merging.get(e.get("id")))
                     status = "merge_refused" if e.get("id") in merging else "refused"
@@ -509,7 +516,8 @@ def team(a, work, env, raw):
                         lead = "running" if b.get("state") in ("running", "waiting_approval") else "idle"
                     if p.get("perm_id"):
                         command = asked_command(p.get("perm_summary", ""))
-                        ok = p.get("perm_tool") == "Bash" and command is not None and allowed(command)
+                        ok = p.get("perm_tool") == "Bash" and command is not None and (
+                            allowed(command) or bool(n["conflicts"]) and re.fullmatch(MERGING, command.strip()) is not None)
                         n["commands"] += 1
                         n["denied"] += not ok
                         note(moon=p.get("moon"), tool=p.get("perm_tool"), summary=p.get("perm_summary", ""), allow=ok)
@@ -536,10 +544,10 @@ def team(a, work, env, raw):
                         active.add(task)
                         most = max(most, len(active))
                     commit = ((b.get("info") or {}).get("facts") or b.get("facts") or {}).get("commit", "")
-                    if now == "reported" and task not in merging.values():
+                    if now == "reported" and (task, commit) not in merging.values():
                         n["merges"] += 1
                         note(merge=task, commit=commit)
-                        merging[srv.send("task_approve", {"task": task, "commit": commit})] = task
+                        merging[srv.send("task_approve", {"task": task, "commit": commit})] = (task, commit)
     finally:
         srv.stop()
     total, known = {"in": 0, "cached": 0, "out": 0, "cost_usd": 0.0}, False
@@ -568,6 +576,7 @@ def team(a, work, env, raw):
         "approvals": counter(sum(n[k] for k in ("commands", "plans", "steps", "moons", "merges")), "measured"),
         "denied_commands": counter(n["denied"], "measured"),
         **{k + "_asked": counter(n[k], "measured") for k in ("commands", "plans", "steps", "moons", "merges")},
+        "merge_conflicts": counter(n["conflicts"], "measured"),
         "failed_tasks": counter(n["failed"], "measured"),
         "tasks_at_once": counter(most, "measured"),
     }
@@ -654,8 +663,8 @@ def main():
         sys.exit("--moons-bin and --moons-config are needed")
     if a.setup == "codex" and a.scenario != "mixed":
         sys.exit("codex runs only the mixed scenario")
-    if a.setup == "team" and a.scenario != "parts":
-        sys.exit("team runs only the parts scenario")
+    if a.setup == "team" and a.scenario not in ("parts", "chain"):
+        sys.exit("team runs only the parts and chain scenarios")
     if a.setup != "moons" and a.scenario in MOONS_ONLY:
         sys.exit(f"{a.scenario} runs only in moons")
     folder = TASKS.get(a.scenario, HERE)

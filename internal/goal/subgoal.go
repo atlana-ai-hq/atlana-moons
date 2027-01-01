@@ -146,7 +146,7 @@ func (p *Planner) onSubGoal(child Goal) []func() {
 	case Stopped:
 		s.Failures++
 		s.Status = Planned
-		msg = fmt.Sprintf("moons: step %d of goal %s (sub-goal %s, %s) stopped. Delegate it again, change it, or ask the user.\n", s.N, g.ID, child.ID, child.Orchestrator)
+		msg = fmt.Sprintf("moons: step %d of goal %s (sub-goal %s, %s) stopped. Delegate it again, change it, or ask the user.\n", s.N, g.ID, child.ID, child.Orchestrator) + running(g)
 	default:
 		return nil
 	}
