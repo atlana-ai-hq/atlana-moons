@@ -45,7 +45,14 @@ run_lint() {
 
 run_test() {
 	step "go test -race ($(go env GOOS))"
-	go test -race -cover ./...
+	# benchmarks/ builds and runs whole programs, several at once. It goes alone,
+	# so it doesn't slow down the tests that have a time limit.
+	local pkgs
+	pkgs=$(go list ./... | grep -v '/benchmarks$')
+	# shellcheck disable=SC2086 # one argument for each package
+	go test -race -cover $pkgs
+	step "the benchmarks' own tests"
+	go test -race ./benchmarks
 	step "speed and memory limits, without the race detector"
 	go test -count=1 -run '^(TestSpeedLimits|TestChatMemory)$' ./internal/tui
 	step "moons validate examples"

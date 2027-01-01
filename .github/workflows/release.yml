@@ -17,12 +17,9 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
-      # The speed and memory limits run alone, as in scripts/ci.sh: other
-      # packages start real programs, and would take the processor from them.
+      # The same script as the pull requests, so a release runs what they ran.
       - name: test
-        run: |
-          go test -skip '^(TestSpeedLimits|TestChatMemory)$' ./...
-          go test -count=1 -run '^(TestSpeedLimits|TestChatMemory)$' ./internal/tui
+        run: scripts/ci.sh test
       - name: notes from CHANGELOG.md
         run: |
           set -eu

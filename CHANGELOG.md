@@ -24,11 +24,11 @@ A team works on independent parts at the same time. Nothing to change in your fi
 - `moons add` says `station validate`, the current name of the command, when Atlana Station isn't installed or refuses a pack. It said `atlana validate`.
 - When GitHub's request limit is reached, `moons add` and `moons search` say so, when to try again, and that `GITHUB_TOKEN` raises it. They said only `403 Forbidden`.
 - The `moons-setup` pack has a licence and is marked as public.
-- The release build runs the speed and memory limits alone. v0.13.0 has no release files because of that; its program is the same as this one.
+- The release build runs the same checks as a pull request, and the benchmarks' own tests run apart from the tests with a time limit. v0.13.0 has no release files because of that; its program is the same as this one.
 
 ## [0.13.0] - 2027-01-01
 
-Tagged, but never published: its release build stopped at a speed test that other tests had slowed down. Use v0.13.1, which has the same program and a build that runs that test alone.
+Tagged, but never published: its release build stopped at a speed test that other tests had slowed down. Use v0.13.1, which has the same program.
 
 ## [0.12.1] - 2026-12-31
 
