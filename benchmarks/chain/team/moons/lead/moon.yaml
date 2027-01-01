@@ -1,0 +1,10 @@
+apiVersion: moons/v1
+name: lead
+provider: claude
+role: orchestrator
+context:
+  max_tokens: 120000
+goals:
+  purpose: Splits the work between the workers and follows it to the end.
+  tasks:
+    - Plan the work and hand out the steps

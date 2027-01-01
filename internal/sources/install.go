@@ -196,7 +196,7 @@ func ReadPack(dir string) (PackManifest, error) {
 }
 
 // InstallPack copies the pack in f into <moonDir>/packs/<name>/ after
-// validate (atlana validate; nil skips it) passes, and pins it in moons.lock.
+// validate (station validate; nil skips it) passes, and pins it in moons.lock.
 // The moon still lists what it uses: skills by path, MCP servers with
 // `pack:`; nothing is allowed just by being installed.
 func InstallPack(f *Fetched, root, moonName, moonDir string, validate func(dir string) error, force bool) (string, error) {
@@ -206,7 +206,7 @@ func InstallPack(f *Fetched, root, moonName, moonDir string, validate func(dir s
 	}
 	if validate != nil {
 		if err := validate(f.Dir); err != nil {
-			return "", i18n.Errorf("the pack failed `atlana validate`: %v", err)
+			return "", i18n.Errorf("the pack failed `station validate`: %v", err)
 		}
 	}
 	if err := checkPackFiles(f.Dir); err != nil {

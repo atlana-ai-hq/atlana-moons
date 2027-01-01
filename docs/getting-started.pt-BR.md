@@ -9,7 +9,7 @@ Este passo a passo leva uns 20 minutos. No fim, dois moons em provedores diferen
 Se você começa com uma ideia e uma pasta vazia, pode deixar o seu agente de IA configurar o moons para você. Instale a skill `moons-setup` uma vez:
 
 ```bash
-atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex e os outros agentes que o atlana conhece
+station install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex e os outros agentes que o Station conhece
 ```
 
 Depois converse com o agente como sempre, por exemplo "quero construir um workbench para aprender idiomas". Quando houver trabalho para construir, o agente:
@@ -367,10 +367,12 @@ O `/goal` abre o chat do orquestrador e envia a meta; digitar lá também funcio
 - Com `--auto-approve` o plano é aprovado na hora. Cada resposta fica registrada em `approvals.jsonl`.
 - Sem orquestrador, ou com um que não chama ferramentas: o `/goal` diz como corrigir.
 
-Com o plano aprovado, o orquestrador delega um passo de cada vez:
+Com o plano aprovado, o orquestrador delega os passos. Os que não precisam do resultado um do outro podem rodar ao mesmo tempo; um passo que precisa do resultado de outro espera o merge dele:
 
 - Cada passo pede sua aprovação antes, no chat dele: o passo, o moon e o prompt, marcado "mudou em relação ao plano" quando for diferente. `/approve` inicia a tarefa na própria worktree; `/approve-rest` também aprova os próximos passos da meta (cada um continua registrado); `/reject <texto>` devolve com o que mudar.
 - Os relatórios da tarefa chegam ao chat do orquestrador, e você aprova ou rejeita o merge como sempre. Depois do merge (ou se ela falhar, ou você a cancelar), o orquestrador recebe o relatório, marcado como não confiável, e escreve o próximo passo a partir dele. Um passo que só entrega um relatório não tem o que mesclar, e o orquestrador é avisado disso. Ele pode mudar um passo ou acrescentar um: você vê cada mudança antes de começar.
+- Dois passos ao mesmo tempo gastam mais tokens, porque cada moon lê o projeto. Para trabalhos pequenos, um moon costuma bastar. Para ter um de cada vez, diga isso na meta ou use `tasks.max_running: 1`.
+- As mudanças de um passo ficam em um commit no branch da tarefa, e o `/approve` faz o merge. Uma meta que diz "não faça commit" não muda isso.
 - Um passo rejeitado ou com falha duas vezes para a meta: o orquestrador pergunta o que fazer, e `/resume <id da meta>` deixa continuar.
 - Uma meta pode ter um orçamento de tokens: `/goal --budget 200k <texto>`, ou `tasks.goal_budget` no `moons.yaml` para todas. Quando as tarefas dela o usam, a meta para: uma tarefa em andamento termina o turno e relata, e nenhum passo novo começa. `/resume <id da meta> --budget 400k` dá mais. `moons tasks show <tarefa>` mostra os tokens e o orçamento da meta.
 - Quando todos os passos forem aprovados, a meta está concluída e o orquestrador avisa. Se ele pediu um passo novo nesse meio-tempo, a meta continua aberta até você responder: aprove e o passo começa, ou rejeite e a meta fecha quando o turno do orquestrador terminar, a menos que ele peça o passo com mudanças. Uma meta concluída nunca reabre. Sair do moons retira o pedido.

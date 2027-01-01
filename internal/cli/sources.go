@@ -38,7 +38,7 @@ func (a *App) fetcher() *sources.Fetcher {
 	return f
 }
 
-// atlanaValidate runs `atlana validate <dir>` when atlana is installed; it
+// atlanaValidate runs `station validate <dir>` when Station is installed; it
 // reports false when it couldn't run.
 func (a *App) atlanaValidate(dir string) (bool, error) {
 	if a.Env.LookPath == nil || a.Env.Run == nil {
@@ -210,7 +210,7 @@ func (a *App) add(args []string) int {
 	}
 	a.clearApprovals(target.Moon.Name)
 	if !ran {
-		fmt.Fprintln(a.Stderr, i18n.T("atlana isn't installed, so `atlana validate` was skipped; its skills and mcp.json were still checked"))
+		fmt.Fprintln(a.Stderr, i18n.T("Station isn't installed, so `station validate` was skipped; its skills and mcp.json were still checked"))
 	}
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("installed pack %s into %s from %s at %s", pack, target.Moon.Name, ref.String(), short))
 	fmt.Fprintln(a.Stdout, i18n.Sprintf("Nothing in it is used until moon.yaml lists it: skills as packs/%s/skills/<name>, MCP servers with `pack: %s`.", pack, pack))

@@ -9,7 +9,7 @@ This walkthrough takes about 20 minutes. At the end, two moons on different prov
 If you start with an idea and an empty folder, you can let your AI agent set moons up for you. Install the `moons-setup` skill once:
 
 ```bash
-atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex and the other agents atlana knows
+station install github:atlana-ai-hq/atlana-moons//packs/moons-setup   # Claude Code, Codex and the other agents Station knows
 ```
 
 Then talk to the agent as usual, for example "I want to build a language-learning workbench". When there is work to build, the agent:
@@ -369,10 +369,12 @@ An orchestrator splits a goal into tasks for you. Create one with `moons new` an
 - With `--auto-approve` the plan is approved at once. Every answer is logged in `approvals.jsonl`.
 - No orchestrator, or one that can't call tools: `/goal` says how to fix it.
 
-Once the plan is approved, the orchestrator delegates it one step at a time:
+Once the plan is approved, the orchestrator delegates its steps. Those that don't need each other's result can run at the same time; a step that needs another's waits until that one is merged:
 
 - Each step asks you first, in its chat: the step, the moon and the prompt, marked "changed from the plan" when it differs. `/approve` starts the task in its own worktree; `/approve-rest` also approves the goal's later steps (each is still logged); `/reject <text>` sends it back with what to change.
 - The task's reports come to the orchestrator's chat, and you approve or reject its merge as usual. Once it is merged (or it failed, or you cancelled it), the orchestrator gets the report, marked as untrusted, and writes the next step from it. A step that only reports has nothing to merge, and the orchestrator is told so. It may change a step or add one: you see each change before it starts.
+- Two steps at once cost more tokens, because each moon reads the project. For small work, one moon is often enough. To have them one by one, say so in the goal, or set `tasks.max_running: 1`.
+- A step's changes are committed on its task's branch, and `/approve` merges them. A goal that says "don't commit" doesn't change that.
 - A step rejected or failed twice stops the goal: the orchestrator asks you what to do, and `/resume <goal id>` lets it go on.
 - A goal can have a token budget: `/goal --budget 200k <text>`, or `tasks.goal_budget` in `moons.yaml` for every goal. When its tasks have used it, the goal stops: a task that runs finishes its turn and reports, and no new step starts. The budget is a soft limit: every task running at that moment finishes its turn, so a goal can end above its budget, by up to one turn per running task (`tasks.max_running` caps how many run at once). Moons can't reserve tokens ahead: providers report usage after a turn. Every token still counts in the goal's total. `/resume <goal id> --budget 400k` gives it more. `moons tasks show <task>` prints the goal's tokens and budget.
 - When every step is approved, the goal is done and the orchestrator tells you. If it asked for a new step meanwhile, the goal stays open until you answer: approve it and the step starts, or reject it and the goal closes once the orchestrator's turn ends, unless it asks for a changed step. A goal that is done never reopens. Quitting moons withdraws the request.

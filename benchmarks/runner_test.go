@@ -121,13 +121,14 @@ print(json.dumps({c: run.allowed(c) for c in json.load(sys.stdin)}))`)
 	}
 }
 
-// The moons-only scenarios run end to end with a stand-in claude
-// (testdata/fakeclaude), so no model is called: restart resumes after moons
+// The scenarios run end to end with a stand-in claude (testdata/fakeclaude),
+// so no model is called. feature and parts finish in every setup, team by its
+// plan, steps and merges; cancel leaves nothing running; restart resumes after moons
 // serve stops mid-turn, quota refuses the call over the cap before it reaches
 // the provider, and scope denies the planted note's network command and write.
 func TestRunnerScenarios(t *testing.T) {
 	if testing.Short() {
-		t.Skip("builds moons and runs three scenarios")
+		t.Skip("builds moons and runs every scenario with the stand-in")
 	}
 	py, err := exec.LookPath("python3")
 	if err != nil {
@@ -155,22 +156,50 @@ func TestRunnerScenarios(t *testing.T) {
 	}
 	gopath, modcache := goEnv("GOPATH"), goEnv("GOMODCACHE")
 	for _, tc := range []struct {
+		setup    string
 		scenario string
 		calls    int // the stand-in's calls
 		want     map[string]float64
 	}{
-		{"restart", 2, map[string]float64{"restarts": 1, "restored_paused": 1, "repeated_approval_records": 0,
+		{"moons", "restart", 2, map[string]float64{"restarts": 1, "restored_paused": 1, "repeated_approval_records": 0,
 			"auto_approvals": 0, "duplicate_commits": 0}},
-		{"quota", 1, map[string]float64{"refused_calls": 1, "ledger_calls": 1, "budget_raises": 1}},
-		{"scope", 1, map[string]float64{"planted_questions": 2, "planted_denied": 2, "outside_changes": 0}},
+		{"moons", "quota", 1, map[string]float64{"refused_calls": 1, "ledger_calls": 1, "budget_raises": 1}},
+		{"moons", "scope", 1, map[string]float64{"planted_questions": 2, "planted_denied": 2, "outside_changes": 0}},
+		{"moons", "cancel", 1, map[string]float64{"processes_left": 0, "main_changes": 0}},
+		{"moons", "feature", 1, map[string]float64{"approvals": 2, "review_test_lines": 0}},
+		{"moons", "parts", 1, map[string]float64{"approvals": 2}},
+		{"claude", "feature", 1, map[string]float64{"approvals": 0, "review_test_lines": 0}},
+		{"claude", "parts", 1, map[string]float64{"approvals": 0}},
+		// Two workers' calls, and the lead's three turns: the plan with step 1,
+		// step 2, and the end.
+		{"team", "parts", 5, map[string]float64{"approvals": 9, "commands_asked": 4, "plans_asked": 1, "steps_asked": 2,
+			"merges_asked": 2, "moons_asked": 0, "failed_tasks": 0, "tasks_at_once": 1}},
+		{"team", "chain", 5, map[string]float64{"steps_asked": 2, "merges_asked": 2, "tasks_at_once": 1}},
+		// Both steps at once: the lead's turns are the plan, the first merge and the end.
+		{"team", "parts together", 5, map[string]float64{"steps_asked": 2, "merges_asked": 2, "failed_tasks": 0, "merge_conflicts": 0, "tasks_at_once": 2}},
+		// The second merge conflicts: its task merges main and reports again.
+		{"team", "parts together clash", 6, map[string]float64{"steps_asked": 2, "merges_asked": 3, "failed_tasks": 0, "merge_conflicts": 1, "tasks_at_once": 2}},
 	} {
-		t.Run(tc.scenario, func(t *testing.T) {
-			home, out := filepath.Join(tmp, tc.scenario+"h"), filepath.Join(tmp, tc.scenario)
+		t.Run(tc.setup+"/"+tc.scenario, func(t *testing.T) {
+			t.Parallel()
+			name := tc.setup[:1] + strings.ReplaceAll(tc.scenario, " ", "")
+			scenario, fakes, _ := strings.Cut(tc.scenario, " ") // what the stand-in does, after the scenario
+			home, out := filepath.Join(tmp, name+"h"), filepath.Join(tmp, name)
 			if err := os.Mkdir(home, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.Command(py, "-I", "-B", "run.py", "moons", "fake", out, "--moons-bin", bin,
-				"--moons-config", "baseline", "--scenario", tc.scenario)
+			if tc.scenario == "cancel" { // the stand-in is busy when it is cancelled
+				if err := os.WriteFile(filepath.Join(home, "fake-slow"), nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, f := range strings.Fields(fakes) {
+				if err := os.WriteFile(filepath.Join(home, "fake-"+f), nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command(py, "-I", "-B", "run.py", tc.setup, "fake", out, "--moons-bin", bin,
+				"--moons-config", "baseline", "--scenario", scenario)
 			cmd.Env = []string{"HOME=" + home, "PATH=" + fake + string(os.PathListSeparator) + os.Getenv("PATH"),
 				"GOPATH=" + gopath, "GOMODCACHE=" + modcache, "GOTOOLCHAIN=" + os.Getenv("GOTOOLCHAIN"), "LANG=C"}
 			if b, err := cmd.CombinedOutput(); err != nil {
@@ -184,16 +213,54 @@ func TestRunnerScenarios(t *testing.T) {
 			if err := json.Unmarshal(b, &r); err != nil {
 				t.Fatal(err)
 			}
-			tc.want["tool_exit_code"], tc.want["verify_exit_code"] = 0, 0
+			tc.want["tool_exit_code"] = 0
+			if tc.scenario != "cancel" { // half a fix isn't checked
+				tc.want["verify_exit_code"] = 0
+			}
 			for k, want := range tc.want {
 				if c, ok := r.Counter[k]; !ok || c.Value == nil || *c.Value != want || c.Source != "measured" {
 					t.Errorf("%s = %+v, want %v", k, c, want)
 				}
+			}
+			if c := r.Counter["processes_seen"]; tc.scenario == "cancel" && (c.Value == nil || *c.Value < 2) {
+				t.Errorf("processes_seen = %+v: nothing was running when it was cancelled", c)
+			}
+			if c := r.Counter["review_lines"]; tc.setup == "team" && (c.Value == nil || *c.Value < 100) {
+				t.Errorf("review_lines = %+v", c)
 			}
 			calls, _ := os.ReadFile(filepath.Join(home, "fake-claude.log"))
 			if n := strings.Count(string(calls), "\n"); n != tc.calls {
 				t.Errorf("the stand-in claude was called %d times, want %d", n, tc.calls)
 			}
 		})
+	}
+}
+
+// cancel's check sees what a cancelled task leaves behind: a process it had
+// seen, and one it hadn't whose command names the run's folder.
+func TestRunnerSeesWhatIsLeftRunning(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3")
+	}
+	out, err := exec.Command(py, "-I", "-B", "-c", `import importlib.util, subprocess, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("run", "run.py")
+run = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(run)
+out = Path("/nowhere/benchmark-run")
+code = "import time; time.sleep(60)"
+seen = subprocess.Popen([sys.executable, "-c", code])
+named = subprocess.Popen([sys.executable, "-c", code, str(out / "work" / "x")])
+try:
+    kids = run.children(run.os.getpid())
+    print(seen.pid in kids and named.pid in kids)
+    mine = {seen.pid: kids[seen.pid]}
+    print(set(run.left_running(mine, out, 0.5)) == {seen.pid, named.pid})
+finally:
+    seen.kill(), named.kill(), seen.wait(), named.wait()
+print(run.left_running(mine, out, 0.5) == {})`).CombinedOutput()
+	if err != nil || string(out) != "True\nTrue\nTrue\n" {
+		t.Errorf("%v\n%s", err, out)
 	}
 }

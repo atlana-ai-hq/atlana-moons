@@ -66,23 +66,27 @@ They run on the subscriptions you already pay for (Claude, Grok, Gemini through 
 
 ## Install
 
-### Binary (recommended)
+### macOS
 
-Download the archive for your system from the [latest release](https://github.com/atlana-ai-hq/atlana-moons/releases/latest): macOS (Apple silicon or Intel), Linux (amd64 or arm64) or Windows (amd64). Check it against `checksums.txt`.
+Use [Go](#with-go) for now. The program in the release isn't signed by Apple yet, so macOS blocks it when a browser downloads it. Don't remove the quarantine flag to work around it.
 
-macOS (Apple silicon) example, always the latest version:
+### Linux and Windows
+
+Download the archive for your system from the [latest release](https://github.com/atlana-ai-hq/atlana-moons/releases/latest): Linux (amd64 or arm64) or Windows (amd64, not tested). Check it against `checksums.txt`.
+
+Linux example, always the latest version:
 
 ```sh
-curl -fsSL https://github.com/atlana-ai-hq/atlana-moons/releases/latest/download/moons_darwin_arm64.tar.gz | tar xz
-sudo mv moons_darwin_arm64/moons /usr/local/bin/
+curl -fsSL https://github.com/atlana-ai-hq/atlana-moons/releases/latest/download/moons_linux_amd64.tar.gz | tar xz
+sudo mv moons_linux_amd64/moons /usr/local/bin/
 moons --version
 ```
 
-For Intel Macs or Linux, swap `darwin_arm64` for `darwin_amd64`, `linux_amd64` or `linux_arm64`.
+On ARM, use `linux_arm64` instead of `linux_amd64`.
 
 ### With Go
 
-Requires Go 1.27.5 or later:
+Go 1.21 or later works: it downloads the Go version moons needs.
 
 ```sh
 go install github.com/atlana-ai-hq/atlana-moons/cmd/moons@latest
@@ -120,10 +124,10 @@ The [getting started guide](docs/getting-started.md) walks through this end to e
 
 ### Start from your AI agent
 
-Already chatting with Claude Code, Codex or another agent about what to build? Install the `moons-setup` skill with [atlana](https://github.com/atlana-ai-hq/atlana-station):
+Already chatting with Claude Code, Codex or another agent about what to build? Install the `moons-setup` skill with [Atlana Station](https://github.com/atlana-ai-hq/atlana-station):
 
 ```sh
-atlana install github:atlana-ai-hq/atlana-moons//packs/moons-setup
+station install github:atlana-ai-hq/atlana-moons//packs/moons-setup
 ```
 
 The agent checks what is installed (`moons doctor`) and helps you as usual. When there is work to build, it proposes a team, writes it with `moons init` once you agree, and tells you what to run: `moons`, then `/goal …`. It never handles your logins or installs anything. To do the same by hand, write a team spec like [examples/team.yaml](examples/team.yaml) and run `moons init --team team.yaml`.
@@ -261,7 +265,7 @@ A task is a fresh instance of a moon working in its own git worktree, on branch 
 **With an orchestrator.** Create a moon with `role: orchestrator` on a claude or openai subscription (`moons new`), then type `/goal <text>`:
 
 1. It lists the moons that can do the work and proposes a numbered plan. `/approve`, `/edit` or `/reject <text>` answer it.
-2. It delegates one step at a time, each after your `/approve`. `/approve-rest` approves the goal's later steps.
+2. It delegates each step after your `/approve`. Steps that don't need each other can run at the same time. `/approve-rest` approves the goal's later steps.
 3. Once a step's task is merged, it reads the report and writes the next step from it.
 4. A step rejected or failed twice stops the goal until you `/resume <goal id>`. So does a goal whose tasks used its token budget (`/goal --budget 200k <text>`, or `tasks.goal_budget`): `/resume <goal id> --budget 400k` gives it more.
 5. When no moon fits a step, it can propose a new one, which you create in the `/new` wizard. It can also add a read-only watcher, whose alerts on its tasks it handles. Only you resume a paused task.

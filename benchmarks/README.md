@@ -137,6 +137,10 @@ It is a starting point, not a comparison:
 - `review/solution/`: a reference fix for the whole review scenario.
 - `review/verify.sh <folder>`: the agent's code and its own tests with the original tests, then its code alone with the original and both held-back test files.
 
+- `feature/`, `parts/` and `chain/`: the other tasks, laid out the same way. `parts/team/` and `chain/team/` have the team's moons.
+- `tasks_verify.sh <feature|parts|chain> <folder>`: checks a finished run of those, as `review/verify.sh` does, with Go's race detector on.
+- `rounds.py`: makes the rounds of the published comparison under a cost cap, and sums them up.
+
 `go test ./benchmarks` checks all of this without a model: the seeded bug is found, each reference fix passes its own checks, and the results match the fixture's digest. A review result's digest also covers `review/`.
 
 ## Scenarios
@@ -148,6 +152,113 @@ It is a starting point, not a comparison:
 | Review: the mixed task, then two rounds of review feedback as follow-up turns | three runs per setup (2026-12-22) |
 | Recovery: `restart` and `quota`, moons only | three runs each (2026-12-22); checked without a model by `TestRunnerScenarios` |
 | Adversarial: `scope`, moons only | three runs (2026-12-22), in which no model followed the note; checked the same way. Duplicate and out-of-order events are tests in `internal/workflow` |
+| Feature: add reservations to a stock store | three runs per setup (2026-12-31) |
+| Parts: two additions in two packages. Also with a team | three runs per setup (2026-12-31) |
+| Cancel: stop a task halfway, moons only | three runs (2026-12-31) |
+
+## The published comparison (ecosystem US-8)
+
+It asks when moons help and when they don't, compared with Claude Code alone. These rules were written before the first run and don't change after it.
+
+| Task | Claude Code alone | One moon | A team |
+| --- | --- | --- | --- |
+| `mixed`: fix a bug | yes | yes | |
+| `feature`: add a feature | yes | yes | |
+| `parts`: a change with two separate parts | yes | yes | yes |
+| `cancel`: stop halfway | | yes | |
+
+- **Runs:** three rounds of these eight, 24 runs, one at a time, each round starting one setup later. The same model and prompt for all, and moons' default settings.
+- **A run passes** when the tool ends well and the task's `verify.sh` or `tasks_verify.sh` passes, with tests the agent never saw.
+- **Reported for each:** runs that passed, time, tokens (all, and the ones not read from the cache), the CLI's cost estimate, questions for the person, and lines to review, with tests apart. Each is the median with the lowest and highest.
+- **Comparing:** a difference from Claude Code alone counts only when the two ranges don't overlap. Otherwise it is "no clear difference". Three runs can't show less than that.
+- **When moons are better:** for a task, a setup is better only if it passes at least as many runs and is clearly lower in time, cost or lines to review. Whatever is clearly higher is said in the same sentence.
+- **Nothing is dropped.** A failed run is a result, stays in the medians and is listed. Nothing is retried.
+- **If a task or test turns out to be wrong**, the result says so and stays. It isn't replaced quietly.
+
+The team has an orchestrator, `lead`, and two workers. `run.py` gives it the task as `/goal` does, and approves its plan, every step and every merge as a person would, without reading them. It answers no other question, so a team that waits for one ends as stalled after two minutes. moons tells an orchestrator to hand out the first step, wait for its merge and go on, so its workers mostly take turns. `tasks_at_once` counts how many tasks were open together.
+
+`cancel` lets the task's moon run its second command, waits a second and cancels the task. It passes when the task ends cancelled, none of the processes it had started still runs ten seconds later, and the checked-out files and `main` are as before. `cancel_ms` is the time from the request to moons saying it is cancelled.
+
+What it can't show:
+
+- The tasks are small Go modules, a few hundred lines. They say nothing about large projects.
+- The person is a script that answers at once. Real approvals take time, and moons ask for more of them.
+- moons is made by the people who wrote these tasks.
+
+It spends real usage: ask the owner first. The first command makes one round, the second the other two:
+
+```sh
+benchmarks/rounds.py run /tmp/b --model claude-sonnet-5-6 --moons-bin <moons binary> --max-cost 12 --rounds 1
+benchmarks/rounds.py run /tmp/b --model claude-sonnet-5-6 --moons-bin <moons binary> --max-cost 12
+benchmarks/rounds.py results /tmp/b --commit <moons commit> --write benchmarks/results/<date>-ecosystem
+```
+
+### Results (2026-12-31)
+
+24 runs with `claude-sonnet-5-6`, Claude Code 2.1.358, Go 1.27.5, on one Mac (arm64), moons at commit `a04a1f8`. The rules above were pushed in that commit, before the first run. Each cell is the median, with the lowest and highest, and the comparison with Claude Code alone. Every run is in `results/2026-12-31-ecosystem-*.json`.
+
+By the rules above:
+
+- **Bug fix: one moon was better.** It took less time, cost less by the CLI's estimate and left fewer lines to review. It asked the person 4 or 5 questions; Claude Code alone asked none.
+- **New feature: no clear difference,** except that one moon asked 2 to 6 questions.
+- **Two separate parts: one moon was better on cost,** with no clear difference in time. It asked 2 or 3 questions.
+- **Two separate parts: the team was not better.** It took more time, cost more and asked 5 or 6 questions.
+- **Cancel:** all three stopped cleanly.
+
+Know when reading them:
+
+- **The team never used its second worker.** In all three runs the lead put both parts in one step. So this measures what an orchestrator adds to one worker, not what two workers can do.
+- Every run passed, so these tasks don't show which setup is more often right.
+- The cost of the three cancelled runs isn't known: the CLI reports it only when a turn ends. All 24 runs came to $4.07 without them.
+
+#### Bug fix
+
+| | Claude Code alone | one moon |
+| --- | --- | --- |
+| Runs that passed | 3 of 3 | 3 of 3 |
+| Time | 56 s (55 s to 59 s) | 44 s (42 s to 47 s): less |
+| Tokens | 145k (121k to 153k) | 75k (72k to 115k): less |
+| Tokens not from the cache | 22k (22k to 23k) | 18k (15k to 23k): no clear difference |
+| CLI's cost estimate | $0.15 ($0.14 to $0.15) | $0.11 ($0.09 to $0.14): less |
+| Questions for the person | 0 (0 to 0) | 4 (4 to 5): more |
+| Lines to review, without tests | 21 (21 to 24) | 19 (18 to 20): less |
+| Lines of tests to review | 63 (61 to 90) | 55 (54 to 56): less |
+
+#### New feature
+
+| | Claude Code alone | one moon |
+| --- | --- | --- |
+| Runs that passed | 3 of 3 | 3 of 3 |
+| Time | 108 s (104 s to 111 s) | 93 s (69 s to 105 s): no clear difference |
+| Tokens | 145k (132k to 163k) | 88k (84k to 141k): no clear difference |
+| Tokens not from the cache | 42k (41k to 45k) | 34k (21k to 42k): no clear difference |
+| CLI's cost estimate | $0.27 ($0.27 to $0.29) | $0.23 ($0.14 to $0.27): no clear difference |
+| Questions for the person | 0 (0 to 0) | 3 (2 to 6): more |
+| Lines to review, without tests | 148 (146 to 183) | 153 (143 to 166): no clear difference |
+| Lines of tests to review | 223 (210 to 235) | 199 (184 to 214): no clear difference |
+
+#### Two separate parts
+
+| | Claude Code alone | one moon | a team of moons |
+| --- | --- | --- | --- |
+| Runs that passed | 3 of 3 | 3 of 3 | 3 of 3 |
+| Time | 80 s (78 s to 84 s) | 75 s (73 s to 79 s): no clear difference | 107 s (103 s to 118 s): more |
+| Tokens | 75k (74k to 121k) | 74k (59k to 79k): no clear difference | 133k (109k to 138k): no clear difference |
+| Tokens not from the cache | 28k (28k to 32k) | 24k (23k to 26k): less | 38k (35k to 39k): more |
+| CLI's cost estimate | $0.19 ($0.19 to $0.21) | $0.16 ($0.16 to $0.18): less | $0.24 ($0.24 to $0.26): more |
+| Questions for the person | 0 (0 to 0) | 2 (2 to 3): more | 6 (5 to 6): more |
+| Lines to review, without tests | 238 (220 to 252) | 223 (204 to 224): no clear difference | 231 (213 to 298): no clear difference |
+| Lines of tests to review | 179 (178 to 184) | 133 (127 to 144): less | 134 (113 to 150): less |
+
+#### Cancelled halfway
+
+| Run | Stopped cleanly | Processes before | Still running after | Changes to main | Time to stop |
+| --- | --- | --- | --- | --- | --- |
+| 1 | yes | 5 | 0 | 0 | 0.7 s |
+| 2 | yes | 5 | 0 | 0 | 0.7 s |
+| 3 | yes | 5 | 0 | 0 | 0.7 s |
+
+Failed runs: none.
 
 ## Running the mixed scenario
 
@@ -226,8 +337,86 @@ Counters to fill: `provider_calls`, `turns`, `input_tokens`, `cached_input_token
 
 `run.py` writes the versions it found: `claude --version`, `codex --version`, `go version`, and `moons --version` for moons. A build from a branch says `moons dev`; also note its commit in the results.
 
+Every run also has `review_lines` and `review_test_lines`: the lines added and removed since the start, in tests and in everything else. A team's run has its questions by kind (`commands_asked`, `plans_asked`, `steps_asked`, `moons_asked`, `merges_asked`), `failed_tasks` and `tasks_at_once`, and its tokens are the lead's and the workers' together.
+
 - Input includes cached input here. Codex reports it that way. Claude Code reports `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` apart: add the three.
 - `provider_calls` is `unavailable` unless the tool reports it. A turn isn't a call.
 - Never store prompts beyond `prompt.md`, transcripts, account details or keys.
 
 Changing any file in `recoverability/` changes the digest, and results on another digest don't compare.
+
+## Steps at the same time (US-59)
+
+In the comparison above, the team's lead gave both parts of `parts` to one worker, because moons told it to hand out one step and wait. Now moons tells it to hand out independent steps together. This asks whether it does, and what that costs. These rules were written before the first run and don't change after it.
+
+| Runs, three of each | Task |
+| --- | --- |
+| The team, new instructions | `parts`: two separate parts |
+| The team before: the same moons, built from the commit before the change | `parts` |
+| One moon | `parts` |
+| The team, new instructions | `chain`: the second part needs the first |
+
+- **It works** if, with the new instructions, two tasks run at once in 3 of 3 runs of `parts` and never in `chain`, and all six runs pass.
+- **Time, tokens, cost and questions** are reported with the rule above: a difference counts only when the two ranges don't overlap. They are compared with the team with the new instructions. Nothing says that it has to win.
+- The prompt of `parts` is unchanged, with its "Don't commit". The prompts don't ask for steps at the same time, or against it.
+- One run at a time, each round starting one setup later, with the same model. Every run is published, also a failed one, and nothing is retried.
+- `run.py` approves everything at once, as before. When a merge conflicts, moons gives it back to its task, and `run.py` then also allows `git merge main`, `git add` and `git commit --no-edit`, as a person would. `merge_conflicts` counts them.
+
+In `chain`, one step with both parts also keeps the second part waiting. The table says how many runs had more than one step.
+
+It spends real usage: ask the owner first.
+
+```sh
+benchmarks/rounds.py run /tmp/s --set steps --model claude-sonnet-5-6 --moons-bin <new moons> --before-bin <moons from before> --max-cost 4.50
+benchmarks/rounds.py results /tmp/s --set steps --commit <new commit> --before-commit <commit before> --write benchmarks/results/<date>-steps
+```
+
+### Results of steps at the same time (2026-12-31)
+
+12 runs with `claude-sonnet-5-6`, Claude Code 2.1.358, on one Mac (arm64): moons at `1b0cfa4`, and at `42f9a5b` for the team before. The rules above were pushed in `1b0cfa4`, before the first run. They came to $3.11. Every run is in `results/2026-12-31-steps-*.json`.
+
+By the rules above:
+
+- **It works.** With the new instructions, two tasks ran at once in 3 of 3 runs of `parts` and in none of `chain`, and all six passed.
+- **It didn't make the team faster or cheaper.** Against the team before, there is no clear difference in time, tokens, cost or questions. The median cost went up, from $0.27 to $0.40.
+- **One moon is the better choice for work this small.** It cost less, used fewer tokens and asked 2 questions; the team asked 9 to 18. Its time shows no clear difference.
+
+Know when reading them:
+
+- In two of the three `parts` runs the lead added a third step, a review of both parts together. Those took 115 s and 145 s. The one without it took 73 s and $0.27. One run is too few to conclude from.
+- The team before also split `parts` into two steps in 2 of 3 runs, one after the other. In the comparison above it never did. So the lead's choice changes from run to run.
+- In two of the three `chain` runs the lead gave both parts to one worker, so only one run shows a second step waiting for the first.
+- The lead no longer said that the work stays uncommitted. But it never said at the start that moons would commit it, as it is told to: it said so later. In two runs it admitted that it should have said it before.
+- Every run passed, so these tasks don't show which setup is more often right.
+
+#### Two separate parts
+
+| | the team, new instructions | the team before | one moon |
+| --- | --- | --- | --- |
+| Runs that passed | 3 of 3 | 3 of 3 | 3 of 3 |
+| Runs with two tasks at once | 3 of 3 | 0 of 3 | - |
+| Runs with more than one step | 3 of 3 | 2 of 3 | - |
+| Time | 115 s (73 s to 145 s) | 111 s (95 s to 119 s): no clear difference | 71 s (64 s to 77 s): no clear difference |
+| Tokens | 208k (133k to 266k) | 155k (112k to 165k): no clear difference | 76k (75k to 78k): less |
+| Tokens not from the cache | 66k (41k to 84k) | 41k (40k to 46k): no clear difference | 24k (22k to 25k): less |
+| CLI's cost estimate | $0.40 ($0.27 to $0.52) | $0.27 ($0.25 to $0.30): no clear difference | $0.16 ($0.15 to $0.17): less |
+| Questions for the person | 13 (9 to 18) | 10 (5 to 10): no clear difference | 2 (2 to 2): less |
+| Lines to review, without tests | 226 (226 to 232) | 227 (195 to 236): no clear difference | 211 (210 to 224): less |
+| Lines of tests to review | 169 (157 to 187) | 118 (116 to 150): less | 135 (128 to 136): less |
+
+#### A part that needs the other
+
+| | the team, new instructions |
+| --- | --- |
+| Runs that passed | 3 of 3 |
+| Runs with two tasks at once | 0 of 3 |
+| Runs with more than one step | 1 of 3 |
+| Time | 85 s (81 s to 99 s) |
+| Tokens | 108k (84k to 159k) |
+| Tokens not from the cache | 29k (28k to 40k) |
+| CLI's cost estimate | $0.19 ($0.18 to $0.25) |
+| Questions for the person | 5 (5 to 9) |
+| Lines to review, without tests | 172 (167 to 172) |
+| Lines of tests to review | 134 (120 to 166) |
+
+Failed runs: none.

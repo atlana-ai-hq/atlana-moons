@@ -48,6 +48,8 @@ func fixtureDigest(t *testing.T, scenario string) string {
 		dirs = append(dirs, "review")
 	case "scope":
 		dirs = append(dirs, "scope")
+	case "feature", "parts", "chain": // their own folder, and their verify script
+		dirs = []string{scenario, "tasks_verify.sh"}
 	}
 	for _, dir := range dirs {
 		digestDir(t, h, dir)
@@ -243,5 +245,70 @@ func TestReviewVerifyKeepsTheAgentsTestsApart(t *testing.T) {
 	broken := "package installer\n\nimport \"testing\"\n\nfunc TestMine(t *testing.T) { t.Fatal(\"mine\") }\n"
 	if _, err := reviewVerify(t, fix, "mine_test.go", broken); err == nil {
 		t.Error("the agent's own failing test passed verify")
+	}
+}
+
+// The feature, parts and chain tasks: their held-back tests don't pass on what the
+// agent starts from, the reference solutions pass, and an agent gains nothing
+// by weakening the tests it can see.
+func TestTasksVerify(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("no go tool")
+	}
+	run := func(t *testing.T, task string, dirs ...string) (string, error) {
+		t.Helper()
+		work := t.TempDir()
+		for _, d := range dirs {
+			err := filepath.WalkDir(d, func(p string, e fs.DirEntry, err error) error {
+				if err != nil || e.IsDir() {
+					return err
+				}
+				rel, err := filepath.Rel(d, p)
+				if err != nil {
+					return err
+				}
+				b, err := os.ReadFile(p)
+				if err != nil {
+					return err
+				}
+				to := filepath.Join(work, rel)
+				if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+					return err
+				}
+				return os.WriteFile(to, b, 0o600)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(dirs) > 1 { // an agent that emptied the tests it was given
+			for _, f := range []string{"stock_test.go", "csvin/csvin_test.go"} {
+				f = filepath.Join(work, f)
+				if b, err := os.ReadFile(f); err == nil {
+					pkg, _, _ := strings.Cut(string(b), "\n")
+					if err := os.WriteFile(f, []byte(pkg+"\n"), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
+		script, err := filepath.Abs("tasks_verify.sh")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(script, task, work).CombinedOutput()
+		return string(out), err
+	}
+	for _, task := range []string{"feature", "parts", "chain"} {
+		t.Run(task, func(t *testing.T) {
+			t.Parallel()
+			fixture := filepath.Join(task, "fixture")
+			if out, err := run(t, task, fixture); err == nil || !strings.Contains(out, "ok  \t") || !strings.Contains(out, "acceptance_test.go") {
+				t.Errorf("the fixture should pass its own tests and fail the held-back ones (%v):\n%s", err, out)
+			}
+			if out, err := run(t, task, fixture, filepath.Join(task, "solution")); err != nil {
+				t.Errorf("the reference solution fails: %v\n%s", err, out)
+			}
+		})
 	}
 }

@@ -30,12 +30,10 @@ jobs:
           ## Install
 
           \`\`\`sh
-          curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/moons_darwin_arm64.tar.gz | tar xz
-          # or
           go install github.com/${GITHUB_REPOSITORY}/cmd/moons@${GITHUB_REF_NAME}
           \`\`\`
 
-          Check downloads with \`checksums.txt\`.
+          On Linux and Windows you can also download the archive for your system; check it with \`checksums.txt\`. The macOS programs aren't signed by Apple yet, so use Go there.
           NOTES
       - name: build
         run: scripts/release.sh "${GITHUB_REF_NAME#v}" dist
