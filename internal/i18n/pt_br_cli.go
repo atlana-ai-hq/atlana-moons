@@ -43,6 +43,8 @@ Commands:
   init --team <file> [--force] [--dry-run] [--json]
                               write a whole team from one spec (made for AI agents)
   doctor [--json]             what is installed, which providers work, and the project's state
+  workspace validate|doctor [--root dir] [--json]
+                              check the repositories listed in moons-workspace.yaml
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations
@@ -110,6 +112,8 @@ Comandos:
   init --team <arquivo> [--force] [--dry-run] [--json]
                               escreve um time inteiro a partir de uma spec (feito para agentes de IA)
   doctor [--json]             o que está instalado, quais provedores funcionam e o estado do projeto
+  workspace validate|doctor [--root dir] [--json]
+                              verifica os repositórios listados no moons-workspace.yaml
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               instala moons, ou um pack num moon, de github:owner/repo//path@ref
                               ou pelo nome, do Constellations

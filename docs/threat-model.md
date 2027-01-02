@@ -97,6 +97,16 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - A hard cap. Every cap refuses the next call, but a call already running finishes. Providers report usage only at the end, so one call may end past a cap, and cancelling doesn't stop the provider's billing. See [ADR 0006](adr/0006-workflows-and-budgets.md) for each driver.
   - Calls on remote workers, and a second moons process on the same project, aren't checked against this project's ledger.
 
+### Workspace (several repositories)
+
+- **Owner:** `internal/workspace`, for `moons workspace validate` and `doctor`. A workspace runs nothing yet ([ADR 0013](adr/0013-workspace.md)).
+- **Guaranteed and tested:**
+  - Only listed folders below the workspace are opened. Links and worktrees that lead outside, a repository inside another and the same repository twice are refused. Tests: `TestResolveRefusesFolders`, `TestResolveRefusesTwice` and `TestResolveIgnoresCaseWhereTheDiskDoes`.
+  - With `remote` set, another repository in the same place is refused, and a password in its address isn't printed. Tests: `TestResolveReplacedRepository` and `TestNormalRemote`.
+  - The commands change no file, also while `moons serve` runs. Tests: `TestWorkspaceDoctor` and `TestWorkspaceDoctorWhileServing`.
+  - The lock for one writer per repository, which nothing uses yet, lets one process have it alone, never waits, ends with its process and notices when its file was replaced. Tests: `TestLockBetweenProcesses`, `TestLockRace` and `TestLockNoticesItWasReplaced`.
+- **Not enforced:** without `remote`, a replaced repository isn't noticed. The lock can't stop an older moons, Git or any other program.
+
 ### Untrusted text
 
 - **Owner:** `termtext` and `watch`.
