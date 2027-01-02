@@ -603,6 +603,28 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 			return nil, err
 		}
 		return nil, g.Resume(r.ID, r.Budget)
+	case ReqGoalStep:
+		r, err := decode[GoalStepReq](e)
+		if err != nil {
+			return nil, err
+		}
+		g, err := s.goals()
+		if err != nil {
+			return nil, err
+		}
+		st, ok := g.(tui.GoalStepper)
+		if !ok {
+			return nil, i18n.Errorf("unknown request %q", e.Type)
+		}
+		switch r.Do {
+		case "start":
+			return nil, st.StartGoal(r.ID, r.Moon, r.Prompt, r.Goal, r.Budget)
+		case "stop":
+			return nil, st.StopGoal(r.ID)
+		case "resume":
+			return nil, st.ResumeStep(r.ID, r.Budget)
+		}
+		return nil, i18n.Errorf("unknown request %q", e.Type)
 	case ReqGoalBudget:
 		r, err := decode[GoalBudgetReq](e)
 		if err != nil {

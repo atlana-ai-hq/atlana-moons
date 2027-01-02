@@ -108,7 +108,8 @@ While `moons workspace serve` runs, it starts each step once the steps it needs 
 - **If moons stopped while it asked for a step** and can't tell whether it started, the step stops and waits for you, so that no work is done and paid for twice.
 - **At the budget, no new step starts.** One that runs isn't cut off, so a goal can end a little above it. `resume <goal> --budget 500k` raises it, and `none` removes it.
 - **A moon may ask for a permission,** and its step waits until you answer. `moons workspace open` shows it.
-- Steps are for moons that are workers, not orchestrators. `start` keeps its own copy of the steps: a later edit of the file changes nothing.
+- **A step can be for an orchestrator,** as in `moon: app/lead`. It proposes a plan, and you approve the plan, its steps and its merges in that project. The step is done when all its merges are in the branch. What it uses to plan isn't in the goal's tokens. If moons restarts meanwhile, the step stops and waits for `resume`.
+- `start` keeps its own copy of the steps: a later edit of the file changes nothing.
 - `cancel` stops the steps that work. What already reported is still yours to approve or not.
 
 ### What to know
@@ -121,4 +122,4 @@ While `moons workspace serve` runs, it starts each step once the steps it needs 
 - An older moons doesn't know the lock. A workspace notices an older `moons serve`, and an older app if the project has an orchestrator. Close any other.
 - It is tested on macOS and Linux. Windows isn't tested.
 
-Everything else in moons works as before and ignores this file. Why it works this way: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md), [ADR 0015](adr/0015-workspace-goals.md) and [ADR 0016](adr/0016-workspace-screen.md).
+Everything else in moons works as before and ignores this file. Why it works this way: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md), [ADR 0015](adr/0015-workspace-goals.md), [ADR 0016](adr/0016-workspace-screen.md) and [ADR 0017](adr/0017-workspace-orchestrators.md).

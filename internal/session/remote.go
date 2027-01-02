@@ -590,6 +590,19 @@ func (g remoteGoals) SetBudget(orch string, tokens int) error {
 	return g.r.call(ReqGoalBudget, GoalBudgetReq{Moon: orch, Tokens: tokens}, nil)
 }
 
+// StartGoal, StopGoal and ResumeStep implement tui.GoalStepper (US-57).
+func (g remoteGoals) StartGoal(id, moon, prompt, parent string, budget int) error {
+	return g.r.call(ReqGoalStep, GoalStepReq{Do: "start", ID: id, Moon: moon, Prompt: prompt, Goal: parent, Budget: budget}, nil)
+}
+
+func (g remoteGoals) StopGoal(id string) error {
+	return g.r.call(ReqGoalStep, GoalStepReq{Do: "stop", ID: id}, nil)
+}
+
+func (g remoteGoals) ResumeStep(id string, budget int) error {
+	return g.r.call(ReqGoalStep, GoalStepReq{Do: "resume", ID: id, Budget: budget}, nil)
+}
+
 func (g remoteGoals) Answer(_ context.Context, id, answer, note string, steps []tui.PlanStep) error {
 	return g.r.call(ReqGoalAnswer, GoalAnswerReq{ID: id, Answer: answer, Note: note, Steps: steps}, nil)
 }

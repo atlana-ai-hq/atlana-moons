@@ -116,6 +116,7 @@ func (a *App) goalFromFile(file string, found []*workspace.Project) (workspace.G
 			s := w.Steps[name]
 			project, moon, _ := strings.Cut(s.Moon, "/")
 			g.Steps = append(g.Steps, workspace.GoalStep{Name: name, Project: project, Moon: moon, Prompt: s.Prompt, Needs: s.Needs})
+			step := &g.Steps[len(g.Steps)-1]
 			field := "steps." + name + ".moon"
 			i := slices.IndexFunc(found, func(p *workspace.Project) bool { return p.ID == project })
 			if i < 0 {
@@ -145,8 +146,10 @@ func (a *App) goalFromFile(file string, found []*workspace.Project) (workspace.G
 				bad(field, i18n.Sprintf("there is no moon named %s in project %s", moon, project))
 			case !m.Valid:
 				bad(field, i18n.Sprintf("%s has an invalid moon file (run `moons validate`)", s.Moon))
+			case m.Moon.EffectiveRole() == moonspec.RoleOrchestrator && m.Moon.RoleEnforced():
+				step.Lead = true
 			case m.Moon.EffectiveRole() != moonspec.RoleWorker:
-				bad(field, i18n.Sprintf("%s is a %s; a step needs a worker", s.Moon, m.Moon.RoleName()))
+				bad(field, i18n.Sprintf("%s is a %s; a step needs a worker or an orchestrator", s.Moon, m.Moon.RoleName()))
 			case needed[name] && !task.ChangesFiles(m.Moon):
 				bad(field, i18n.Sprintf("another step waits for its merge, and %s can't change files", s.Moon))
 			}
@@ -183,6 +186,9 @@ func (a *App) printPlan(g workspace.Goal) {
 			when = i18n.Sprintf("starts after the merge of: %s", strings.Join(n, ", "))
 		}
 		say(fmt.Sprintf("%s · %s/%s · %s", s.Name, s.Project, s.Moon, when))
+		if s.Lead {
+			say("    " + i18n.T("(an orchestrator: it proposes a plan first, and you approve it)"))
+		}
 		for line := range strings.Lines(strings.TrimSpace(s.Prompt)) {
 			say("    " + strings.TrimRight(line, "\r\n"))
 		}
@@ -270,6 +276,7 @@ func (a *App) goalResume(goals workspace.Goals, found []*workspace.Project, name
 	}
 	var again []string
 	var paused []stepView
+	var leads []leadResume
 	ok := a.changeGoal(goals, found, id, func(g *workspace.Goal, v goalView) bool {
 		if only != "" && g.Step(only) == nil {
 			a.errorf(i18n.Sprintf("there is no step %q in this goal", only))
@@ -287,6 +294,13 @@ func (a *App) goalResume(goals workspace.Goals, found []*workspace.Project, name
 			if only != "" && s.Name != only {
 				continue
 			}
+			if s.Lead && sv.exists && (sv.State == stepStopped || sv.State == stepWorking) {
+				leads = append(leads, leadResume{sv, leadBudget(g.Budget, &v, &sv)})
+				if sv.State == stepStopped || budget != "" {
+					continue
+				}
+				leads = leads[:len(leads)-1]
+			}
 			switch {
 			case sv.State == stepPaused:
 				paused = append(paused, sv)
@@ -300,10 +314,10 @@ func (a *App) goalResume(goals workspace.Goals, found []*workspace.Project, name
 			if s.Task != "" {
 				s.Before = append(s.Before, s.Task)
 			}
-			s.Task, s.Started, s.Held, s.Done, s.Merge, s.Into = "", false, "", false, "", ""
+			s.Task, s.Started, s.Held, s.Done, s.Merge, s.Into, s.Merges = "", false, "", false, "", "", nil
 			again = append(again, s.Name)
 		}
-		if len(again)+len(paused) == 0 && budget == "" {
+		if len(again)+len(paused)+len(leads) == 0 && budget == "" {
 			a.errorf(i18n.Sprintf("goal %s has no stopped step; see what it waits for with `moons workspace goal %s`", id, id))
 			return false
 		}
@@ -319,10 +333,18 @@ func (a *App) goalResume(goals workspace.Goals, found []*workspace.Project, name
 		fmt.Fprintln(a.Stdout, i18n.T("the budget was changed"))
 	}
 	code := ExitOK
+	for _, l := range leads {
+		if err := a.resumeLead(projectOf(found, l.Project), l); err != nil {
+			a.errorf(termtext.Clean(l.Project + "/" + l.Task + ": " + err.Error()))
+			code = ExitError
+		} else if l.State == stepStopped {
+			fmt.Fprintln(a.Stdout, i18n.Sprintf("step %s goes on", l.Name))
+		}
+	}
 	for _, sv := range paused {
 		ref := sv.Project + "/" + sv.Task
 		p := projectOf(found, sv.Project)
-		if by, is := a.inProject(p).tasksDir().Moon(sv.Task).Paused(sv.task.Moon); is && by.By != "restart" {
+		if by, is := a.inProject(p).tasksDir().Moon(sv.Task).Paused(sv.Moon); is && by.By != "restart" {
 			fmt.Fprintln(a.Stdout, termtext.Clean(i18n.Sprintf("step %s stays paused: %s. Look at it, then: moons workspace tasks resume %s", sv.Name, by.Reason, ref)))
 			continue
 		}
@@ -368,7 +390,11 @@ func (a *App) goalCancel(goals workspace.Goals, found []*workspace.Project, id s
 		case stepWorking, stepPaused:
 			rem, err := a.openProject(projectOf(found, sv.Project))
 			if err == nil {
-				err = rem.Delegator().Cancel(context.Background(), sv.Task)
+				if sv.lead {
+					err = stopLead(rem, sv)
+				} else {
+					err = rem.Delegator().Cancel(context.Background(), sv.Task)
+				}
 				rem.Close()
 			}
 			if err != nil {

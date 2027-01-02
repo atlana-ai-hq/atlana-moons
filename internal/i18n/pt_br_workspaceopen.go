@@ -3,7 +3,6 @@ package i18n
 // The workspace screen (US-57).
 func init() {
 	add(map[string]string{
-		"%d of %d steps": "%d de %d passos",
 		"Esc workspace · Enter open · f fleet · m mission · c chats · ? help": "Esc workspace · Enter abre · f frota · m missão · c conversas · ? ajuda",
 		"Projects": "Projetos",
 		"This list answers nothing. You answer inside the project.": "Esta lista não responde nada. Você responde dentro do projeto.",

@@ -190,24 +190,24 @@ func (a *App) workspaceTasks(args []string) int {
 
 // sayWaiting says that pt's moons ask something, and where to answer.
 func (a *App) sayWaiting(pt projectTasks) {
-	fmt.Fprintln(a.Stdout, pt.Project+": "+i18n.Sprintf("permissions waiting for your answer: %d. Open it with: moons attach --root %s", pt.Waiting, shellQuote(pt.dir)))
+	fmt.Fprintln(a.Stdout, pt.Project+": "+i18n.Sprintf("questions waiting for your answer: %d. Answer them with: moons workspace open", pt.Waiting))
 }
 
 type projectTasks struct {
 	Project string `json:"project"`
 	Running bool   `json:"running"` // a workspace serves it now
 	Problem string `json:"problem,omitempty"`
-	// Waiting is how many permissions wait for an answer there. A question
-	// names its moon and not its task, so they are counted for the project.
-	Waiting int         `json:"waiting_permissions,omitempty"`
+	// Waiting is how many permissions, plans and delegations wait for an
+	// answer there. A question names its moon and not always its task, so they
+	// are counted for the project.
+	Waiting int         `json:"waiting_questions,omitempty"`
 	Tasks   []task.Task `json:"tasks"`
-	dir     string
 }
 
 // tasksOf reads p's tasks from its own folder, and asks its server how many
-// permissions wait.
+// questions wait.
 func (a *App) tasksOf(p *workspace.Project, all bool) projectTasks {
-	pt := projectTasks{Project: p.ID, Problem: whyNot(p), Tasks: []task.Task{}, dir: p.Dir}
+	pt := projectTasks{Project: p.ID, Problem: whyNot(p), Tasks: []task.Task{}}
 	if pt.Problem != "" {
 		return pt
 	}
@@ -216,6 +216,9 @@ func (a *App) tasksOf(p *workspace.Project, all bool) projectTasks {
 		pt.Running = a.ofWorkspace(p)
 		if rem, err := session.Dial(c, "moons workspace", ""); err == nil {
 			pt.Waiting = rem.Waiting()
+			if g := rem.GoalState(); g != nil {
+				pt.Waiting += len(g.Asks())
+			}
 			rem.Close()
 		} else {
 			c.Close()

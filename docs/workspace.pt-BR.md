@@ -108,7 +108,8 @@ Enquanto `moons workspace serve` roda, ele inicia cada passo quando os passos de
 - **Se o moons parou enquanto pedia um passo** e não sabe se ele começou, o passo para e espera por você, para nenhum trabalho ser feito e pago duas vezes.
 - **No limite do orçamento, nenhum passo novo começa.** O que está rodando não é cortado, então um goal pode passar um pouco. `resume <goal> --budget 500k` aumenta, e `none` remove.
 - **Um moon pode pedir uma permissão,** e o passo dele espera a sua resposta. O `moons workspace open` mostra isso.
-- Os passos são para moons workers, não orquestradores. `start` guarda a própria cópia dos passos: editar o arquivo depois não muda nada.
+- **Um passo pode ser de um orquestrador,** como em `moon: app/lead`. Ele propõe um plano, e você aprova o plano, os passos e os merges naquele projeto. O passo termina quando todos os merges dele estão no branch. O que ele usa para planejar não entra nos tokens do goal. Se o moons for iniciado de novo no meio, o passo para e espera pelo `resume`.
+- `start` guarda a própria cópia dos passos: editar o arquivo depois não muda nada.
 - `cancel` para os passos que estão trabalhando. O que já foi entregue continua seu para aprovar ou não.
 
 ### O que saber
@@ -121,4 +122,4 @@ Enquanto `moons workspace serve` roda, ele inicia cada passo quando os passos de
 - Um moons mais antigo não conhece a trava. O workspace percebe um `moons serve` antigo, e um app antigo se o projeto tiver um orquestrador. Feche qualquer outro.
 - É testado no macOS e no Linux. No Windows, não é testado.
 
-Todo o resto do moons funciona como antes e ignora esse arquivo. Por que é assim: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md), [ADR 0015](adr/0015-workspace-goals.md) e [ADR 0016](adr/0016-workspace-screen.md) (em inglês).
+Todo o resto do moons funciona como antes e ignora esse arquivo. Por que é assim: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md), [ADR 0015](adr/0015-workspace-goals.md), [ADR 0016](adr/0016-workspace-screen.md) e [ADR 0017](adr/0017-workspace-orchestrators.md) (em inglês).

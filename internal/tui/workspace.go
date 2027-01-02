@@ -62,6 +62,7 @@ type WorkspaceGoal struct {
 // WorkspaceStep is a step as `moons workspace goal` prints it.
 type WorkspaceStep struct {
 	Name, Project, Moon, Task string
+	Tasks                     []string // of an orchestrator's step: Task is its goal
 	Status, Why               string
 	State                     mission.Status
 }
@@ -367,7 +368,7 @@ func (w *Workspace) enter(key string) tea.Cmd {
 			id := ""
 			if m := w.places[i].app(); m != nil && s.Task != "" {
 				for _, d := range m.missionState().Decisions {
-					if id == "" && d.Chat == s.Task {
+					if id == "" && (d.Chat == s.Task || d.About == s.Task || slices.Contains(s.Tasks, d.Chat)) {
 						id = d.ID
 					}
 				}

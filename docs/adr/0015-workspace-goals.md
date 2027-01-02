@@ -12,7 +12,7 @@
 ### Who plans
 
 1. A person writes the steps in a file, or has any assistant draft it, and confirms them: `goal start` prints every step with its whole prompt. moons only follows the file. No model sees or plans all repositories.
-2. A step is a task of one worker in one project. An orchestrator isn't accepted: its plans and delegations are answered in the app of its project, so its steps would wait where nobody looks.
+2. A step is a task of one worker in one project. An orchestrator isn't accepted: its plans and delegations are answered in the app of its project, so its steps would wait where nobody looks. (Since [ADR 0016](0016-workspace-screen.md) they are seen, and [ADR 0017](0017-workspace-orchestrators.md) accepts them.)
 3. The confirmed steps are copied to moons' private state folder. Editing the file changes nothing, and nothing is written in the workspace folder or the repositories.
 
 ### When a step starts

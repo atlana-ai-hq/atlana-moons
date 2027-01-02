@@ -68,7 +68,7 @@ type Goal struct {
 	// 0 means none. Spent is each task's tokens so far.
 	Budget     int            `json:"budget,omitempty"`
 	Spent      map[string]int `json:"spent,omitempty"`
-	StopReason string         `json:"stop_reason,omitempty"` // "budget", "parent", or "" after failures
+	StopReason string         `json:"stop_reason,omitempty"` // "budget", "parent", "restart", or "" after failures
 	// Parent is the step of another orchestrator's goal this sub-goal is
 	// (US-52); nil for the user's goal. Children are its own sub-goals.
 	Parent   *Ref     `json:"parent,omitempty"`
@@ -79,12 +79,17 @@ type Goal struct {
 type Ref struct {
 	Goal string `json:"goal_id"`
 	Step int    `json:"step"`
+	// Workspace says that Goal is a goal across repositories (US-57). It isn't
+	// in this project, and the person confirmed its steps.
+	Workspace bool `json:"workspace,omitempty"`
 }
 
-// Stop reasons: the goal's budget, or its parent goal stopped (US-52).
+// Stop reasons: the goal's budget, its parent goal stopped (US-52), or moons
+// stopped while it did a step of a goal across repositories (US-57).
 const (
-	StopBudget = "budget"
-	StopParent = "parent"
+	StopBudget  = "budget"
+	StopParent  = "parent"
+	StopRestart = "restart"
 )
 
 // Used is the tokens the goal's tasks used together.

@@ -440,6 +440,38 @@ func (g *appGoals) Resume(id string, budget int) error {
 	return o.planner.Resume(id, budget)
 }
 
+// StartGoal implements tui.GoalStepper (US-57).
+func (g *appGoals) StartGoal(id, moon, prompt, parent string, budget int) error {
+	name, _, err := g.Orchestrator(moon, "")
+	if err != nil {
+		return err
+	}
+	o := g.orch(name)
+	if d := o.planner.DefaultBudget; budget == 0 || d > 0 && d < budget {
+		budget = d
+	}
+	return o.planner.StartForWorkspace(goal.Goal{ID: id, Request: prompt, Budget: budget, Parent: &goal.Ref{Goal: parent, Workspace: true}})
+}
+
+// StopGoal implements tui.GoalStepper: no new task of it starts.
+func (g *appGoals) StopGoal(id string) error {
+	o := g.goalOrch(id)
+	if o == nil {
+		return i18n.Errorf("there is no goal %s", id)
+	}
+	o.planner.StopByParent(id)
+	return nil
+}
+
+// ResumeStep implements tui.GoalStepper.
+func (g *appGoals) ResumeStep(id string, budget int) error {
+	o := g.goalOrch(id)
+	if o == nil {
+		return i18n.Errorf("there is no goal %s", id)
+	}
+	return o.planner.ResumeForWorkspace(id, budget)
+}
+
 // SetBudget implements tui.Goals.
 func (g *appGoals) SetBudget(orch string, tokens int) error {
 	o := g.orch(orch)

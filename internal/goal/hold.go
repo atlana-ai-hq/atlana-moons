@@ -202,8 +202,13 @@ func (p *Planner) Restore() error {
 			continue
 		}
 		// As it is now: a merge may have closed it since the list.
-		if g, gerr := p.goalFor(g.ID); gerr == nil && g.Status == Running && p.holds[g.ID] == nil && p.closes(g) {
+		g, gerr := p.goalFor(g.ID)
+		switch {
+		case gerr != nil:
+		case g.Status == Running && p.holds[g.ID] == nil && p.closes(g):
 			after = append(after, p.finishGoal(g, "")...)
+		case g.Parent != nil && g.Parent.Workspace && (g.Status == Running || g.Status == Proposed):
+			after = append(after, p.stopRestarted(g)...)
 		}
 	}
 	p.gmu.Unlock()
