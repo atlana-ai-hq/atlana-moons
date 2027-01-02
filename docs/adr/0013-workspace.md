@@ -1,6 +1,6 @@
 # ADR 0013: a workspace of several repositories
 
-- Status: accepted for US-54 (the file, the checks and the lock's design); the lock is first used in US-55
+- Status: accepted; US-54 has the file, the checks and the lock, and since US-55 the app, `moons serve` and `moons roles` share the lock
 - Date: 2027-01-02
 
 ## Context
@@ -35,15 +35,16 @@ moons works in one project folder. People with several repositories side by side
 
 ### One writer per repository
 
-13. A lock file per repository, `locks/<repository ID>.lock` in moons' state folder, so that all its worktrees share it. Ordinary sessions will hold it **shared**, because several can run side by side today. A workspace will need it **alone**.
+13. A lock file per repository, `locks/<repository ID>.lock` in moons' state folder, so that all its worktrees share it. Ordinary sessions hold it **shared**, because several can run side by side: the app, `moons serve`, and `moons roles assign`, `release` and `done` while they run. A workspace needs it **alone**.
 14. Taking it never waits: it works or says that another moons has the repository. The system frees it when the process ends, also after a crash, so there is no old lock to take over and no process is ever stopped for one.
 15. Before each write, the holder checks that the file is still the one it locked. A deleted and recreated lock file counts as lost.
-16. A disk that can't lock files is refused.
+16. Where the lock can't work (a disk that can't lock files, no Git 2.38), a workspace is refused. An ordinary session logs a warning and goes on as before: people without a workspace don't need the lock.
 17. `goals.lock` stays as it is. It is per worktree, and an older moons waits on it without a message, so a workspace must not hold it alone.
 
 ## Limits
 
-- Nothing takes the new lock yet. US-55 adds it to the app, `moons serve` and the workspace.
+- A task on another machine takes no lock: it works in its own new clone and only pushes its branch.
+- `moons pause`, `resume`, `tasks prune` and the other commands that only write moons' own files don't take it: they are meant to work beside a session.
 - moons up to this version doesn't know the lock and can't be stopped by it. Nor can Git, an editor or another tool.
 - The lock is per user and machine: two accounts, or a folder shared over a network, aren't covered.
 - "ok" means that the folder was found and can be read. It isn't permission to work there, and a worktree is still not a sandbox.

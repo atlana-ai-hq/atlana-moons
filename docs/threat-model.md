@@ -104,7 +104,7 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - Only listed folders below the workspace are opened. Links and worktrees that lead outside, a repository inside another and the same repository twice are refused. Tests: `TestResolveRefusesFolders`, `TestResolveRefusesTwice` and `TestResolveIgnoresCaseWhereTheDiskDoes`.
   - With `remote` set, another repository in the same place is refused, and a password in its address isn't printed. Tests: `TestResolveReplacedRepository` and `TestNormalRemote`.
   - The commands change no file, also while `moons serve` runs. Tests: `TestWorkspaceDoctor` and `TestWorkspaceDoctorWhileServing`.
-  - The lock for one writer per repository, which nothing uses yet, lets one process have it alone, never waits, ends with its process and notices when its file was replaced. Tests: `TestLockBetweenProcesses`, `TestLockRace` and `TestLockNoticesItWasReplaced`.
+  - The lock for one writer per repository lets one process have it alone, never waits, ends with its process and notices when its file was replaced. Tests: `TestLockBetweenProcesses`, `TestLockRace`, `TestLockNoticesItWasReplaced`, `TestWorkspaceKeepsSessionsOut` and `TestSessionsKeepAWorkspaceOut`.
 - **Not enforced:** without `remote`, a replaced repository isn't noticed. The lock can't stop an older moons, Git or any other program.
 
 ### Untrusted text

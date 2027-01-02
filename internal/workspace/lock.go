@@ -19,9 +19,9 @@ var ErrLost = i18n.Sentinel("the repository's lock was replaced; stop and start 
 
 var repositoryID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// Lock is this process's hold on one repository. Nothing uses it until US-55
-// (docs/adr/0013-workspace.md): ordinary sessions will share it, as they can
-// run side by side today, and a workspace will need it alone.
+// Lock is this process's hold on one repository (docs/adr/0013-workspace.md):
+// ordinary sessions share it, so they can run side by side, and a workspace
+// needs it alone.
 type Lock struct {
 	f    *os.File
 	path string

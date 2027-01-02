@@ -263,6 +263,11 @@ func (a *App) asciiOnly() bool {
 func (a *App) runTUI() (code int) {
 	log, closeLog := a.logger()
 	defer closeLog()
+	release, ok := a.shareRepository(log)
+	if !ok {
+		return ExitError
+	}
+	defer release()
 	sess, ok := a.localSession(log)
 	if !ok {
 		return ExitError

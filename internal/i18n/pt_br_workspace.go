@@ -3,6 +3,7 @@ package i18n
 // The workspace of several repositories (US-54).
 func init() {
 	add(map[string]string{
+		"a moons workspace is using this repository. Run `moons attach` in the project's folder to open its moons, or stop the workspace first": "um workspace do moons está usando este repositório. Rode `moons attach` na pasta do projeto para abrir os moons dele, ou pare o workspace antes",
 		"ok":                              "ok",
 		"warning: %s":                     "aviso: %s",
 		"moons: %s":                       "moons: %s",

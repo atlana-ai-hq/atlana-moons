@@ -76,6 +76,13 @@ func (a *App) rolesAssign(args []string) int {
 		a.errorf(i18n.Sprintf("only a worker gets a worktree; set `role: worker` in the moon.yaml of %s", name))
 		return ExitInvalid
 	}
+	log, closeLog := a.logger()
+	defer closeLog()
+	release, ok := a.shareRepository(log)
+	if !ok {
+		return ExitError
+	}
+	defer release()
 	t, err := a.worktrees().Add(context.Background(), name, *stream)
 	if err != nil {
 		return a.worktreeError(err)
@@ -89,6 +96,13 @@ func (a *App) rolesRelease(args []string) int {
 		a.errorf(i18n.T("usage: moons roles release <moon>"))
 		return ExitInvalid
 	}
+	log, closeLog := a.logger()
+	defer closeLog()
+	release, ok := a.shareRepository(log)
+	if !ok {
+		return ExitError
+	}
+	defer release()
 	t, err := a.worktrees().Remove(context.Background(), args[0])
 	if err != nil {
 		return a.worktreeError(err)
@@ -103,6 +117,13 @@ func (a *App) rolesDone(args []string) int {
 		a.errorf(i18n.T("usage: moons roles done <moon>"))
 		return ExitInvalid
 	}
+	log, closeLog := a.logger()
+	defer closeLog()
+	release, ok := a.shareRepository(log)
+	if !ok {
+		return ExitError
+	}
+	defer release()
 	t, err := a.engine().Done(context.Background(), args[0])
 	if err != nil {
 		return a.worktreeError(err)

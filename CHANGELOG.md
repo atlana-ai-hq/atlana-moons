@@ -8,6 +8,10 @@ What changed in each moons release. The release workflow publishes the section o
 
 - **`moons workspace validate` and `moons workspace doctor`** check several repositories that you list in a `moons-workspace.yaml` above them: which can be used, and each one's branch, changed files, moons and plan. They only read, and a workspace doesn't run moons yet. See [Workspace](https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/workspace.md).
 
+### Changed
+
+- The app, `moons serve` and `moons roles assign`, `release` and `done` share a lock on the repository, an empty file in `~/.local/state/atlana-moons/locks/`. Sessions still run side by side. It lets a workspace, which comes later, know that someone works there.
+
 ## [0.13.1] - 2027-01-01
 
 A team works on independent parts at the same time. Nothing to change in your files, and v0.12 terminals and servers work with this version.
