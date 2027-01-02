@@ -18,7 +18,11 @@ import (
 )
 
 func (a *App) worktrees() *worktree.Manager {
-	return &worktree.Manager{Root: a.Env.Cwd, LookPath: a.Env.LookPath, Run: a.Env.Run}
+	m := &worktree.Manager{Root: a.Env.Cwd, LookPath: a.Env.LookPath, Run: a.Env.Run}
+	if a.hold != nil {
+		m.Guard = a.hold.Check
+	}
+	return m
 }
 
 // roles is `moons roles assign|distribute|done|release|status` (US-26, US-27, US-29): which worker works in

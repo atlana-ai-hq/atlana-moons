@@ -1,6 +1,6 @@
 # ADR 0013: a workspace of several repositories
 
-- Status: accepted; US-54 has the file, the checks and the lock, and since US-55 the app, `moons serve` and `moons roles` share the lock
+- Status: accepted; US-54 has the file, the checks and the lock, and since US-55 the app, `moons serve` and `moons roles` share the lock, and a workspace takes it alone ([ADR 0014](0014-workspace-projects.md))
 - Date: 2027-01-02
 
 ## Context

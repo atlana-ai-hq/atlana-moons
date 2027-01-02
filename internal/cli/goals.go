@@ -281,6 +281,7 @@ func (g *appGoals) restore() {
 	}
 	g.lock = lock
 	if !alone {
+		g.a.goalsShared = true
 		return
 	}
 	g.each(func(o *orchGoals) {

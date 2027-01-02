@@ -3,10 +3,8 @@ package cli
 import (
 	"context"
 	"fmt"
-	"net"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/session"
@@ -36,7 +34,7 @@ func (a *App) taskAction(verb string, args []string) int {
 		a.errorf(i18n.Sprintf("invalid task id %q", id))
 		return ExitInvalid
 	}
-	rw, err := net.DialTimeout("unix", a.socketPath(), 2*time.Second)
+	rw, err := a.dialServer()
 	if err != nil {
 		a.errorf(i18n.Sprintf("no moons serve is running for this project; open moons and use /%s there, or start moons serve", verb))
 		return ExitError
@@ -63,13 +61,7 @@ func (a *App) taskAction(verb string, args []string) int {
 	case "approve":
 		var m tui.TaskMerge
 		if m, err = d.Approve(ctx, id, commit, text); err == nil {
-			msg = i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
-			if m.Commit != "" {
-				msg = i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, m.Into, m.Commit[:min(7, len(m.Commit))])
-			}
-			if m.Note != "" {
-				msg += "\n" + m.Note
-			}
+			msg = approvedText(id, m)
 		}
 	case "reject":
 		err, msg = d.Reject(ctx, id, commit, text), i18n.Sprintf("task %s is sent back with your feedback", id)
@@ -91,4 +83,15 @@ func (a *App) taskAction(verb string, args []string) int {
 	}
 	fmt.Fprintln(a.Stdout, termtext.Clean(msg))
 	return ExitOK
+}
+
+func approvedText(id string, m tui.TaskMerge) string {
+	msg := i18n.Sprintf("task %s is approved; it changed nothing, so nothing was merged", id)
+	if m.Commit != "" {
+		msg = i18n.Sprintf("task %s is merged into %s (%s); its worktree and branch are removed", id, m.Into, m.Commit[:min(7, len(m.Commit))])
+	}
+	if m.Note != "" {
+		msg += "\n" + m.Note
+	}
+	return msg
 }

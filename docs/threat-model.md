@@ -99,13 +99,17 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
 
 ### Workspace (several repositories)
 
-- **Owner:** `internal/workspace`, for `moons workspace validate` and `doctor`. A workspace runs nothing yet ([ADR 0013](adr/0013-workspace.md)).
+- **Owner:** `internal/workspace` for the folders and the lock ([ADR 0013](adr/0013-workspace.md)), `cli/workspaceserve.go` and `cli/workspacetasks.go` for running the projects ([ADR 0014](adr/0014-workspace-projects.md)).
 - **Guaranteed and tested:**
   - Only listed folders below the workspace are opened. Links and worktrees that lead outside, a repository inside another and the same repository twice are refused. Tests: `TestResolveRefusesFolders`, `TestResolveRefusesTwice` and `TestResolveIgnoresCaseWhereTheDiskDoes`.
   - With `remote` set, another repository in the same place is refused, and a password in its address isn't printed. Tests: `TestResolveReplacedRepository` and `TestNormalRemote`.
-  - The commands change no file, also while `moons serve` runs. Tests: `TestWorkspaceDoctor` and `TestWorkspaceDoctorWhileServing`.
+  - `validate` and `doctor` change no file, also while `moons serve` runs. Tests: `TestWorkspaceDoctor` and `TestWorkspaceDoctorWhileServing`.
   - The lock for one writer per repository lets one process have it alone, never waits, ends with its process and notices when its file was replaced. Tests: `TestLockBetweenProcesses`, `TestLockRace`, `TestLockNoticesItWasReplaced`, `TestWorkspaceKeepsSessionsOut` and `TestSessionsKeepAWorkspaceOut`.
-- **Not enforced:** without `remote`, a replaced repository isn't noticed. The lock can't stop an older moons, Git or any other program.
+  - Each project runs in its own process and folder. A task, its worktree, merge, log and script permissions stay there, and a name without its project is refused. Tests: `TestWorkspaceKeepsProjectsApart`, `TestWorkspaceRefusesNames` and `TestWorkspacePermissionsStayInTheirProject`.
+  - An approval merges only what `show` printed: that commit, into that branch at that commit. Test: `TestWorkspaceApprovesWhatWasShown`.
+  - A workspace and other sessions never have a project together, also when several start at once or one crashes. Tests: `TestWorkspaceAndSessionsExcludeEachOther` and `TestWorkspaceStartRace`.
+  - Before each Git command that writes, moons checks the lock, the folder, the repository and its origin. A lost lock or folder also ends that project's moons within seconds. Tests: `TestWorkspaceStopsWritingWhenItLosesTheProject`, `TestWorkspaceNoticesAnotherOrigin` and `TestGuardStopsWrites`.
+- **Not enforced:** projects aren't sealed off from each other: a moon with `write` access runs with the person's rights and could reach another project's folder. Without `remote`, a repository that was replaced before the workspace started isn't noticed. The lock can't stop an older moons, Git or any other program, and the check before a write can't cover the instant between the two.
 
 ### Untrusted text
 

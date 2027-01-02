@@ -55,7 +55,7 @@ func (a *App) attach(args []string) int {
 		if !a.rootFlag(*root) {
 			return ExitInvalid
 		}
-		c, err := net.Dial("unix", a.socketPath())
+		c, err := a.dialServer()
 		if err != nil {
 			a.errorf(i18n.T("no server runs for this project; start one with `moons serve`"))
 			return ExitError
@@ -158,7 +158,7 @@ func shellQuote(s string) string {
 // attachStdio copies stdin to the local server's socket and its answers to
 // stdout. When no server runs it answers with a refusal the client shows.
 func (a *App) attachStdio() int {
-	c, err := net.Dial("unix", a.socketPath())
+	c, err := a.dialServer()
 	if err != nil {
 		host, _ := os.Hostname()
 		msg := i18n.Sprintf("no server runs for %s on %s; start one there with `moons serve`", a.Env.Cwd, host)

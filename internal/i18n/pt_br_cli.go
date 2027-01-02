@@ -45,6 +45,15 @@ Commands:
   doctor [--json]             what is installed, which providers work, and the project's state
   workspace validate|doctor [--root dir] [--json]
                               check the repositories listed in moons-workspace.yaml
+  workspace serve [--root dir]
+                              run the moons of every listed repository
+  workspace delegate <project>/<moon> "<prompt>"
+                              hand a task to a moon of one project
+  workspace tasks [--all] [--json] | show <project>/<id> [--json]
+                              the tasks of every project, and what approving one would merge
+  workspace tasks approve <project>/<id> --commit <commit> [note]
+                              merge the commit that show printed
+  workspace tasks reject <project>/<id> <text> | cancel|discard|resume <project>/<id>
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations
@@ -114,6 +123,15 @@ Comandos:
   doctor [--json]             o que está instalado, quais provedores funcionam e o estado do projeto
   workspace validate|doctor [--root dir] [--json]
                               verifica os repositórios listados no moons-workspace.yaml
+  workspace serve [--root dir]
+                              roda os moons de cada repositório listado
+  workspace delegate <projeto>/<moon> "<prompt>"
+                              entrega uma tarefa a um moon de um projeto
+  workspace tasks [--all] [--json] | show <projeto>/<id> [--json]
+                              as tarefas de cada projeto, e o que aprovar uma delas faria merge
+  workspace tasks approve <projeto>/<id> --commit <commit> [nota]
+                              faz merge do commit que o show mostrou
+  workspace tasks reject <projeto>/<id> <texto> | cancel|discard|resume <projeto>/<id>
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               instala moons, ou um pack num moon, de github:owner/repo//path@ref
                               ou pelo nome, do Constellations

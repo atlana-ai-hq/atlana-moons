@@ -36,6 +36,7 @@ import (
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/opencodecli"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/openrouterapi"
 	"github.com/atlana-ai-hq/atlana-moons/internal/provider/xaiapi"
+	"github.com/atlana-ai-hq/atlana-moons/internal/workspace"
 )
 
 // Exit codes from the tech spec.
@@ -86,6 +87,14 @@ type App struct {
 	// ledger is the project's budget while a session runs
 	// (deterministic-first US-4).
 	ledger *budget.Ledger
+	// hold is the workspace's hold on this project, for the server that
+	// `moons workspace serve` starts (US-55); nil everywhere else.
+	hold *workspace.Hold
+	// goalsShared says that another moons runs this project's orchestrators.
+	goalsShared bool
+	// ServeCommand is the command that serves one project of a workspace
+	// (tests replace it); nil runs this same program.
+	ServeCommand func(args ...string) (*exec.Cmd, error)
 }
 
 func (a *App) drivers() []provider.Driver {
@@ -248,6 +257,15 @@ Commands:
   doctor [--json]             what is installed, which providers work, and the project's state
   workspace validate|doctor [--root dir] [--json]
                               check the repositories listed in moons-workspace.yaml
+  workspace serve [--root dir]
+                              run the moons of every listed repository
+  workspace delegate <project>/<moon> "<prompt>"
+                              hand a task to a moon of one project
+  workspace tasks [--all] [--json] | show <project>/<id> [--json]
+                              the tasks of every project, and what approving one would merge
+  workspace tasks approve <project>/<id> --commit <commit> [note]
+                              merge the commit that show printed
+  workspace tasks reject <project>/<id> <text> | cancel|discard|resume <project>/<id>
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations
