@@ -239,6 +239,15 @@ type DelegateReq struct {
 	On     string `json:"on,omitempty"` // a worker's host (US-33, v9)
 }
 
+// TaskStartReq starts a task with an ID the client chose and wrote down first
+// (ReqTaskStart); the result is a Delegated. An ID is never started twice.
+type TaskStartReq struct {
+	ID     string `json:"id"`
+	Moon   string `json:"moon"`
+	Prompt string `json:"prompt"`
+	Goal   string `json:"goal"`
+}
+
 // Delegated is the task a DelegateReq started.
 type Delegated struct {
 	Task TaskInfo `json:"task"`

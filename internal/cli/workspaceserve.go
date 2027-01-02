@@ -148,6 +148,17 @@ func (a *App) workspaceServe(args []string) int {
 	if ctx.Err() == nil && up > 0 {
 		out.say("", i18n.Sprintf("%d of %d projects are running; Ctrl+C stops them all", up, len(found)))
 	}
+	driving, stopDriving := context.WithCancel(ctx)
+	drove := make(chan struct{})
+	some := len(running) > 0
+	go func() {
+		defer close(drove)
+		if some {
+			a.driveGoals(driving, dir, found, func(text string) { out.say("", text) })
+		}
+	}()
+	// A start under way is answered before the projects stop.
+	defer func() { stopDriving(); <-drove }()
 	for ctx.Err() == nil && len(running) > 0 {
 		select {
 		case <-ctx.Done():
@@ -162,6 +173,8 @@ func (a *App) workspaceServe(args []string) int {
 		out.say("", i18n.T("no project is running"))
 		return ExitError
 	}
+	stopDriving()
+	<-drove
 	stopProjects(slices.Collect(maps.Values(running)), out)
 	out.say("", i18n.T("workspace stopped"))
 	return ExitOK

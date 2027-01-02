@@ -25,7 +25,8 @@ func (obedient) Stream(ctx context.Context, r provider.Request) (<-chan provider
 	ch := make(chan provider.Event, 4)
 	go func() {
 		defer close(ch)
-		f := strings.Fields(r.Messages[len(r.Messages)-1].Text)
+		said, _, _ := strings.Cut(r.Messages[len(r.Messages)-1].Text, "\n")
+		f := strings.Fields(said)
 		if len(f) == 3 && f[0] == "write" && r.Dir != "" {
 			if err := os.WriteFile(filepath.Join(r.Dir, f[1]), []byte(f[2]+"\n"), 0o644); err != nil {
 				ch <- provider.Event{Kind: provider.EventError, Err: &provider.Error{Message: err.Error()}}
@@ -38,6 +39,7 @@ func (obedient) Stream(ctx context.Context, r provider.Request) (<-chan provider
 			return
 		}
 		ch <- provider.Event{Kind: provider.EventTextDelta, Text: "done: " + strings.Join(f, " ")}
+		ch <- provider.Event{Kind: provider.EventUsage, Usage: &provider.Usage{In: 900, Out: 100}}
 		ch <- provider.Event{Kind: provider.EventDone}
 	}()
 	return ch, nil

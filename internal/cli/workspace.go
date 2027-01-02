@@ -59,10 +59,11 @@ type workspaceState struct {
 
 // workspaceCmd is `moons workspace …`. validate and doctor (US-54, ADR 0013)
 // only read: they start no moon, call no model and write no file. The others
-// (US-55, ADR 0014) are in workspaceserve.go and workspacetasks.go.
+// (US-55, ADR 0014; US-56, ADR 0015) are in workspaceserve.go,
+// workspacetasks.go and workspacegoal.go.
 func (a *App) workspaceCmd(args []string) int {
 	usage := func() int {
-		a.errorf(i18n.T("usage: moons workspace validate|doctor [--root dir] [--json] | serve [--root dir] | delegate <project>/<moon> \"<prompt>\" | tasks …"))
+		a.errorf(i18n.T("usage: moons workspace validate|doctor [--root dir] [--json] | serve [--root dir] | delegate <project>/<moon> \"<prompt>\" | tasks … | goal …"))
 		return ExitInvalid
 	}
 	if len(args) > 0 {
@@ -73,6 +74,8 @@ func (a *App) workspaceCmd(args []string) int {
 			return a.workspaceDelegate(args[1:])
 		case "tasks":
 			return a.workspaceTasks(args[1:])
+		case "goal":
+			return a.workspaceGoal(args[1:])
 		}
 	}
 	if len(args) == 0 || args[0] != "validate" && args[0] != "doctor" {

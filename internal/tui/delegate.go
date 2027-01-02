@@ -80,6 +80,12 @@ type RemoteDelegator interface {
 	DelegateOn(ctx context.Context, name, prompt, chat, host string) (task Moon, note string, err error)
 }
 
+// StepStarter starts a step of a goal across repositories (US-56) as the task
+// id, which the caller chose and wrote down first. It refuses an id it knows.
+type StepStarter interface {
+	StartStep(ctx context.Context, id, moon, prompt, goal string) (task Moon, note string, err error)
+}
+
 // TaskMerge is what approving a task did.
 type TaskMerge struct {
 	Into   string `json:"into"`

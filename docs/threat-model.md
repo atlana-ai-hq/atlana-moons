@@ -99,7 +99,7 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
 
 ### Workspace (several repositories)
 
-- **Owner:** `internal/workspace` for the folders and the lock ([ADR 0013](adr/0013-workspace.md)), `cli/workspaceserve.go` and `cli/workspacetasks.go` for running the projects ([ADR 0014](adr/0014-workspace-projects.md)).
+- **Owner:** `internal/workspace` for the folders and the lock ([ADR 0013](adr/0013-workspace.md)), `cli/workspaceserve.go` and `cli/workspacetasks.go` for running the projects ([ADR 0014](adr/0014-workspace-projects.md)), and `cli/workspacegoal.go` and `cli/workspacegoalrun.go` for goals ([ADR 0015](adr/0015-workspace-goals.md)).
 - **Guaranteed and tested:**
   - Only listed folders below the workspace are opened. Links and worktrees that lead outside, a repository inside another and the same repository twice are refused. Tests: `TestResolveRefusesFolders`, `TestResolveRefusesTwice` and `TestResolveIgnoresCaseWhereTheDiskDoes`.
   - With `remote` set, another repository in the same place is refused, and a password in its address isn't printed. Tests: `TestResolveReplacedRepository` and `TestNormalRemote`.
@@ -109,7 +109,9 @@ The tests named here are deterministic: stub CLIs, temporary Git repositories, n
   - An approval merges only what `show` printed: that commit, into that branch at that commit. Test: `TestWorkspaceApprovesWhatWasShown`.
   - A workspace and other sessions never have a project together, also when several start at once or one crashes. Tests: `TestWorkspaceAndSessionsExcludeEachOther` and `TestWorkspaceStartRace`.
   - Before each Git command that writes, moons checks the lock, the folder, the repository and its origin. A lost lock or folder also ends that project's moons within seconds. Tests: `TestWorkspaceStopsWritingWhenItLosesTheProject`, `TestWorkspaceNoticesAnotherOrigin` and `TestGuardStopsWrites`.
-- **Not enforced:** projects aren't sealed off from each other: a moon with `write` access runs with the person's rights and could reach another project's folder. Without `remote`, a repository that was replaced before the workspace started isn't noticed. The lock can't stop an older moons, Git or any other program, and the check before a write can't cover the instant between the two.
+  - A step of a goal starts only after the merges it needs are in their branches, and in the named tag. A report never counts. Tests: `TestGoalFollowsTheMerges`, `TestGoalWaitsForTheRelease` and `TestGoalNeedsAMergeNotAWord`.
+  - A step is never started twice by itself, also after a crash or with several moons looking. A goal merges nothing. Test: `TestGoalNeverStartsAStepTwice`.
+- **Not enforced:** the report of a step reaches the moon of the next one, in another repository. It is marked as untrusted, and a model may still follow it. Projects aren't sealed off from each other: a moon with `write` access runs with the person's rights and could reach another project's folder. Without `remote`, a repository that was replaced before the workspace started isn't noticed. The lock can't stop an older moons, Git or any other program, and the check before a write can't cover the instant between the two.
 
 ### Untrusted text
 

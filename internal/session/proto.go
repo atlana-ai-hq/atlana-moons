@@ -84,6 +84,10 @@ const (
 	ReqGoalBudget      = "goal_budget"  // US-49
 	ReqWorkflow        = "workflow"     // deterministic-first US-4, v12
 	ReqBudget          = "budget"       // deterministic-first US-4, v12
+	// ReqTaskStart is a step of a goal across repositories (US-56). It is new
+	// since v13 and changes nothing else, so the version stays: an older server
+	// refuses it as unknown, and nothing starts.
+	ReqTaskStart = "task_start"
 )
 
 // Hello opens a connection.

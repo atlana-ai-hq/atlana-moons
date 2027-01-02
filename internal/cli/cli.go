@@ -266,6 +266,10 @@ Commands:
   workspace tasks approve <project>/<id> --commit <commit> [note]
                               merge the commit that show printed
   workspace tasks reject <project>/<id> <text> | cancel|discard|resume <project>/<id>
+  workspace goal check|start <file> [--yes]
+                              a goal whose steps are in several repositories
+  workspace goal [<goal>] [--all] [--json] | resume <goal> [step] [--budget 300k|none] | cancel <goal>
+                              where each step stands; let a goal go on, or stop it
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations

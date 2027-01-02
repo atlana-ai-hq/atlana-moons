@@ -29,3 +29,9 @@ var Workflow []byte
 //
 //go:embed workspace.schema.json
 var Workspace []byte
+
+// WorkspaceGoal is workspacegoal.schema.json, the steps of a goal across the
+// repositories of a workspace (US-56).
+//
+//go:embed workspacegoal.schema.json
+var WorkspaceGoal []byte

@@ -62,7 +62,41 @@ moons workspace tasks approve app/<id> --commit 1a2b3c4    # the commit that sho
 
 **Approving needs `show` first.** It is refused if the task, your branch or the repository changed since, and then you look again. So after you approve one task, run `show` again before you approve the next one in that project.
 
-To chat with a project's moons, answer a permission or use goals, open the usual app on it: `moons attach --root app`.
+To chat with a project's moons, answer a permission or give one project's orchestrator a goal, open the usual app on it: `moons attach --root app`.
+
+## A goal across repositories
+
+When work in one repository has to wait for another, write the steps in a file:
+
+```yaml
+# rename-flag.yaml
+apiVersion: moons/v1
+kind: WorkspaceGoal
+title: Rename the --root flag
+budget: 300k                     # optional: tokens for all steps together
+steps:
+  contract: {moon: app/dev, prompt: "Add --dir and keep --root working"}
+  client:   {moon: site/dev, needs: [contract], prompt: "Use --dir when calling app"}
+```
+
+```sh
+moons workspace goal check rename-flag.yaml     # finds mistakes, starts nothing
+moons workspace goal start rename-flag.yaml     # shows every step and asks you
+moons workspace goal                            # where each step stands, and what to do next
+moons workspace goal resume <goal>              # try stopped steps again, wake paused ones
+moons workspace goal cancel <goal>
+```
+
+While `moons workspace serve` runs, it starts each step once the steps it needs are merged. Here `contract` starts at once, and `client` after you approve `contract` with `tasks show` and `tasks approve`, as above. The step's moon also gets the commits and reports of the steps it waited for.
+
+- **Only a merge counts,** never what a report says. If you take the merge out of the branch before the next step starts, the step waits. A `git revert` isn't noticed.
+- **To wait for a release too,** write `needs: [{step: contract, tag: v0.2.0}]`. The tag has to be in your copy of the repository and contain the merge. moons doesn't fetch, tag or publish anything.
+- **A step that failed, was cancelled or was discarded** holds back only the steps that need it. `resume` tries it again as a new task; `resume <goal> <step>` only that one. Nothing that was merged is undone.
+- **If moons stopped while it asked for a step** and can't tell whether it started, the step stops and waits for you, so that no work is done and paid for twice.
+- **At the budget, no new step starts.** One that runs isn't cut off, so a goal can end a little above it. `resume <goal> --budget 500k` raises it, and `none` removes it.
+- **A moon may ask for a permission,** and its step waits until you answer. `moons workspace goal` says so, and how to open that project.
+- Steps are for moons that are workers, not orchestrators. `start` keeps its own copy of the steps: a later edit of the file changes nothing.
+- `cancel` stops the steps that work. What already reported is still yours to approve or not.
 
 ### What to know
 
@@ -74,4 +108,4 @@ To chat with a project's moons, answer a permission or use goals, open the usual
 - An older moons doesn't know the lock. A workspace notices an older `moons serve`, and an older app if the project has an orchestrator. Close any other.
 - It is tested on macOS and Linux. Windows isn't tested.
 
-Everything else in moons works as before and ignores this file. Why it works this way: [ADR 0013](adr/0013-workspace.md) and [ADR 0014](adr/0014-workspace-projects.md).
+Everything else in moons works as before and ignores this file. Why it works this way: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md) and [ADR 0015](adr/0015-workspace-goals.md).

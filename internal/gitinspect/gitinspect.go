@@ -402,6 +402,41 @@ func orUnknown(err error, unknown *Error) error {
 	return err
 }
 
+// Tag resolves a local tag by its exact name to the commit it names.
+func (in *Inspector) Tag(ctx context.Context, name string) (string, error) {
+	unknown := &Error{CodeUnknownRef, i18n.Sprintf("there is no tag %s here", name)}
+	if name == "" || strings.ContainsAny(name, "\x00\n") {
+		return "", unknown
+	}
+	ref := "refs/tags/" + name
+	if _, err := in.git(ctx, 4096, "show-ref", "--verify", "--quiet", ref); err != nil {
+		return "", orUnknown(err, unknown)
+	}
+	out, err := in.git(ctx, 4096, "rev-parse", "--verify", "--quiet", "--end-of-options", ref+"^{commit}")
+	if err != nil {
+		return "", orUnknown(err, unknown)
+	}
+	sha := strings.TrimSpace(string(out))
+	if !isSHA(sha) {
+		return "", unknown
+	}
+	return sha, nil
+}
+
+// Contains reports whether commit tip has commit sha in its history. Both are
+// SHAs; a commit that isn't here isn't contained.
+func (in *Inspector) Contains(ctx context.Context, tip, sha string) (bool, error) {
+	if !isSHA(tip) || !isSHA(sha) {
+		return false, nil
+	}
+	base, err := in.MergeBase(ctx, tip, sha)
+	var unknown *Error
+	if errors.As(err, &unknown) && unknown.Code == CodeUnknownRef {
+		return false, nil
+	}
+	return err == nil && base == sha, err
+}
+
 // MergeBase is the commit a and b, both SHAs, have in common.
 func (in *Inspector) MergeBase(ctx context.Context, a, b string) (string, error) {
 	out, err := in.git(ctx, 4096, "merge-base", a, b)

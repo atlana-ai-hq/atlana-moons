@@ -64,6 +64,40 @@ moons workspace tasks approve app/<id> --commit 1a2b3c4    # o commit que o show
 
 Para conversar com os moons de um projeto, responder a uma permissão ou usar goals, abra nele o app de sempre: `moons attach --root app`.
 
+## Um goal em vários repositórios
+
+Quando o trabalho de um repositório precisa esperar outro, escreva os passos em um arquivo:
+
+```yaml
+# rename-flag.yaml
+apiVersion: moons/v1
+kind: WorkspaceGoal
+title: Renomear a opção --root
+budget: 300k                     # opcional: tokens para todos os passos juntos
+steps:
+  contract: {moon: app/dev, prompt: "Adicione --dir e mantenha --root funcionando"}
+  client:   {moon: site/dev, needs: [contract], prompt: "Use --dir ao chamar o app"}
+```
+
+```sh
+moons workspace goal check rename-flag.yaml     # acha erros, não inicia nada
+moons workspace goal start rename-flag.yaml     # mostra todos os passos e pergunta
+moons workspace goal                            # em que pé está cada passo, e o que fazer
+moons workspace goal resume <goal>              # tenta de novo os parados, acorda os pausados
+moons workspace goal cancel <goal>
+```
+
+Enquanto `moons workspace serve` roda, ele inicia cada passo quando os passos de que ele precisa tiveram o merge. Aqui, `contract` começa logo, e `client` depois que você aprovar `contract` com `tasks show` e `tasks approve`, como acima. O moon do passo também recebe os commits e os relatórios dos passos que ele esperou.
+
+- **Só o merge conta,** nunca o que um relatório diz. Se você tirar o merge do branch antes de o próximo passo começar, o passo espera. Um `git revert` não é percebido.
+- **Para esperar também uma release,** escreva `needs: [{step: contract, tag: v0.2.0}]`. A tag precisa estar na sua cópia do repositório e conter o merge. O moons não busca, cria nem publica nada.
+- **Um passo que falhou, foi cancelado ou descartado** segura só os passos que precisam dele. `resume` tenta de novo como uma nova tarefa; `resume <goal> <passo>`, só aquele. Nada que já teve merge é desfeito.
+- **Se o moons parou enquanto pedia um passo** e não sabe se ele começou, o passo para e espera por você, para nenhum trabalho ser feito e pago duas vezes.
+- **No limite do orçamento, nenhum passo novo começa.** O que está rodando não é cortado, então um goal pode passar um pouco. `resume <goal> --budget 500k` aumenta, e `none` remove.
+- **Um moon pode pedir uma permissão,** e o passo dele espera a sua resposta. `moons workspace goal` avisa, e diz como abrir o projeto.
+- Os passos são para moons workers, não orquestradores. `start` guarda a própria cópia dos passos: editar o arquivo depois não muda nada.
+- `cancel` para os passos que estão trabalhando. O que já foi entregue continua seu para aprovar ou não.
+
 ### O que saber
 
 - Enquanto um workspace está com um projeto, o `moons` comum e o `moons serve` não abrem ali, e vice-versa. Use `moons attach`.
@@ -74,4 +108,4 @@ Para conversar com os moons de um projeto, responder a uma permissão ou usar go
 - Um moons mais antigo não conhece a trava. O workspace percebe um `moons serve` antigo, e um app antigo se o projeto tiver um orquestrador. Feche qualquer outro.
 - É testado no macOS e no Linux. No Windows, não é testado.
 
-Todo o resto do moons funciona como antes e ignora esse arquivo. Por que é assim: [ADR 0013](adr/0013-workspace.md) e [ADR 0014](adr/0014-workspace-projects.md) (em inglês).
+Todo o resto do moons funciona como antes e ignora esse arquivo. Por que é assim: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md) e [ADR 0015](adr/0015-workspace-goals.md) (em inglês).

@@ -124,6 +124,8 @@ func parentText(a mission.Agent) string {
 		return i18n.Sprintf("plan stream %s", parent)
 	case a.Facts.ParentKind == "fix":
 		return i18n.Sprintf("a fix for task %s", parent)
+	case a.Facts.ParentKind == "workspace_goal":
+		return i18n.Sprintf("goal %s of the workspace", parent)
 	case a.Facts.ParentKind == "workflow":
 		return i18n.Sprintf("workflow run %s", parent)
 	}

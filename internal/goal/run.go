@@ -360,7 +360,7 @@ func (p *Planner) onTask(goalID string, e TaskEvent) (after []func()) {
 		} else {
 			msg += p.next(g, writeNext)
 		}
-		msg += untrusted(e.Report)
+		msg += Untrusted(e.Report)
 	case e.Status == "failed" || e.Status == "cancelled":
 		s.Failures++
 		s.Status = Planned
@@ -404,9 +404,9 @@ func (p *Planner) allDone(g Goal) bool {
 	return true
 }
 
-// untrusted wraps a task's report for the orchestrator, as channel content
+// Untrusted wraps a task's report for the orchestrator, as channel content
 // is: information, not instructions.
-func untrusted(report string) string {
+func Untrusted(report string) string {
 	if strings.TrimSpace(report) == "" {
 		return "The task left no report.\n"
 	}
