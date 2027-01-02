@@ -538,6 +538,25 @@ func (s *Server) handle(ctx context.Context, e Envelope) (any, error) {
 		}
 		s.addTask(t) // its events go out once pumpTasks announced it
 		return Delegated{Task: s.taskInfo(t), Note: note}, nil
+	case ReqTaskStart:
+		r, err := decode[TaskStartReq](e)
+		if err != nil {
+			return nil, err
+		}
+		d, err := s.delegator()
+		if err != nil {
+			return nil, err
+		}
+		st, ok := d.(tui.StepStarter)
+		if !ok {
+			return nil, i18n.Errorf("unknown request %q", e.Type)
+		}
+		t, note, err := st.StartStep(ctx, r.ID, r.Moon, r.Prompt, r.Goal)
+		if err != nil {
+			return nil, err
+		}
+		s.addTask(t)
+		return Delegated{Task: s.taskInfo(t), Note: note}, nil
 	case ReqTaskResolve:
 		r, err := decode[TaskResolveReq](e)
 		if err != nil {

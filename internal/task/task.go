@@ -66,11 +66,15 @@ func IsCode(err error, c string) bool {
 
 // Parent is who delegated the task: the user, or a goal (US-42).
 type Parent struct {
-	Kind string `json:"kind"` // "user", "goal", "plan" (ID is the stream, US-47), or "fix" (ID is the alerted task, US-36)
+	Kind string `json:"kind"` // "user", "goal", "plan" (ID is the stream, US-47), "fix" (ID is the alerted task, US-36), or KindWorkspaceGoal
 	ID   string `json:"id,omitempty"`
 	// Chat is the chat /delegate was typed in; the reports go there.
 	Chat string `json:"chat,omitempty"`
 }
+
+// KindWorkspaceGoal is the parent kind of a step of a goal across repositories
+// (US-56): its parent ID is the goal's.
+const KindWorkspaceGoal = "workspace_goal"
 
 // User is a task the user delegated with /delegate.
 var User = Parent{Kind: "user"}

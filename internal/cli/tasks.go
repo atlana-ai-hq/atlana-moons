@@ -3,8 +3,11 @@ package cli
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/approve"
@@ -45,6 +48,7 @@ type appTasks struct {
 	ops       taskOps             // builds manifests (deterministic-first US-6)
 	quit      chan struct{}       // stops the pump
 	pumped    chan struct{}       // closed when the pump has returned
+	stepMu    sync.Mutex          // one StartStep at a time (US-56)
 }
 
 // newTasks starts the supervisor and brings back the project's tasks from
@@ -279,6 +283,32 @@ func (t *appTasks) DelegateOn(ctx context.Context, name, prompt, chat, host stri
 		return nil, "", &task.Error{Code: task.CodeInvalidTask, Message: i18n.Sprintf("%s uses an API key; a remote task runs only on the worker's own subscription CLI or a local model", name)}
 	}
 	run, err := t.sup.StartOn(ctx, tpl, prompt, task.FromChat(chat), w)
+	if err != nil {
+		return nil, "", err
+	}
+	return run, accessNote(tpl.Spec), nil
+}
+
+// StartStep implements tui.StepStarter (US-56).
+func (t *appTasks) StartStep(ctx context.Context, id, name, prompt, goal string) (tui.Moon, string, error) {
+	tpl, err := t.template(name)
+	if err != nil {
+		return nil, "", err
+	}
+	// The moon's own chat, as `moons workspace delegate` does.
+	tk, err := task.New(tpl.Spec.Name, prompt, task.Parent{Kind: task.KindWorkspaceGoal, ID: goal, Chat: name}, t.a.now())
+	if err != nil {
+		return nil, "", err
+	}
+	tk.ID, tk.Branch = id, task.Branch(id)
+	t.stepMu.Lock()
+	defer t.stepMu.Unlock()
+	if task.ValidID(id) {
+		if _, err := os.Lstat(t.a.tasksDir().Path(id)); !errors.Is(err, fs.ErrNotExist) {
+			return nil, "", &task.Error{Code: task.CodeInvalidTask, Message: i18n.Sprintf("task %s was already started", id)}
+		}
+	}
+	run, err := t.sup.StartAs(ctx, tpl, tk)
 	if err != nil {
 		return nil, "", err
 	}

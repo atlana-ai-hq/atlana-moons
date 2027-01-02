@@ -160,7 +160,7 @@ func (p *Planner) settle(id string) (text string, ready bool) {
 		text = said + p.next(g, writeNext)
 	}
 	if said != "" {
-		text += untrusted(report)
+		text += Untrusted(report)
 	}
 	if !h.failed {
 		delete(p.holds, id)

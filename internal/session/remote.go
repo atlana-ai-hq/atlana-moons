@@ -410,6 +410,18 @@ func (r *Remote) answer(id string, allow bool) {
 	go func() { _ = r.call(ReqAnswer, Answer{RequestID: id, Allow: allow}, nil) }()
 }
 
+// refusal is the server's own answer that a request failed.
+type refusal string
+
+func (r refusal) Error() string { return string(r) }
+
+// Refused reports whether err is the server's answer. Any other error leaves
+// open whether the server did what was asked.
+func Refused(err error) bool {
+	var r refusal
+	return errors.As(err, &r)
+}
+
 // call sends a request and waits for its result.
 func (r *Remote) call(typ string, req, out any) error {
 	r.mu.Lock()
@@ -434,7 +446,7 @@ func (r *Remote) call(typ string, req, out any) error {
 			return ErrDetached
 		}
 		if e.Err != "" {
-			return errors.New(e.Err)
+			return refusal(e.Err)
 		}
 		if out != nil && len(e.Body) > 0 {
 			return json.Unmarshal(e.Body, out)
@@ -590,6 +602,16 @@ type remoteTasks struct{ r *Remote }
 func (d remoteTasks) Delegate(_ context.Context, name, prompt, chat string) (tui.Moon, string, error) {
 	var res Delegated
 	if err := d.r.call(ReqDelegate, DelegateReq{Moon: name, Prompt: prompt, Chat: chat}, &res); err != nil {
+		return nil, "", err
+	}
+	t, _ := d.r.task(res.Task)
+	return t, res.Note, nil
+}
+
+// StartStep implements tui.StepStarter (US-56).
+func (d remoteTasks) StartStep(_ context.Context, id, moon, prompt, goal string) (tui.Moon, string, error) {
+	var res Delegated
+	if err := d.r.call(ReqTaskStart, TaskStartReq{ID: id, Moon: moon, Prompt: prompt, Goal: goal}, &res); err != nil {
 		return nil, "", err
 	}
 	t, _ := d.r.task(res.Task)

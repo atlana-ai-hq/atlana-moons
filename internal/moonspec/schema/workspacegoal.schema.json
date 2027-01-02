@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workspacegoal.schema.json",
+  "title": "A goal across the repositories of a workspace (moons/v1)",
+  "description": "The steps of a goal, each in one project (US-56). Only moons workspace goal reads it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "title", "steps"],
+  "properties": {
+    "apiVersion": {"const": "moons/v1"},
+    "kind": {"const": "WorkspaceGoal"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 200},
+    "budget": {"type": ["string", "integer"], "description": "The most tokens its steps may use together, such as 300k."},
+    "steps": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 30,
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]{0,40}$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["moon", "prompt"],
+        "properties": {
+          "moon": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}/[^/\\s]+$", "description": "Who does it, as project/moon."},
+          "prompt": {"type": "string", "minLength": 1, "maxLength": 16000},
+          "needs": {
+            "type": "array",
+            "maxItems": 29,
+            "description": "The steps whose merge it waits for. With tag, also for that release tag in their repository.",
+            "items": {
+              "oneOf": [
+                {"type": "string", "minLength": 1},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["step"],
+                  "properties": {
+                    "step": {"type": "string", "minLength": 1},
+                    "tag": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._/+-]{0,100}$"}
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

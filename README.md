@@ -286,6 +286,7 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons doctor [--json]` | What is installed, which providers work, and the project's state (`no_git`, `no_moons`, `invalid`, `ready`) |
 | `moons workspace validate\|doctor [--root dir] [--json]` | Check several repositories listed in one file ([workspace](docs/workspace.md)) |
 | `moons workspace serve`, `delegate <project>/<moon> "…"`, `tasks …` | Run the moons of those repositories, hand out tasks and approve them by `project/id` |
+| `moons workspace goal start <file>` | Follow steps across repositories: each starts once the work it needs is merged ([how](docs/workspace.md#a-goal-across-repositories)) |
 | `moons ls [--sources]` | List moons and where they come from |
 | `moons search [words]` | Find shared moons and packs in [Constellations](https://github.com/atlana-ai-hq/constellations) |
 | `moons add <source\|name>` | Install a moon, or a pack into a moon; it names the moon's role and access, and `--role` sets the role |

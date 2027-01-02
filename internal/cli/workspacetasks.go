@@ -60,26 +60,32 @@ func (a *App) ofWorkspace(p *workspace.Project) bool {
 	return err == workspace.ErrBusy
 }
 
-// dialProject connects to p's server, and refuses one that no workspace started.
-func (a *App) dialProject(p *workspace.Project) (*session.Remote, bool) {
+// openProject connects to p's server, and refuses one that no workspace started.
+func (a *App) openProject(p *workspace.Project) (*session.Remote, error) {
 	c, err := a.inProject(p).dialServer()
 	if err != nil {
-		a.errorf(i18n.Sprintf("project %s isn't running; start the workspace with `moons workspace serve`", p.ID))
-		return nil, false
+		return nil, i18n.Errorf("project %s isn't running; start the workspace with `moons workspace serve`", p.ID)
 	}
 	if !a.ofWorkspace(p) {
 		c.Close()
-		a.errorf(i18n.Sprintf("the server in project %s wasn't started by a workspace; stop it, then run `moons workspace serve`", p.ID))
-		return nil, false
+		return nil, i18n.Errorf("the server in project %s wasn't started by a workspace; stop it, then run `moons workspace serve`", p.ID)
 	}
 	host, _ := os.Hostname()
 	rem, err := session.Dial(c, "moons workspace", host)
 	if err != nil {
 		c.Close()
-		a.errorf(termtext.Clean(err.Error()))
-		return nil, false
+		return nil, err
 	}
-	return rem, true
+	return rem, nil
+}
+
+// dialProject is openProject that says what is wrong.
+func (a *App) dialProject(p *workspace.Project) (*session.Remote, bool) {
+	rem, err := a.openProject(p)
+	if err != nil {
+		a.errorf(termtext.Clean(err.Error()))
+	}
+	return rem, err == nil
 }
 
 // workspaceDelegate is `moons workspace delegate <project>/<moon> "<prompt>"`.
@@ -170,10 +176,15 @@ func (a *App) workspaceTasks(args []string) int {
 			fmt.Fprintln(a.Stdout, pt.Project+": "+i18n.T("stopped; its tasks wait until `moons workspace serve` runs"))
 		}
 		if pt.Waiting > 0 {
-			fmt.Fprintln(a.Stdout, pt.Project+": "+i18n.Sprintf("permissions waiting for your answer: %d. Open it with: moons attach --root %s", pt.Waiting, shellQuote(pt.dir)))
+			a.sayWaiting(pt)
 		}
 	}
 	return ExitOK
+}
+
+// sayWaiting says that pt's moons ask something, and where to answer.
+func (a *App) sayWaiting(pt projectTasks) {
+	fmt.Fprintln(a.Stdout, pt.Project+": "+i18n.Sprintf("permissions waiting for your answer: %d. Open it with: moons attach --root %s", pt.Waiting, shellQuote(pt.dir)))
 }
 
 type projectTasks struct {
@@ -252,6 +263,9 @@ func (a *App) workspaceTask(verb string, args []string) int {
 		return ExitError
 	}
 	rem.Close()
+	if verb == "discard" && !a.keepSpent(a.workspaceDir(*root), p, id) {
+		return ExitError
+	}
 	pass := []string{id}
 	if text != "" {
 		pass = append(pass, text)

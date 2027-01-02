@@ -142,7 +142,7 @@ func (p *Planner) onSubGoal(child Goal) []func() {
 		} else {
 			msg += p.next(g, "Write the next step's prompt from what it did and call delegate, or change the plan.\n")
 		}
-		msg += untrusted(p.childText(child))
+		msg += Untrusted(p.childText(child))
 	case Stopped:
 		s.Failures++
 		s.Status = Planned

@@ -8,6 +8,7 @@ What changed in each moons release. The release workflow publishes the section o
 
 - **`moons workspace validate` and `moons workspace doctor`** check several repositories that you list in a `moons-workspace.yaml` above them: which can be used, and each one's branch, changed files, moons and plan. They only read. See [Workspace](https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/workspace.md).
 - **`moons workspace serve`** runs the moons of every listed repository, each project in its own process. **`moons workspace delegate <project>/<moon>`** and **`moons workspace tasks`** (`show`, `approve`, `reject`, `cancel`, `discard`, `resume`) work on them by `project/name`. Approving needs the commit that `show` printed, and is refused if the task, the branch or the repository changed since.
+- **`moons workspace goal`** follows a goal whose steps you write in a file, each for a moon of one repository. A step starts by itself once the steps it needs are merged and, if you say so, in a release tag. You still approve every merge.
 
 ### Changed
 
