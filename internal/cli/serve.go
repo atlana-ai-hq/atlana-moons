@@ -87,6 +87,11 @@ func (a *App) serve(args []string) int {
 		return ExitError
 	}
 
+	release, ok := a.shareRepository(log)
+	if !ok {
+		return ExitError
+	}
+	defer release()
 	sess, ok := a.localSession(log)
 	if !ok {
 		return ExitError
