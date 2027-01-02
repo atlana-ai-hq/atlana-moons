@@ -179,6 +179,8 @@ func (a *App) Run(args []string) int {
 		return a.initProject(rest[1:])
 	case "doctor":
 		return a.doctor(rest[1:])
+	case "workspace":
+		return a.workspaceCmd(rest[1:])
 	case "add":
 		return a.add(rest[1:])
 	case "search":
@@ -244,6 +246,8 @@ Commands:
   init --team <file> [--force] [--dry-run] [--json]
                               write a whole team from one spec (made for AI agents)
   doctor [--json]             what is installed, which providers work, and the project's state
+  workspace validate|doctor [--root dir] [--json]
+                              check the repositories listed in moons-workspace.yaml
   add <source|name> [--to moon] [--global] [--force] [--yes]
                               install moons, or a pack into a moon, from github:owner/repo//path@ref
                               or by name from Constellations

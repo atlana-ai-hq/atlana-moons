@@ -582,6 +582,26 @@ func (in *Inspector) RepositoryID(ctx context.Context) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
+// AtTop reports whether Dir is the top folder of its working tree.
+func (in *Inspector) AtTop() bool { return in.prefix == "" }
+
+// CommonDir is the Git folder that all the repository's worktrees share, with
+// its links followed.
+func (in *Inspector) CommonDir(ctx context.Context) (string, error) {
+	out, err := in.git(ctx, 64<<10, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(strings.TrimSuffix(string(out), "\n"))
+}
+
+// Origin is the address of the remote named origin in the repository's own
+// config, or "" when there is none. It can hold a password: don't print it.
+func (in *Inspector) Origin(ctx context.Context) (string, error) {
+	out, err := in.git(ctx, 64<<10, "config", "--local", "--default", "", "--get", "remote.origin.url")
+	return strings.TrimSpace(string(out)), err
+}
+
 // ReadFile reads a file below the project folder, at most limit bytes. Links
 // that leave the folder are refused.
 func (in *Inspector) ReadFile(name string, limit int64) ([]byte, error) {

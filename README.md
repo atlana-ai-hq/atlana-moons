@@ -284,6 +284,7 @@ See [Getting started](docs/getting-started.md) for the details.
 | `moons validate [root] [--json]` | Check moon files |
 | `moons init --team <file> [--dry-run] [--force] [--json]` | Write a whole team from one spec ([examples/team.yaml](examples/team.yaml)); all files or none |
 | `moons doctor [--json]` | What is installed, which providers work, and the project's state (`no_git`, `no_moons`, `invalid`, `ready`) |
+| `moons workspace validate\|doctor [--root dir] [--json]` | Check several repositories listed in one file ([workspace](docs/workspace.md)); it doesn't run moons yet |
 | `moons ls [--sources]` | List moons and where they come from |
 | `moons search [words]` | Find shared moons and packs in [Constellations](https://github.com/atlana-ai-hq/constellations) |
 | `moons add <source\|name>` | Install a moon, or a pack into a moon; it names the moon's role and access, and `--role` sets the role |
@@ -357,6 +358,7 @@ Each moon keeps its own context window. When it passes `compact_at`, older turns
 
 - [Getting started](docs/getting-started.md) · [Primeiros passos](docs/getting-started.pt-BR.md)
 - [Mission Control](docs/mission-control.md) · [em português](docs/mission-control.pt-BR.md): the view of the whole team, a preview
+- [Workspace](docs/workspace.md) · [em português](docs/workspace.pt-BR.md): several repositories, a first step
 - [Manual test](docs/manual-test.md): every feature, step by step
 - [Providers](docs/providers/)
 - [Examples](examples/)

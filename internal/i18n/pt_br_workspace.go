@@ -1,0 +1,43 @@
+package i18n
+
+// The workspace of several repositories (US-54).
+func init() {
+	add(map[string]string{
+		"ok":                              "ok",
+		"warning: %s":                     "aviso: %s",
+		"moons: %s":                       "moons: %s",
+		"there is no workspace file here": "não há um arquivo de workspace aqui",
+		"the workspace file must be a plain file of at most 256 KiB":                               "o arquivo de workspace precisa ser um arquivo comum de até 256 KiB",
+		"it isn't a Git repository":                                                                "não é um repositório Git",
+		"it is inside a repository, not its top folder":                                            "está dentro de um repositório, não é a pasta principal dele",
+		"its Git folder is outside the workspace: it is a worktree of a repository somewhere else": "a pasta Git dele fica fora do workspace: é um worktree de um repositório que está em outro lugar",
+		"none": "nenhum",
+		"this repository's origin is another one (%s)":                 "o origin deste repositório é outro (%s)",
+		"use a folder below the workspace folder, without ..":          "use uma pasta dentro da pasta do workspace, sem ..",
+		"there is no folder %s":                                        "não existe a pasta %s",
+		"%s leads outside the workspace folder":                        "%s leva para fora da pasta do workspace",
+		"it is the same repository as %s":                              "é o mesmo repositório que %s",
+		"one of it and %s is inside the other":                         "ele e %s estão um dentro do outro",
+		"%s is another copy of the same remote":                        "%s é outra cópia do mesmo repositório remoto",
+		"another moons is using this repository":                       "outro moons está usando este repositório",
+		"the repository's lock was replaced; stop and start again":     "a trava do repositório foi trocada; pare e comece de novo",
+		"not a repository ID: %q":                                      "não é um ID de repositório: %q",
+		"there is no state folder for the repository's lock":           "não há uma pasta de estado para a trava do repositório",
+		"%s isn't a plain file":                                        "%s não é um arquivo comum",
+		"this disk can't lock files: %v":                               "este disco não consegue travar arquivos: %v",
+		"usage: moons workspace validate|doctor [--root dir] [--json]": "uso: moons workspace validate|doctor [--root dir] [--json]",
+		"the workspace folder (default: the current one)":              "a pasta do workspace (padrão: a atual)",
+		"its moon files can't be read":                                 "não dá para ler os arquivos de moon dele",
+		"write one that lists your repositories: %s":                   "escreva um com a lista dos seus repositórios: %s",
+		"workspace %s (%s)":                                            "workspace %s (%s)",
+		"can't be used":                                                "não pode ser usado",
+		"Not checked: whether the moons app is open in a project, and which providers work (run `moons doctor` there).": "Não verificado: se o app do moons está aberto em um projeto, e quais provedores funcionam (rode `moons doctor` lá).",
+		"no branch checked out":                     "nenhum branch selecionado",
+		"%s, no commits yet":                        "%s, ainda sem commits",
+		"branch: %s · changed files: %d":            "branch: %s · arquivos alterados: %d",
+		"plan: moons can read it":                   "plano: o moons consegue ler",
+		"plan: for people only, it has no plan.yml": "plano: só para pessoas, não tem plan.yml",
+		"plan: can't be used (%s)":                  "plano: não pode ser usado (%s)",
+		"`moons serve` is running here":             "`moons serve` está rodando aqui",
+	})
+}

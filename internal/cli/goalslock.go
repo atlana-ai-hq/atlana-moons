@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 
+	"github.com/atlana-ai-hq/atlana-moons/internal/filelock"
 	"github.com/atlana-ai-hq/atlana-moons/internal/store"
 )
 
@@ -27,10 +28,10 @@ func lockGoals(dir string) (l *goalsLock, alone bool, err error) {
 		return nil, false, err
 	}
 	l = &goalsLock{f}
-	if tryLockAlone(f) == nil {
+	if filelock.TryAlone(f) == nil {
 		return l, true, nil
 	}
-	if err := lockShared(f, false); err != nil { // waits only while another one starts
+	if err := filelock.Shared(f, false); err != nil { // waits only while another one starts
 		l.close()
 		return nil, false, err
 	}
@@ -38,7 +39,7 @@ func lockGoals(dir string) (l *goalsLock, alone bool, err error) {
 }
 
 // share lets other moons start, and keeps the lock until close.
-func (l *goalsLock) share() error { return lockShared(l.f, true) }
+func (l *goalsLock) share() error { return filelock.Shared(l.f, true) }
 
 func (l *goalsLock) close() {
 	if l != nil {

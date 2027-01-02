@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "workspace.schema.json",
+  "title": "moons-workspace.yaml (moons/v1)",
+  "description": "The repositories of a workspace (US-54). Only the moons workspace commands read it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "id", "projects"],
+  "properties": {
+    "apiVersion": {"const": "moons/v1"},
+    "kind": {"const": "Workspace"},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"},
+    "projects": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 50,
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]{0,40}$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1, "description": "The repository's top folder, below the workspace folder."},
+          "remote": {"type": "string", "pattern": "^[A-Za-z0-9.-]+(:[0-9]+)?/[^\\s@?#]+$", "description": "Where the repository comes from, such as github.com/owner/repo. A different origin is refused."},
+          "plan": {"type": "string", "minLength": 1, "description": "The project's Atlana plan folder, below the workspace folder."}
+        }
+      }
+    }
+  }
+}

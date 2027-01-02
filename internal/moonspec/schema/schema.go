@@ -23,3 +23,9 @@ var Team []byte
 //
 //go:embed workflow.schema.json
 var Workflow []byte
+
+// Workspace is workspace.schema.json, the repositories in
+// moons-workspace.yaml (US-54).
+//
+//go:embed workspace.schema.json
+var Workspace []byte
