@@ -374,12 +374,18 @@ func (m *Model) goalDetails(st mission.State, g mission.GoalView, field func(nam
 			why = i18n.T("its token budget ran out")
 		case goal.StopParent:
 			why = i18n.T("its parent goal stopped")
+		case goal.StopRestart:
+			why = i18n.T("moons started again")
 		}
 		out = append(out, field(i18n.T("Why it stopped"), why))
 	}
 	out = append(out, " "+tokensUsed(mission.Budget{Tokens: g.Spent, MaxTokens: g.Budget}))
 	if g.Parent != "" {
-		out = append(out, field(i18n.T("Part of"), i18n.Sprintf("goal %s, step %d", nameText(g.Parent), g.ParentStep)))
+		of := i18n.Sprintf("goal %s, step %d", nameText(g.Parent), g.ParentStep)
+		if g.ParentStep == 0 {
+			of = i18n.Sprintf("workspace goal %s", nameText(g.Parent))
+		}
+		out = append(out, field(i18n.T("Part of"), of))
 	}
 	if len(g.Steps) > 0 {
 		out = append(out, "", " "+i18n.T("Steps"))

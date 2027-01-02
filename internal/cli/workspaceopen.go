@@ -110,13 +110,13 @@ func (a *App) workspaceRecords(ctx context.Context, dir string, found []*workspa
 		out := tui.WorkspaceGoal{ID: g.ID, Title: g.Title, Tokens: goalSpent(v)}
 		for _, s := range v.Views {
 			state, more := stepText(v, s)
-			if s.State == stepReview || s.State == stepWorking {
+			if (s.State == stepReview || s.State == stepWorking) && !s.lead {
 				more = "" // Enter leads there
 			}
 			if s.State == stepDone && !s.Gone {
 				out.Done++
 			}
-			out.Steps = append(out.Steps, tui.WorkspaceStep{Name: s.Name, Project: s.Project, Moon: s.Moon, Task: s.Task,
+			out.Steps = append(out.Steps, tui.WorkspaceStep{Name: s.Name, Project: s.Project, Moon: s.Moon, Task: s.Task, Tasks: s.Tasks,
 				Status: state, Why: strings.ReplaceAll(more, "\n", " "), State: stepStatus(s)})
 		}
 		r.Goals = append(r.Goals, out)

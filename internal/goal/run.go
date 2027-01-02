@@ -474,6 +474,10 @@ func (p *Planner) Resume(id string, budget int) error {
 		err = p.Store.Save(g)
 	}
 	p.gmu.Unlock()
+	if err == nil && g.Parent != nil && g.Parent.Workspace {
+		p.goesOn(g)
+		return nil
+	}
 	if err != nil {
 		var e *Error
 		if errors.As(err, &e) && e.Code == CodeUnknownGoal {

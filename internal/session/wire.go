@@ -248,6 +248,18 @@ type TaskStartReq struct {
 	Goal   string `json:"goal"`
 }
 
+// GoalStepReq starts, stops or resumes goal ID, a step of a goal across
+// repositories that an orchestrator does (US-57). Moon, Prompt and Goal are for
+// "start".
+type GoalStepReq struct {
+	Do     string `json:"do"` // "start", "stop" or "resume"
+	ID     string `json:"id"`
+	Moon   string `json:"moon,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+	Goal   string `json:"goal,omitempty"`
+	Budget int    `json:"budget,omitempty"` // tokens; 0 is none
+}
+
 // Delegated is the task a DelegateReq started.
 type Delegated struct {
 	Task TaskInfo `json:"task"`

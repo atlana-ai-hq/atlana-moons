@@ -47,9 +47,17 @@ type stepView struct {
 	Into    string `json:"into,omitempty"`  // the branch its work is in
 	Merge   string `json:"merge,omitempty"` // and the merge commit
 	// Gone says that the branch no longer has the merge.
-	Gone  bool `json:"merge_gone,omitempty"`
-	task  task.Task
-	ready bool // it waits for nothing
+	Gone bool `json:"merge_gone,omitempty"`
+	// Merges are all merges of a step that an orchestrator does, and Tasks its
+	// tasks.
+	Merges []workspace.GoalMerge `json:"merges,omitempty"`
+	Tasks  []string              `json:"tasks,omitempty"`
+	lead   bool
+	exists bool   // the project knows its task or goal
+	report string // what it says it did
+	paused []string
+	spent  map[string]int
+	ready  bool // it waits for nothing
 }
 
 // goalView is a goal as it stands now.
@@ -94,8 +102,11 @@ func (a *App) lookGoal(ctx context.Context, g workspace.Goal, found []*workspace
 		p := projects[s.Project]
 		sv := a.lookStep(s, p)
 		if p != nil {
-			for _, id := range append([]string{s.Task}, s.Before...) {
-				if id == "" {
+			for id, n := range sv.spent { // as the project's goal counted it
+				v.Spent[id] = max(v.Spent[id], n)
+			}
+			for _, id := range append(append([]string{s.Task}, s.Before...), sv.Tasks...) {
+				if !task.ValidID(id) {
 					continue
 				}
 				n, known := a.taskTokens(p, id)
@@ -105,8 +116,10 @@ func (a *App) lookGoal(ctx context.Context, g workspace.Goal, found []*workspace
 				}
 			}
 			if sv.State == stepDone && sv.Merge != "" && (all || needed[s.Name]) {
-				in, err := inBranch(ctx, p, sv.Into, sv.Merge)
-				sv.Gone = err == nil && !in
+				for _, m := range sv.all() {
+					in, err := inBranch(ctx, p, m.Into, m.Commit)
+					sv.Gone = sv.Gone || err == nil && !in
+				}
 			}
 		}
 		v.Views = append(v.Views, sv)
@@ -156,6 +169,9 @@ func (a *App) lookStep(s workspace.GoalStep, p *workspace.Project) stepView {
 		}
 		return v
 	}
+	if s.Lead {
+		return a.lookLead(s, p, v)
+	}
 	t, err := a.inProject(p).tasksDir().Load(s.Task)
 	if err != nil {
 		switch {
@@ -172,7 +188,7 @@ func (a *App) lookStep(s workspace.GoalStep, p *workspace.Project) stepView {
 		}
 		return v
 	}
-	v.task = t
+	v.exists, v.report = true, t.Report
 	switch t.Status {
 	case task.Working:
 		v.State = stepWorking
@@ -213,19 +229,26 @@ func (a *App) unmet(ctx context.Context, n moonspec.GoalNeed, dep *stepView, pro
 	if p == nil {
 		return i18n.Sprintf("project %s can't be used now, or its folder has another repository", dep.Project)
 	}
-	in, err := inBranch(ctx, p, dep.Into, dep.Merge)
-	if err != nil {
-		return err.Error()
-	}
-	if !in {
-		return i18n.Sprintf("the merge of %s is no longer in %s", n.Step, dep.Into)
-	}
+	head := ""
 	if dep.Project == project { // its worktree starts from what is checked out
 		st, err := p.Git().State(ctx)
 		if err != nil {
 			return err.Error()
 		}
-		if in, err := p.Git().Contains(ctx, st.Head, dep.Merge); err != nil || !in {
+		head = st.Head
+	}
+	for _, m := range dep.all() {
+		in, err := inBranch(ctx, p, m.Into, m.Commit)
+		if err != nil {
+			return err.Error()
+		}
+		if !in {
+			return i18n.Sprintf("the merge of %s is no longer in %s", n.Step, m.Into)
+		}
+		if head == "" {
+			continue
+		}
+		if in, err := p.Git().Contains(ctx, head, m.Commit); err != nil || !in {
 			return i18n.Sprintf("the branch checked out in %s doesn't have the merge of %s", project, n.Step)
 		}
 	}
@@ -236,8 +259,10 @@ func (a *App) unmet(ctx context.Context, n moonspec.GoalNeed, dep *stepView, pro
 	if err != nil {
 		return i18n.Sprintf("there is no tag %s in %s here; if it is published, run: git -C %s fetch --tags", n.Tag, dep.Project, shellQuote(p.Dir))
 	}
-	if in, err := p.Git().Contains(ctx, tip, dep.Merge); err != nil || !in {
-		return i18n.Sprintf("tag %s in %s doesn't have the merge of %s", n.Tag, dep.Project, n.Step)
+	for _, m := range dep.all() {
+		if in, err := p.Git().Contains(ctx, tip, m.Commit); err != nil || !in {
+			return i18n.Sprintf("tag %s in %s doesn't have the merge of %s", n.Tag, dep.Project, n.Step)
+		}
 	}
 	return ""
 }
@@ -282,7 +307,7 @@ func stepPrompt(g *workspace.Goal, s *workspace.GoalStep, v *goalView) string {
 		if n.Tag != "" {
 			fmt.Fprintf(&b, ", released as tag %s", n.Tag)
 		}
-		report := dep.task.Report
+		report := dep.report
 		if len(report) > room {
 			report = strings.ToValidUTF8(report[:max(0, room)], "") + "\n[cut]"
 		}
@@ -359,8 +384,11 @@ func (a *App) driveGoal(ctx context.Context, goals workspace.Goals, id string, f
 		if sv.State == stepDone && !sv.Gone {
 			done++
 		}
-		if sv.task.ID != "" && (!s.Started || s.Held != "") { // it did start
+		if sv.exists && (!s.Started || s.Held != "") { // it did start
 			s.Started, s.Held, changed = true, "", true
+		}
+		if len(sv.Merges) > len(s.Merges) {
+			s.Merges, changed = sv.Merges, true
 		}
 		if sv.State == stepDone && !s.Done {
 			s.Done, s.Merge, s.Into, changed = true, sv.Merge, sv.Into, true
@@ -410,15 +438,30 @@ func (a *App) startStep(ctx context.Context, g *workspace.Goal, v *goalView, i i
 		return nil
 	}
 	defer rem.Close()
-	st, ok := rem.Delegator().(tui.StepStarter)
-	if !ok {
-		return nil
+	id := task.NewID()
+	start := func() (string, error) {
+		st, ok := rem.Delegator().(tui.StepStarter)
+		if !ok {
+			return "", errOldServer()
+		}
+		_, note, err := st.StartStep(ctx, id, s.Moon, stepPrompt(g, s, v), g.ID)
+		return note, err
 	}
-	s.Task, s.Started = task.NewID(), false
+	if s.Lead {
+		id = goal.NewID()
+		start = func() (string, error) {
+			st, ok := rem.GoalState().(tui.GoalStepper)
+			if !ok {
+				return "", errOldServer()
+			}
+			return "", st.StartGoal(id, s.Moon, stepPrompt(g, s, v), g.ID, leadBudget(g.Budget, v, nil))
+		}
+	}
+	s.Task, s.Started = id, false
 	if err := save(); err != nil {
 		return err
 	}
-	_, note, err := st.StartStep(ctx, s.Task, s.Moon, stepPrompt(g, s, v), g.ID)
+	note, err := start()
 	switch {
 	case err == nil:
 		s.Started = true
@@ -427,7 +470,7 @@ func (a *App) startStep(ctx context.Context, g *workspace.Goal, v *goalView, i i
 			text += "\n" + note
 		}
 		tell(g.ID+s.Name, text)
-	case !session.Refused(err): // the next look finds out
+	case !session.Refused(err) && !errors.Is(err, errNoSteps): // the next look finds out
 		tell(g.ID+s.Name, i18n.Sprintf("goal %s: step %s: %v", g.ID, s.Name, err))
 		return nil
 	case strings.HasPrefix(err.Error(), task.CodeTooManyTasks+":"):

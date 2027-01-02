@@ -57,6 +57,10 @@ type GoalStep struct {
 	// can't start the step twice. Started says that the project did.
 	Task    string `json:"task,omitempty"`
 	Started bool   `json:"started,omitempty"`
+	// Lead says that Moon is an orchestrator (US-57): Task is then the ID of a
+	// goal in its project, and Merges are all that goal merged.
+	Lead   bool        `json:"lead,omitempty"`
+	Merges []GoalMerge `json:"merges,omitempty"`
 	// Done, Merge and Into are kept from its task once it was approved: the
 	// task's folder may be pruned.
 	Done  bool   `json:"done,omitempty"`
@@ -66,6 +70,13 @@ type GoalStep struct {
 	Held string `json:"held,omitempty"`
 	// Before are the tasks that were tried before this one.
 	Before []string `json:"before,omitempty"`
+}
+
+// GoalMerge is a merge of a task of an orchestrator's step.
+type GoalMerge struct {
+	Task   string `json:"task"`
+	Commit string `json:"commit"`
+	Into   string `json:"into"`
 }
 
 // Step is the step named name.

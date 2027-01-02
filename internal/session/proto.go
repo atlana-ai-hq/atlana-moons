@@ -88,6 +88,9 @@ const (
 	// since v13 and changes nothing else, so the version stays: an older server
 	// refuses it as unknown, and nothing starts.
 	ReqTaskStart = "task_start"
+	// ReqGoalStep starts, stops or resumes a step that an orchestrator does
+	// (US-57); new since v13 like ReqTaskStart.
+	ReqGoalStep = "goal_step"
 )
 
 // Hello opens a connection.

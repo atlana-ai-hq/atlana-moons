@@ -55,7 +55,7 @@ func (a *App) goalCheck(id string) func(int) error {
 				return &provider.Error{Code: provider.CodeBudgetExceeded, Message: i18n.Sprintf("goal %s used %d of its %d tokens; /resume %s --budget raises it", g.ID, g.Used(), g.Budget, g.ID)}
 			}
 			gid = ""
-			if g.Parent != nil {
+			if g.Parent != nil && !g.Parent.Workspace { // that one is kept by `moons workspace serve`
 				gid = g.Parent.Goal
 			}
 		}

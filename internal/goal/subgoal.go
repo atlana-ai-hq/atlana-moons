@@ -299,7 +299,7 @@ func (p *Planner) resumeChildren(g Goal) []func() {
 // checkResume refuses to resume a sub-goal whose parent is stopped, or
 // whose step went back to its parent.
 func (p *Planner) checkResume(g Goal) error {
-	if g.Parent == nil {
+	if g.Parent == nil || g.Parent.Workspace {
 		return nil
 	}
 	pg, err := p.Store.Get(g.Parent.Goal)

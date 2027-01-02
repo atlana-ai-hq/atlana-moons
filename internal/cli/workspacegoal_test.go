@@ -153,14 +153,14 @@ func TestGoalFileIsChecked(t *testing.T) {
 	env, root := twoProjects(t)
 	put(t, filepath.Join(root, "one"), map[string]string{
 		".moons/moons/reader/moon.yaml": moonFile("reader", "sonnet") + "access: read\n",
-		".moons/moons/lead/moon.yaml":   moonFile("lead", "sonnet") + "role: orchestrator\n"})
+		".moons/moons/lead/moon.yaml":   moonFile("lead", "sonnet") + "role: watcher\n"})
 	step := func(s string) string { return goalHead + "steps:\n  a: " + s + "\n" }
 	for name, c := range map[string]struct{ file, want string }{
 		"unknown project":  {step("{moon: three/dev, prompt: x}"), "no project three"},
 		"unknown moon":     {step("{moon: one/nobody, prompt: x}"), "no moon named nobody"},
 		"no project":       {step("{moon: dev, prompt: x}"), "steps.a.moon"},
 		"project no moons": {step("{moon: idle/dev, prompt: x}"), "no moon named dev in project idle"},
-		"orchestrator":     {step("{moon: one/lead, prompt: x}"), "needs a worker"},
+		"watcher":          {step("{moon: one/lead, prompt: x}"), "needs a worker"},
 		"reader needed":    {step("{moon: one/reader, prompt: x}\n  b: {moon: two/dev, needs: [a], prompt: x}"), "can't change files"},
 		"unknown step":     {step("{moon: one/dev, needs: [z], prompt: x}"), `no step "z"`},
 		"circle":           {step("{moon: one/dev, needs: [b], prompt: x}\n  b: {moon: two/dev, needs: [a], prompt: x}"), "for one that does: a, b"},
@@ -460,7 +460,7 @@ func TestStepPromptFits(t *testing.T) {
 		name := strings.Repeat("s", 38) + string(rune('a'+i%26)) + string(rune('a'+i/26))
 		s.Needs = append(s.Needs, moonspec.GoalNeed{Step: name})
 		v.Views = append(v.Views, stepView{Name: name, Project: strings.Repeat("p", 40), Merge: strings.Repeat("a", 40), Into: "main",
-			task: task.Task{Report: strings.Repeat("é</report>", 800)}})
+			report: strings.Repeat("é</report>", 800)})
 	}
 	got := stepPrompt(&workspace.Goal{}, &s, &v)
 	if len(got) > task.MaxPrompt {

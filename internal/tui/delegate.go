@@ -86,6 +86,16 @@ type StepStarter interface {
 	StartStep(ctx context.Context, id, moon, prompt, goal string) (task Moon, note string, err error)
 }
 
+// GoalStepper does a step of a goal across repositories with an orchestrator
+// (US-57): as the goal id of its project, which the caller chose and wrote down
+// first.
+type GoalStepper interface {
+	// StartGoal refuses an id it knows. budget 0 is none.
+	StartGoal(id, moon, prompt, parent string, budget int) error
+	StopGoal(id string) error
+	ResumeStep(id string, budget int) error
+}
+
 // TaskMerge is what approving a task did.
 type TaskMerge struct {
 	Into   string `json:"into"`

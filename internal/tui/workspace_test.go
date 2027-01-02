@@ -257,6 +257,13 @@ func TestWorkspaceSteps(t *testing.T) {
 		t.Errorf("step:\n%s", out)
 	}
 	wsKeys(w, "esc", "esc")
+	w.goals[0].Steps[0].Task = "g_1" // an orchestrator's step is a goal, and its plan waits
+	pick(t, w, "contract")
+	wsKeys(w, "enter")
+	if out := wsFrame(w); w.open != 0 || !strings.Contains(out, "Answer the plan of tech-lead") || !strings.Contains(out, "[Decision]") {
+		t.Errorf("orchestrator's step:\n%s", out)
+	}
+	wsKeys(w, "esc", "esc")
 	pick(t, w, "page", "waiting")
 	wsKeys(w, "enter")
 	if out := wsFrame(w); w.open != -1 || !strings.Contains(out, "docs: project docs isn't running") {

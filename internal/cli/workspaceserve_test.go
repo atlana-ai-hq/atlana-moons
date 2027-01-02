@@ -23,6 +23,15 @@ type obedient struct{ quiet }
 
 func (obedient) Stream(ctx context.Context, r provider.Request) (<-chan provider.Event, error) {
 	ch := make(chan provider.Event, 4)
+	if socket := orchestratorSocket(r); socket != "" {
+		go func() {
+			defer close(ch)
+			lead(socket, r.Messages[len(r.Messages)-1].Text)
+			ch <- provider.Event{Kind: provider.EventTextDelta, Text: "led"}
+			ch <- provider.Event{Kind: provider.EventDone}
+		}()
+		return ch, nil
+	}
 	go func() {
 		defer close(ch)
 		said, _, _ := strings.Cut(r.Messages[len(r.Messages)-1].Text, "\n")
@@ -613,7 +622,7 @@ func TestWorkspacePermissionsStayInTheirProject(t *testing.T) {
 	startWorkspace(t, env, bothRun)
 	asks := func(p string) func() bool {
 		return func() bool {
-			return strings.Contains(ws(t, env, "tasks"), p+": permissions waiting for your answer: 1")
+			return strings.Contains(ws(t, env, "tasks"), p+": questions waiting for your answer: 1")
 		}
 	}
 	list := func() string { return ws(t, env, "tasks") }
