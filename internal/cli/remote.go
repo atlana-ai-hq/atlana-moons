@@ -30,7 +30,14 @@ func (a *App) publisher(queue *approve.Queue, tell func(remotepr.Work, string)) 
 	}
 	return remotepr.New(remotepr.Config{
 		Root: a.Env.Cwd, Remote: *res.Settings.Remote, Log: queue, Tell: tell, LookPath: a.lookPath(),
-		Run: func(ctx context.Context, name string, args ...string) ([]byte, error) { return run(ctx, name, args...) },
+		Run: func(ctx context.Context, name string, args ...string) ([]byte, error) {
+			if a.hold != nil { // a push from a repository that isn't the workspace's any more
+				if err := a.hold.Check(ctx); err != nil {
+					return nil, err
+				}
+			}
+			return run(ctx, name, args...)
+		},
 	})
 }
 

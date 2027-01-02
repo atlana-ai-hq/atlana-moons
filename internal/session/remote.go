@@ -67,6 +67,7 @@ type Remote struct {
 	done      chan struct{}
 	closeOnce sync.Once
 	err       error
+	waiting   int // approvals that waited when this client connected
 }
 
 // Dial says hello on rw and waits for the server's snapshot.
@@ -150,6 +151,7 @@ func (r *Remote) load(s Snapshot) {
 	for _, g := range s.Groups {
 		r.setGroup(g)
 	}
+	r.waiting = len(s.Approvals)
 	for _, a := range s.Approvals {
 		r.onApproval(a)
 	}
@@ -521,6 +523,10 @@ func (r *Remote) onTask(msg TaskMsg) {
 	default: // the TUI isn't reading
 	}
 }
+
+// Waiting is how many permissions waited for an answer when this client
+// connected.
+func (r *Remote) Waiting() int { return r.waiting }
 
 // AutoApproving reports whether the server answers approvals at once; an
 // attached TUI can't change it.

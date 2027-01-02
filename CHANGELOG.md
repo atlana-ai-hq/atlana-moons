@@ -6,11 +6,12 @@ What changed in each moons release. The release workflow publishes the section o
 
 ### Added
 
-- **`moons workspace validate` and `moons workspace doctor`** check several repositories that you list in a `moons-workspace.yaml` above them: which can be used, and each one's branch, changed files, moons and plan. They only read, and a workspace doesn't run moons yet. See [Workspace](https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/workspace.md).
+- **`moons workspace validate` and `moons workspace doctor`** check several repositories that you list in a `moons-workspace.yaml` above them: which can be used, and each one's branch, changed files, moons and plan. They only read. See [Workspace](https://github.com/atlana-ai-hq/atlana-moons/blob/main/docs/workspace.md).
+- **`moons workspace serve`** runs the moons of every listed repository, each project in its own process. **`moons workspace delegate <project>/<moon>`** and **`moons workspace tasks`** (`show`, `approve`, `reject`, `cancel`, `discard`, `resume`) work on them by `project/name`. Approving needs the commit that `show` printed, and is refused if the task, the branch or the repository changed since.
 
 ### Changed
 
-- The app, `moons serve` and `moons roles assign`, `release` and `done` share a lock on the repository, an empty file in `~/.local/state/atlana-moons/locks/`. Sessions still run side by side. It lets a workspace, which comes later, know that someone works there.
+- The app, `moons serve` and `moons roles assign`, `release` and `done` share a lock on the repository, an empty file in `~/.local/state/atlana-moons/locks/`. Sessions still run side by side. It keeps a workspace and an ordinary session from writing in the same repository: while a workspace has a project, open it with `moons attach`.
 
 ## [0.13.1] - 2027-01-01
 

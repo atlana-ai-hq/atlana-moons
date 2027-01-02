@@ -57,12 +57,23 @@ type workspaceState struct {
 	Serving bool `json:"serving"`
 }
 
-// workspaceCmd is `moons workspace validate|doctor` (US-54, ADR 0013). Both
-// only read: they start no moon, call no model and write no file.
+// workspaceCmd is `moons workspace …`. validate and doctor (US-54, ADR 0013)
+// only read: they start no moon, call no model and write no file. The others
+// (US-55, ADR 0014) are in workspaceserve.go and workspacetasks.go.
 func (a *App) workspaceCmd(args []string) int {
 	usage := func() int {
-		a.errorf(i18n.T("usage: moons workspace validate|doctor [--root dir] [--json]"))
+		a.errorf(i18n.T("usage: moons workspace validate|doctor [--root dir] [--json] | serve [--root dir] | delegate <project>/<moon> \"<prompt>\" | tasks …"))
 		return ExitInvalid
+	}
+	if len(args) > 0 {
+		switch args[0] {
+		case "serve":
+			return a.workspaceServe(args[1:])
+		case "delegate":
+			return a.workspaceDelegate(args[1:])
+		case "tasks":
+			return a.workspaceTasks(args[1:])
+		}
 	}
 	if len(args) == 0 || args[0] != "validate" && args[0] != "doctor" {
 		return usage()
@@ -78,12 +89,7 @@ func (a *App) workspaceCmd(args []string) int {
 	if flags.NArg() > 0 {
 		return usage()
 	}
-	dir := a.Env.Cwd
-	if *root != "" {
-		if dir = *root; !filepath.IsAbs(dir) {
-			dir = filepath.Join(a.Env.Cwd, dir)
-		}
-	}
+	dir := a.workspaceDir(*root)
 	ctx := context.Background()
 	r := workspaceReport{Dir: dir, Issues: []moonspec.Issue{}, Projects: []workspaceProject{}}
 	w, issues := moonspec.LoadWorkspace(dir)

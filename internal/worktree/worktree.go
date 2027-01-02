@@ -72,6 +72,9 @@ type Manager struct {
 	LookPath func(string) (string, error)
 	Run      func(ctx context.Context, name string, args ...string) ([]byte, error)
 	Now      func() time.Time // nil uses time.Now
+	// Guard, when set, runs before each Git command that writes, and its error
+	// stops it (US-55: a workspace that lost the repository).
+	Guard func(context.Context) error
 }
 
 var (
@@ -344,6 +347,11 @@ func (m *Manager) git(ctx context.Context, dir string, args ...string) (string, 
 	bin, err := m.LookPath("git")
 	if err != nil {
 		return "", &Error{CodeGitMissing, i18n.T("git isn't installed or isn't on PATH")}
+	}
+	if m.Guard != nil && writes(args) {
+		if err := m.Guard(ctx); err != nil {
+			return "", err
+		}
 	}
 	out, err := m.Run(ctx, bin, append([]string{"-C", dir}, args...)...)
 	var exit *exec.ExitError

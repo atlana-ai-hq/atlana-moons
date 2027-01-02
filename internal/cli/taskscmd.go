@@ -3,7 +3,6 @@ package cli
 import (
 	"flag"
 	"fmt"
-	"net"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -181,7 +180,7 @@ func (a *App) taskLog(args []string) int {
 
 // serving says whether a `moons serve` answers on the project's socket.
 func (a *App) serving() bool {
-	c, err := net.DialTimeout("unix", a.socketPath(), time.Second)
+	c, err := a.dialServer()
 	if err != nil {
 		return false
 	}

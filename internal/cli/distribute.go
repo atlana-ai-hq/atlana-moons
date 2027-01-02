@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"os"
-	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/orchestrator"
@@ -66,7 +64,7 @@ func (t *appTasks) onStreamTask(tk task.Task) {
 // distributeServe is `moons roles distribute` without --dry-run (US-47): the
 // streams start as tasks in the running `moons serve`.
 func (a *App) distributeServe(p *plan.Plan, workers []string) int {
-	c, err := net.DialTimeout("unix", a.socketPath(), 2*time.Second)
+	c, err := a.dialServer()
 	if err != nil {
 		e := a.engine()
 		if jobs, given, err := e.Distribute(context.Background(), p, workers, true); err == nil {
