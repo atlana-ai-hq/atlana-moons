@@ -524,17 +524,29 @@ func (m *Model) shellHeader(st mission.State) string {
 	if m.shell.chat {
 		view = i18n.T("Communications")
 	}
-	left := " MOONS · " + view
+	left := " MOONS · "
+	if m.place != "" { // first, so that a narrow screen doesn't cut it
+		left += i18n.Sprintf("project %s", nameText(m.place)) + " · "
+	}
+	left += view
 	if m.autoApprove {
 		left += " · " + i18n.T("auto-approve on")
 	}
-	if st.Host != "" {
+	if st.Host != "" && m.place == "" {
 		left += " · " + i18n.Sprintf("attached to %s", nameText(st.Host))
 	}
+	before := " "
+	if m.shell.chat {
+		before = " " + m.backText() + " · "
+	}
+	return headerLine(left, before, len(st.Decisions), m.waitFill(), m.width)
+}
+
+// headerLine is the top line: left, and how many decisions wait at the right.
+func headerLine(left, before string, n int, fill color.Color, w int) string {
 	st2 := lipgloss.NewStyle().Bold(true).Background(colorBar)
 	count, color := i18n.T("no decision listed"), tokenIdle
-	fill := m.waitFill()
-	if n := len(st.Decisions); n > 0 {
+	if n > 0 {
 		count, color = i18n.Sprintf("[! %d waiting for you]", n), tokenDecision
 	} else {
 		fill = nil
@@ -545,12 +557,8 @@ func (m *Model) shellHeader(st mission.State) string {
 	} else {
 		count = in.Render(count)
 	}
-	before := " "
-	if m.shell.chat {
-		before = " " + m.backText() + " · "
-	}
-	right := ansi.Truncate(in.Render(before)+count+in.Render(" "), m.width, "…")
-	left = sized(left, max(m.width-ansi.StringWidth(right), 0))
+	right := ansi.Truncate(in.Render(before)+count+in.Render(" "), w, "…")
+	left = sized(left, max(w-ansi.StringWidth(right), 0))
 	return st2.Foreground(tokenIdentity).Render(left) + right
 }
 
@@ -561,6 +569,9 @@ func (m *Model) shellFooter() string {
 		hint = i18n.T("type to filter · ↑/↓ move · Enter open · Esc close")
 	case m.shell.fleet:
 		hint = i18n.T("Tab focus · Enter open · s filter · m mission · c chats · ? help")
+	}
+	if m.place != "" && m.atRest() {
+		hint = i18n.T("Esc workspace · Enter open · f fleet · m mission · c chats · ? help")
 	}
 	if l := m.shell.top(); l != nil {
 		hint = i18n.T("↑/↓ scroll · Esc close")

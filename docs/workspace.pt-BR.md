@@ -62,7 +62,20 @@ moons workspace tasks approve app/<id> --commit 1a2b3c4    # o commit que o show
 
 **Aprovar exige o `show` antes.** É recusado se a tarefa, o seu branch ou o repositório mudou desde então, e aí você olha de novo. Por isso, depois de aprovar uma tarefa, rode o `show` outra vez antes de aprovar a próxima do mesmo projeto.
 
-Para conversar com os moons de um projeto, responder a uma permissão ou usar goals, abra nele o app de sempre: `moons attach --root app`.
+## Veja tudo em uma tela
+
+```sh
+moons workspace open
+```
+
+Ela lista o que espera por você em cada projeto, os projetos e os goals que estão rodando. Aperte Enter em uma pergunta para abrir o projeto dela naquela pergunta. Você responde ali, com os botões que já conhece do [Mission Control](mission-control.pt-BR.md); a lista não responde nada.
+
+- **Esc** em Missão ou Frota de um projeto volta para a lista. Ctrl+C volta de qualquer lugar do projeto, também de uma conversa. O que você estava escrevendo fica lá.
+- **A primeira linha** diz em que projeto e branch você está.
+- **q** sai da tela. Seus moons continuam trabalhando, porque quem os roda é o `moons workspace serve`.
+- Um projeto que para aparece como "sem conexão" e volta sozinho quando rodar de novo.
+
+Para abrir um projeto só, use o app de sempre: `moons attach --root app`.
 
 ## Um goal em vários repositórios
 
@@ -94,7 +107,7 @@ Enquanto `moons workspace serve` roda, ele inicia cada passo quando os passos de
 - **Um passo que falhou, foi cancelado ou descartado** segura só os passos que precisam dele. `resume` tenta de novo como uma nova tarefa; `resume <goal> <passo>`, só aquele. Nada que já teve merge é desfeito.
 - **Se o moons parou enquanto pedia um passo** e não sabe se ele começou, o passo para e espera por você, para nenhum trabalho ser feito e pago duas vezes.
 - **No limite do orçamento, nenhum passo novo começa.** O que está rodando não é cortado, então um goal pode passar um pouco. `resume <goal> --budget 500k` aumenta, e `none` remove.
-- **Um moon pode pedir uma permissão,** e o passo dele espera a sua resposta. `moons workspace goal` avisa, e diz como abrir o projeto.
+- **Um moon pode pedir uma permissão,** e o passo dele espera a sua resposta. O `moons workspace open` mostra isso.
 - Os passos são para moons workers, não orquestradores. `start` guarda a própria cópia dos passos: editar o arquivo depois não muda nada.
 - `cancel` para os passos que estão trabalhando. O que já foi entregue continua seu para aprovar ou não.
 
@@ -108,4 +121,4 @@ Enquanto `moons workspace serve` roda, ele inicia cada passo quando os passos de
 - Um moons mais antigo não conhece a trava. O workspace percebe um `moons serve` antigo, e um app antigo se o projeto tiver um orquestrador. Feche qualquer outro.
 - É testado no macOS e no Linux. No Windows, não é testado.
 
-Todo o resto do moons funciona como antes e ignora esse arquivo. Por que é assim: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md) e [ADR 0015](adr/0015-workspace-goals.md) (em inglês).
+Todo o resto do moons funciona como antes e ignora esse arquivo. Por que é assim: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md), [ADR 0015](adr/0015-workspace-goals.md) e [ADR 0016](adr/0016-workspace-screen.md) (em inglês).

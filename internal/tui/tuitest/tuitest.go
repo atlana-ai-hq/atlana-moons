@@ -18,25 +18,39 @@ const Wait = 10 * time.Second
 
 // Terminal is the app on a screen of 80x24.
 type Terminal struct {
-	*tui.Model
-	t    testing.TB
-	msgs chan tea.Msg
+	*tui.Model     // nil for the workspace screen
+	app        app // what runs
+	t          testing.TB
+	msgs       chan tea.Msg
+}
+
+type app interface {
+	Init() tea.Cmd
+	Update(tea.Msg) (tea.Model, tea.Cmd)
+	Render() string
+}
+
+// NewWorkspace opens the workspace screen.
+func NewWorkspace(t testing.TB, w *tui.Workspace) *Terminal { return start(t, nil, w) }
+
+func start(t testing.TB, m *tui.Model, a app) *Terminal {
+	x := &Terminal{t: t, msgs: make(chan tea.Msg, 1024), Model: m, app: a}
+	x.Size(80, 24)
+	x.run(a.Init())
+	return x
 }
 
 // New opens the app; ui is tui.UIClassic or tui.UIMission.
 func New(t testing.TB, moons []tui.Moon, ui string, opts ...tui.Option) *Terminal {
-	x := &Terminal{t: t, msgs: make(chan tea.Msg, 1024),
-		Model: tui.New(moons, append(opts, tui.PlainText(), tui.WithUI(ui, false))...)}
-	x.Size(80, 24)
-	x.run(x.Init())
-	return x
+	m := tui.New(moons, append(opts, tui.PlainText(), tui.WithUI(ui, false))...)
+	return start(t, m, m)
 }
 
 // Size resizes the screen.
 func (x *Terminal) Size(w, h int) { x.send(tea.WindowSizeMsg{Width: w, Height: h}) }
 
 func (x *Terminal) send(msg tea.Msg) {
-	_, c := x.Update(msg)
+	_, c := x.app.Update(msg)
 	x.run(c)
 }
 
@@ -59,7 +73,7 @@ func (x *Terminal) run(c tea.Cmd) {
 }
 
 // Screen is what the person sees.
-func (x *Terminal) Screen() string { return ansi.Strip(x.Render()) }
+func (x *Terminal) Screen() string { return ansi.Strip(x.app.Render()) }
 
 // Until handles messages until done says the screen is right.
 func (x *Terminal) Until(what string, done func(screen string) bool) {

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/atlana-ai-hq/atlana-moons/internal/i18n"
 	"github.com/atlana-ai-hq/atlana-moons/internal/mission"
@@ -60,6 +61,9 @@ func (a *App) ofWorkspace(p *workspace.Project) bool {
 	return err == workspace.ErrBusy
 }
 
+// dialWait is how long a project's server may take to answer at first.
+const dialWait = 20 * time.Second
+
 // openProject connects to p's server, and refuses one that no workspace started.
 func (a *App) openProject(p *workspace.Project) (*session.Remote, error) {
 	c, err := a.inProject(p).dialServer()
@@ -71,11 +75,13 @@ func (a *App) openProject(p *workspace.Project) (*session.Remote, error) {
 		return nil, i18n.Errorf("the server in project %s wasn't started by a workspace; stop it, then run `moons workspace serve`", p.ID)
 	}
 	host, _ := os.Hostname()
+	_ = c.SetDeadline(time.Now().Add(dialWait)) // a server may accept and then say nothing
 	rem, err := session.Dial(c, "moons workspace", host)
 	if err != nil {
 		c.Close()
 		return nil, err
 	}
+	_ = c.SetDeadline(time.Time{})
 	return rem, nil
 }
 

@@ -1,0 +1,24 @@
+ MOONS · Workspace acme                                    [! 6 esperando você] 
+╭─ Workspace acme ─────────────────────────────────────────────────────────────╮
+│ Esperando por você                                                           │
+│› ! app   Permitir Bash? · t_bbbbbbbbbbbb                                     │
+│  ! app   Revise a tarefa t_aaaaaaaaaaaa · go-engineer                        │
+│  ! app   Responda ao plano de tech-lead                                      │
+│╭─ [Teclas] ─────────────────────────────────────────────────────────────────╮│
+││ ↑ ↓ PgUp PgDn  move                                                        ││
+││ Enter          abre o projeto da linha, na pergunta dela se houver         ││
+││ ?              esta ajuda                                                  ││
+││ q Ctrl+C       sai desta tela; o que roda continua                         ││
+││                                                                            ││
+││ Esc            em Missão ou Frota de um projeto, volta para cá             ││
+││ Ctrl+C         em um projeto, volta para cá de qualquer lugar              ││
+││                                                                            ││
+││ Esta lista não responde nada. Você responde dentro do projeto.             ││
+│╰────────────────────────────────────────────────────────────────────────────╯│
+│ Metas                                                                        │
+│  Rename the --root flag · 1 de 3 passos · 39k of 300k tokens                 │
+│    ✓ contract · app/go-engineer · done · merged into main (1a2b3c4d5e6f)     │
+│    ! client · site/go-engineer · to approve                                  │
+│    ○ page · docs/writer · waiting · client isn't merged yet                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ move · Enter abre · ? teclas · q sai (o que roda continua)                 

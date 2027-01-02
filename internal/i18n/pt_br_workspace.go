@@ -10,7 +10,7 @@ func init() {
 		"a workspace doesn't take --auto-approve":                  "um workspace não aceita --auto-approve",
 		"another moons is open in this project; close it first":    "outro moons está aberto neste projeto; feche-o antes",
 		"serving %d moons; open them with: moons attach --root %s": "servindo %d moons; abra-os com: moons attach --root %s",
-		"usage: moons workspace validate|doctor [--root dir] [--json] | serve [--root dir] | delegate <project>/<moon> \"<prompt>\" | tasks … | goal …": "uso: moons workspace validate|doctor [--root dir] [--json] | serve [--root dir] | delegate <projeto>/<moon> \"<prompt>\" | tasks … | goal …",
+		"usage: moons workspace validate|doctor [--root dir] [--json] | serve [--root dir] | delegate <project>/<moon> \"<prompt>\" | tasks … | goal … | open [--root dir]": "uso: moons workspace validate|doctor [--root dir] [--json] | serve [--root dir] | delegate <projeto>/<moon> \"<prompt>\" | tasks … | goal … | open [--root dir]",
 		"usage: moons workspace serve [--root dir]": "uso: moons workspace serve [--root dir]",
 		"left out: %s": "ficou de fora: %s",
 		"%d of %d projects are running; Ctrl+C stops them all":                                              "%d de %d projetos estão rodando; Ctrl+C para todos",

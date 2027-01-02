@@ -462,45 +462,47 @@ func (a *App) goalShow(goals workspace.Goals, found []*workspace.Project, names 
 }
 
 func (a *App) printGoal(v goalView) {
-	tokens := i18n.Sprintf("%s tokens", goal.FormatTokens(v.Used))
-	if v.Budget > 0 {
-		tokens = i18n.Sprintf("%s of %s tokens", goal.FormatTokens(v.Used), goal.FormatTokens(v.Budget))
-	}
-	fmt.Fprintln(a.Stdout, termtext.Clean(fmt.Sprintf("%s · %s · %s · %s", v.ID, v.Title, goalStatus(v.Status), tokens)))
+	fmt.Fprintln(a.Stdout, termtext.Clean(fmt.Sprintf("%s · %s · %s · %s", v.ID, v.Title, goalStatus(v.Status), goalSpent(v))))
 	w := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, i18n.T("  STEP\tMOON\tSTATUS\t"))
 	for _, s := range v.Views {
-		ref := s.Project + "/" + s.Task
-		state, more := "", s.Why
-		switch s.State {
-		case stepWaiting:
-			state = i18n.T("waiting")
-			if s.ready {
-				more = i18n.T("starts next")
-			}
-		case stepUnsure:
-			state = i18n.T("unknown")
-		case stepWorking:
-			state, more = i18n.T("working"), ref
-		case stepReview:
-			state, more = i18n.T("to approve"), "moons workspace tasks show "+ref
-		case stepPaused:
-			state, more = i18n.T("paused"), "moons workspace goal resume "+v.ID
-		case stepStopped:
-			state, more = i18n.T("stopped"), s.Why+" · moons workspace goal resume "+v.ID
-		case stepDone:
-			state = i18n.T("done")
-			if s.Merge != "" {
-				more = i18n.Sprintf("merged into %s (%s)", s.Into, shortCommit(s.Merge))
-			}
-			if s.Gone {
-				state, more = i18n.T("undone"), i18n.Sprintf("the merge of %s is no longer in %s", s.Name, s.Into)
-			}
-		}
-		if v.Status != workspace.GoalRunning && (s.State == stepStopped || s.State == stepPaused) {
-			more = s.Why
-		}
+		state, more := stepText(v, s)
 		fmt.Fprintf(w, "  %s\t%s\t%s\t%s\n", s.Name, termtext.Clean(s.Project+"/"+s.Moon), state, termtext.Clean(strings.ReplaceAll(more, "\n", " ")))
 	}
 	w.Flush()
+}
+
+// stepText is where a step stands in a word, and what to know or do next.
+func stepText(v goalView, s stepView) (state, more string) {
+	ref := s.Project + "/" + s.Task
+	more = s.Why
+	switch s.State {
+	case stepWaiting:
+		state = i18n.T("waiting")
+		if s.ready {
+			more = i18n.T("starts next")
+		}
+	case stepUnsure:
+		state = i18n.T("unknown")
+	case stepWorking:
+		state, more = i18n.T("working"), ref
+	case stepReview:
+		state, more = i18n.T("to approve"), "moons workspace tasks show "+ref
+	case stepPaused:
+		state, more = i18n.T("paused"), "moons workspace goal resume "+v.ID
+	case stepStopped:
+		state, more = i18n.T("stopped"), s.Why+" · moons workspace goal resume "+v.ID
+	case stepDone:
+		state = i18n.T("done")
+		if s.Merge != "" {
+			more = i18n.Sprintf("merged into %s (%s)", s.Into, shortCommit(s.Merge))
+		}
+		if s.Gone {
+			state, more = i18n.T("undone"), i18n.Sprintf("the merge of %s is no longer in %s", s.Name, s.Into)
+		}
+	}
+	if v.Status != workspace.GoalRunning && (s.State == stepStopped || s.State == stepPaused) {
+		more = s.Why
+	}
+	return state, more
 }
