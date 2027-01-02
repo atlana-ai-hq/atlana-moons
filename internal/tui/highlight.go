@@ -46,11 +46,16 @@ type highlight struct {
 func WithAttention(mode, problem string) Option {
 	return func(m *Model) {
 		m.hl.mode = mode
-		tokenActive, tokenDecision, tokenCritical = colorThird, colorWarn, colorBad
-		if mode == AttentionNeutral {
-			tokenActive, tokenDecision, tokenCritical = colorMuted, colorText, colorText
-		}
+		setAttention(mode)
 		m.shell.notice = problem
+	}
+}
+
+// setAttention sets the colours of the states, which every view shares.
+func setAttention(mode string) {
+	tokenActive, tokenDecision, tokenCritical = colorThird, colorWarn, colorBad
+	if mode == AttentionNeutral {
+		tokenActive, tokenDecision, tokenCritical = colorMuted, colorText, colorText
 	}
 }
 

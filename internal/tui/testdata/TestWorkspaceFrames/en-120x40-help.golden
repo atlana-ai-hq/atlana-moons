@@ -1,0 +1,40 @@
+ MOONS · Workspace acme                                                                           [! 6 waiting for you] 
+╭─ Workspace acme ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Waiting for you                                                                                                      │
+│› ! app   Allow Bash? · t_bbbbbbbbbbbb                                                                                │
+│  ! app   Review task t_aaaaaaaaaaaa · go-engineer                                                                    │
+│  ! app   Answer the plan of tech-lead                                                                                │
+│  ! site  Allow Bash? · t_bbbbbbbbbbbb                                                                                │
+│  ! site  Review task t_aaaaaaaaaaaa · go-engineer                                                                    │
+│  ! site  Answer the plan of tech-lead                                                                                │
+│                                                                                                                      │
+│ Projects                                                                                                             │
+│  ! app   main · moons: 3 · working: 0 · waiting for you: 3                                                           │
+│  ○ docs  not connected                                                                                               │
+│      project docs isn't running; start the workspace with `moons workspace serve`                                    │
+│  ! site  release · ╭─ [Keys] ───────────────────────────────────────────────────────────────────╮                    │
+│                    │ ↑ ↓ PgUp PgDn  move                                                        │                    │
+│ Goals              │ Enter          open the project of the row, at its question if it has one  │                    │
+│  Rename the --root │ ?              this help                                                   │                    │
+│    ✓ contract · app│ q Ctrl+C       leave this screen; what runs goes on                        │                    │
+│    ! client · site/│                                                                            │                    │
+│    ○ page · docs/wr│ Esc            in a project's Mission or Fleet, come back here             │                    │
+│                    │ Ctrl+C         in a project, come back here from anywhere                  │                    │
+│                    │                                                                            │                    │
+│                    │ This list answers nothing. You answer inside the project.                  │                    │
+│                    ╰────────────────────────────────────────────────────────────────────────────╯                    │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ move · Enter open · ? keys · q leave (what runs goes on)                                                           

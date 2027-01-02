@@ -1,0 +1,40 @@
+ MOONS · Workspace acme                                                                            [! 6 esperando você] 
+╭─ Workspace acme ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Esperando por você                                                                                                   │
+│› ! app   Permitir Bash? · t_bbbbbbbbbbbb                                                                             │
+│  ! app   Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                                                │
+│  ! app   Responda ao plano de tech-lead                                                                              │
+│  ! site  Permitir Bash? · t_bbbbbbbbbbbb                                                                             │
+│  ! site  Revise a tarefa t_aaaaaaaaaaaa · go-engineer                                                                │
+│  ! site  Responda ao plano de tech-lead                                                                              │
+│                                                                                                                      │
+│ Projetos                                                                                                             │
+│  ! app   main · moons: 3 · trabalhando: 0 · esperando por você: 3                                                    │
+│  ○ docs  não conectado                                                                                               │
+│      project docs isn't running; start the workspace with `moons workspace serve`                                    │
+│  ! site  release · ╭─ [Teclas] ─────────────────────────────────────────────────────────────────╮                    │
+│                    │ ↑ ↓ PgUp PgDn  move                                                        │                    │
+│ Metas              │ Enter          abre o projeto da linha, na pergunta dela se houver         │                    │
+│  Rename the --root │ ?              esta ajuda                                                  │                    │
+│    ✓ contract · app│ q Ctrl+C       sai desta tela; o que roda continua                         │                    │
+│    ! client · site/│                                                                            │                    │
+│    ○ page · docs/wr│ Esc            em Missão ou Frota de um projeto, volta para cá             │                    │
+│                    │ Ctrl+C         em um projeto, volta para cá de qualquer lugar              │                    │
+│                    │                                                                            │                    │
+│                    │ Esta lista não responde nada. Você responde dentro do projeto.             │                    │
+│                    ╰────────────────────────────────────────────────────────────────────────────╯                    │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ move · Enter abre · ? teclas · q sai (o que roda continua)                                                         

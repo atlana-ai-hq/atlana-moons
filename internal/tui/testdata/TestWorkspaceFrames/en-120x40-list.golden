@@ -1,0 +1,40 @@
+ MOONS · Workspace acme                                                                           [! 6 waiting for you] 
+╭─ [Workspace acme] ───────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Waiting for you                                                                                                      │
+│› ! app   Allow Bash? · t_bbbbbbbbbbbb                                                                                │
+│  ! app   Review task t_aaaaaaaaaaaa · go-engineer                                                                    │
+│  ! app   Answer the plan of tech-lead                                                                                │
+│  ! site  Allow Bash? · t_bbbbbbbbbbbb                                                                                │
+│  ! site  Review task t_aaaaaaaaaaaa · go-engineer                                                                    │
+│  ! site  Answer the plan of tech-lead                                                                                │
+│                                                                                                                      │
+│ Projects                                                                                                             │
+│  ! app   main · moons: 3 · working: 0 · waiting for you: 3                                                           │
+│  ○ docs  not connected                                                                                               │
+│      project docs isn't running; start the workspace with `moons workspace serve`                                    │
+│  ! site  release · moons: 3 · working: 0 · waiting for you: 3                                                        │
+│                                                                                                                      │
+│ Goals                                                                                                                │
+│  Rename the --root flag · 1 of 3 steps · 39k of 300k tokens                                                          │
+│    ✓ contract · app/go-engineer · done · merged into main (1a2b3c4d5e6f)                                             │
+│    ! client · site/go-engineer · to approve                                                                          │
+│    ○ page · docs/writer · waiting · client isn't merged yet                                                          │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ move · Enter open · ? keys · q leave (what runs goes on)                                                           

@@ -62,7 +62,20 @@ moons workspace tasks approve app/<id> --commit 1a2b3c4    # the commit that sho
 
 **Approving needs `show` first.** It is refused if the task, your branch or the repository changed since, and then you look again. So after you approve one task, run `show` again before you approve the next one in that project.
 
-To chat with a project's moons, answer a permission or give one project's orchestrator a goal, open the usual app on it: `moons attach --root app`.
+## See everything on one screen
+
+```sh
+moons workspace open
+```
+
+It lists what waits for you in every project, the projects, and the goals that run. Press Enter on a question to open its project at that question. You answer there, with the buttons you know from [Mission Control](mission-control.md#answer-a-decision); the list itself answers nothing.
+
+- **Esc** in a project's Mission or Fleet brings you back to the list. Ctrl+C does it from anywhere in the project, also from a chat. What you were typing stays there.
+- **The top line** says which project and branch you are in.
+- **q** leaves the screen. Your moons go on working, because `moons workspace serve` runs them.
+- A project that stops shows as "not connected", and comes back by itself when it runs again.
+
+To open only one project, use the usual app: `moons attach --root app`.
 
 ## A goal across repositories
 
@@ -94,7 +107,7 @@ While `moons workspace serve` runs, it starts each step once the steps it needs 
 - **A step that failed, was cancelled or was discarded** holds back only the steps that need it. `resume` tries it again as a new task; `resume <goal> <step>` only that one. Nothing that was merged is undone.
 - **If moons stopped while it asked for a step** and can't tell whether it started, the step stops and waits for you, so that no work is done and paid for twice.
 - **At the budget, no new step starts.** One that runs isn't cut off, so a goal can end a little above it. `resume <goal> --budget 500k` raises it, and `none` removes it.
-- **A moon may ask for a permission,** and its step waits until you answer. `moons workspace goal` says so, and how to open that project.
+- **A moon may ask for a permission,** and its step waits until you answer. `moons workspace open` shows it.
 - Steps are for moons that are workers, not orchestrators. `start` keeps its own copy of the steps: a later edit of the file changes nothing.
 - `cancel` stops the steps that work. What already reported is still yours to approve or not.
 
@@ -108,4 +121,4 @@ While `moons workspace serve` runs, it starts each step once the steps it needs 
 - An older moons doesn't know the lock. A workspace notices an older `moons serve`, and an older app if the project has an orchestrator. Close any other.
 - It is tested on macOS and Linux. Windows isn't tested.
 
-Everything else in moons works as before and ignores this file. Why it works this way: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md) and [ADR 0015](adr/0015-workspace-goals.md).
+Everything else in moons works as before and ignores this file. Why it works this way: [ADR 0013](adr/0013-workspace.md), [ADR 0014](adr/0014-workspace-projects.md), [ADR 0015](adr/0015-workspace-goals.md) and [ADR 0016](adr/0016-workspace-screen.md).

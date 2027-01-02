@@ -1,0 +1,24 @@
+ MOONS · Workspace acme                                   [! 6 waiting for you] 
+╭─ Workspace acme ─────────────────────────────────────────────────────────────╮
+│ Waiting for you                                                              │
+│› ! app   Allow Bash? · t_bbbbbbbbbbbb                                        │
+│  ! app   Review task t_aaaaaaaaaaaa · go-engineer                            │
+│  ! app   Answer the plan of tech-lead                                        │
+│╭─ [Keys] ───────────────────────────────────────────────────────────────────╮│
+││ ↑ ↓ PgUp PgDn  move                                                        ││
+││ Enter          open the project of the row, at its question if it has one  ││
+││ ?              this help                                                   ││
+││ q Ctrl+C       leave this screen; what runs goes on                        ││
+││                                                                            ││
+││ Esc            in a project's Mission or Fleet, come back here             ││
+││ Ctrl+C         in a project, come back here from anywhere                  ││
+││                                                                            ││
+││ This list answers nothing. You answer inside the project.                  ││
+│╰────────────────────────────────────────────────────────────────────────────╯│
+│ Goals                                                                        │
+│  Rename the --root flag · 1 of 3 steps · 39k of 300k tokens                  │
+│    ✓ contract · app/go-engineer · done · merged into main (1a2b3c4d5e6f)     │
+│    ! client · site/go-engineer · to approve                                  │
+│    ○ page · docs/writer · waiting · client isn't merged yet                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ ↑/↓ move · Enter open · ? keys · q leave (what runs goes on)                   

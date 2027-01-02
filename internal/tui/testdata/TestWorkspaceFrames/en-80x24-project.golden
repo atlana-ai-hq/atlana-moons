@@ -1,0 +1,24 @@
+ MOONS · project app (main) · Mission                     [! 3 waiting for you] 
+╭─ [Team] ─────────────────╮╭─ Mission ────────────────────────────────────────╮
+│› Mission                 ││Next decision                                     │
+│  Fleet                   ││› ! Allow Bash? · t_bbbbbbbbbbbb                  │
+│  Communications          ││                                                  │
+│                          ││Also waiting                                      │
+│  ▾ Orchestrators [1]     ││  ! Review task t_aaaaaaaaaaaa · go-engineer      │
+│    ○ tech-lead !1        ││  ! Answer the plan of tech-lead                  │
+│      waiting for you     ││? Workflow gates may be missing: /workflow        │
+│  ▾ Active tasks [2]      ││                                                  │
+│    ! t_aaaaaaaaaaaa !1   ││Tasks                                             │
+│      waiting for you     ││  ! report ready · t_aaaaaaaaaaaa · waiting for y…│
+│    ! t_bbbbbbbbbbbb !1   ││  ! needs an answer · t_bbbbbbbbbbbb · waiting fo…│
+│      waiting for you     ││                                                  │
+│  ▸ Moons [1]             ││? Goals, workflows, budget and alerts: unknown    │
+│  ▸ Watchers [1]          ││                                                  │
+│  ▸ Finished tasks [1]    ││                                                  │
+│  ▸ Providers [1]         ││                                                  │
+│                          ││                  ╭─ ! Your answer is needed ────╮│
+│                          ││                  │ Allow Bash? · t_bbbbbbbbbbbb ││
+│                          ││                  │ 2 more waiting               ││
+│                          ││                  ╰──────────────────────────────╯│
+╰──────────────────────────╯╰──────────────────────────────────────────────────╯
+ Esc workspace · Enter open · f fleet · m mission · c chats · ? help            

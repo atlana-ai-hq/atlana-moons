@@ -82,6 +82,7 @@ type chat struct {
 type Model struct {
 	attached  string // US-16: host of the attached session, "" when local
 	detaching bool   // /detach was run
+	place     string // in the workspace screen: the project and its branch
 	moons     []Moon
 	sel       int
 	chats     map[string]*chat
@@ -808,7 +809,9 @@ func (m *Model) sidebar(h int) string {
 
 func (m *Model) status() string {
 	var tag string
-	if m.attached != "" {
+	if m.place != "" {
+		tag = styleStatus.Render(" " + i18n.Sprintf("project %s", nameText(m.place)) + " ·")
+	} else if m.attached != "" {
 		tag = styleStatus.Render(" " + i18n.Sprintf("attached to %s", m.attached) + " ·")
 	}
 	if m.autoApprove {
